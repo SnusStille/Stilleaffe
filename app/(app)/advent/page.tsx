@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Modal } from '@/components/ui';
+import { AdventSnow } from '@/components/advent-snow';
 
 type DoorState = {
   day: number;
@@ -94,6 +95,7 @@ export default function AdventCalendarPage() {
 
   return (
     <div className="sa-page">
+      <AdventSnow />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
         <div>
           <div className="sa-pill sa-pill-amber" style={{ marginBottom: 10 }}>DECEMBER 1–24, 2026 · SVENSK TID</div>
