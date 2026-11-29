@@ -1,50 +1,50 @@
 /* ============================================================
-   LABEL LAB — Liquid Obsidian Glass OS v2.0
-   Spatial Frosted Glass · Optical Specular Rims · Zero Loud Neon
+   LABEL LAB — Liquid Obsidian Glass OS v2.1
+   Spatial Frosted Glass · Less Is More · Precision Optics
    ============================================================ */
 
 :root {
   --bg: #04060b;
   --bg-2: #070b13;
-  --surface: rgba(12, 17, 28, 0.64);
-  --surface-2: rgba(20, 27, 42, 0.8);
-  --panel: rgba(10, 14, 24, 0.68);
-  --panel-2: rgba(17, 23, 36, 0.84);
+  --surface: rgba(12, 17, 28, 0.6);
+  --surface-2: rgba(20, 27, 42, 0.78);
+  --panel: rgba(10, 14, 24, 0.65);
+  --panel-2: rgba(17, 23, 36, 0.82);
   --panel-solid: #0b0f18;
 
   /* Optical Frosted Glass Layers */
   --glass-bg: linear-gradient(
-    148deg,
-    rgba(255, 255, 255, 0.072) 0%,
-    rgba(255, 255, 255, 0.024) 38%,
-    rgba(8, 12, 22, 0.42) 100%
+    152deg,
+    rgba(255, 255, 255, 0.056) 0%,
+    rgba(255, 255, 255, 0.018) 38%,
+    rgba(6, 10, 18, 0.5) 100%
   );
   --glass-bg-hover: linear-gradient(
-    148deg,
-    rgba(255, 255, 255, 0.098) 0%,
-    rgba(255, 255, 255, 0.036) 40%,
-    rgba(10, 15, 26, 0.46) 100%
+    152deg,
+    rgba(255, 255, 255, 0.082) 0%,
+    rgba(255, 255, 255, 0.028) 40%,
+    rgba(9, 14, 24, 0.54) 100%
   );
   --glass-bg-elevated: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.088) 0%,
-    rgba(255, 255, 255, 0.028) 45%,
-    rgba(8, 12, 22, 0.56) 100%
+    rgba(255, 255, 255, 0.084) 0%,
+    rgba(255, 255, 255, 0.024) 44%,
+    rgba(8, 12, 22, 0.6) 100%
   );
-  --glass-blur: 20px;
-  --glass-blur-lg: 28px;
-  --glass-sat: 158%;
+  --glass-blur: 22px;
+  --glass-blur-lg: 30px;
+  --glass-sat: 152%;
   --glass-rim: linear-gradient(
     90deg,
-    transparent 3%,
-    rgba(255, 255, 255, 0.3) 26%,
-    rgba(125, 211, 252, 0.22) 50%,
-    rgba(52, 211, 153, 0.28) 74%,
-    transparent 97%
+    transparent 4%,
+    rgba(255, 255, 255, 0.24) 26%,
+    rgba(125, 211, 252, 0.17) 50%,
+    rgba(52, 211, 153, 0.22) 74%,
+    transparent 96%
   );
 
-  --bd: rgba(255, 255, 255, 0.098);
-  --bd-2: rgba(255, 255, 255, 0.19);
+  --bd: rgba(255, 255, 255, 0.082);
+  --bd-2: rgba(255, 255, 255, 0.168);
 
   --tx: #f8fafc;
   --tx-2: #cbd5e1;
@@ -62,17 +62,17 @@
   --green: #4ade80;
   --red: #f87171;
 
-  --radius: 19px;
+  --radius: 18px;
   --radius-sm: 13px;
   --radius-xs: 9px;
   --shadow:
-    0 34px 90px -26px rgba(0, 0, 0, 0.94),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.03);
-  --shadow-sm:
-    0 22px 54px -24px rgba(0, 0, 0, 0.88),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 32px 84px -26px rgba(0, 0, 0, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
     inset 0 -1px 0 rgba(255, 255, 255, 0.025);
+  --shadow-sm:
+    0 20px 50px -24px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.085),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.02);
   --eio: cubic-bezier(0.22, 1, 0.36, 1);
   --font: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --nav-w: 246px;
@@ -140,16 +140,15 @@ code {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(1150px 720px at 80% -10%, rgba(16, 185, 129, 0.115), transparent 62%),
-    radial-gradient(960px 640px at 10% 106%, rgba(56, 189, 248, 0.095), transparent 64%),
-    radial-gradient(780px 520px at 48% 42%, rgba(99, 102, 241, 0.048), transparent 68%),
-    linear-gradient(180deg, #04060b 0%, #070c16 52%, #04060b 100%);
+    radial-gradient(1080px 680px at 82% -12%, rgba(16, 185, 129, 0.095), transparent 62%),
+    radial-gradient(920px 620px at 8% 106%, rgba(56, 189, 248, 0.08), transparent 64%),
+    linear-gradient(180deg, #04060b 0%, #060a13 54%, #04060b 100%);
 }
 .bg_glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.48;
+  filter: blur(118px);
+  opacity: 0.36;
   will-change: transform;
 }
 .bg_glow-a {
@@ -157,7 +156,7 @@ code {
   height: 600px;
   top: -230px;
   right: -90px;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.24), transparent 68%);
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.2), transparent 68%);
   animation: orbFloatA 26s ease-in-out infinite;
 }
 .bg_glow-b {
@@ -165,29 +164,27 @@ code {
   height: 560px;
   bottom: -230px;
   left: -130px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.2), transparent 68%);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.17), transparent 68%);
   animation: orbFloatB 32s ease-in-out infinite;
 }
 .bg_glow-c {
   display: block;
-  width: 460px;
-  height: 460px;
-  top: 26%;
-  left: 40%;
-  opacity: 0.24;
-  background: radial-gradient(circle, rgba(167, 139, 250, 0.16), transparent 68%);
+  width: 440px;
+  height: 440px;
+  top: 28%;
+  left: 42%;
+  opacity: 0.16;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.13), transparent 68%);
   animation: orbFloatC 38s ease-in-out infinite;
 }
 .bg_grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
-  background-size: 64px 64px, 64px 64px, 16px 16px, 16px 16px;
-  mask-image: radial-gradient(ellipse at 50% 22%, #000 10%, transparent 76%);
+    linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 50% 18%, #000 8%, transparent 74%);
 }
 .bg_noise { position: absolute; inset: 0; opacity: 0.018; }
 
@@ -478,12 +475,12 @@ code {
 
 /* ---------- Unified Frosted Page & Card Architecture ---------- */
 .ll-page, .sa-page {
-  max-width: 1200px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 28px 28px 78px;
+  padding: 26px 28px 80px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
 }
 
 .app-shell[data-motion="studio"] .ll-page > * {
@@ -495,6 +492,7 @@ code {
 .app-shell[data-motion="studio"] .ll-page > *:nth-child(5) { animation-delay: 0.12s; }
 .app-shell[data-motion="studio"] .ll-page > *:nth-child(6) { animation-delay: 0.15s; }
 .app-shell[data-motion="studio"] .ll-page > *:nth-child(7) { animation-delay: 0.18s; }
+.app-shell[data-motion="studio"] .ll-page > *:nth-child(8) { animation-delay: 0.21s; }
 
 .ll-header {
   position: relative;
@@ -512,7 +510,7 @@ code {
   right: 0;
   bottom: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(52, 211, 153, 0.32), rgba(56, 189, 248, 0.18) 38%, rgba(255, 255, 255, 0.06) 72%, transparent 96%);
+  background: linear-gradient(90deg, rgba(52, 211, 153, 0.22), rgba(255, 255, 255, 0.075) 28%, rgba(255, 255, 255, 0.03) 72%, transparent 98%);
   pointer-events: none;
 }
 .ll-actions, .cc-hero-actions {
@@ -530,13 +528,13 @@ code {
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   box-shadow: var(--shadow-sm);
-  padding: 24px 26px;
+  padding: 22px 24px;
   min-width: 0;
   transition:
-    border-color 0.24s var(--eio),
-    background 0.24s var(--eio),
-    transform 0.24s var(--eio),
-    box-shadow 0.24s var(--eio);
+    border-color 0.22s var(--eio),
+    background 0.22s var(--eio),
+    transform 0.22s var(--eio),
+    box-shadow 0.22s var(--eio);
 }
 .card::before,
 .sa-card::before,
@@ -545,28 +543,34 @@ code {
   content: '';
   position: absolute;
   top: 0;
-  left: 22px;
-  right: 22px;
+  left: 24px;
+  right: 24px;
   height: 1px;
   background: var(--glass-rim);
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 0.72;
+  transition: opacity 0.22s var(--eio);
+}
+.card:hover::before,
+.sa-card:hover::before {
+  opacity: 0.98;
 }
 .card.flat {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  background: rgba(255, 255, 255, 0.028);
+  background: rgba(255, 255, 255, 0.024);
   backdrop-filter: blur(10px);
 }
 .card.flat::before { display: none; }
-.card.tight { padding: 16px 18px; border-radius: var(--radius-sm); }
+.card.tight { padding: 15px 18px; border-radius: var(--radius-sm); }
 .card.hover:hover, .sa-card-hover:hover {
   border-color: var(--bd-2);
   background: var(--glass-bg-hover);
+  transform: translateY(-1.5px);
   box-shadow:
-    0 28px 64px -26px rgba(0, 0, 0, 0.94),
-    0 0 42px -20px rgba(52, 211, 153, 0.26),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+    0 26px 58px -24px rgba(0, 0, 0, 0.94),
+    0 0 34px -22px rgba(52, 211, 153, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.025);
 }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .card-head h3 { font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em; }
@@ -2047,6 +2051,284 @@ button.ll-rhythm-day:hover:not(:disabled) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+/* ---------- #7 Monthly Forecast (ForecastIQ-Inspired Obsidian Module) ---------- */
+.ll-forecast-card,
+.ll-rhythm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100%;
+}
+.ll-fc-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ll-fc-equation {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ll-fc-step {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.ll-fc-num {
+  font-size: clamp(25px, 2.5vw, 31px);
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.ll-fc-num.muted-num {
+  color: var(--tx-2);
+  font-weight: 660;
+}
+.ll-fc-lbl {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--mu);
+}
+.ll-fc-arrow,
+.ll-fc-dot {
+  font-size: 16px;
+  color: var(--mu-2);
+  font-weight: 500;
+  transform: translateY(-2px);
+}
+.ll-fc-tb {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  line-height: 1.25;
+}
+.ll-fc-tb span {
+  font-size: 14.5px;
+  font-weight: 680;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.ll-fc-tb small {
+  font-size: 11px;
+  color: var(--mu);
+  margin-top: 2px;
+}
+.ll-fc-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ll-fc-svg {
+  width: 100%;
+  height: 74px;
+  overflow: visible;
+}
+.ll-fc-bullet {
+  position: relative;
+  height: 7.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.058);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  overflow: visible;
+}
+.ll-fc-bullet-proj {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  border-radius: 999px;
+  transition: width 0.55s var(--eio);
+}
+.ll-fc-bullet-proj.mint {
+  background: repeating-linear-gradient(
+    -55deg,
+    rgba(52, 211, 153, 0.32),
+    rgba(52, 211, 153, 0.32) 5px,
+    rgba(52, 211, 153, 0.12) 5px,
+    rgba(52, 211, 153, 0.12) 10px
+  );
+}
+.ll-fc-bullet-proj.ice {
+  background: repeating-linear-gradient(
+    -55deg,
+    rgba(56, 189, 248, 0.34),
+    rgba(56, 189, 248, 0.34) 5px,
+    rgba(56, 189, 248, 0.12) 5px,
+    rgba(56, 189, 248, 0.12) 10px
+  );
+}
+.ll-fc-bullet-proj.amber {
+  background: repeating-linear-gradient(
+    -55deg,
+    rgba(251, 191, 36, 0.36),
+    rgba(251, 191, 36, 0.36) 5px,
+    rgba(251, 191, 36, 0.12) 5px,
+    rgba(251, 191, 36, 0.12) 10px
+  );
+}
+.ll-fc-bullet-now {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.55s var(--eio);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.ll-fc-bullet-now.mint {
+  background: linear-gradient(90deg, #059669, #34d399, #a7f3d0);
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.ll-fc-bullet-now.ice {
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #bae6fd);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.ll-fc-bullet-goal {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: #f8fafc;
+  box-shadow: 0 0 10px rgba(248, 250, 252, 0.72);
+  pointer-events: none;
+}
+
+/* ---------- #8 Daily Sales Rhythm (Chronum-Inspired Timeline) ---------- */
+.ll-tl-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  justify-content: flex-end;
+}
+.ll-tl-grid {
+  display: grid;
+  gap: 6px;
+  align-items: end;
+  padding-top: 6px;
+}
+.ll-tl-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 0;
+}
+.ll-tl-plot {
+  position: relative;
+  width: 100%;
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.ll-tl-val {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tx-2);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.14s var(--eio), transform 0.14s var(--eio);
+}
+.ll-tl-val.peak {
+  color: var(--mint);
+}
+.ll-tl-col:hover .ll-tl-val,
+.ll-tl-col.active .ll-tl-val {
+  color: var(--tx);
+  transform: translateY(-1px);
+}
+.ll-tl-bar {
+  width: min(22px, 100%);
+  border-radius: 6px 6px 3px 3px;
+  transition: height 0.45s var(--eio), transform 0.16s var(--eio), filter 0.16s var(--eio), opacity 0.16s var(--eio);
+}
+.ll-tl-bar.has-sales {
+  background: linear-gradient(180deg, rgba(186, 230, 253, 0.9), rgba(56, 189, 248, 0.46));
+  border: 1px solid rgba(125, 211, 252, 0.36);
+  box-shadow: 0 4px 14px -6px rgba(56, 189, 248, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.ll-tl-bar.peak {
+  background: linear-gradient(180deg, #a7f3d0, #34d399 45%, #059669);
+  border: 1px solid rgba(167, 243, 208, 0.65);
+  box-shadow: 0 6px 20px -4px rgba(52, 211, 153, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.ll-tl-bar.calls-only {
+  background: rgba(148, 163, 184, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.ll-tl-bar.empty {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+}
+.ll-tl-col:hover .ll-tl-bar.has-sales,
+.ll-tl-col.active .ll-tl-bar.has-sales,
+.ll-tl-col:hover .ll-tl-bar.peak,
+.ll-tl-col.active .ll-tl-bar.peak {
+  transform: scaleY(1.04);
+  filter: brightness(1.12);
+}
+.ll-tl-col:hover .ll-tl-bar.empty,
+.ll-tl-col.active .ll-tl-bar.empty {
+  background: rgba(255, 255, 255, 0.42);
+}
+.ll-tl-axis {
+  width: 100%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.11);
+}
+.ll-tl-hr {
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 580;
+  color: var(--mu);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.14s var(--eio);
+}
+.ll-tl-hr.peak {
+  color: var(--mint);
+  font-weight: 700;
+}
+.ll-tl-col:hover .ll-tl-hr,
+.ll-tl-col.active .ll-tl-hr {
+  color: var(--tx);
+}
+.ll-tl-inspector {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  flex-wrap: wrap;
+}
+.ll-tl-ins-text {
+  font-size: 12px;
+  color: var(--tx-2);
+}
+.ll-tl-ins-text b {
+  color: var(--tx);
+  font-weight: 650;
+}
+.ll-tl-empty-note {
+  font-size: 11.5px;
+  color: var(--mu);
+  line-height: 1.45;
+}
+
 /* ---------- Mobile Drawer & Floating Apple-Grade Glass Dock ---------- */
 .drawer {
   width: min(320px, 85vw);
@@ -2179,6 +2461,9 @@ button.ll-rhythm-day:hover:not(:disabled) {
   .g-2, .g-3, .g-4 { grid-template-columns: 1fr; }
   .ll-card-foot, .ll-compass-metrics { grid-template-columns: 1fr; gap: 10px; }
   .ll-card-foot.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ll-fc-tb { align-items: flex-start; text-align: left; }
+  .ll-tl-grid { gap: 3px; }
+  .ll-tl-plot { height: 78px; }
   .ll-call-grid { grid-template-columns: 1fr; }
   .ll-mix-grid { grid-template-columns: 1fr; justify-items: center; }
   .ll-mix-grid > div:last-child { width: 100%; }

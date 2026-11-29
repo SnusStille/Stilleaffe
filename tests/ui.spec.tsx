@@ -6,10 +6,12 @@ import { EntryForm } from '@/components/entry-form';
 import { TrendChart } from '@/components/charts';
 import { CommandPalette } from '@/components/command-palette';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
+import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
+import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import { TeamVsMeCard } from '@/components/team-vs-me';
 import { SwedenJerseysStage } from '@/components/three/sweden-jerseys';
-import { computeAdaptiveFunnel, computeTeamVsMe } from '@/lib/analytics';
+import { computeAdaptiveFunnel, computeMonthlyForecast, computeTeamVsMe } from '@/lib/analytics';
 import { buildCommands, commandsFor } from '@/lib/command';
 import { todayISO, type Entry, type Goals } from '@/lib/calc';
 
@@ -232,6 +234,73 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     render(<TeamVsMeCard summary={summary} monthLabelText="November 2026" targetSales={140} />);
     expect(screen.getByText('+20% mot teamsnitt')).toBeTruthy();
     expect(screen.getByText('Placering #1 av 2')).toBeTruthy();
+  });
+
+  it('<MonthlyForecastCard/> renders current -> projected · target cleanly and toggles scope', () => {
+    const personalEntries = Array.from({ length: 14 }, (_, i) => entry(`2026-11-${String(i + 2).padStart(2, '0')}`, i < 4 ? 3 : 2));
+    // 4*3 + 10*2 = 32 sold across 14 workdays of 21 -> ~48 projected vs target 50
+    const personalForecast = computeMonthlyForecast({
+      entries: personalEntries,
+      currentSales: 32,
+      currentTb: 14400,
+      targetSales: 50,
+      targetTb: 25000,
+      elapsedWorkdays: 14,
+      totalWorkdays: 21,
+      remainingWorkdays: 7,
+    });
+    const teamForecast = computeMonthlyForecast({
+      entries: personalEntries,
+      currentSales: 64,
+      currentTb: 28800,
+      targetSales: 100,
+      targetTb: 50000,
+      elapsedWorkdays: 14,
+      totalWorkdays: 21,
+      remainingWorkdays: 7,
+    });
+
+    render(
+      <MonthlyForecastCard
+        teamForecast={teamForecast}
+        personalForecast={personalForecast}
+        personalLabel="Stille"
+        monthLabelText="November 2026"
+        defaultScope="personal"
+      />,
+    );
+    expect(screen.getByText('32')).toBeTruthy();
+    expect(screen.getByText('48')).toBeTruthy();
+    expect(screen.getByText('50')).toBeTruthy();
+    fireEvent.click(screen.getByText('Lag'));
+    expect(screen.getByText('64')).toBeTruthy();
+    expect(screen.getByText('96')).toBeTruthy();
+    expect(screen.getByText('100')).toBeTruthy();
+  });
+
+  it('<DailySalesRhythmCard/> plots real hourly bars, reveals peak hour and switches Idag / Period', () => {
+    const todayRow = entry('2026-11-25', 3, {
+      hourly_sales: {
+        '09': { calls: 10, contacts: 4, sales: 1 },
+        '14': { calls: 14, contacts: 7, sales: 2 },
+      },
+    });
+    const prevRow = entry('2026-11-24', 5, {
+      hourly_sales: {
+        '10': { calls: 16, contacts: 8, sales: 5 },
+      },
+    });
+
+    render(
+      <DailySalesRhythmCard
+        todayEntries={[todayRow]}
+        periodEntries={[todayRow, prevRow]}
+        periodLabel="Nov"
+      />,
+    );
+    expect(screen.getByText('kl 14:00–15:00')).toBeTruthy();
+    fireEvent.click(screen.getByText('Nov'));
+    expect(screen.getByText('kl 10:00–11:00')).toBeTruthy();
   });
 });
 

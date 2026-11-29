@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildBenchmarks,
+  buildDailySalesRhythm,
   buildHourlyPerformanceMatrix,
   buildMonthlyComparison,
   computeAdaptiveFunnel,
@@ -311,5 +312,64 @@ describe('6. computeAdaptiveFunnel & buildBenchmarks', () => {
     expect(b.salesPerDayDeltaPct).toBe(100);
     expect(b.answerRatePct).toBe(50);
     expect(b.answerRateDeltaPts).toBe(25);
+  });
+});
+
+describe('7. buildDailySalesRhythm', () => {
+  it('stays honest when no hourly timestamps exist', () => {
+    const res = buildDailySalesRhythm({
+      entries: [makeEntry('2026-11-23', 6)],
+    });
+    expect(res.hasHourlyData).toBe(false);
+    expect(res.totalLoggedSales).toBe(6);
+    expect(res.totalSalesInTimeline).toBe(0);
+    expect(res.untrackedSales).toBe(6);
+    expect(res.peakSlot).toBeNull();
+    expect(res.slots.map((s) => s.hourLabel)).toEqual(['08', '09', '10', '11', '12', '13', '14', '15', '16', '17']);
+  });
+
+  it('aggregates hourly_sales accurately across workday hours, peaks and AM/PM split', () => {
+    const res = buildDailySalesRhythm({
+      entries: [
+        makeEntry('2026-11-23', 6, {
+          hourly_sales: {
+            '09': { calls: 12, contacts: 5, sales: 1 },
+            '10': { calls: 20, contacts: 10, sales: 3 },
+            '14': { calls: 15, contacts: 6, sales: 2 },
+          },
+        }),
+        makeEntry('2026-11-24', 2, {
+          hourly_sales: {
+            '10': { calls: 8, contacts: 4, sales: 2 },
+          },
+        }),
+      ],
+    });
+    expect(res.hasHourlyData).toBe(true);
+    expect(res.totalLoggedSales).toBe(8);
+    expect(res.totalSalesInTimeline).toBe(8);
+    expect(res.untrackedSales).toBe(0);
+    expect(res.peakSlot?.hour).toBe(10);
+    expect(res.peakSlot?.sales).toBe(5);
+    expect(res.peakSlot?.sharePct).toBe(63);
+    expect(res.morningSales).toBe(6);
+    expect(res.afternoonSales).toBe(2);
+    expect(res.morningPct).toBe(75);
+    expect(res.strongerHalf).toBe('morning');
+  });
+
+  it('expands timeline bounds automatically when activity occurs outside 08–17', () => {
+    const res = buildDailySalesRhythm({
+      entries: [
+        makeEntry('2026-11-23', 2, {
+          hourly_sales: {
+            '07': { calls: 4, contacts: 2, sales: 1 },
+            '19': { calls: 5, contacts: 2, sales: 1 },
+          },
+        }),
+      ],
+    });
+    expect(res.slots[0]?.hour).toBe(7);
+    expect(res.slots[res.slots.length - 1]?.hour).toBe(19);
   });
 });

@@ -133,6 +133,9 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         tags: currentTags,
         note: note.trim() || null,
       };
+      if (date === todayISO() && salesN > Number(initial?.sales || 0)) {
+        body.record_hour = true;
+      }
       if (calls !== '' || initial?.calls != null) body.calls = callsN;
       if (contacts !== '' || initial?.contacts != null) body.contacts = contactsN;
       if (avgCallMin !== '' || initial?.avg_call_minutes != null) body.avg_call_minutes = avgCallN;

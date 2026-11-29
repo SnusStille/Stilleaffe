@@ -8,6 +8,7 @@ import { TiltCard } from '@/components/tilt-card';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { MonthlyComparisonCard } from '@/components/monthly-comparison';
+import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import {
   addDays,
   buildMonthCsv,
@@ -621,6 +622,17 @@ export default function MonthPage() {
           })}
         </div>
       </section>
+
+      {/* Monthly Forecast (active month only — honest pace projection) */}
+      {selectedMonth === curMonth && teamProjection && (
+        <MonthlyForecastCard
+          teamForecast={teamProjection}
+          personalForecast={personalProjection}
+          personalLabel={isManager ? (activeSeller?.display_name || 'Säljare') : 'Min'}
+          monthLabelText={monthLabel(selectedMonth)}
+          defaultScope={isManager ? 'team' : 'personal'}
+        />
+      )}
 
       {/* Team Trajectory Chart */}
       <SalesTrendPro
