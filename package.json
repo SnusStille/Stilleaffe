@@ -15,8 +15,6 @@
     "hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "^9.117.3",
-    "@react-three/fiber": "^8.17.10",
     "@supabase/supabase-js": "2.117.3",
     "next": "15.5.27",
     "react": "18.3.1",

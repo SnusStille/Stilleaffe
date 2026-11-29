@@ -1,7 +1,6 @@
 'use client';
 
-import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 export type JerseyPlayer = {
@@ -17,24 +16,18 @@ export const TEAM_JERSEYS: JerseyPlayer[] = [
   { username: 'affe', label: 'AFFE', number: '9', role: 'Chef' },
 ];
 
-type ErrorBoundaryProps = { fallback: React.ReactNode; children: React.ReactNode };
-type ErrorBoundaryState = { hasError: boolean };
+const JERSEY_LAYOUT: {
+  player: JerseyPlayer;
+  position: [number, number, number];
+  baseRotationY: number;
+  scale: number;
+  phase: number;
+}[] = [
+  { player: TEAM_JERSEYS[0], position: [-1.62, -0.05, -0.35], baseRotationY: 0.22, scale: 0.92, phase: 0.0 },
+  { player: TEAM_JERSEYS[1], position: [0, 0.08, 0.12], baseRotationY: 0, scale: 1.04, phase: 2.1 },
+  { player: TEAM_JERSEYS[2], position: [1.62, -0.05, -0.35], baseRotationY: -0.22, scale: 0.92, phase: 4.2 },
+];
 
-class SceneErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false };
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
-  }
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
-
-/**
- * Generates a subtle woven fabric bump texture so the Sweden jersey catches
- * studio rim lighting like real athletic knitwear rather than flat plastic.
- */
 function createFabricBumpTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -44,7 +37,7 @@ function createFabricBumpTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 2) {
     for (let x = 0; x < 256; x += 2) {
-      const weave = ((x + y) % 4 === 0 ? 18 : -14) + ((x % 4 === 0 && y % 4 === 0) ? 10 : 0);
+      const weave = ((x + y) % 4 === 0 ? 18 : -14) + (x % 4 === 0 && y % 4 === 0 ? 10 : 0);
       const v = Math.max(0, Math.min(255, 128 + weave));
       ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.fillRect(x, y, 2, 2);
@@ -85,7 +78,6 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   c.height = 1024;
   const ctx = c.getContext('2d')!;
 
-  // Base Sweden royal-to-deep-cobalt gradient across full wrap
   const grad = ctx.createLinearGradient(0, 0, 0, 1024);
   grad.addColorStop(0, '#0056a8');
   grad.addColorStop(0.55, '#00438a');
@@ -93,13 +85,11 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 2048, 1024);
 
-  // Subtle woven athletic mesh stripes
   ctx.fillStyle = 'rgba(255, 255, 255, 0.024)';
   for (let y = 0; y < 1024; y += 6) {
     ctx.fillRect(0, y, 2048, 1);
   }
 
-  // Helper to paint side seam gradients & gold rib trim on each 1024px panel
   const paintPanelBase = (ox: number) => {
     const sideL = ctx.createLinearGradient(ox, 0, ox + 200, 0);
     sideL.addColorStop(0, 'rgba(0, 14, 34, 0.45)');
@@ -113,12 +103,10 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
     ctx.fillStyle = sideR;
     ctx.fillRect(ox + 824, 0, 200, 1024);
 
-    // Shoulder & hem gold trim
     ctx.fillStyle = '#fecb00';
     ctx.fillRect(ox, 0, 1024, 28);
     ctx.fillRect(ox, 964, 1024, 16);
 
-    // Side gold rib stripes
     ctx.fillStyle = 'rgba(254, 203, 0, 0.85)';
     ctx.fillRect(ox + 12, 130, 14, 770);
     ctx.fillRect(ox + 998, 130, 14, 770);
@@ -163,12 +151,10 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
 
   // ---------- FRONT PANEL (1024..2048) ----------
   const fx = 1536;
-  // Subtle vertical Nordic cross watermark in soft lighter cobalt
   ctx.fillStyle = 'rgba(254, 203, 0, 0.1)';
   ctx.fillRect(fx - 135, 0, 56, 964);
   ctx.fillRect(1024, 340, 1024, 52);
 
-  // Left chest shield crest (Swedish gold shield)
   ctx.save();
   ctx.translate(fx - 145, 290);
   ctx.fillStyle = '#002c62';
@@ -191,7 +177,6 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   }
   ctx.restore();
 
-  // Right chest number & clean Label Lab chest wordmark
   ctx.font = '800 84px "Inter", "Arial Narrow", sans-serif';
   ctx.fillStyle = 'rgba(0, 12, 32, 0.4)';
   ctx.fillText(player.number, fx + 150, 296);
@@ -211,10 +196,6 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Parametric, anatomically tapered 3D jersey torso with split UV seam at side ribs
- * so BACK maps cleanly to [0..0.5] and FRONT maps cleanly to [0.5..1.0].
- */
 function createTorsoGeometry(): THREE.BufferGeometry {
   const segX = 36;
   const segY = 32;
@@ -225,7 +206,6 @@ function createTorsoGeometry(): THREE.BufferGeometry {
 
   const rings = segY + 1;
   const cols = segX * 2;
-  // Duplicate seam column at ix = segX so back ends at u=0 and front starts at u=1 cleanly
   const rowLen = cols + 2;
 
   for (let iy = 0; iy < rings; iy++) {
@@ -275,7 +255,7 @@ function createTorsoGeometry(): THREE.BufferGeometry {
 
   for (let iy = 0; iy < segY; iy++) {
     for (let k = 0; k < rowLen - 1; k++) {
-      if (k === segX) continue; // skip degenerate duplicated seam edge
+      if (k === segX) continue;
       const a = iy * rowLen + k;
       const b = a + 1;
       const c = a + rowLen;
@@ -290,287 +270,6 @@ function createTorsoGeometry(): THREE.BufferGeometry {
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
-}
-
-function SwedenJerseyMesh({
-  player,
-  position,
-  baseRotationY,
-  scale = 1,
-  phase = 0,
-  selected,
-  hovered,
-  reducedMotion,
-  autoSpin,
-  dragSpinRef,
-  torsoGeo,
-  bumpMap,
-  onHover,
-  onSelect,
-}: {
-  player: JerseyPlayer;
-  position: [number, number, number];
-  baseRotationY: number;
-  scale?: number;
-  phase?: number;
-  selected: boolean;
-  hovered: boolean;
-  reducedMotion: boolean;
-  autoSpin: boolean;
-  dragSpinRef: React.MutableRefObject<number>;
-  torsoGeo: THREE.BufferGeometry;
-  bumpMap: THREE.CanvasTexture;
-  onHover: (u: JerseyPlayer['username'] | null) => void;
-  onSelect: (u: JerseyPlayer['username']) => void;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const texture = useMemo(() => createJerseyTexture(player), [player]);
-
-  useEffect(() => {
-    return () => texture.dispose();
-  }, [texture]);
-
-  useFrame(({ clock, pointer }, delta) => {
-    const g = groupRef.current;
-    if (!g) return;
-
-    const t = clock.getElapsedTime();
-    const targetScale = scale * (hovered || selected ? 1.08 : 1);
-    const targetZ = position[2] + (selected ? 0.38 : hovered ? 0.24 : 0);
-    const targetY = position[1] + (reducedMotion ? 0 : Math.sin(t * 1.15 + phase) * 0.055);
-    const autoAngle = autoSpin && !reducedMotion ? t * 0.72 : 0;
-    const targetRotY =
-      baseRotationY +
-      dragSpinRef.current +
-      autoAngle +
-      (reducedMotion ? 0 : pointer.x * 0.14 + Math.sin(t * 0.65 + phase) * 0.04) +
-      (hovered ? 0.08 : 0);
-    const targetRotX = reducedMotion ? 0 : -pointer.y * 0.06;
-
-    const lerpAmt = Math.min(1, delta * 6.5);
-    g.position.x = THREE.MathUtils.lerp(g.position.x, position[0], lerpAmt);
-    g.position.y = THREE.MathUtils.lerp(g.position.y, targetY, lerpAmt);
-    g.position.z = THREE.MathUtils.lerp(g.position.z, targetZ, lerpAmt);
-    g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, targetRotY, lerpAmt);
-    g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, targetRotX, lerpAmt);
-    const s = THREE.MathUtils.lerp(g.scale.x, targetScale, lerpAmt);
-    g.scale.setScalar(s);
-  });
-
-  const sleeveColor = '#004793';
-  const cuffColor = '#fecb00';
-
-  return (
-    <group
-      ref={groupRef}
-      position={position}
-      rotation={[0, baseRotationY, 0]}
-      scale={scale}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        document.body.style.cursor = 'grab';
-        onHover(player.username);
-      }}
-      onPointerOut={() => {
-        document.body.style.cursor = 'auto';
-        onHover(null);
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(player.username);
-      }}
-    >
-      {/* Torso with back name & number texture */}
-      <mesh geometry={torsoGeo} castShadow receiveShadow>
-        <meshStandardMaterial
-          map={texture}
-          bumpMap={bumpMap}
-          bumpScale={0.015}
-          roughness={0.72}
-          metalness={0.08}
-          emissive={selected ? new THREE.Color('#09294d') : new THREE.Color('#000000')}
-          emissiveIntensity={selected ? 0.42 : 0}
-        />
-      </mesh>
-
-      {/* Studio Pedestal Ring under selected / hovered jersey */}
-      {(selected || hovered) && (
-        <mesh position={[0, -0.96, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.42, 0.56, 48]} />
-          <meshBasicMaterial
-            color={selected ? '#34d399' : '#fecb00'}
-            transparent
-            opacity={selected ? 0.48 : 0.34}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
-
-      {/* Ribbed Gold Collar */}
-      <mesh position={[0, 0.77, 0.01]} rotation={[Math.PI / 2 - 0.1, 0, 0]}>
-        <torusGeometry args={[0.215, 0.036, 16, 40]} />
-        <meshStandardMaterial color={cuffColor} roughness={0.62} metalness={0.12} />
-      </mesh>
-
-      {/* Seamless Shoulder Caps (smoothly joins torso and sleeves) */}
-      <mesh position={[-0.49, 0.56, 0]} scale={[1.05, 0.92, 0.88]}>
-        <sphereGeometry args={[0.175, 20, 20]} />
-        <meshStandardMaterial color={sleeveColor} bumpMap={bumpMap} bumpScale={0.012} roughness={0.76} metalness={0.07} />
-      </mesh>
-      <mesh position={[0.49, 0.56, 0]} scale={[1.05, 0.92, 0.88]}>
-        <sphereGeometry args={[0.175, 20, 20]} />
-        <meshStandardMaterial color={sleeveColor} bumpMap={bumpMap} bumpScale={0.012} roughness={0.76} metalness={0.07} />
-      </mesh>
-
-      {/* Left Sleeve + Gold Cuff */}
-      <group position={[-0.64, 0.43, 0]} rotation={[0, 0, 0.62]}>
-        <mesh>
-          <cylinderGeometry args={[0.17, 0.145, 0.52, 24]} />
-          <meshStandardMaterial
-            color={sleeveColor}
-            bumpMap={bumpMap}
-            bumpScale={0.012}
-            roughness={0.76}
-            metalness={0.07}
-          />
-        </mesh>
-        <mesh position={[0, -0.24, 0]}>
-          <cylinderGeometry args={[0.147, 0.149, 0.055, 24]} />
-          <meshStandardMaterial color={cuffColor} roughness={0.6} metalness={0.12} />
-        </mesh>
-      </group>
-
-      {/* Right Sleeve + Gold Cuff */}
-      <group position={[0.64, 0.43, 0]} rotation={[0, 0, -0.62]}>
-        <mesh>
-          <cylinderGeometry args={[0.17, 0.145, 0.52, 24]} />
-          <meshStandardMaterial
-            color={sleeveColor}
-            bumpMap={bumpMap}
-            bumpScale={0.012}
-            roughness={0.76}
-            metalness={0.07}
-          />
-        </mesh>
-        <mesh position={[0, -0.24, 0]}>
-          <cylinderGeometry args={[0.147, 0.149, 0.055, 24]} />
-          <meshStandardMaterial color={cuffColor} roughness={0.6} metalness={0.12} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-function JerseysScene({
-  selectedUser,
-  hoveredUser,
-  reducedMotion,
-  showFront,
-  autoSpin,
-  isDraggingRef,
-  dragSpinRef,
-  onHover,
-  onSelect,
-}: {
-  selectedUser: string;
-  hoveredUser: string | null;
-  reducedMotion: boolean;
-  showFront: boolean;
-  autoSpin: boolean;
-  isDraggingRef: React.MutableRefObject<boolean>;
-  dragSpinRef: React.MutableRefObject<number>;
-  onHover: (u: JerseyPlayer['username'] | null) => void;
-  onSelect: (u: JerseyPlayer['username']) => void;
-}) {
-  const torsoGeo = useMemo(() => createTorsoGeometry(), []);
-  const bumpMap = useMemo(() => createFabricBumpTexture(), []);
-  const floorTex = useMemo(() => createFloorGlowTexture(), []);
-
-  useEffect(() => {
-    return () => {
-      torsoGeo.dispose();
-      bumpMap.dispose();
-      floorTex.dispose();
-    };
-  }, [torsoGeo, bumpMap, floorTex]);
-
-  useFrame((_, delta) => {
-    // Gently spring back to current target view (0 = back, PI = front) after user stops dragging
-    const restAngle = showFront ? Math.PI : 0;
-    if (!isDraggingRef.current && Math.abs(dragSpinRef.current - restAngle) > 0.001) {
-      dragSpinRef.current = THREE.MathUtils.lerp(dragSpinRef.current, restAngle, Math.min(1, delta * 3.8));
-    }
-  });
-
-  return (
-    <>
-      <fog attach="fog" args={['#07090d', 5.4, 11.5]} />
-      <ambientLight intensity={0.78} color="#dbeafe" />
-      <hemisphereLight args={['#e0f2fe', '#05080f', 0.85]} />
-      <directionalLight position={[1.5, 4.2, 4.5]} intensity={1.75} color="#ffffff" />
-      {/* Gold & Emerald rim lights behind/beside to lift jersey silhouettes seamlessly off Obsidian */}
-      <pointLight position={[-3.2, 1.4, -1.8]} intensity={4.6} color="#34d399" distance={9} />
-      <pointLight position={[3.2, 1.4, -1.8]} intensity={4.2} color="#fecb00" distance={9} />
-      <pointLight position={[0, -1.8, 2.4]} intensity={1.7} color="#38bdf8" distance={7} />
-
-      {/* Subtle floating studio floor glow underneath jerseys */}
-      <mesh position={[0, -1.12, -0.1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[5.8, 3.2]} />
-        <meshBasicMaterial map={floorTex} transparent depthWrite={false} opacity={0.85} />
-      </mesh>
-
-      <SwedenJerseyMesh
-        player={TEAM_JERSEYS[0]}
-        position={[-1.62, -0.05, -0.35]}
-        baseRotationY={0.22}
-        scale={0.92}
-        phase={0.0}
-        selected={selectedUser === 'fredland'}
-        hovered={hoveredUser === 'fredland'}
-        reducedMotion={reducedMotion}
-        autoSpin={autoSpin}
-        dragSpinRef={dragSpinRef}
-        torsoGeo={torsoGeo}
-        bumpMap={bumpMap}
-        onHover={onHover}
-        onSelect={onSelect}
-      />
-
-      <SwedenJerseyMesh
-        player={TEAM_JERSEYS[1]}
-        position={[0, 0.08, 0.12]}
-        baseRotationY={0}
-        scale={1.04}
-        phase={2.1}
-        selected={selectedUser === 'stille'}
-        hovered={hoveredUser === 'stille'}
-        reducedMotion={reducedMotion}
-        autoSpin={autoSpin}
-        dragSpinRef={dragSpinRef}
-        torsoGeo={torsoGeo}
-        bumpMap={bumpMap}
-        onHover={onHover}
-        onSelect={onSelect}
-      />
-
-      <SwedenJerseyMesh
-        player={TEAM_JERSEYS[2]}
-        position={[1.62, -0.05, -0.35]}
-        baseRotationY={-0.22}
-        scale={0.92}
-        phase={4.2}
-        selected={selectedUser === 'affe'}
-        hovered={hoveredUser === 'affe'}
-        reducedMotion={reducedMotion}
-        autoSpin={autoSpin}
-        dragSpinRef={dragSpinRef}
-        torsoGeo={torsoGeo}
-        bumpMap={bumpMap}
-        onHover={onHover}
-        onSelect={onSelect}
-      />
-    </>
-  );
 }
 
 function JerseySvgFallback({
@@ -645,70 +344,379 @@ export function SwedenJerseysStage({
   onSelectUser: (username: JerseyPlayer['username']) => void;
   reducedMotion?: boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [hoveredUser, setHoveredUser] = useState<JerseyPlayer['username'] | null>(null);
   const [showFront, setShowFront] = useState(false);
   const [autoSpin, setAutoSpin] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
-  const isDraggingRef = useRef(false);
-  const dragSpinRef = useRef(0);
-  const lastXRef = useRef(0);
+
+  const stateRef = useRef({
+    selectedUser,
+    hoveredUser,
+    showFront,
+    autoSpin,
+    reducedMotion,
+    onSelectUser,
+  });
+  stateRef.current = {
+    selectedUser,
+    hoveredUser,
+    showFront,
+    autoSpin,
+    reducedMotion,
+    onSelectUser,
+  };
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let renderer: THREE.WebGLRenderer;
     try {
-      const c = document.createElement('canvas');
-      const gl = c.getContext('webgl2') || c.getContext('webgl');
-      if (!gl) setWebglOk(false);
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (!gl) {
+        setWebglOk(false);
+        return;
+      }
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
     } catch {
+      setWebglOk(false);
+      return;
+    }
+
+    const disposables: { dispose: () => void }[] = [];
+    const track = <T extends { dispose: () => void }>(item: T): T => {
+      disposables.push(item);
+      return item;
+    };
+
+    try {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.setClearColor(0x000000, 0);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      const width = Math.max(240, container.clientWidth || 540);
+      const height = Math.max(180, container.clientHeight || 340);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog('#07090d', 5.4, 11.5);
+
+      const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
+      camera.position.set(0, 0.15, 4.7);
+      renderer.setSize(width, height, false);
+
+      // Studio lighting
+      scene.add(new THREE.AmbientLight('#dbeafe', 0.78));
+      scene.add(new THREE.HemisphereLight('#e0f2fe', '#05080f', 0.85));
+
+      const dirLight = new THREE.DirectionalLight('#ffffff', 1.75);
+      dirLight.position.set(1.5, 4.2, 4.5);
+      scene.add(dirLight);
+
+      const emeraldRim = new THREE.PointLight('#34d399', 4.6, 9);
+      emeraldRim.position.set(-3.2, 1.4, -1.8);
+      scene.add(emeraldRim);
+
+      const goldRim = new THREE.PointLight('#fecb00', 4.2, 9);
+      goldRim.position.set(3.2, 1.4, -1.8);
+      scene.add(goldRim);
+
+      const skyUnder = new THREE.PointLight('#38bdf8', 1.7, 7);
+      skyUnder.position.set(0, -1.8, 2.4);
+      scene.add(skyUnder);
+
+      // Shared geometries & materials
+      const torsoGeo = track(createTorsoGeometry());
+      const bumpMap = track(createFabricBumpTexture());
+      const floorTex = track(createFloorGlowTexture());
+
+      const floorPlane = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(5.8, 3.2)),
+        track(
+          new THREE.MeshBasicMaterial({
+            map: floorTex,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.85,
+          }),
+        ),
+      );
+      floorPlane.position.set(0, -1.12, -0.1);
+      floorPlane.rotation.x = -Math.PI / 2;
+      scene.add(floorPlane);
+
+      const sleeveMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#004793',
+          bumpMap,
+          bumpScale: 0.012,
+          roughness: 0.76,
+          metalness: 0.07,
+        }),
+      );
+      const cuffMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#fecb00',
+          roughness: 0.6,
+          metalness: 0.12,
+        }),
+      );
+      const collarGeo = track(new THREE.TorusGeometry(0.215, 0.036, 16, 40));
+      const shoulderGeo = track(new THREE.SphereGeometry(0.175, 20, 20));
+      const sleeveGeo = track(new THREE.CylinderGeometry(0.17, 0.145, 0.52, 24));
+      const cuffGeo = track(new THREE.CylinderGeometry(0.147, 0.149, 0.055, 24));
+      const ringGeo = track(new THREE.RingGeometry(0.42, 0.56, 48));
+
+      const rayTargets: THREE.Object3D[] = [];
+      const jerseyObjects = JERSEY_LAYOUT.map((cfg) => {
+        const group = new THREE.Group();
+        group.position.set(...cfg.position);
+        group.rotation.y = cfg.baseRotationY;
+        group.scale.setScalar(cfg.scale);
+
+        const tex = track(createJerseyTexture(cfg.player));
+        const torsoMat = track(
+          new THREE.MeshStandardMaterial({
+            map: tex,
+            bumpMap,
+            bumpScale: 0.015,
+            roughness: 0.72,
+            metalness: 0.08,
+            emissive: new THREE.Color('#000000'),
+            emissiveIntensity: 0,
+          }),
+        );
+
+        const torsoMesh = new THREE.Mesh(torsoGeo, torsoMat);
+        torsoMesh.userData.username = cfg.player.username;
+        group.add(torsoMesh);
+        rayTargets.push(torsoMesh);
+
+        const collar = new THREE.Mesh(collarGeo, cuffMat);
+        collar.position.set(0, 0.77, 0.01);
+        collar.rotation.set(Math.PI / 2 - 0.1, 0, 0);
+        group.add(collar);
+
+        for (const sign of [-1, 1] as const) {
+          const cap = new THREE.Mesh(shoulderGeo, sleeveMat);
+          cap.position.set(sign * 0.49, 0.56, 0);
+          cap.scale.set(1.05, 0.92, 0.88);
+          group.add(cap);
+
+          const sleeveGroup = new THREE.Group();
+          sleeveGroup.position.set(sign * 0.64, 0.43, 0);
+          sleeveGroup.rotation.z = -sign * 0.62;
+          const sleeve = new THREE.Mesh(sleeveGeo, sleeveMat);
+          sleeve.userData.username = cfg.player.username;
+          rayTargets.push(sleeve);
+          const cuff = new THREE.Mesh(cuffGeo, cuffMat);
+          cuff.position.y = -0.24;
+          sleeveGroup.add(sleeve, cuff);
+          group.add(sleeveGroup);
+        }
+
+        const ringMat = track(
+          new THREE.MeshBasicMaterial({
+            color: '#34d399',
+            transparent: true,
+            opacity: 0,
+            side: THREE.DoubleSide,
+          }),
+        );
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.set(0, -0.96, 0);
+        ring.rotation.x = -Math.PI / 2;
+        ring.visible = false;
+        group.add(ring);
+
+        scene.add(group);
+        return { cfg, group, torsoMat, ring, ringMat };
+      });
+
+      // Pointer & raycaster interaction
+      const raycaster = new THREE.Raycaster();
+      const pointerNdc = new THREE.Vector2(0, 0);
+      let pointerPx = { x: 0, y: 0 };
+      let downPx = { x: 0, y: 0 };
+      let isDragging = false;
+      let dragSpin = 0;
+
+      const updatePointer = (clientX: number, clientY: number) => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      };
+
+      const pickJersey = (): JerseyPlayer['username'] | null => {
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(rayTargets, false);
+        const hitUser = hits[0]?.object?.userData?.username as JerseyPlayer['username'] | undefined;
+        return hitUser || null;
+      };
+
+      const onPointerDown = (e: PointerEvent) => {
+        isDragging = true;
+        pointerPx = { x: e.clientX, y: e.clientY };
+        downPx = { x: e.clientX, y: e.clientY };
+        updatePointer(e.clientX, e.clientY);
+      };
+
+      const onPointerMove = (e: PointerEvent) => {
+        updatePointer(e.clientX, e.clientY);
+        if (isDragging) {
+          const dx = e.clientX - pointerPx.x;
+          pointerPx = { x: e.clientX, y: e.clientY };
+          dragSpin = Math.max(-3.6, Math.min(3.8, dragSpin + dx * 0.012));
+          renderer.domElement.style.cursor = 'grabbing';
+          return;
+        }
+        const hit = pickJersey();
+        setHoveredUser(hit);
+        renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
+      };
+
+      const onPointerUp = (e: PointerEvent) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const moved = Math.hypot(e.clientX - downPx.x, e.clientY - downPx.y);
+        if (moved < 6) {
+          updatePointer(e.clientX, e.clientY);
+          const hit = pickJersey();
+          if (hit) stateRef.current.onSelectUser(hit);
+        }
+        renderer.domElement.style.cursor = 'grab';
+      };
+
+      const onPointerLeave = () => {
+        isDragging = false;
+        setHoveredUser(null);
+        renderer.domElement.style.cursor = 'auto';
+      };
+
+      const onContextLost = (ev: Event) => {
+        ev.preventDefault();
+        setWebglOk(false);
+      };
+
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', onPointerDown);
+      dom.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      dom.addEventListener('pointerleave', onPointerLeave);
+      dom.addEventListener('webglcontextlost', onContextLost);
+
+      const ro =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver((entries) => {
+              const rect = entries[0]?.contentRect;
+              if (!rect || rect.width <= 0 || rect.height <= 0) return;
+              camera.aspect = rect.width / rect.height;
+              camera.updateProjectionMatrix();
+              renderer.setSize(rect.width, rect.height, false);
+            })
+          : null;
+      ro?.observe(container);
+
+      let rafId = 0;
+      let prevTime = performance.now();
+      const startTime = prevTime;
+
+      const tick = (now: number) => {
+        rafId = window.requestAnimationFrame(tick);
+        const delta = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+        const t = (now - startTime) / 1000;
+
+        const st = stateRef.current;
+        const restAngle = st.showFront ? Math.PI : 0;
+        if (!isDragging && !st.autoSpin && Math.abs(dragSpin - restAngle) > 0.001) {
+          dragSpin = THREE.MathUtils.lerp(dragSpin, restAngle, Math.min(1, delta * 3.8));
+        }
+
+        const lerpAmt = Math.min(1, delta * 6.5);
+        for (const item of jerseyObjects) {
+          const { cfg, group, torsoMat, ring, ringMat } = item;
+          const selected = st.selectedUser === cfg.player.username;
+          const hovered = st.hoveredUser === cfg.player.username;
+
+          torsoMat.emissive.set(selected ? '#09294d' : '#000000');
+          torsoMat.emissiveIntensity = selected ? 0.42 : 0;
+
+          if (selected || hovered) {
+            ring.visible = true;
+            ringMat.color.set(selected ? '#34d399' : '#fecb00');
+            ringMat.opacity = selected ? 0.48 : 0.34;
+          } else {
+            ring.visible = false;
+          }
+
+          const targetScale = cfg.scale * (hovered || selected ? 1.08 : 1);
+          const targetZ = cfg.position[2] + (selected ? 0.38 : hovered ? 0.24 : 0);
+          const targetY =
+            cfg.position[1] + (st.reducedMotion ? 0 : Math.sin(t * 1.15 + cfg.phase) * 0.055);
+          const autoAngle = st.autoSpin && !st.reducedMotion ? t * 0.72 : 0;
+          const targetRotY =
+            cfg.baseRotationY +
+            dragSpin +
+            autoAngle +
+            (st.reducedMotion ? 0 : pointerNdc.x * 0.14 + Math.sin(t * 0.65 + cfg.phase) * 0.04) +
+            (hovered ? 0.08 : 0);
+          const targetRotX = st.reducedMotion ? 0 : -pointerNdc.y * 0.06;
+
+          group.position.x = THREE.MathUtils.lerp(group.position.x, cfg.position[0], lerpAmt);
+          group.position.y = THREE.MathUtils.lerp(group.position.y, targetY, lerpAmt);
+          group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, lerpAmt);
+          group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetRotY, lerpAmt);
+          group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, targetRotX, lerpAmt);
+          const s = THREE.MathUtils.lerp(group.scale.x, targetScale, lerpAmt);
+          group.scale.setScalar(s);
+        }
+
+        renderer.render(scene, camera);
+      };
+
+      rafId = window.requestAnimationFrame(tick);
+
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        ro?.disconnect();
+        dom.removeEventListener('pointerdown', onPointerDown);
+        dom.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        dom.removeEventListener('pointerleave', onPointerLeave);
+        dom.removeEventListener('webglcontextlost', onContextLost);
+        for (const d of disposables) d.dispose();
+        renderer.dispose();
+        if (dom.parentNode === container) container.removeChild(dom);
+      };
+    } catch {
+      for (const d of disposables) d.dispose();
+      renderer.dispose();
       setWebglOk(false);
     }
   }, []);
-
-  const fallback = <JerseySvgFallback selectedUser={selectedUser} showFront={showFront} onSelect={onSelectUser} />;
 
   return (
     <div className="login-jerseys-wrap">
       <div
         className="login-jerseys-canvas"
         aria-label="Interaktiva 3D-Sverigetröjor för Fredland, Stille och Affe"
-        onPointerDown={(e) => {
-          isDraggingRef.current = true;
-          lastXRef.current = e.clientX;
-        }}
-        onPointerMove={(e) => {
-          if (!isDraggingRef.current) return;
-          const dx = e.clientX - lastXRef.current;
-          lastXRef.current = e.clientX;
-          dragSpinRef.current = Math.max(-3.6, Math.min(3.8, dragSpinRef.current + dx * 0.012));
-        }}
-        onPointerUp={() => { isDraggingRef.current = false; }}
-        onPointerCancel={() => { isDraggingRef.current = false; }}
-        onPointerLeave={() => { isDraggingRef.current = false; }}
       >
         {webglOk ? (
-          <SceneErrorBoundary fallback={fallback}>
-            <Suspense fallback={fallback}>
-              <Canvas
-                dpr={[1, 1.75]}
-                camera={{ position: [0, 0.15, 4.7], fov: 36 }}
-                gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
-                style={{ background: 'transparent' }}
-              >
-                <JerseysScene
-                  selectedUser={selectedUser}
-                  hoveredUser={hoveredUser}
-                  reducedMotion={reducedMotion}
-                  showFront={showFront}
-                  autoSpin={autoSpin}
-                  isDraggingRef={isDraggingRef}
-                  dragSpinRef={dragSpinRef}
-                  onHover={setHoveredUser}
-                  onSelect={onSelectUser}
-                />
-              </Canvas>
-            </Suspense>
-          </SceneErrorBoundary>
+          <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
         ) : (
-          fallback
+          <JerseySvgFallback selectedUser={selectedUser} showFront={showFront} onSelect={onSelectUser} />
         )}
       </div>
 
