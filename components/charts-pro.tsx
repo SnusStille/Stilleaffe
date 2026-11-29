@@ -505,6 +505,9 @@ export function SalesTrendPro({
         {metric === 'sales' && dailyGoalSales > 0 && (
           <span>Grön stapel = nått mål · Blå stapel = under mål</span>
         )}
+        {metric === 'cum' && (
+          <span>Heldragen = Utfall · Streckad = Prognostakt · Guld = Måltakt</span>
+        )}
       </div>
     </div>
   );

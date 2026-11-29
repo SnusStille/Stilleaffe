@@ -272,10 +272,13 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     expect(screen.getByText('32')).toBeTruthy();
     expect(screen.getByText('48')).toBeTruthy();
     expect(screen.getByText('50')).toBeTruthy();
+    expect(screen.getByText('~48')).toBeTruthy();
+    expect(screen.getByText('I fas med mål')).toBeTruthy();
     fireEvent.click(screen.getByText('Lag'));
     expect(screen.getByText('64')).toBeTruthy();
     expect(screen.getByText('96')).toBeTruthy();
     expect(screen.getByText('100')).toBeTruthy();
+    expect(screen.getByText('~96')).toBeTruthy();
   });
 
   it('<DailySalesRhythmCard/> plots real hourly bars, reveals peak hour and switches Idag / Period', () => {
@@ -299,8 +302,10 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       />,
     );
     expect(screen.getByText('kl 14:00–15:00')).toBeTruthy();
+    expect(screen.getByText('FM 33% · EM 67%')).toBeTruthy();
     fireEvent.click(screen.getByText('Nov'));
     expect(screen.getByText('kl 10:00–11:00')).toBeTruthy();
+    expect(screen.getByText('FM 75% · EM 25%')).toBeTruthy();
   });
 });
 

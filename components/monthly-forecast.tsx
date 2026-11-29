@@ -66,14 +66,21 @@ export function MonthlyForecastCard({
   const statusBadge = (() => {
     if (active.status === 'achieved') return { tone: 'mint' as const, text: 'Mål nått' };
     if (!reliable) return { tone: 'default' as const, text: 'Behöver ≥ 2 dgr' };
-    if (active.status === 'ahead') return { tone: 'mint' as const, text: 'Före mål' };
-    if (active.status === 'on_pace') return { tone: 'ice' as const, text: 'På takt' };
-    return { tone: 'gold' as const, text: `${diffToTarget >= 0 ? `+${diffToTarget}` : diffToTarget} mot mål` };
+    if (active.status === 'ahead') {
+      return { tone: 'mint' as const, text: diffToTarget > 0 ? `Före mål (+${fmt(diffToTarget)})` : 'Före mål' };
+    }
+    if (active.status === 'on_pace') return { tone: 'ice' as const, text: 'I fas med mål' };
+    return {
+      tone: 'gold' as const,
+      text: `${active.salesForecastPct ?? 0}% (${diffToTarget < 0 ? `−${fmt(Math.abs(diffToTarget))}` : diffToTarget})`,
+    };
   })();
 
   const isHealthy = active.status === 'achieved' || active.status === 'ahead' || active.status === 'on_pace';
   const strokePrimary = scope === 'team' ? '#34d399' : '#38bdf8';
   const strokeGlow = isHealthy ? strokePrimary : '#fbbf24';
+  const avgTbPerSale = current > 0 ? Math.round(active.currentTb / current) : null;
+  const projLabelY = Math.abs(projY - targetY) < 13 ? (projY >= targetY ? Math.min(H - 6, projY + 13) : Math.max(11, projY - 8)) : Math.max(11, projY - 7);
 
   return (
     <section className="card ll-forecast-card" aria-label="Monthly Forecast">
@@ -150,7 +157,9 @@ export function MonthlyForecastCard({
           <small>
             {reliable
               ? `Prognos TB · mål ${fmtMoney(active.targetTb)}`
-              : 'Prognos aktiveras efter 2 loggade dagar'}
+              : avgTbPerSale != null
+                ? `Snitt ${fmtMoney(avgTbPerSale)}/affär · ≥ 2 dgr krävs`
+                : 'Prognos aktiveras efter 2 loggade dagar'}
           </small>
         </div>
       </div>
@@ -170,6 +179,16 @@ export function MonthlyForecastCard({
             </linearGradient>
           </defs>
 
+          {/* Ideal linear goal pace line */}
+          <line
+            x1={padL}
+            y1={startY}
+            x2={W - padR}
+            y2={targetY}
+            stroke="rgba(255, 255, 255, 0.08)"
+            strokeWidth="1"
+          />
+
           {/* Horizontal goal horizon */}
           <line
             x1={padL}
@@ -181,12 +200,12 @@ export function MonthlyForecastCard({
             strokeDasharray="3 4"
           />
           <text
-            x={W - padR}
+            x={padL + 2}
             y={Math.max(10, targetY - 4)}
-            textAnchor="end"
+            textAnchor="start"
             fontSize="9.5"
             fontWeight="600"
-            fill="rgba(203, 213, 225, 0.68)"
+            fill="rgba(203, 213, 225, 0.65)"
           >
             Mål {fmt(target)}
           </text>
@@ -223,8 +242,18 @@ export function MonthlyForecastCard({
                 strokeLinecap="round"
                 opacity="0.9"
               />
-              <circle cx={W - padR} cy={projY} r="4" fill={strokeGlow} opacity="0.28" />
-              <circle cx={W - padR} cy={projY} r="2.6" fill={strokeGlow} stroke="#04060b" strokeWidth="1" />
+              <circle cx={W - padR} cy={projY} r="4.5" fill={strokeGlow} opacity="0.26" />
+              <circle cx={W - padR} cy={projY} r="2.7" fill={strokeGlow} stroke="#04060b" strokeWidth="1" />
+              <text
+                x={W - padR}
+                y={projLabelY}
+                textAnchor="end"
+                fontSize="9.5"
+                fontWeight="700"
+                fill={strokeGlow}
+              >
+                ~{fmt(projected)}
+              </text>
             </>
           )}
 

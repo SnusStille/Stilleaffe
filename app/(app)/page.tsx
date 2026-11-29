@@ -357,7 +357,7 @@ export default function DashboardPage() {
           </span>
           <span className="ll-strip-sub">
             {monthHourSummary.tbPerHour != null && monthHourSummary.workedHours != null
-              ? `${fmtMoney(monthHourSummary.tbPerHour)}/h · ${f1(monthHourSummary.workedHours)} h (${monthHourSummary.sourceMode === 'herobase_verified' ? 'HeroBase' : 'Manuell'})`
+              ? `${todayHours > 0 ? `Idag ${f1(todaySales / todayHours)}/h · ` : ''}${fmtMoney(monthHourSummary.tbPerHour)}/h · ${f1(monthHourSummary.workedHours)} h`
               : 'Ingen arbetstid loggad'}
           </span>
         </div>
@@ -400,20 +400,9 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <div className="ll-card-foot-label">Månadsprognos</div>
-                <div
-                  className="ll-card-foot-val"
-                  style={{
-                    color: !teamForecast.reliable
-                      ? 'var(--mu)'
-                      : (teamForecast.salesForecastPct || 0) >= 100
-                        ? 'var(--mint)'
-                        : 'var(--amber)',
-                  }}
-                >
-                  {teamForecast.reliable && teamForecast.projectedSales != null
-                    ? `~${fmt(teamForecast.projectedSales)} st · ~${fmtMoney(teamForecast.projectedTb || 0)}`
-                    : 'Väntar på ≥ 2 dgr'}
+                <div className="ll-card-foot-label">Snitt / affär</div>
+                <div className="ll-card-foot-val">
+                  {teamSales > 0 ? fmtMoney(teamTb / teamSales) : '—'}
                 </div>
               </div>
               <div>
@@ -431,7 +420,7 @@ export default function DashboardPage() {
             <div className="row-between">
               <div>
                 <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth)}` : `Min prestation · ${monthLabel(curMonth)}`}</span>
-                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Personligt mål &amp; teamjämförelse</h2>
+                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Personligt mål</h2>
               </div>
               <Badge tone="ice">
                 {teamVsMe.multiSeller && teamVsMe.salesDeltaPct != null
@@ -458,20 +447,9 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <div className="ll-card-foot-label">Prognos</div>
-                <div
-                  className="ll-card-foot-val"
-                  style={{
-                    color: !myForecast.reliable
-                      ? 'var(--mu)'
-                      : (myForecast.salesForecastPct || 0) >= 100
-                        ? 'var(--ice)'
-                        : 'var(--amber)',
-                  }}
-                >
-                  {myForecast.reliable && myForecast.projectedSales != null
-                    ? `~${fmt(myForecast.projectedSales)} st · ~${fmtMoney(myForecast.projectedTb || 0)}`
-                    : 'Väntar på ≥ 2 dgr'}
+                <div className="ll-card-foot-label">Snitt / affär</div>
+                <div className="ll-card-foot-val">
+                  {mySales > 0 ? fmtMoney(myTb / mySales) : '—'}
                 </div>
               </div>
               <div>
