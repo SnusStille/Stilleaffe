@@ -29,7 +29,9 @@ export default function CommandCenterPage() {
   const { me, data, openRegister } = useApp();
   const [period, setPeriod] = useState<Period>('month');
   const today = todayISO();
-  const ym = monthOf(today);
+  const currentYm = monthOf(today);
+  const [selectedYm, setSelectedYm] = useState(currentYm);
+  const ym = selectedYm;
   const weekStart = useMemo(() => {
     const d = new Date(today + 'T00:00:00Z');
     const day = d.getUTCDay() || 7;
@@ -86,7 +88,7 @@ export default function CommandCenterPage() {
       {/* Header & Daily Briefing */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div>
-          <div className="sa-label" style={{ marginBottom: 6 }}>StilleAffe Command Center · {today}</div>
+          <div className="sa-label" style={{ marginBottom: 6 }}>Label Lab Command Center · {ym}</div>
           <h1 style={{ fontSize: 'clamp(24px, 3vw, 30px)', fontWeight: 600, letterSpacing: '-0.025em' }}>
             {greeting}, {me.display_name}.
           </h1>
@@ -98,6 +100,22 @@ export default function CommandCenterPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <input
+            type="month"
+            value={selectedYm}
+            onChange={(e) => {
+              if (e.target.value) setSelectedYm(e.target.value);
+            }}
+            aria-label="Välj månad och år"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 9,
+              background: 'var(--sa-surface)',
+              border: '1px solid var(--sa-border)',
+              color: 'var(--sa-text)',
+              fontSize: 13,
+            }}
+          />
           <div className="sa-segmented" role="tablist" aria-label="Tidsperiod">
             <button type="button" data-active={period === 'today'} onClick={() => setPeriod('today')}>Idag</button>
             <button type="button" data-active={period === 'week'} onClick={() => setPeriod('week')}>Denna vecka</button>

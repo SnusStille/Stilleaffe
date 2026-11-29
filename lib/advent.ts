@@ -185,7 +185,7 @@ export const ADVENT_DOORS: AdventDoor[] = [
     points: 45,
     prompt: 'Jag har 24 luckor men inga nycklar, och jag ger energi varje morgon i december. Vad är jag?',
     answerText: 'julkalender',
-    rewardText: 'Rätt! StilleAffe Christmas 2026 (+45p)',
+    rewardText: 'Rätt! Label Lab Christmas 2026 (+45p)',
   },
   {
     day: 16,
@@ -211,7 +211,7 @@ export const ADVENT_DOORS: AdventDoor[] = [
     category: 'Quiz',
     kind: 'quiz',
     points: 50,
-    prompt: 'Hur många personer ingår i kärnteamet i StilleAffe 2.0?',
+    prompt: 'Hur många personer ingår i kärnteamet i Label Lab?',
     options: ['2 personer', '3 personer (Affe, Fredland & Stille)', '4 personer'],
     correctIndex: 1,
     rewardText: 'One Team. One Target. (+50p)',
@@ -268,6 +268,6 @@ export const ADVENT_DOORS: AdventDoor[] = [
     kind: 'finale',
     points: 200,
     prompt: 'God Jul Affe, Fredland & Stille! Ni har tagit er igenom 24 dagar av December Takeover tillsammans.',
-    rewardText: 'Exklusiv Achievement: StilleAffe Christmas Legend 2026 (+200p)',
+    rewardText: 'Exklusiv Achievement: Label Lab Christmas Legend 2026 (+200p)',
   },
 ];

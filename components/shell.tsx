@@ -20,6 +20,7 @@ type NavItem = { href: string; label: string; icon: IconName };
 
 const NAV_COMMON: NavItem[] = [
   { href: '/', label: 'Command Center', icon: 'overview' },
+  { href: '/year', label: 'Årsöversikt', icon: 'stats' },
   { href: '/december', label: 'December 2026', icon: 'month' },
   { href: '/advent', label: 'Julkalender', icon: 'calendar' },
   { href: '/missions', label: 'Missions & Arena', icon: 'goals' },
@@ -38,8 +39,9 @@ const TOOLS: NavItem[] = [
 
 const TITLES: Record<string, string> = {
   '/': 'Command Center',
+  '/year': 'Årsöversikt',
   '/december': 'December 2026 — The Takeover',
-  '/advent': 'StilleAffe Julkalender',
+  '/advent': 'Label Lab Julkalender',
   '/missions': 'Missions & Sales Arena',
   '/playbook': 'Vipo Playbook',
   '/ai': 'AI Sales Coach',
