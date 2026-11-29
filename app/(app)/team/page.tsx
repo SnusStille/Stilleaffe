@@ -9,7 +9,8 @@ import { useAi } from '@/components/use-ai';
 import { CommentsThread } from '@/components/comments-thread';
 import { DuelCard } from '@/components/duel-card';
 import { buildWeeklyDigest } from '@/lib/report';
-import { buildLeaderboard, buildMonthStats, currentMonthKey, f1, fmt, fmtMoney, pct, teamStats, todayISO, type Entry, type TeamMember } from '@/lib/calc';
+import { buildLeaderboard, buildMonthStats, currentMonthKey, f1, fmt, fmtMoney, monthBounds, pct, teamStats, todayISO, type Entry, type TeamMember } from '@/lib/calc';
+import { computeFunnelSummary, computeKpis } from '@/lib/period';
 import { managerTeamPrompt, paceText } from '@/lib/coach';
 
 export default function TeamPage() {
@@ -25,6 +26,12 @@ export default function TeamPage() {
   const members = useMemo(() => (data?.team || []).map((t) => ({ ...t, entries: t.entries.map((e) => ({ ...e, note: null, rating: null, mood: null, tags: [] })) as Entry[] })), [data]);
   const leader = useMemo(() => buildLeaderboard(members, monthKey), [members, monthKey]);
   const team = useMemo(() => teamStats(members, monthKey), [members, monthKey]);
+  const monthBoundsCur = monthBounds(monthKey);
+  const teamMonthEntries = useMemo(
+    () => members.flatMap((m) => m.entries).filter((e) => e.entry_date >= monthBoundsCur.start && e.entry_date <= monthBoundsCur.end),
+    [members, monthBoundsCur],
+  );
+  const teamFunnel = useMemo(() => computeFunnelSummary(computeKpis(teamMonthEntries)), [teamMonthEntries]);
   const isManager = me.role === 'manager';
 
   async function shareWeekly() {
@@ -103,6 +110,29 @@ export default function TeamPage() {
       <div style={{ marginBottom: 14 }}>
         <DuelCard members={members} today={todayISO()} highlight={me.username} />
       </div>
+
+      <section className="cc-funnel" style={{ marginBottom: 14 }} aria-label="Teamets månadstratt">
+        <div className="cc-funnel-step">
+          <span className="f-lbl">1 · Teamets samtal</span>
+          <span className="f-val">{teamFunnel.calls == null ? '—' : fmt(teamFunnel.calls)}</span>
+          <span className="f-sub">{teamFunnel.tbPerCall != null ? `${fmtMoney(teamFunnel.tbPerCall)} / samtal` : 'Ej loggat ännu'}</span>
+        </div>
+        <div className="cc-funnel-step">
+          <span className="f-lbl">2 · Kontakter</span>
+          <span className="f-val" style={{ color: teamFunnel.contacts != null ? '#38bdf8' : undefined }}>{teamFunnel.contacts == null ? '—' : fmt(teamFunnel.contacts)}</span>
+          <span className="f-sub">{teamFunnel.answerRatePct != null ? `${f1(teamFunnel.answerRatePct)}% svarsfrekvens` : 'Kräver kontakter'}</span>
+        </div>
+        <div className="cc-funnel-step">
+          <span className="f-lbl">3 · Avslutade affärer</span>
+          <span className="f-val" style={{ color: '#34d399' }}>{fmt(teamFunnel.sales)}</span>
+          <span className="f-sub">{teamFunnel.closeRatePct != null ? `${f1(teamFunnel.closeRatePct)}% close-rate` : 'Registrerat denna månad'}</span>
+        </div>
+        <div className="cc-funnel-step">
+          <span className="f-lbl">4 · Teamets TB</span>
+          <span className="f-val" style={{ color: '#f5c26b' }}>{fmtMoney(teamFunnel.tb)}</span>
+          <span className="f-sub">{teamFunnel.tbPerContact != null ? `${fmtMoney(teamFunnel.tbPerContact)} / kontakt` : 'Innevarande månad'}</span>
+        </div>
+      </section>
 
       <div className="grid g-2" style={{ marginBottom: 14 }}>
         <div className="card">

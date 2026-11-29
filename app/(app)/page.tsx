@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { GoalSimulator } from '@/components/goal-simulator';
 import { WeeklyRecap } from '@/components/weekly-recap';
 import { TeamPulse } from '@/components/team-pulse';
 import { WeekStrip } from '@/components/week-strip';
@@ -119,6 +120,18 @@ export default function CommandCenterPage() {
   const insights = useMemo(() => buildPeriodAnalysis(comp), [comp]);
   const funnel = useMemo(() => computeFunnelSummary(comp.current), [comp.current]);
   const engine = useMemo(() => smartGoalEngine(allEntries, 100000, today), [allEntries, today]);
+  const monthEntries = useMemo(
+    () => activeEntries.filter((e) => e.entry_date.startsWith(monthOf(today))),
+    [activeEntries, today],
+  );
+  const monthKpis = useMemo(() => computeFunnelSummary(comparePeriod(monthEntries, { ...defaultPeriodSelection(today), mode: 'month', month: monthOf(today) }, goals, today).current), [monthEntries, goals, today]);
+  const monthCallsDays = useMemo(() => monthEntries.filter((e) => e.calls != null).length, [monthEntries]);
+  const avgCallsPerDay = monthCallsDays > 0 && monthKpis.calls != null ? monthKpis.calls / monthCallsDays : null;
+  const avgTbMonth = useMemo(() => {
+    const s = monthEntries.reduce((acc, e) => acc + Number(e.sales || 0), 0);
+    const tb = monthEntries.reduce((acc, e) => acc + Number(e.tb_sek || 0), 0);
+    return s > 0 ? tb / s : null;
+  }, [monthEntries]);
 
   const regStreak = useMemo(() => registeredStreak(activeEntries, today), [activeEntries, today]);
   const gStreak = useMemo(() => goalStreak(activeEntries, goals, today), [activeEntries, goals, today]);
@@ -204,8 +217,8 @@ export default function CommandCenterPage() {
       {/* Header */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div>
-          <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6 }}>
-            Label Lab · Sales Command Center
+          <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6, display: 'flex', alignItems: 'center' }}>
+            <span className="live-dot" aria-hidden="true" /> Label Lab · Sales Command Center
           </div>
           <h1 style={{ fontSize: 'clamp(24px, 3vw, 31px)', fontWeight: 700, letterSpacing: '-0.03em' }}>
             {greeting}, {me.display_name}.
@@ -744,6 +757,16 @@ export default function CommandCenterPage() {
           </div>
         </div>
       </section>
+
+      {/* Interactive 100K What-If Goal Simulator */}
+      <GoalSimulator
+        currentTb={engine.currentTb}
+        remainingWorkdays={engine.remainingDays}
+        actualCallsPerDay={avgCallsPerDay}
+        actualAnswerRatePct={monthKpis.answerRatePct}
+        actualCloseRatePct={monthKpis.closeRatePct}
+        actualAvgTb={avgTbMonth}
+      />
 
       {/* Interactive Week Strip for sellers + Team Pulse / Weekly Recap */}
       {!isManager && data && (

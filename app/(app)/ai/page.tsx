@@ -25,6 +25,53 @@ const MANAGER_SUGGESTIONS = [
   'Föreslå uppföljningar till teamet',
 ];
 
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((p, i) =>
+    p.startsWith('**') && p.endsWith('**') && p.length > 4 ? <strong key={i}>{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>,
+  );
+}
+
+function RichAiText({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let bullets: string[] = [];
+
+  const flushBullets = (keyPrefix: string) => {
+    if (!bullets.length) return;
+    blocks.push(
+      <ul key={keyPrefix}>
+        {bullets.map((b, i) => (
+          <li key={i}>{renderInline(b)}</li>
+        ))}
+      </ul>,
+    );
+    bullets = [];
+  };
+
+  lines.forEach((raw, idx) => {
+    const line = raw.trim();
+    if (!line) {
+      flushBullets(`b-${idx}`);
+      return;
+    }
+    if (/^#{1,3}\s+/.test(line)) {
+      flushBullets(`b-${idx}`);
+      blocks.push(<h4 key={`h-${idx}`}>{line.replace(/^#{1,3}\s+/, '')}</h4>);
+      return;
+    }
+    if (/^[-*•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+      bullets.push(line.replace(/^([-*•]|\d+\.)\s+/, ''));
+      return;
+    }
+    flushBullets(`b-${idx}`);
+    blocks.push(<p key={`p-${idx}`}>{renderInline(line)}</p>);
+  });
+  flushBullets('b-end');
+
+  return <div className="ai-rich">{blocks}</div>;
+}
+
 function ProposalCard({ p, onApply, onReject, busy }: { p: Proposal; onApply: () => void; onReject: () => void; busy: boolean }) {
   const i = p.input || {};
   const title =
@@ -299,6 +346,41 @@ export default function AiPage() {
             {busy && <Badge tone="violet">Tänker…</Badge>}
           </div>
 
+          <div className="ai-briefing-bar" aria-label="Snabb-briefings">
+            <button
+              type="button"
+              className="ai-brief-chip"
+              disabled={busy}
+              onClick={() => void send('Ge mig en kort, skarp morgonbriefing baserad på nuvarande månad, takt och dagsmål.')}
+            >
+              ✦ Morgonbrief
+            </button>
+            <button
+              type="button"
+              className="ai-brief-chip"
+              disabled={busy}
+              onClick={() => void send('Hur många affärer, samtal per dag och snitt-TB krävs från idag för att nå 100K TB denna månad?')}
+            >
+              100K-Sprintplan
+            </button>
+            <button
+              type="button"
+              className="ai-brief-chip"
+              disabled={busy}
+              onClick={() => void send('Analysera samtalsvolym, svarsfrekvens, konverteringsgrad och snitt-TB utifrån registrerad data.')}
+            >
+              Samtals-Audit
+            </button>
+            <button
+              type="button"
+              className="ai-brief-chip"
+              disabled={busy}
+              onClick={() => void quick(isManager ? 'team' : 'plan')}
+            >
+              {isManager ? 'Team-genomgång' : 'Månadsplan'}
+            </button>
+          </div>
+
           <div className="chat-scroll" ref={listRef}>
             {messages.length === 0 && (
               <div className="ai-empty">
@@ -345,7 +427,11 @@ export default function AiPage() {
                     </div>
                   )}
                   {m.content ? (
-                    <p style={{ whiteSpace: 'pre-wrap' }}>{m.content}</p>
+                    m.role === 'assistant' ? (
+                      <RichAiText content={m.content} />
+                    ) : (
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{m.content}</p>
+                    )
                   ) : m.error ? (
                     <p className="error-text">{error || 'Inget svar. Kontrollera att AI-nyckeln är konfigurerad.'}</p>
                   ) : null}

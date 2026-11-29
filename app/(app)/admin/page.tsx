@@ -10,11 +10,11 @@ import type { Entry } from '@/lib/types';
 type AuditItem = {
   id: string;
   actor_name: string;
-  seller_name: string;
+  seller_name: string | null;
   entry_date: string;
   action: string;
   created_at: string;
-  after_data?: Record<string, any> | null;
+  after?: Record<string, any> | null;
 };
 
 type MissionItem = {
@@ -84,7 +84,8 @@ export default function ManagerAdminPage() {
         setDailyFocus(decJ.config.daily_focus);
       }
       if (Array.isArray(misJ?.missions)) setMissions(misJ.missions);
-      if (Array.isArray(audJ?.rows)) setAudits(audJ.rows);
+      if (Array.isArray(audJ?.items)) setAudits(audJ.items);
+      else if (Array.isArray(audJ?.rows)) setAudits(audJ.rows);
       else if (Array.isArray(audJ?.audit)) setAudits(audJ.audit);
     } catch {
       /* ignore background fetch errors */
@@ -404,11 +405,12 @@ export default function ManagerAdminPage() {
               <div key={a.id} className="audit-row">
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>
-                    {a.actor_name} → {a.seller_name} ({a.action})
+                    {a.actor_name}{a.seller_name ? ` → ${a.seller_name}` : ''} ({a.action})
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>
                     Datum: {a.entry_date}
-                    {a.after_data?.sales != null ? ` · ${a.after_data.sales} sälj / ${fmtMoney(Number(a.after_data.tb_sek || 0))}` : ''}
+                    {a.after?.sales != null ? ` · ${a.after.sales} sälj / ${fmtMoney(Number(a.after.tb_sek || 0))}` : ''}
+                    {a.after?.calls != null ? ` · ${a.after.calls} samtal` : ''}
                   </div>
                 </div>
                 <span style={{ fontSize: 11.5, color: 'var(--sa-muted)', whiteSpace: 'nowrap' }}>
