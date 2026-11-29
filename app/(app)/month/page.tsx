@@ -461,30 +461,24 @@ export default function MonthPage() {
 
             <div className="ll-card-foot">
               <div>
-                <div className="ll-card-foot-label">Dagsmål (takt)</div>
-                <div className="ll-card-foot-val">{f1(teamDailyGoalSales)} sälj/dag</div>
+                <div className="ll-card-foot-label">Snitt / affär</div>
+                <div className="ll-card-foot-val">
+                  {teamSales > 0 ? fmtMoney(teamTb / teamSales) : '—'}
+                </div>
               </div>
               <div>
                 <div className="ll-card-foot-label">Arbetsdagar</div>
                 <div className="ll-card-foot-val">{elapsed} / {workdays}</div>
               </div>
               <div>
-                <div className="ll-card-foot-label">{teamProjection ? 'Månadsprognos' : 'Återstår'}</div>
+                <div className="ll-card-foot-label">Återstår</div>
                 <div
                   className="ll-card-foot-val"
-                  style={
-                    teamProjection?.reliable && teamProjection.projectedSales != null
-                      ? { color: teamProjection.projectedSales >= teamSalesTarget ? 'var(--mint)' : 'var(--amber)' }
-                      : undefined
-                  }
+                  style={teamSales >= teamSalesTarget ? { color: 'var(--mint)' } : undefined}
                 >
-                  {teamProjection
-                    ? teamProjection.reliable && teamProjection.projectedSales != null
-                      ? `~${fmt(teamProjection.projectedSales)} st · ~${fmtMoney(teamProjection.projectedTb || 0)}`
-                      : 'Behöver ≥ 2 dgr'
-                    : teamSales >= teamSalesTarget
-                      ? 'Uppnått'
-                      : `${fmt(teamSalesTarget - teamSales)} st`}
+                  {teamSales >= teamSalesTarget
+                    ? 'Uppnått'
+                    : `${fmt(teamSalesTarget - teamSales)} st`}
                 </div>
               </div>
             </div>
@@ -550,22 +544,9 @@ export default function MonthPage() {
                 <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
               </div>
               <div>
-                <div className="ll-card-foot-label">{personalProjection ? 'Prognos (takt)' : 'Arbetad tid'}</div>
-                <div
-                  className="ll-card-foot-val"
-                  style={
-                    personalProjection?.reliable && personalProjection.projectedSales != null
-                      ? { color: personalProjection.projectedSales >= personalTarget.sales_target ? 'var(--ice)' : 'var(--amber)' }
-                      : undefined
-                  }
-                >
-                  {personalProjection
-                    ? personalProjection.reliable && personalProjection.projectedSales != null
-                      ? `~${fmt(personalProjection.projectedSales)} st · ~${fmtMoney(personalProjection.projectedTb || 0)}`
-                      : 'Behöver ≥ 2 dgr'
-                    : myHours > 0
-                      ? `${f1(myHours)} h`
-                      : '—'}
+                <div className="ll-card-foot-label">Arbetad tid</div>
+                <div className="ll-card-foot-val">
+                  {myHours > 0 ? `${f1(myHours)} h` : '—'}
                 </div>
               </div>
               <div>

@@ -1,10 +1,24 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui';
 import { fmt } from '@/lib/calc';
 import { buildDailySalesRhythm, type DailyRhythmSlot } from '@/lib/analytics';
 import type { Entry } from '@/lib/types';
+
+function stockholmHourNow(): number | null {
+  try {
+    const h = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Stockholm',
+      hour: '2-digit',
+      hour12: false,
+    }).format(new Date());
+    const n = Number(h);
+    return Number.isFinite(n) ? (n === 24 ? 0 : n) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function DailySalesRhythmCard({
   todayEntries,
@@ -42,6 +56,11 @@ export function DailySalesRhythmCard({
     todayHasHourly ? 'today' : periodHasHourly ? 'period' : 'today',
   );
   const [hoverHour, setHoverHour] = useState<number | null>(null);
+  const [nowHour, setNowHour] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNowHour(stockholmHourNow());
+  }, []);
 
   const rhythm = useMemo(
     () =>
@@ -130,6 +149,7 @@ export function DailySalesRhythmCard({
         >
           {rhythm.slots.map((slot) => {
             const active = hoverHour === slot.hour;
+            const isNow = windowMode === 'today' && nowHour === slot.hour;
             const cls = [
               'll-tl-bar',
               slot.sales > 0 ? (slot.isPeak ? 'peak' : 'has-sales') : slot.observed && slot.calls > 0 ? 'calls-only' : 'empty',
@@ -164,8 +184,11 @@ export function DailySalesRhythmCard({
                     style={slot.heightPct > 0 ? { height: `${slot.heightPct}%` } : undefined}
                   />
                 </span>
-                <span className="ll-tl-axis" />
-                <span className={`ll-tl-hr${slot.isPeak ? ' peak' : ''}`}>{slot.hourLabel}</span>
+                <span className={`ll-tl-axis${isNow ? ' now' : ''}`} />
+                <span className={`ll-tl-hr${slot.isPeak ? ' peak' : ''}${isNow ? ' now' : ''}`}>
+                  {slot.hourLabel}
+                  {isNow && <span className="ll-tl-now-dot" aria-hidden="true" />}
+                </span>
               </button>
             );
           })}
@@ -182,7 +205,9 @@ export function DailySalesRhythmCard({
                 {inspectedSlot.sales > 0 ? (
                   <>
                     <b>{fmt(inspectedSlot.sales)} sälj</b> ({inspectedSlot.sharePct}% av tidslinjen)
-                    {inspectedSlot.calls > 0 ? ` · ${fmt(inspectedSlot.calls)} samtal` : ''}
+                    {inspectedSlot.calls > 0
+                      ? ` · ${fmt(inspectedSlot.calls)} samtal (${Math.round((inspectedSlot.sales / inspectedSlot.calls) * 100)}%)`
+                      : ''}
                   </>
                 ) : inspectedSlot.observed && inspectedSlot.calls > 0 ? (
                   <>{fmt(inspectedSlot.calls)} samtal · 0 avslut</>
@@ -208,16 +233,18 @@ export function DailySalesRhythmCard({
           </div>
         </div>
         <div>
-          <div className="ll-card-foot-label">Dagsrytm</div>
+          <div className="ll-card-foot-label">Dagsrytm (FM / EM)</div>
           <div className="ll-card-foot-val">
-            {rhythm.strongerHalf === 'morning'
-              ? `FM ${rhythm.morningPct}%`
-              : rhythm.strongerHalf === 'afternoon'
-                ? `EM ${rhythm.afternoonPct}%`
-                : rhythm.strongerHalf === 'even'
-                  ? '50 / 50'
-                  : '—'}
+            {rhythm.hasHourlyData
+              ? `FM ${rhythm.morningPct}% · EM ${rhythm.afternoonPct}%`
+              : '—'}
           </div>
+          {rhythm.hasHourlyData && (
+            <div className="ll-tl-split-rail" aria-hidden="true">
+              <i className="fm" style={{ width: `${rhythm.morningPct}%` }} />
+              <i className="em" style={{ width: `${rhythm.afternoonPct}%` }} />
+            </div>
+          )}
         </div>
         <div>
           <div className="ll-card-foot-label">Timstämplade sälj</div>
