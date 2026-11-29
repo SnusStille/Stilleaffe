@@ -9,17 +9,23 @@ import { WeeklyRecap } from '@/components/weekly-recap';
 import { TeamPulse } from '@/components/team-pulse';
 import { WeekStrip } from '@/components/week-strip';
 import { OpenDays } from '@/components/open-days';
+import { useQuickPlus } from '@/components/use-quick-plus';
 import {
+  addDays,
   DEFAULT_GOALS,
   downloadText,
   fmt,
   fmtMoney,
+  goalStreak,
+  monthOf,
+  registeredStreak,
   todayISO,
 } from '@/lib/calc';
 import {
   buildPeriodAnalysis,
   buildPeriodSeries,
   comparePeriod,
+  computeFunnelSummary,
   defaultPeriodSelection,
   stepPeriod,
   type PeriodMode,
@@ -52,10 +58,33 @@ function fmtDec(val: number | null, suffix = '', digits = 1): string {
   return `${val.toFixed(digits).replace('.', ',')}${suffix}`;
 }
 
+function MiniSpark({ values, color = '#34d399' }: { values: number[]; color?: string }) {
+  if (values.length < 2) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const w = 64;
+  const h = 22;
+  const pts = values
+    .map((v, i) => {
+      const x = (i / (values.length - 1)) * w;
+      const y = h - 3 - ((v - min) / span) * (h - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  return (
+    <svg className="cc-sparkline" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <polyline fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+    </svg>
+  );
+}
+
 export default function CommandCenterPage() {
   const { me, data, openRegister, toast } = useApp();
-  const today = data?.now || todayISO();
+  const today = data?.now?.slice(0, 10) || todayISO();
   const [period, setPeriod] = useState<PeriodSelection>(() => defaultPeriodSelection(today));
+  const [sellerScope, setSellerScope] = useState<string>('all');
+  const { plus, busy: plussing } = useQuickPlus();
 
   useEffect(() => {
     const qMonth = new URLSearchParams(window.location.search).get('month');
@@ -65,8 +94,10 @@ export default function CommandCenterPage() {
   }, []);
 
   const isManager = me.role === 'manager';
-  const sellerMember = data?.team.find((t) => t.role === 'seller') || data?.team[0];
-  const goals = sellerMember?.goals || DEFAULT_GOALS;
+  const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
+  const primarySeller =
+    (sellerScope !== 'all' ? sellers.find((t) => t.username === sellerScope) : sellers[0]) || data?.team[0];
+  const goals = primarySeller?.goals || DEFAULT_GOALS;
 
   const allEntries = useMemo<Entry[]>(() => {
     if (!data) return [];
@@ -75,8 +106,10 @@ export default function CommandCenterPage() {
 
   const activeEntries = useMemo<Entry[]>(() => {
     if (!data) return [];
-    return isManager ? allEntries : data.myEntries;
-  }, [data, isManager, allEntries]);
+    if (!isManager) return data.myEntries;
+    if (sellerScope === 'all') return allEntries;
+    return allEntries.filter((e) => e.seller_username === sellerScope);
+  }, [data, isManager, sellerScope, allEntries]);
 
   const comp = useMemo(() => comparePeriod(activeEntries, period, goals, today), [activeEntries, period, goals, today]);
   const series = useMemo(
@@ -84,15 +117,50 @@ export default function CommandCenterPage() {
     [activeEntries, comp.window, goals, today],
   );
   const insights = useMemo(() => buildPeriodAnalysis(comp), [comp]);
+  const funnel = useMemo(() => computeFunnelSummary(comp.current), [comp.current]);
   const engine = useMemo(() => smartGoalEngine(allEntries, 100000, today), [allEntries, today]);
+
+  const regStreak = useMemo(() => registeredStreak(activeEntries, today), [activeEntries, today]);
+  const gStreak = useMemo(() => goalStreak(activeEntries, goals, today), [activeEntries, goals, today]);
 
   const todayRow = useMemo(
     () => (isManager ? undefined : data?.myEntries.find((e) => e.entry_date === today)),
     [isManager, data, today],
   );
 
+  const tbSpark = useMemo(
+    () => series.filter((p) => p.isRegistered && p.tb != null).slice(-14).map((p) => p.tb as number),
+    [series],
+  );
+  const salesSpark = useMemo(
+    () => series.filter((p) => p.isRegistered && p.sales != null).slice(-14).map((p) => p.sales as number),
+    [series],
+  );
+  const callsSpark = useMemo(
+    () => series.filter((p) => p.isRegistered && p.calls != null).slice(-14).map((p) => p.calls as number),
+    [series],
+  );
+  const contactsSpark = useMemo(
+    () => series.filter((p) => p.isRegistered && p.contacts != null).slice(-14).map((p) => p.contacts as number),
+    [series],
+  );
+  const convSpark = useMemo(
+    () => series.filter((p) => p.isRegistered && p.convPct != null).slice(-14).map((p) => p.convPct as number),
+    [series],
+  );
+
   function setMode(mode: PeriodMode) {
     setPeriod((prev) => ({ ...prev, mode }));
+  }
+
+  function applyQuickPreset(preset: 'today' | 'yesterday' | 'week' | 'month' | 'q4' | 'year') {
+    const base = defaultPeriodSelection(today);
+    if (preset === 'today') return setPeriod({ ...base, mode: 'day', date: today });
+    if (preset === 'yesterday') return setPeriod({ ...base, mode: 'day', date: addDays(today, -1) });
+    if (preset === 'week') return setPeriod({ ...base, mode: 'week', date: today });
+    if (preset === 'month') return setPeriod({ ...base, mode: 'month', month: monthOf(today) });
+    if (preset === 'q4') return setPeriod({ ...base, mode: 'quarter', year: Number(today.slice(0, 4)), quarter: 4 });
+    return setPeriod({ ...base, mode: 'year', year: Number(today.slice(0, 4)) });
   }
 
   function exportPeriodCsv() {
@@ -129,6 +197,7 @@ export default function CommandCenterPage() {
   const greeting = hour < 10 ? 'God morgon' : hour < 17 ? 'God dag' : 'God kväll';
   const { current: cur, deltas, todayPerformance: td, window: win } = comp;
   const periodGoalTbPct = win.targetTb > 0 ? Math.min(100, Math.round((cur.tb / win.targetTb) * 100)) : 0;
+  const periodGoalSalesPct = win.targetSales > 0 ? Math.min(100, Math.round((cur.sales / win.targetSales) * 100)) : 0;
 
   return (
     <div className="cc-page">
@@ -151,14 +220,30 @@ export default function CommandCenterPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {regStreak > 0 && (
+            <span className="sa-pill sa-pill-accent" title="Dagar i rad med registrering">
+              <Icon name="flame" size={13} /> {regStreak}d svit{gStreak > 0 ? ` · ${gStreak}d mål` : ''}
+            </span>
+          )}
           {!isManager && (
-            <button
-              type="button"
-              className="sa-btn sa-btn-primary"
-              onClick={() => openRegister({ date: today, entry: todayRow || null })}
-            >
-              <Icon name="plus" size={15} /> {todayRow ? 'Redigera idag' : 'Registrera dag'}
-            </button>
+            <>
+              <button
+                type="button"
+                className="sa-btn"
+                onClick={() => void plus()}
+                disabled={plussing}
+                title="Snabblogga +1 affär på dagens datum"
+              >
+                <Icon name="zap" size={14} style={{ color: '#34d399' }} /> +1 sälj
+              </button>
+              <button
+                type="button"
+                className="sa-btn sa-btn-primary"
+                onClick={() => openRegister({ date: today, entry: todayRow || null })}
+              >
+                <Icon name="plus" size={15} /> {todayRow ? 'Redigera idag' : 'Registrera dag'}
+              </button>
+            </>
           )}
           <button type="button" className="sa-btn" onClick={exportPeriodCsv} title="Exportera perioden som CSV">
             <Icon name="download" size={15} /> CSV
@@ -171,22 +256,83 @@ export default function CommandCenterPage() {
 
       {/* Period Navigation Bar */}
       <section className="cc-period-bar" aria-label="Tidsperiod">
-        <div className="sa-segmented" role="tablist" aria-label="Välj periodtyp" style={{ flexWrap: 'wrap' }}>
-          {PERIOD_TABS.map((t) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: '1 1 360px' }}>
+          <div className="sa-segmented" role="tablist" aria-label="Välj periodtyp" style={{ flexWrap: 'wrap', width: 'fit-content' }}>
+            {PERIOD_TABS.map((t) => (
+              <button
+                key={t.mode}
+                type="button"
+                role="tab"
+                aria-selected={period.mode === t.mode}
+                data-active={period.mode === t.mode}
+                onClick={() => setMode(t.mode)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="cc-preset-row">
             <button
-              key={t.mode}
               type="button"
-              role="tab"
-              aria-selected={period.mode === t.mode}
-              data-active={period.mode === t.mode}
-              onClick={() => setMode(t.mode)}
+              className={`cc-preset-btn ${period.mode === 'day' && period.date === today ? 'on' : ''}`}
+              onClick={() => applyQuickPreset('today')}
             >
-              {t.label}
+              Idag
             </button>
-          ))}
+            <button
+              type="button"
+              className={`cc-preset-btn ${period.mode === 'day' && period.date === addDays(today, -1) ? 'on' : ''}`}
+              onClick={() => applyQuickPreset('yesterday')}
+            >
+              Igår
+            </button>
+            <button
+              type="button"
+              className={`cc-preset-btn ${period.mode === 'week' && win.isCurrent ? 'on' : ''}`}
+              onClick={() => applyQuickPreset('week')}
+            >
+              Denna vecka
+            </button>
+            <button
+              type="button"
+              className={`cc-preset-btn ${period.mode === 'month' && period.month === monthOf(today) ? 'on' : ''}`}
+              onClick={() => applyQuickPreset('month')}
+            >
+              Denna månad
+            </button>
+            <button
+              type="button"
+              className={`cc-preset-btn ${period.mode === 'quarter' && period.quarter === 4 ? 'on' : ''}`}
+              onClick={() => applyQuickPreset('q4')}
+            >
+              Q4
+            </button>
+            <button
+              type="button"
+              className={`cc-preset-btn ${period.mode === 'year' ? 'on' : ''}`}
+              onClick={() => applyQuickPreset('year')}
+            >
+              Helår
+            </button>
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {isManager && sellers.length > 1 && (
+            <select
+              className="cc-date-input"
+              value={sellerScope}
+              onChange={(e) => setSellerScope(e.target.value)}
+              aria-label="Filtrera på säljare"
+            >
+              <option value="all">Hela teamet</option>
+              {sellers.map((s) => (
+                <option key={s.username} value={s.username}>
+                  {s.display_name}
+                </option>
+              ))}
+            </select>
+          )}
           {period.mode === 'custom' ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <input
@@ -286,6 +432,28 @@ export default function CommandCenterPage() {
           <div className="sa-progress-track">
             <div className="sa-progress-fill" style={{ width: `${Math.min(100, td.salesGoalPct)}%` }} />
           </div>
+          {!isManager && (
+            <div className="cc-hero-actions">
+              <button
+                type="button"
+                className="cc-preset-btn on"
+                onClick={() => void plus()}
+                disabled={plussing}
+              >
+                +1 Affär
+              </button>
+              <button
+                type="button"
+                className="cc-preset-btn"
+                onClick={() => openRegister({ date: today, entry: todayRow || null })}
+              >
+                {todayRow ? 'Uppdatera samtal / TB' : 'Logga dagens siffror'}
+              </button>
+              <Link href="/guide" className="cc-preset-btn">
+                Öppna manus
+              </Link>
+            </div>
+          )}
         </div>
 
         <div className="sa-card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
@@ -320,10 +488,21 @@ export default function CommandCenterPage() {
               style={{ width: `${engine.pct}%`, background: engine.pct >= 100 ? '#f5c26b' : '#38bdf8' }}
             />
           </div>
+          <div className="cc-milestone-pills">
+            {[
+              { label: '60K Min', target: 60000 },
+              { label: '80K Main', target: 80000 },
+              { label: '100K Beast', target: 100000 },
+            ].map((m) => (
+              <span key={m.label} className={`cc-milestone-chip ${engine.currentTb >= m.target ? 'done' : ''}`}>
+                {engine.currentTb >= m.target ? '✓' : '·'} {m.label}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 10-Metric Bento KPI Grid */}
+      {/* 10-Metric Bento KPI Grid with Inline Sparklines */}
       <section aria-label="Nyckeltal för vald period">
         <div className="cc-kpi-grid">
           <div className="cc-kpi-card highlight">
@@ -331,7 +510,11 @@ export default function CommandCenterPage() {
               <span className="cc-kpi-label">TB (Täckningsbidrag)</span>
               <Icon name="wallet" size={14} style={{ color: '#34d399' }} />
             </div>
-            <div className="cc-kpi-val">{fmtMoney(cur.tb)}</div>
+            <div className="cc-kpi-mid">
+              <div className="cc-kpi-val">{fmtMoney(cur.tb)}</div>
+              <MiniSpark values={tbSpark} color="#34d399" />
+            </div>
+            <div className="cc-kpi-bar"><i style={{ width: `${periodGoalTbPct}%` }} /></div>
             <div className="cc-kpi-foot">
               <DeltaBadge val={deltas.tb} />
               <span>Mål {fmtMoney(win.targetTb)}</span>
@@ -343,7 +526,11 @@ export default function CommandCenterPage() {
               <span className="cc-kpi-label">Försäljningar</span>
               <Icon name="award" size={14} style={{ color: '#34d399' }} />
             </div>
-            <div className="cc-kpi-val">{fmt(cur.sales)}</div>
+            <div className="cc-kpi-mid">
+              <div className="cc-kpi-val">{fmt(cur.sales)}</div>
+              <MiniSpark values={salesSpark} color="#38bdf8" />
+            </div>
+            <div className="cc-kpi-bar"><i style={{ width: `${periodGoalSalesPct}%`, background: 'linear-gradient(90deg, #0ea5e9, #38bdf8)' }} /></div>
             <div className="cc-kpi-foot">
               <DeltaBadge val={deltas.sales} />
               <span>{cur.entriesCount} reg. dagar</span>
@@ -355,8 +542,11 @@ export default function CommandCenterPage() {
               <span className="cc-kpi-label">Totala samtal</span>
               <Icon name="phone" size={14} style={{ color: '#8c98a8' }} />
             </div>
-            <div className={`cc-kpi-val ${cur.calls == null ? 'empty' : ''}`}>
-              {cur.calls == null ? '—' : fmt(cur.calls)}
+            <div className="cc-kpi-mid">
+              <div className={`cc-kpi-val ${cur.calls == null ? 'empty' : ''}`}>
+                {cur.calls == null ? '—' : fmt(cur.calls)}
+              </div>
+              <MiniSpark values={callsSpark} color="#a1a1aa" />
             </div>
             <div className="cc-kpi-foot">
               <DeltaBadge val={deltas.calls} />
@@ -369,8 +559,11 @@ export default function CommandCenterPage() {
               <span className="cc-kpi-label">Kontakter</span>
               <Icon name="user" size={14} style={{ color: '#8c98a8' }} />
             </div>
-            <div className={`cc-kpi-val ${cur.contacts == null ? 'empty' : ''}`}>
-              {cur.contacts == null ? '—' : fmt(cur.contacts)}
+            <div className="cc-kpi-mid">
+              <div className={`cc-kpi-val ${cur.contacts == null ? 'empty' : ''}`}>
+                {cur.contacts == null ? '—' : fmt(cur.contacts)}
+              </div>
+              <MiniSpark values={contactsSpark} color="#38bdf8" />
             </div>
             <div className="cc-kpi-foot">
               <DeltaBadge val={deltas.contacts} />
@@ -383,8 +576,11 @@ export default function CommandCenterPage() {
               <span className="cc-kpi-label">Konverteringsgrad</span>
               <Icon name="target" size={14} style={{ color: '#38bdf8' }} />
             </div>
-            <div className={`cc-kpi-val ${cur.conversionPct == null ? 'empty' : ''}`}>
-              {fmtDec(cur.conversionPct, '%', 1)}
+            <div className="cc-kpi-mid">
+              <div className={`cc-kpi-val ${cur.conversionPct == null ? 'empty' : ''}`}>
+                {fmtDec(cur.conversionPct, '%', 1)}
+              </div>
+              <MiniSpark values={convSpark} color="#a78bfa" />
             </div>
             <div className="cc-kpi-foot">
               <DeltaBadge val={deltas.conversionPct} />
@@ -467,6 +663,40 @@ export default function CommandCenterPage() {
               <span>{cur.bestDay ? `Bäst: ${cur.bestDay.sales} st` : 'Affärskvalitet'}</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Conversion Funnel Telemetry Strip */}
+      <section className="cc-funnel" aria-label="Säljtratt för vald period">
+        <div className="cc-funnel-step">
+          <span className="f-lbl">1 · Ringda samtal</span>
+          <span className="f-val">{funnel.calls == null ? '—' : fmt(funnel.calls)}</span>
+          <span className="f-sub">
+            {funnel.tbPerCall != null ? `${fmtMoney(funnel.tbPerCall)} / samtal` : 'Logga samtal för tratt'}
+          </span>
+        </div>
+        <div className="cc-funnel-step">
+          <span className="f-lbl">2 · Kontakter</span>
+          <span className="f-val" style={{ color: funnel.contacts != null ? '#38bdf8' : undefined }}>
+            {funnel.contacts == null ? '—' : fmt(funnel.contacts)}
+          </span>
+          <span className="f-sub">
+            {funnel.answerRatePct != null ? `${funnel.answerRatePct.toFixed(1).replace('.', ',')}% svarsfrekvens` : 'Kräver kontakter'}
+          </span>
+        </div>
+        <div className="cc-funnel-step">
+          <span className="f-lbl">3 · Avslutade affärer</span>
+          <span className="f-val" style={{ color: '#34d399' }}>{fmt(funnel.sales)}</span>
+          <span className="f-sub">
+            {funnel.closeRatePct != null ? `${funnel.closeRatePct.toFixed(1).replace('.', ',')}% close-rate` : 'Registrerat i period'}
+          </span>
+        </div>
+        <div className="cc-funnel-step">
+          <span className="f-lbl">4 · Genererat TB</span>
+          <span className="f-val" style={{ color: '#f5c26b' }}>{fmtMoney(funnel.tb)}</span>
+          <span className="f-sub">
+            {funnel.tbPerContact != null ? `${fmtMoney(funnel.tbPerContact)} / kontakt` : cur.avgTbPerSale != null ? `Snitt ${fmtMoney(cur.avgTbPerSale)}/affär` : 'Ingen TB i period'}
+          </span>
         </div>
       </section>
 

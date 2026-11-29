@@ -123,12 +123,46 @@ export type SeriesPoint = {
   tb: number | null;
   cumTb: number | null;
   targetCumTb: number | null;
+  ma7Tb: number | null;
+  ma7Sales: number | null;
+  convPct: number | null;
   calls: number | null;
   contacts: number | null;
   goalSales: number;
   isRegistered: boolean;
   isWorkday: boolean;
 };
+
+export type FunnelSummary = {
+  calls: number | null;
+  contacts: number | null;
+  sales: number;
+  tb: number;
+  answerRatePct: number | null;
+  closeRatePct: number | null;
+  tbPerCall: number | null;
+  tbPerContact: number | null;
+};
+
+export function computeFunnelSummary(kpis: PeriodKpis): FunnelSummary {
+  const answerRatePct =
+    kpis.calls != null && kpis.calls > 0 && kpis.contacts != null
+      ? (kpis.contacts / kpis.calls) * 100
+      : null;
+  const closeRatePct = kpis.conversionPct;
+  const tbPerCall = kpis.calls != null && kpis.calls > 0 ? kpis.tb / kpis.calls : null;
+  const tbPerContact = kpis.contacts != null && kpis.contacts > 0 ? kpis.tb / kpis.contacts : null;
+  return {
+    calls: kpis.calls,
+    contacts: kpis.contacts,
+    sales: kpis.sales,
+    tb: kpis.tb,
+    answerRatePct,
+    closeRatePct,
+    tbPerCall,
+    tbPerContact,
+  };
+}
 
 export function defaultPeriodSelection(today = todayISO()): PeriodSelection {
   const y = Number(today.slice(0, 4));
@@ -528,6 +562,27 @@ export function buildPeriodSeries(
   const end = window.mode === 'day' ? window.end : window.end;
   const spanDays = diffDays(start, end) + 1;
 
+  const enrichMoving = (raw: SeriesPoint[]): SeriesPoint[] => {
+    const regTb: number[] = [];
+    const regSales: number[] = [];
+    return raw.map((pt) => {
+      if (pt.isRegistered && pt.tb != null && pt.sales != null) {
+        regTb.push(pt.tb);
+        regSales.push(pt.sales);
+        const wTb = regTb.slice(-7);
+        const wSales = regSales.slice(-7);
+        const denom = pt.contacts != null && pt.contacts > 0 ? pt.contacts : pt.calls != null && pt.calls > 0 ? pt.calls : null;
+        return {
+          ...pt,
+          ma7Tb: Math.round(wTb.reduce((a, b) => a + b, 0) / wTb.length),
+          ma7Sales: Number((wSales.reduce((a, b) => a + b, 0) / wSales.length).toFixed(1)),
+          convPct: denom ? Number(((pt.sales / denom) * 100).toFixed(1)) : null,
+        };
+      }
+      return pt;
+    });
+  };
+
   // Daily granularity up to 62 days
   if (spanDays <= 62) {
     const out: SeriesPoint[] = [];
@@ -554,6 +609,9 @@ export function buildPeriodSeries(
         tb: dayTb,
         cumTb: future ? null : cumTb,
         targetCumTb: targetCumTb || null,
+        ma7Tb: null,
+        ma7Sales: null,
+        convPct: null,
         calls: callsRows.length ? callsRows.reduce((s, r) => s + Number(r.calls || 0), 0) : null,
         contacts: contactsRows.length ? contactsRows.reduce((s, r) => s + Number(r.contacts || 0), 0) : null,
         goalSales: dailySalesGoal,
@@ -561,7 +619,7 @@ export function buildPeriodSeries(
         isWorkday: wd,
       });
     }
-    return out;
+    return enrichMoving(out);
   }
 
   // Monthly granularity for Year or > 120d ranges
@@ -593,6 +651,9 @@ export function buildPeriodSeries(
         tb: mTb,
         cumTb: future ? null : cumTb,
         targetCumTb,
+        ma7Tb: null,
+        ma7Sales: null,
+        convPct: null,
         calls: callsRows.length ? callsRows.reduce((s, r) => s + Number(r.calls || 0), 0) : null,
         contacts: contactsRows.length ? contactsRows.reduce((s, r) => s + Number(r.contacts || 0), 0) : null,
         goalSales: Number(goals.monthly_sales || dailySalesGoal * 20),
@@ -604,7 +665,7 @@ export function buildPeriodSeries(
       const d = new Date(Date.UTC(y, m, 15, 12));
       curYm = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     }
-    return out;
+    return enrichMoving(out);
   }
 
   // Weekly granularity for Quarter (63..120 days)
@@ -636,6 +697,9 @@ export function buildPeriodSeries(
       tb: wTb,
       cumTb: future ? null : cumTb,
       targetCumTb,
+      ma7Tb: null,
+      ma7Sales: null,
+      convPct: null,
       calls: callsRows.length ? callsRows.reduce((s, r) => s + Number(r.calls || 0), 0) : null,
       contacts: contactsRows.length ? contactsRows.reduce((s, r) => s + Number(r.contacts || 0), 0) : null,
       goalSales: Number(goals.weekly_sales || dailySalesGoal * 5),
@@ -644,7 +708,7 @@ export function buildPeriodSeries(
     });
     cursor = addDays(cursor, 7);
   }
-  return out;
+  return enrichMoving(out);
 }
 
 export type SmartAnalysisItem = {

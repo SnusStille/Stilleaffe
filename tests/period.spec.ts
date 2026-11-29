@@ -3,6 +3,7 @@ import {
   buildPeriodAnalysis,
   buildPeriodSeries,
   comparePeriod,
+  computeFunnelSummary,
   computeKpis,
   defaultPeriodSelection,
   resolvePeriodWindow,
@@ -170,5 +171,35 @@ describe('comparePeriod, buildPeriodSeries & buildPeriodAnalysis', () => {
 
     const insights = buildPeriodAnalysis(comp);
     expect(insights.length).toBeGreaterThan(0);
+
+    // 3.0 moving average & conversion series enrichment
+    const pt18 = series.find((p) => p.key === '2026-11-18');
+    expect(pt18?.convPct).toBeCloseTo(40, 5); // 8 / 20 contacts
+    expect(pt18?.ma7Sales).toBeCloseTo(7, 5); // mean(6, 8) over registered days in trailing 7-point window
+    expect(pt18?.ma7Tb).toBeCloseTo(7 * 450, 5);
+    expect(series.find((p) => p.key === '2026-11-03')?.convPct).toBeNull();
+  });
+
+  it('computes null-honest funnel conversion & SEK per call/contact telemetry', () => {
+    const emptyFunnel = computeFunnelSummary(computeKpis([e('2026-11-10', 4)]));
+    expect(emptyFunnel.calls).toBeNull();
+    expect(emptyFunnel.contacts).toBeNull();
+    expect(emptyFunnel.answerRatePct).toBeNull();
+    expect(emptyFunnel.closeRatePct).toBeNull();
+    expect(emptyFunnel.tbPerCall).toBeNull();
+    expect(emptyFunnel.tbPerContact).toBeNull();
+
+    const richKpis = computeKpis([
+      e('2026-11-10', 10, { calls: 100, contacts: 40 }),
+    ]);
+    const f = computeFunnelSummary(richKpis);
+    expect(f.calls).toBe(100);
+    expect(f.contacts).toBe(40);
+    expect(f.sales).toBe(10);
+    expect(f.tb).toBe(4500);
+    expect(f.answerRatePct).toBeCloseTo(40, 5);
+    expect(f.closeRatePct).toBeCloseTo(25, 5);
+    expect(f.tbPerCall).toBeCloseTo(45, 5);
+    expect(f.tbPerContact).toBeCloseTo(112.5, 5);
   });
 });

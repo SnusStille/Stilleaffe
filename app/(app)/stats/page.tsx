@@ -6,7 +6,7 @@ import { Icon } from '@/components/icons';
 import { Avatar, Badge, Delta, Empty, Skeleton } from '@/components/ui';
 import { HeatYear } from '@/components/heat-year';
 import { InsightsCard } from '@/components/insights-card';
-import { SalesTrendPro } from '@/components/charts-pro';
+import { SalesTrendPro, EfficiencyChartPro } from '@/components/charts-pro';
 import { buildInsights } from '@/lib/analysis';
 import { buildPeriodSeries, computeKpis, resolvePeriodWindow, defaultPeriodSelection } from '@/lib/period';
 import {
@@ -119,13 +119,14 @@ export default function StatsPage() {
         <div className="stat-tile"><span>Konvertering · totalt</span><b>{kpisAll.conversionPct != null ? `${f1(kpisAll.conversionPct)}%` : '–'}</b><small>{kpisAll.avgCallMinutes != null ? `Snitt ${f1(kpisAll.avgCallMinutes)} min/samtal` : 'Kräver samtalslogg'}</small></div>
       </div>
 
-      <div style={{ marginBottom: 14 }}>
+      <div className="grid g-2" style={{ marginBottom: 14 }}>
         <SalesTrendPro
           series={curSeries}
           dailyGoalSales={Number(subject.goals.daily_sales || 0)}
           dailyGoalTb={Number(subject.goals.daily_tb || 0)}
           windowLabel={curWindow.label}
         />
+        <EfficiencyChartPro series={curSeries} />
       </div>
 
       <div style={{ marginBottom: 14 }}>

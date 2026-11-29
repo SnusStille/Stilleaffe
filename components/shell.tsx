@@ -30,13 +30,21 @@ const NAV_MANAGER: NavItem[] = [
   { href: '/admin', label: 'Chefspanel', icon: 'sliders' },
 ];
 
-const MAIN: NavItem[] = NAV_COMMON;
+const MAIN: NavItem[] = [
+  { href: '/', label: 'Command Center', icon: 'overview' },
+  { href: '/month', label: 'Månadsöversikt', icon: 'month' },
+  { href: '/year', label: 'Årsöversikt', icon: 'calendar' },
+  { href: '/stats', label: 'Statistik', icon: 'stats' },
+  { href: '/history', label: 'Historik', icon: 'history' },
+  { href: '/team', label: 'Team & Mål', icon: 'team' },
+];
 const TOOLS: NavItem[] = [
   { href: '/december', label: 'December Takeover', icon: 'flame' },
-  { href: '/missions', label: 'Missions', icon: 'trophy' },
+  { href: '/missions', label: 'Missions & Arena', icon: 'trophy' },
   { href: '/advent', label: 'Julkalender', icon: 'calendar' },
-  { href: '/playbook', label: 'Playbook', icon: 'guide' },
   { href: '/ai', label: 'AI Coach', icon: 'ai' },
+  { href: '/playbook', label: 'Vipo Playbook', icon: 'guide' },
+  { href: '/guide', label: 'Spelguide & Manus', icon: 'layers' },
   { href: '/comments', label: 'Team Pulse', icon: 'comments' },
   { href: '/settings', label: 'Inställningar', icon: 'settings' },
 ];
@@ -236,13 +244,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="sidebar-spacer" />
         {isSeller && goals && (
-          <Link href="/" className="side-today" aria-label={todayRow ? `Idag ${todayRow.sales} av ${goals.daily_sales} sälj` : 'Idag ej registrerat'}>
-            <div className="side-today-top">
-              <span className="card-kicker">Idag</span>
-              <b>{todayRow ? `${fmt(Number(todayRow.sales))} / ${fmt(goals.daily_sales)}` : 'Ej registrerat'}</b>
-            </div>
-            <div className="progress" style={{ marginTop: 7 }}><i style={{ width: `${todayPct}%` }} /></div>
-          </Link>
+          <div className="side-today-row">
+            <Link href="/" className="side-today" aria-label={todayRow ? `Idag ${todayRow.sales} av ${goals.daily_sales} sälj` : 'Idag ej registrerat'}>
+              <div className="side-today-top">
+                <span className="card-kicker">Idag</span>
+                <b>{todayRow ? `${fmt(Number(todayRow.sales))} / ${fmt(goals.daily_sales)}` : 'Ej registrerat'}</b>
+              </div>
+              <div className="progress" style={{ marginTop: 7 }}><i style={{ width: `${todayPct}%` }} /></div>
+            </Link>
+            <button
+              type="button"
+              className="side-plus-btn"
+              onClick={() => plus()}
+              disabled={plussing}
+              title="Snabblogga +1 sälj idag"
+              aria-label="+1 sälj idag"
+            >
+              +1
+            </button>
+          </div>
         )}
         <button className="side-kbd" onClick={() => setPaletteOpen(true)} aria-label="Öppna kommandopalett (Ctrl+K)">
           <Icon name="search" size={14} />

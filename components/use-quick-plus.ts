@@ -28,6 +28,9 @@ export function useQuickPlus() {
       rating: row?.rating ?? null,
       tags: row?.tags || [],
     };
+    if (row?.calls != null) body.calls = row.calls;
+    if (row?.contacts != null) body.contacts = row.contacts;
+    if (row?.avg_call_minutes != null) body.avg_call_minutes = row.avg_call_minutes;
     if (row && (row.brandkollen_sales != null || row.konsumentkollen_sales != null)) {
       // Keep the split consistent: the extra sale goes to the product with the larger share.
       const brand = row.brandkollen_sales ?? 0;

@@ -22,6 +22,9 @@ const TOOLS = [
         sales: { type: 'integer' },
         tb_sek: { type: 'number' },
         hours: { type: 'number' },
+        calls: { type: 'integer' },
+        contacts: { type: 'integer' },
+        avg_call_minutes: { type: 'number' },
         brandkollen_sales: { type: 'integer' },
         konsumentkollen_sales: { type: 'integer' },
         note: { type: 'string' },
@@ -60,8 +63,28 @@ type TeamRow = {
   namn: string;
   roll: string;
   mal: Record<string, number>;
-  manad: { sales: number; tb: number; days: number; brandSales: number; konsSales: number };
-  senaste_30_dagar: { entry_date: string; sales: number; tb_sek: number; hours: number | null }[];
+  manad: {
+    sales: number;
+    tb: number;
+    days: number;
+    calls: number | null;
+    contacts: number | null;
+    hours: number | null;
+    avgCallMinutes: number | null;
+    answerRatePct: number | null;
+    conversionPct: number | null;
+    brandSales: number;
+    konsSales: number;
+  };
+  senaste_30_dagar: {
+    entry_date: string;
+    sales: number;
+    tb_sek: number;
+    hours: number | null;
+    calls: number | null;
+    contacts: number | null;
+    avg_call_minutes: number | null;
+  }[];
 };
 
 export async function POST(req: Request) {
@@ -104,14 +127,19 @@ export async function POST(req: Request) {
 
   const td = todayISO();
   const since = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
+  const selectFull = 'seller_username,entry_date,sales,tb_sek,hours,calls,contacts,avg_call_minutes,brandkollen_sales,konsumentkollen_sales';
+  const selectLegacy = 'seller_username,entry_date,sales,tb_sek,hours,brandkollen_sales,konsumentkollen_sales';
+  const fetchSales = async () => {
+    const res = await sb.from('sales_entries').select(selectFull).gte('entry_date', since).lte('entry_date', td).order('entry_date');
+    if (res.error && (res.error.code === '42703' || res.error.code === 'PGRST204' || /calls|contacts|avg_call_minutes/i.test(res.error.message || ''))) {
+      return sb.from('sales_entries').select(selectLegacy).gte('entry_date', since).lte('entry_date', td).order('entry_date');
+    }
+    return res;
+  };
   const [users, goalsMap, rows, comments] = await Promise.all([
     getUsers(),
     getAllGoals(),
-    sb.from('sales_entries')
-      .select('seller_username,entry_date,sales,tb_sek,hours,brandkollen_sales,konsumentkollen_sales')
-      .gte('entry_date', since)
-      .lte('entry_date', td)
-      .order('entry_date'),
+    fetchSales(),
     sb.from('comments').select('author_username,body,entry_date,created_at').order('id', { ascending: false }).limit(10),
   ]);
   if (rows.error || comments.error) {
@@ -129,6 +157,18 @@ export async function POST(req: Request) {
     const contactsRows = monthRows.filter((r: any) => r.contacts != null);
     const avgCallRows = monthRows.filter((r: any) => r.avg_call_minutes != null);
     const hoursRows = monthRows.filter((r: any) => r.hours != null && Number(r.hours) > 0);
+    const totalCalls = callsRows.length ? callsRows.reduce((s: number, r: any) => s + Number(r.calls || 0), 0) : null;
+    const totalContacts = contactsRows.length ? contactsRows.reduce((s: number, r: any) => s + Number(r.contacts || 0), 0) : null;
+    const answerRatePct =
+      totalCalls != null && totalCalls > 0 && totalContacts != null
+        ? Number(((totalContacts / totalCalls) * 100).toFixed(1))
+        : null;
+    const conversionPct =
+      totalContacts != null && totalContacts > 0
+        ? Number(((contactsRows.reduce((s: number, r: any) => s + Number(r.sales || 0), 0) / totalContacts) * 100).toFixed(1))
+        : totalCalls != null && totalCalls > 0
+          ? Number(((callsRows.reduce((s: number, r: any) => s + Number(r.sales || 0), 0) / totalCalls) * 100).toFixed(1))
+          : null;
     return {
       username: u.username,
       namn: u.display_name,
@@ -138,12 +178,14 @@ export async function POST(req: Request) {
         sales: monthRows.reduce((s: number, r: any) => s + Number(r.sales || 0), 0),
         tb: monthRows.reduce((s: number, r: any) => s + Number(r.tb_sek || 0), 0),
         days: monthRows.length,
-        calls: callsRows.length ? callsRows.reduce((s: number, r: any) => s + Number(r.calls || 0), 0) : null,
-        contacts: contactsRows.length ? contactsRows.reduce((s: number, r: any) => s + Number(r.contacts || 0), 0) : null,
+        calls: totalCalls,
+        contacts: totalContacts,
         hours: hoursRows.length ? hoursRows.reduce((s: number, r: any) => s + Number(r.hours || 0), 0) : null,
         avgCallMinutes: avgCallRows.length
           ? Number((avgCallRows.reduce((s: number, r: any) => s + Number(r.avg_call_minutes || 0), 0) / avgCallRows.length).toFixed(1))
           : null,
+        answerRatePct,
+        conversionPct,
         brandSales: monthRows.reduce((s: number, r: any) => s + Number(r.brandkollen_sales || 0), 0),
         konsSales: monthRows.reduce((s: number, r: any) => s + Number(r.konsumentkollen_sales || 0), 0),
       },

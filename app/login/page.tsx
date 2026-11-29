@@ -29,9 +29,16 @@ const PARTICLES = [
   { top: '12%', left: '54%', dx: '-16px', dy: '24px', dur: '22s', delay: '-3s' },
 ];
 
+const QUICK_ACCOUNTS = [
+  { username: 'stille', label: 'Stille', role: 'Säljare' },
+  { username: 'affe', label: 'Affe', role: 'Chef' },
+  { username: 'fredland', label: 'Fredland', role: 'Chef' },
+];
+
 export default function LoginPage() {
   const router = useRouter();
   const rootRef = useRef<HTMLElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -77,6 +84,12 @@ export default function LoginPage() {
   function capsState(e: React.KeyboardEvent<HTMLInputElement> | React.MouseEvent<HTMLInputElement>) {
     const ke = e as React.KeyboardEvent<HTMLInputElement>;
     if (typeof ke.getModifierState === 'function') setCaps(ke.getModifierState('CapsLock'));
+  }
+
+  function pickAccount(u: string) {
+    setUsername(u);
+    setError(null);
+    window.setTimeout(() => passwordRef.current?.focus(), 20);
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -201,7 +214,22 @@ export default function LoginPage() {
           <section className={`login-card ${shake ? 'shake' : ''}`} aria-label="Inloggning">
             <div className="eyebrow mint">SÄKER INLOGGNING</div>
             <h2>Välkommen tillbaka</h2>
-            <p className="sub">Logga in med ditt personliga konto för att fortsätta.</p>
+            <p className="sub">Välj konto eller skriv användarnamn för att fortsätta.</p>
+
+            <div className="login-quick-users" role="group" aria-label="Snabbval av konto">
+              {QUICK_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.username}
+                  type="button"
+                  className={`login-user-pill ${username === acc.username ? 'on' : ''}`}
+                  onClick={() => pickAccount(acc.username)}
+                  disabled={busy}
+                >
+                  <b>{acc.label}</b>
+                  <span>{acc.role}</span>
+                </button>
+              ))}
+            </div>
 
             {error && (
               <div className={`auth-alert ${error.kind === 'ok' ? 'ok' : ''}`} role="alert" style={{ marginBottom: 16 }}>
@@ -240,6 +268,7 @@ export default function LoginPage() {
                     <Icon name="lock" size={15} />
                   </span>
                   <input
+                    ref={passwordRef}
                     id="password"
                     name="password"
                     className="input has-icon"

@@ -67,6 +67,14 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
       : callsN != null && callsN > 0
         ? ((salesN / callsN) * 100).toFixed(1).replace('.', ',')
         : null;
+  const liveAnswerRate =
+    callsN != null && callsN > 0 && contactsN != null
+      ? Math.round((contactsN / callsN) * 100)
+      : null;
+  const liveTbPerCall =
+    callsN != null && callsN > 0 && tbN > 0
+      ? Math.round(tbN / callsN)
+      : null;
   const dateError = date > todayISO() ? 'Framtida datum kan inte registreras.' : null;
   const goalPct = goals && goals.daily_sales > 0 ? pct(salesN, goals.daily_sales) : 0;
   const avgTb = useMemo(() => {
@@ -198,7 +206,22 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <input id="ef-date" className="input" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} required disabled={busy} />
           </div>
           <div className="field">
-            <label className="label" htmlFor="ef-hours">Timmar (valfritt)</label>
+            <label className="label" htmlFor="ef-hours">
+              Timmar (valfritt)
+              <span className="row" style={{ gap: 4 }}>
+                {[4, 6, 8].map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    className="label-action"
+                    onClick={() => setHours(String(h))}
+                    disabled={busy}
+                  >
+                    {h}h
+                  </button>
+                ))}
+              </span>
+            </label>
             <input id="ef-hours" className="input" type="number" min="0" max="24" step="0.25" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="t.ex. 8" disabled={busy} />
           </div>
         </div>
@@ -275,7 +298,11 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <div className="card-kicker">Samtalsaktivitet (valfritt)</div>
             <div className="card-note">Låser upp konverteringsgrad &amp; samtalstid i Command Center.</div>
           </div>
-          {liveConv != null && <span className="badge mint">{liveConv}% konv.</span>}
+          <div className="row" style={{ gap: 5 }}>
+            {liveAnswerRate != null && <span className="badge ice">{liveAnswerRate}% svar</span>}
+            {liveConv != null && <span className="badge mint">{liveConv}% konv.</span>}
+            {liveTbPerCall != null && <span className="badge gold">{liveTbPerCall} kr/samtal</span>}
+          </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
           <div className="field">
@@ -290,6 +317,29 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <label className="label" htmlFor="ef-avgcall">Snittid (min)</label>
             <input id="ef-avgcall" className="input" type="number" min="0" max="600" step="0.1" inputMode="decimal" value={avgCallMin} onChange={(e) => setAvgCallMin(e.target.value)} placeholder="t.ex. 3.4" disabled={busy} />
           </div>
+        </div>
+        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+          {[10, 25, 50].map((inc) => (
+            <button
+              key={inc}
+              type="button"
+              className="chip-btn"
+              onClick={() => setCalls(String((callsN || 0) + inc))}
+              disabled={busy}
+            >
+              +{inc} samtal
+            </button>
+          ))}
+          {(calls !== '' || contacts !== '' || avgCallMin !== '') && (
+            <button
+              type="button"
+              className="chip-btn ghost"
+              onClick={() => { setCalls(''); setContacts(''); setAvgCallMin(''); }}
+              disabled={busy}
+            >
+              Rensa aktivitet
+            </button>
+          )}
         </div>
         {activityError && <div className="error-text" style={{ marginTop: 8 }}>{activityError}</div>}
       </div>
