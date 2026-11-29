@@ -110,6 +110,34 @@ export default function CommandCenterPage() {
         </div>
       </div>
 
+      {/* Milestone Celebration (subtle, only when >= 60K) */}
+      {engine.currentTb >= 60000 && (
+        <div
+          className="sa-card"
+          style={{
+            background: 'var(--sa-accent-soft)',
+            borderColor: 'rgba(16, 185, 129, 0.3)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <div className="sa-label" style={{ color: 'var(--sa-accent)' }}>Milestone Unlocked</div>
+            <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2 }}>
+              {engine.currentTb >= 100000
+                ? 'BEAST MODE — 100 000 kr TB passerat!'
+                : engine.currentTb >= 80000
+                  ? 'MAIN TARGET — 80 000 kr TB passerat!'
+                  : 'MINIMUM TARGET — 60 000 kr TB passerat!'}
+            </div>
+          </div>
+          <Link href="/december" className="sa-btn">Se December Takeover →</Link>
+        </div>
+      )}
+
       {/* Hero: ROAD TO 100K */}
       <section className="sa-hero">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 18 }}>
@@ -133,34 +161,36 @@ export default function CommandCenterPage() {
         </div>
       </section>
 
-      {/* 4 Compact KPIs */}
-      <section className="sa-grid-4">
-        <div className="sa-card">
-          <div className="sa-label">Försäljning</div>
-          <div className="sa-value-lg" style={{ marginTop: 8 }}>{fmt(salesCount)}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-muted)', marginTop: 4 }}>
-            {period === 'today' ? `Mål ${goals.daily_sales}` : period === 'week' ? `Mål ${goals.weekly_sales}` : `Mål ${goals.monthly_sales}`}
+      {/* 4 Compact KPIs in a single unified surface (Less is More) */}
+      <section className="sa-card" style={{ padding: '18px 22px' }}>
+        <div className="sa-grid-4" style={{ gap: 20 }}>
+          <div>
+            <div className="sa-label">Försäljning</div>
+            <div className="sa-value-lg" style={{ marginTop: 6 }}>{fmt(salesCount)}</div>
+            <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 2 }}>
+              {period === 'today' ? `Mål ${goals.daily_sales}` : period === 'week' ? `Mål ${goals.weekly_sales}` : `Mål ${goals.monthly_sales}`}
+            </div>
           </div>
-        </div>
-        <div className="sa-card">
-          <div className="sa-label">Totalt TB</div>
-          <div className="sa-value-lg" style={{ marginTop: 8 }}>{fmtMoney(totalTb)}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-muted)', marginTop: 4 }}>
-            Mål {fmtMoney(targetTbForPeriod)}
+          <div>
+            <div className="sa-label">Totalt TB</div>
+            <div className="sa-value-lg" style={{ marginTop: 6 }}>{fmtMoney(totalTb)}</div>
+            <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 2 }}>
+              Mål {fmtMoney(targetTbForPeriod)}
+            </div>
           </div>
-        </div>
-        <div className="sa-card">
-          <div className="sa-label">Snitt-TB</div>
-          <div className="sa-value-lg" style={{ marginTop: 8 }}>{fmtMoney(avgTb)}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-muted)', marginTop: 4 }}>Per affär</div>
-        </div>
-        <div className="sa-card">
-          <div className="sa-label">Måluppfyllelse</div>
-          <div className="sa-value-lg" style={{ marginTop: 8, color: targetPct >= 100 ? 'var(--sa-accent)' : 'var(--sa-text)' }}>
-            {targetPct}%
+          <div>
+            <div className="sa-label">Snitt-TB</div>
+            <div className="sa-value-lg" style={{ marginTop: 6 }}>{fmtMoney(avgTb)}</div>
+            <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 2 }}>Per affär</div>
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-muted)', marginTop: 4 }}>
-            {engine.momentum === 'accelerating' ? 'Accelererar' : engine.momentum === 'on-track' ? 'I fas' : 'Behöver tempo'}
+          <div>
+            <div className="sa-label">Måluppfyllelse</div>
+            <div className="sa-value-lg" style={{ marginTop: 6, color: targetPct >= 100 ? 'var(--sa-accent)' : 'var(--sa-text)' }}>
+              {targetPct}%
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 2 }}>
+              {engine.momentum === 'accelerating' ? 'Accelererar' : engine.momentum === 'on-track' ? 'I fas' : 'Behöver tempo'}
+            </div>
           </div>
         </div>
       </section>

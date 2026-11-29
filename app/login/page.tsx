@@ -7,10 +7,7 @@ import { BrandLockup } from '@/components/brand';
 import { Icon } from '@/components/icons';
 import { SceneBoundary, webglAvailable } from '@/components/three/scene-boundary';
 
-const LoginScene = dynamic(() => import('@/components/three/login-scene'), {
-  ssr: false,
-  loading: () => null,
-});
+import { SwedenJerseysBackdrop } from '@/components/sweden-jerseys';
 
 const MSG: Record<string, { text: string; kind?: 'warn' | 'ok' }> = {
   session: { text: 'Sessionen har gått ut. Logga in igen.' },
@@ -108,7 +105,7 @@ export default function LoginPage() {
       <section className="auth-visual" aria-hidden="true">
         {scene ? (
           <SceneBoundary fallback={<Orb />}>
-            <LoginScene />
+      <SwedenJerseysBackdrop />
           </SceneBoundary>
         ) : (
           <Orb />
