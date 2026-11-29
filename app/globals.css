@@ -62,6 +62,7 @@ body {
   background: var(--bg);
   color: var(--tx);
   font-family: var(--font);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-size: 14px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -808,6 +809,50 @@ table.tbl, table.table { width: 100%; border-collapse: collapse; font-size: 13px
 .login-card .input { height: 42px; }
 .shake { animation: shake 0.42s var(--eio); }
 @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(5px)} 60%{transform:translateX(-3px)} 80%{transform:translateX(2px)} }
+
+/* ---------- Form Sections & Monthly Rhythm ---------- */
+.ll-form-section {
+  border-top: 1px solid var(--bd);
+  padding-top: 14px;
+}
+
+.ll-rhythm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(26px, 1fr));
+  gap: 5px;
+}
+.ll-rhythm-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 46px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--mu);
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.14s var(--eio), border-color 0.14s var(--eio), background 0.14s var(--eio);
+}
+button.ll-rhythm-day:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--bd-2);
+  color: var(--tx);
+}
+.ll-rhythm-day:disabled { cursor: default; }
+.ll-rhythm-day span { font-size: 9.5px; font-weight: 600; line-height: 1; }
+.ll-rhythm-day b { font-size: 11.5px; font-weight: 700; line-height: 1; color: var(--tx-2); }
+.ll-rhythm-day.weekend { opacity: 0.38; border-style: dashed; background: transparent; }
+.ll-rhythm-day.future { opacity: 0.42; }
+.ll-rhythm-day.reg { background: rgba(56, 189, 248, 0.09); border-color: rgba(56, 189, 248, 0.25); }
+.ll-rhythm-day.reg b { color: var(--ice); }
+.ll-rhythm-day.hit { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.36); }
+.ll-rhythm-day.hit b { color: var(--mint); }
+.ll-rhythm-day.zero { background: rgba(248, 113, 113, 0.08); border-color: rgba(248, 113, 113, 0.24); }
+.ll-rhythm-day.zero b { color: var(--red); }
+.ll-rhythm-day.today { box-shadow: 0 0 0 1.5px var(--mint); border-color: var(--mint); }
 
 /* ---------- Advent Calendar Grid ---------- */
 .advent-grid {

@@ -7,6 +7,7 @@ import { Badge, Progress, Skeleton } from '@/components/ui';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import {
+  addDays,
   buildMonthCsv,
   currentMonthKey,
   dateLabel,
@@ -14,6 +15,7 @@ import {
   f1,
   fmt,
   fmtMoney,
+  isWorkday,
   monthBounds,
   monthLabel,
   monthOptions,
@@ -146,6 +148,57 @@ export default function MonthPage() {
   );
   const teamDailyGoalSales = teamSalesTarget / workdays;
   const teamDailyGoalTb = teamTbTarget / workdays;
+  const personalDailyGoalSales = personalTarget.sales_target / workdays;
+
+  const rhythmDays = useMemo(() => {
+    const byDate = new Map<string, { sales: number; tb: number; entry?: Entry }>();
+    const source = isManager ? teamMonthEntries : personalEntries;
+    for (const e of source) {
+      const prev = byDate.get(e.entry_date);
+      if (prev) {
+        prev.sales += Number(e.sales || 0);
+        prev.tb += Number(e.tb_sek || 0);
+      } else {
+        byDate.set(e.entry_date, {
+          sales: Number(e.sales || 0),
+          tb: Number(e.tb_sek || 0),
+          entry: !isManager ? e : undefined,
+        });
+      }
+    }
+    const targetForDay = isManager ? teamDailyGoalSales : personalDailyGoalSales;
+    const out: {
+      iso: string;
+      dayNum: number;
+      workday: boolean;
+      isToday: boolean;
+      isFuture: boolean;
+      sales: number | null;
+      tb: number;
+      entry?: Entry;
+      cls: string;
+    }[] = [];
+    for (let d = bounds.start; d <= bounds.end; d = addDays(d, 1)) {
+      const dayNum = Number(d.slice(8, 10));
+      const workday = isWorkday(d);
+      const isToday = d === today;
+      const isFuture = d > today;
+      const agg = byDate.get(d);
+      const sales = agg ? agg.sales : null;
+      let cls = '';
+      if (!workday && sales == null) cls = 'weekend';
+      else if (sales != null) {
+        if (sales === 0) cls = 'zero';
+        else if (sales >= targetForDay) cls = 'hit';
+        else cls = 'reg';
+      } else if (isFuture) {
+        cls = 'future';
+      }
+      if (isToday) cls = `${cls} today`.trim();
+      out.push({ iso: d, dayNum, workday, isToday, isFuture, sales, tb: agg?.tb || 0, entry: agg?.entry, cls });
+    }
+    return out;
+  }, [bounds.start, bounds.end, today, isManager, teamMonthEntries, personalEntries, teamDailyGoalSales, personalDailyGoalSales]);
 
   const monthSeries = useMemo(() => {
     const fakeGoals: Goals = {
@@ -409,6 +462,43 @@ export default function MonthPage() {
           )}
         </section>
       </div>
+
+      {/* Month Rhythm Strip (1–31) */}
+      <section className="card" aria-label="Månadsrytm dag för dag">
+        <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <span className="ll-kicker">Månadsrytm</span>
+            <h3 style={{ fontSize: 15, fontWeight: 650, marginTop: 2 }}>
+              Dag för dag · {isManager ? 'Teamets loggar' : activeSeller?.display_name || me.display_name}
+            </h3>
+          </div>
+          <div className="row" style={{ gap: 12, fontSize: 11.5, color: 'var(--mu)' }}>
+            <span className="row" style={{ gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: 'var(--mint)' }} /> Dagsmål ({Math.round(isManager ? teamDailyGoalSales : personalDailyGoalSales)}+)</span>
+            <span className="row" style={{ gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: 'var(--ice)' }} /> Loggad</span>
+            {!isManager && <span style={{ color: 'var(--tx-2)' }}>Klicka på en dag för att logga</span>}
+          </div>
+        </div>
+        <div className="ll-rhythm">
+          {rhythmDays.map((d) => {
+            const titleText = d.sales != null
+              ? `${dateLabel(d.iso)} · ${fmt(d.sales)} sälj · ${fmtMoney(d.tb)}`
+              : `${dateLabel(d.iso)} · ${d.workday ? 'Ej loggad' : 'Helg/röd dag'}`;
+            return (
+              <button
+                key={d.iso}
+                type="button"
+                className={`ll-rhythm-day ${d.cls}`}
+                title={titleText}
+                disabled={isManager || d.isFuture}
+                onClick={() => !isManager && !d.isFuture && openRegister({ date: d.iso, entry: d.entry || null })}
+              >
+                <span>{d.dayNum}</span>
+                <b>{d.sales != null ? fmt(d.sales) : d.workday && !d.isFuture ? '·' : ''}</b>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Team Trajectory Chart */}
       <SalesTrendPro

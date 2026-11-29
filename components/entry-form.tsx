@@ -252,11 +252,11 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         </div>
       </div>
 
-      <div className="card flat tight" style={{ background: 'rgba(255,255,255,.025)' }}>
+      <div className="ll-form-section">
         <div className="row-between" style={{ marginBottom: 10 }}>
           <div>
             <div className="card-kicker">Produktuppdelning</div>
-            <div className="card-note">Valfritt. Tomma fält visas som "Ej uppdelat" i statistiken.</div>
+            <div className="card-note">Valfritt. Tomma fält visas som &ldquo;Ej uppdelat&rdquo; i statistiken.</div>
           </div>
           {splitTouched && <span className={`badge ${splitError ? 'red' : splitSum === salesN ? 'green' : 'mint'}`}>{splitSum} / {salesN} sälj{splitSum < salesN && !splitError ? ' · resten ej uppdelat' : ''}</span>}
         </div>
@@ -292,7 +292,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         {splitError && <div className="error-text" style={{ marginTop: 8 }}>Summan får inte överstiga totalt antal sälj.</div>}
       </div>
 
-      <div className="card flat tight" style={{ background: 'rgba(255,255,255,.025)' }}>
+      <div className="ll-form-section">
         <div className="row-between" style={{ marginBottom: 10 }}>
           <div>
             <div className="card-kicker">Samtalsaktivitet (valfritt)</div>

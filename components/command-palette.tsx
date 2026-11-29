@@ -70,7 +70,7 @@ export function CommandPalette({ open, onClose, commands, onRun }: { open: boole
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
-            placeholder="Sök sidor, åtgärder eller Spelguiden…"
+            placeholder="Sök sidor eller åtgärder…"
             aria-label="Sök kommandon"
             autoComplete="off"
             spellCheck={false}
@@ -78,7 +78,7 @@ export function CommandPalette({ open, onClose, commands, onRun }: { open: boole
           <kbd className="kbd">{isMac() ? 'esc' : 'Esc'}</kbd>
         </div>
         <div className="palette-list" role="listbox" aria-label="Kommandon">
-          {results.length === 0 && <div className="palette-empty">Inget matchar “{q}”. Prova “månad”, “mål” eller “invändning”.</div>}
+          {results.length === 0 && <div className="palette-empty">Inget matchar “{q}”. Prova “månad”, “statistik” eller “julkalendern”.</div>}
           {groups.map((g, gi) => (
             <div key={`${g.name}-${gi}`} className="palette-group">
               <div className="palette-group-name">{g.name}</div>

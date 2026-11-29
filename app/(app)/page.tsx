@@ -100,6 +100,15 @@ export default function DashboardPage() {
   const workdays = Math.max(1, workdaysInMonth(curMonth));
   const elapsed = Math.max(1, today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today));
   const expectedPacePct = pct(elapsed, workdays);
+  const teamExpectedSales = (resolvedGoals.team.sales_target * elapsed) / workdays;
+  const teamPaceDiff = Math.round(teamSales - teamExpectedSales);
+  const myExpectedSales = (personalTarget.sales_target * elapsed) / workdays;
+  const myPaceDiff = Math.round(mySales - myExpectedSales);
+
+  const recentEntries = useMemo(() => {
+    const src = isManager ? teamMonthEntries : (data?.myEntries || []);
+    return src.slice().sort((a, b) => b.entry_date.localeCompare(a.entry_date)).slice(0, 5);
+  }, [isManager, teamMonthEntries, data?.myEntries]);
 
   const monthSeries = useMemo(() => {
     const fakeGoals: Goals = {
@@ -215,11 +224,13 @@ export default function DashboardPage() {
           <div className="ll-card-foot">
             <div>
               <div className="ll-card-foot-label">Total TB</div>
-              <div className="ll-card-foot-val">{fmtMoney(teamTb)}</div>
+              <div className="ll-card-foot-val">{fmtMoney(teamTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({teamTbPct}%)</span></div>
             </div>
             <div>
-              <div className="ll-card-foot-label">TB-mål</div>
-              <div className="ll-card-foot-val">{teamTbPct}% <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>av {fmtMoney(resolvedGoals.team.tb_target)}</span></div>
+              <div className="ll-card-foot-label">Takt just nu</div>
+              <div className="ll-card-foot-val" style={{ color: teamPaceDiff >= 0 ? 'var(--mint)' : 'var(--amber)' }}>
+                {teamPaceDiff > 0 ? `+${fmt(teamPaceDiff)} före` : teamPaceDiff < 0 ? `${fmt(Math.abs(teamPaceDiff))} efter` : 'I fas'}
+              </div>
             </div>
             <div>
               <div className="ll-card-foot-label">Återstår</div>
@@ -252,12 +263,16 @@ export default function DashboardPage() {
               <div className="ll-card-foot-val">{fmtMoney(myTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({myTbPct}%)</span></div>
             </div>
             <div>
-              <div className="ll-card-foot-label">Sälj / timme</div>
-              <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
+              <div className="ll-card-foot-label">Takt just nu</div>
+              <div className="ll-card-foot-val" style={{ color: myPaceDiff >= 0 ? 'var(--ice)' : 'var(--amber)' }}>
+                {myPaceDiff > 0 ? `+${fmt(myPaceDiff)} före` : myPaceDiff < 0 ? `${fmt(Math.abs(myPaceDiff))} efter` : 'I fas'}
+              </div>
             </div>
             <div>
-              <div className="ll-card-foot-label">Arbetad tid</div>
-              <div className="ll-card-foot-val">{myHours > 0 ? `${f1(myHours)} h` : teamHours > 0 && isManager ? `${f1(teamHours)} h` : '—'}</div>
+              <div className="ll-card-foot-label">Sälj / timme</div>
+              <div className="ll-card-foot-val">
+                {mySalesPerHour != null ? f1(mySalesPerHour) : myHours > 0 ? `${f1(myHours)} h` : teamHours > 0 && isManager ? `${f1(teamHours)} h` : '—'}
+              </div>
             </div>
           </div>
         </Link>
@@ -270,6 +285,56 @@ export default function DashboardPage() {
         dailyGoalTb={resolvedGoals.team.tb_target / workdays}
         windowLabel={monthLabel(curMonth)}
       />
+
+      {/* Recent Activity */}
+      {recentEntries.length > 0 && (
+        <section className="card" aria-label="Senaste registreringar">
+          <div className="row-between" style={{ marginBottom: 12 }}>
+            <div>
+              <span className="ll-kicker">Aktivitet</span>
+              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>Senaste dagarna</h2>
+            </div>
+            <Link href="/month" className="btn btn-sm btn-ghost">
+              Se hela månaden <Icon name="arrow-right" size={13} />
+            </Link>
+          </div>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  {isManager && <th>Säljare</th>}
+                  <th className="r">Sälj</th>
+                  <th className="r">TB</th>
+                  <th className="r">Timmar</th>
+                  {!isManager && <th className="r">Åtgärd</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {recentEntries.map((e) => {
+                  const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+                  return (
+                    <tr key={e.id}>
+                      <td className="nowrap">{dateLabel(e.entry_date)}</td>
+                      {isManager && <td>{sellerName}</td>}
+                      <td className="r num"><b>{fmt(e.sales)}</b></td>
+                      <td className="r num">{fmtMoney(e.tb_sek)}</td>
+                      <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
+                      {!isManager && (
+                        <td className="r">
+                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => openRegister({ date: e.entry_date, entry: e })}>
+                            Redigera
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
