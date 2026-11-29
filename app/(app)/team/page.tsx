@@ -9,6 +9,7 @@ import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import {
   currentMonthKey,
+  dateLabel,
   f1,
   fmt,
   fmtMoney,
@@ -18,6 +19,12 @@ import {
   pct,
   workdaysInMonth,
 } from '@/lib/calc';
+
+const JERSEY_NUMBER: Record<string, string> = {
+  stille: '10',
+  fredland: '7',
+  affe: '9',
+};
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import type { Entry, Goals } from '@/lib/types';
 
@@ -87,6 +94,16 @@ export default function TeamPage() {
   const teamSalesPct = pct(teamSales, resolvedGoals.team.sales_target);
   const teamTbPct = pct(teamTb, resolvedGoals.team.tb_target);
 
+  const bestMonthDay = useMemo(() => {
+    const inMonth = allEntries.filter(
+      (e) => sellers.some((s) => s.username === e.seller_username) && e.entry_date >= bounds.start && e.entry_date <= bounds.end,
+    );
+    return inMonth.reduce<{ entry_date: string; sales: number; tb_sek: number } | null>(
+      (best, e) => (!best || Number(e.sales) > best.sales ? { entry_date: e.entry_date, sales: Number(e.sales), tb_sek: Number(e.tb_sek) } : best),
+      null,
+    );
+  }, [allEntries, sellers, bounds]);
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -146,13 +163,13 @@ export default function TeamPage() {
           <span className="ll-strip-sub">{teamTbPct}% av {fmtMoney(resolvedGoals.team.tb_target)}</span>
         </div>
         <div className="ll-strip-item">
-          <span className="ll-strip-label">Arbetsdagar</span>
-          <span className="ll-strip-val">{workdaysInMonth(selectedMonth)}</span>
-          <span className="ll-strip-sub">{sellers.length} aktiv säljare</span>
+          <span className="ll-strip-label">Bästa säljdag</span>
+          <span className="ll-strip-val">{bestMonthDay ? `${fmt(bestMonthDay.sales)} st` : '—'}</span>
+          <span className="ll-strip-sub">{bestMonthDay ? `${dateLabel(bestMonthDay.entry_date)} · ${fmtMoney(bestMonthDay.tb_sek)}` : `${workdaysInMonth(selectedMonth)} arbetsdagar`}</span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">Ledning</span>
-          <span className="ll-strip-val" style={{ fontSize: 17, marginTop: 4 }}>{managers.map((m) => m.display_name).join(' · ')}</span>
+          <span className="ll-strip-val" style={{ fontSize: 17, marginTop: 4 }}>{managers.map((m) => `#${JERSEY_NUMBER[m.username] || '·'} ${m.display_name}`).join(' · ')}</span>
           <span className="ll-strip-sub">Chefer</span>
         </div>
       </section>
@@ -164,6 +181,9 @@ export default function TeamPage() {
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div className="row-between" style={{ flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="ll-jersey-crest" title={`Sverigetröja #${JERSEY_NUMBER[row.username] || '10'}`}>
+                    #{JERSEY_NUMBER[row.username] || '10'}
+                  </span>
                   <Avatar name={row.display_name} role="seller" size="sm" />
                   <div>
                     <div style={{ fontSize: 17, fontWeight: 650 }}>

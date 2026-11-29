@@ -57,6 +57,23 @@ function createFabricBumpTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createFloorGlowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(256, 256, 10, 256, 256, 250);
+  g.addColorStop(0, 'rgba(0, 86, 168, 0.35)');
+  g.addColorStop(0.45, 'rgba(52, 211, 153, 0.14)');
+  g.addColorStop(0.75, 'rgba(254, 203, 0, 0.05)');
+  g.addColorStop(1, 'rgba(7, 9, 13, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
  * Draws a crisp, high-resolution 1024x1024 Sweden national team back-of-jersey texture
  * with authentic royal blue gradient, gold collar/shoulder accents, subtle triple-crown mark,
@@ -257,6 +274,7 @@ function SwedenJerseyMesh({
   selected,
   hovered,
   reducedMotion,
+  dragSpinRef,
   torsoGeo,
   bumpMap,
   onHover,
@@ -270,6 +288,7 @@ function SwedenJerseyMesh({
   selected: boolean;
   hovered: boolean;
   reducedMotion: boolean;
+  dragSpinRef: React.MutableRefObject<number>;
   torsoGeo: THREE.BufferGeometry;
   bumpMap: THREE.CanvasTexture;
   onHover: (u: JerseyPlayer['username'] | null) => void;
@@ -287,12 +306,13 @@ function SwedenJerseyMesh({
     if (!g) return;
 
     const t = clock.getElapsedTime();
-    const targetScale = scale * (hovered || selected ? 1.065 : 1);
-    const targetZ = position[2] + (selected ? 0.34 : hovered ? 0.22 : 0);
+    const targetScale = scale * (hovered || selected ? 1.07 : 1);
+    const targetZ = position[2] + (selected ? 0.36 : hovered ? 0.24 : 0);
     const targetY = position[1] + (reducedMotion ? 0 : Math.sin(t * 1.15 + phase) * 0.055);
     const targetRotY =
       baseRotationY +
-      (reducedMotion ? 0 : pointer.x * 0.14 + Math.sin(t * 0.65 + phase) * 0.045) +
+      dragSpinRef.current +
+      (reducedMotion ? 0 : pointer.x * 0.14 + Math.sin(t * 0.65 + phase) * 0.04) +
       (hovered ? 0.08 : 0);
     const targetRotX = reducedMotion ? 0 : -pointer.y * 0.06;
 
@@ -317,7 +337,7 @@ function SwedenJerseyMesh({
       scale={scale}
       onPointerOver={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = 'pointer';
+        document.body.style.cursor = 'grab';
         onHover(player.username);
       }}
       onPointerOut={() => {
@@ -338,7 +358,7 @@ function SwedenJerseyMesh({
           roughness={0.74}
           metalness={0.07}
           emissive={selected ? new THREE.Color('#09294d') : new THREE.Color('#000000')}
-          emissiveIntensity={selected ? 0.35 : 0}
+          emissiveIntensity={selected ? 0.38 : 0}
         />
       </mesh>
 
@@ -346,6 +366,16 @@ function SwedenJerseyMesh({
       <mesh position={[0, 0.77, 0.01]} rotation={[Math.PI / 2 - 0.1, 0, 0]}>
         <torusGeometry args={[0.215, 0.036, 16, 40]} />
         <meshStandardMaterial color={cuffColor} roughness={0.62} metalness={0.12} />
+      </mesh>
+
+      {/* Seamless Shoulder Caps (smoothly joins torso and sleeves) */}
+      <mesh position={[-0.49, 0.56, 0]} scale={[1.05, 0.92, 0.88]}>
+        <sphereGeometry args={[0.175, 20, 20]} />
+        <meshStandardMaterial color={sleeveColor} bumpMap={bumpMap} bumpScale={0.012} roughness={0.76} metalness={0.07} />
+      </mesh>
+      <mesh position={[0.49, 0.56, 0]} scale={[1.05, 0.92, 0.88]}>
+        <sphereGeometry args={[0.175, 20, 20]} />
+        <meshStandardMaterial color={sleeveColor} bumpMap={bumpMap} bumpScale={0.012} roughness={0.76} metalness={0.07} />
       </mesh>
 
       {/* Left Sleeve + Gold Cuff */}
@@ -391,35 +421,54 @@ function JerseysScene({
   selectedUser,
   hoveredUser,
   reducedMotion,
+  isDraggingRef,
+  dragSpinRef,
   onHover,
   onSelect,
 }: {
   selectedUser: string;
   hoveredUser: string | null;
   reducedMotion: boolean;
+  isDraggingRef: React.MutableRefObject<boolean>;
+  dragSpinRef: React.MutableRefObject<number>;
   onHover: (u: JerseyPlayer['username'] | null) => void;
   onSelect: (u: JerseyPlayer['username']) => void;
 }) {
   const torsoGeo = useMemo(() => createTorsoGeometry(), []);
   const bumpMap = useMemo(() => createFabricBumpTexture(), []);
+  const floorTex = useMemo(() => createFloorGlowTexture(), []);
 
   useEffect(() => {
     return () => {
       torsoGeo.dispose();
       bumpMap.dispose();
+      floorTex.dispose();
     };
-  }, [torsoGeo, bumpMap]);
+  }, [torsoGeo, bumpMap, floorTex]);
+
+  useFrame((_, delta) => {
+    // Gently spring back to back view after user stops dragging
+    if (!isDraggingRef.current && Math.abs(dragSpinRef.current) > 0.001) {
+      dragSpinRef.current = THREE.MathUtils.lerp(dragSpinRef.current, 0, Math.min(1, delta * 3.2));
+    }
+  });
 
   return (
     <>
       <fog attach="fog" args={['#07090d', 5.4, 11.5]} />
-      <ambientLight intensity={0.75} color="#dbeafe" />
+      <ambientLight intensity={0.78} color="#dbeafe" />
       <hemisphereLight args={['#e0f2fe', '#05080f', 0.85]} />
-      <directionalLight position={[1.5, 4.2, 4.5]} intensity={1.7} color="#ffffff" />
+      <directionalLight position={[1.5, 4.2, 4.5]} intensity={1.75} color="#ffffff" />
       {/* Gold & Emerald rim lights behind/beside to lift jersey silhouettes seamlessly off Obsidian */}
-      <pointLight position={[-3.2, 1.4, -1.8]} intensity={4.5} color="#34d399" distance={9} />
-      <pointLight position={[3.2, 1.4, -1.8]} intensity={4.0} color="#fecb00" distance={9} />
-      <pointLight position={[0, -1.8, 2.4]} intensity={1.6} color="#38bdf8" distance={7} />
+      <pointLight position={[-3.2, 1.4, -1.8]} intensity={4.6} color="#34d399" distance={9} />
+      <pointLight position={[3.2, 1.4, -1.8]} intensity={4.2} color="#fecb00" distance={9} />
+      <pointLight position={[0, -1.8, 2.4]} intensity={1.7} color="#38bdf8" distance={7} />
+
+      {/* Subtle floating studio floor glow underneath jerseys */}
+      <mesh position={[0, -1.12, -0.1]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[5.8, 3.2]} />
+        <meshBasicMaterial map={floorTex} transparent depthWrite={false} opacity={0.85} />
+      </mesh>
 
       <SwedenJerseyMesh
         player={TEAM_JERSEYS[0]}
@@ -430,6 +479,7 @@ function JerseysScene({
         selected={selectedUser === 'fredland'}
         hovered={hoveredUser === 'fredland'}
         reducedMotion={reducedMotion}
+        dragSpinRef={dragSpinRef}
         torsoGeo={torsoGeo}
         bumpMap={bumpMap}
         onHover={onHover}
@@ -445,6 +495,7 @@ function JerseysScene({
         selected={selectedUser === 'stille'}
         hovered={hoveredUser === 'stille'}
         reducedMotion={reducedMotion}
+        dragSpinRef={dragSpinRef}
         torsoGeo={torsoGeo}
         bumpMap={bumpMap}
         onHover={onHover}
@@ -460,6 +511,7 @@ function JerseysScene({
         selected={selectedUser === 'affe'}
         hovered={hoveredUser === 'affe'}
         reducedMotion={reducedMotion}
+        dragSpinRef={dragSpinRef}
         torsoGeo={torsoGeo}
         bumpMap={bumpMap}
         onHover={onHover}
@@ -527,6 +579,9 @@ export function SwedenJerseysStage({
 }) {
   const [hoveredUser, setHoveredUser] = useState<JerseyPlayer['username'] | null>(null);
   const [webglOk, setWebglOk] = useState(true);
+  const isDraggingRef = useRef(false);
+  const dragSpinRef = useRef(0);
+  const lastXRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -542,7 +597,23 @@ export function SwedenJerseysStage({
 
   return (
     <div className="login-jerseys-wrap">
-      <div className="login-jerseys-canvas" aria-label="Interaktiva 3D-Sverigetröjor för Fredland, Stille och Affe">
+      <div
+        className="login-jerseys-canvas"
+        aria-label="Interaktiva 3D-Sverigetröjor för Fredland, Stille och Affe"
+        onPointerDown={(e) => {
+          isDraggingRef.current = true;
+          lastXRef.current = e.clientX;
+        }}
+        onPointerMove={(e) => {
+          if (!isDraggingRef.current) return;
+          const dx = e.clientX - lastXRef.current;
+          lastXRef.current = e.clientX;
+          dragSpinRef.current = Math.max(-2.8, Math.min(2.8, dragSpinRef.current + dx * 0.012));
+        }}
+        onPointerUp={() => { isDraggingRef.current = false; }}
+        onPointerCancel={() => { isDraggingRef.current = false; }}
+        onPointerLeave={() => { isDraggingRef.current = false; }}
+      >
         {webglOk ? (
           <SceneErrorBoundary fallback={fallback}>
             <Suspense fallback={fallback}>
@@ -556,6 +627,8 @@ export function SwedenJerseysStage({
                   selectedUser={selectedUser}
                   hoveredUser={hoveredUser}
                   reducedMotion={reducedMotion}
+                  isDraggingRef={isDraggingRef}
+                  dragSpinRef={dragSpinRef}
                   onHover={setHoveredUser}
                   onSelect={onSelectUser}
                 />

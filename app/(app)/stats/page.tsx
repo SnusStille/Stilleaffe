@@ -5,6 +5,7 @@ import { useApp } from '@/components/app-provider';
 import { Skeleton } from '@/components/ui';
 import { ActivityHeatmapPro } from '@/components/activity-heatmap';
 import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { WhatIfSimulator } from '@/components/what-if-simulator';
 import {
   currentMonthKey,
   f1,
@@ -274,6 +275,21 @@ export default function StatsPage() {
           konsTb={metrics.konsTb}
         />
       </div>
+
+      {/* What-If Simulator */}
+      <WhatIfSimulator
+        defaultCallsPerDay={
+          metrics.kpis.calls != null && filteredEntries.length > 0
+            ? metrics.kpis.calls / Math.max(1, filteredEntries.length)
+            : 45
+        }
+        defaultContactRatePct={metrics.answerRate != null ? metrics.answerRate : 35}
+        defaultConversionPct={metrics.kpis.conversionPct != null ? metrics.kpis.conversionPct : 35}
+        defaultAvgTb={metrics.kpis.avgTbPerSale != null ? metrics.kpis.avgTbPerSale : 450}
+        workdays={workdays}
+        salesTarget={subject.goals.monthly_sales}
+        tbTarget={subject.goals.monthly_tb}
+      />
     </div>
   );
 }

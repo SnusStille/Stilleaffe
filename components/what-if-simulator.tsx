@@ -1,0 +1,170 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { f1, fmt, fmtMoney } from '@/lib/calc';
+import { simulateMonth } from '@/lib/simulator';
+import { Badge, Progress } from './ui';
+
+export function WhatIfSimulator({
+  defaultCallsPerDay,
+  defaultContactRatePct,
+  defaultConversionPct,
+  defaultAvgTb,
+  workdays,
+  salesTarget,
+  tbTarget,
+}: {
+  defaultCallsPerDay: number;
+  defaultContactRatePct: number;
+  defaultConversionPct: number;
+  defaultAvgTb: number;
+  workdays: number;
+  salesTarget: number;
+  tbTarget: number;
+}) {
+  const safeCalls = Math.max(10, Math.min(150, Math.round(defaultCallsPerDay || 45)));
+  const safeContact = Math.max(10, Math.min(80, Math.round(defaultContactRatePct || 35)));
+  const safeConv = Math.max(5, Math.min(80, Math.round(defaultConversionPct || 35)));
+  const safeTb = Math.max(200, Math.min(2500, Math.round((defaultAvgTb || 450) / 25) * 25));
+
+  const [callsPerDay, setCallsPerDay] = useState(safeCalls);
+  const [contactRatePct, setContactRatePct] = useState(safeContact);
+  const [conversionPct, setConversionPct] = useState(safeConv);
+  const [avgTb, setAvgTb] = useState(safeTb);
+
+  const out = useMemo(
+    () =>
+      simulateMonth({
+        callsPerDay,
+        contactRatePct,
+        conversionPct,
+        avgTbPerSale: avgTb,
+        workdays,
+        salesTarget,
+        tbTarget,
+      }),
+    [callsPerDay, contactRatePct, conversionPct, avgTb, workdays, salesTarget, tbTarget],
+  );
+
+  function reset() {
+    setCallsPerDay(safeCalls);
+    setContactRatePct(safeContact);
+    setConversionPct(safeConv);
+    setAvgTb(safeTb);
+  }
+
+  return (
+    <section className="card" aria-label="Målkalkylator (What-If)">
+      <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <span className="ll-kicker ice">Målkalkylator · {workdays} arbetsdagar</span>
+          <h3 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>What-If Simulator</h3>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <Badge tone={out.salesGoalPct >= 100 ? 'mint' : 'default'}>
+            {out.salesGoalPct}% av säljmål
+          </Badge>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={reset}>
+            Återställ snitt
+          </button>
+        </div>
+      </div>
+
+      <div className="ll-sim-grid">
+        <div className="stack" style={{ gap: 14 }}>
+          <label className="ll-slider-row">
+            <div className="row-between">
+              <span>Samtal / dag</span>
+              <b>{callsPerDay} st</b>
+            </div>
+            <input
+              type="range"
+              min={10}
+              max={150}
+              step={1}
+              value={callsPerDay}
+              onChange={(e) => setCallsPerDay(Number(e.target.value))}
+            />
+          </label>
+
+          <label className="ll-slider-row">
+            <div className="row-between">
+              <span>Svarsfrekvens (samtal → kontakt)</span>
+              <b>{contactRatePct}% ({f1(out.contactsPerDay)}/dag)</b>
+            </div>
+            <input
+              type="range"
+              min={10}
+              max={80}
+              step={1}
+              value={contactRatePct}
+              onChange={(e) => setContactRatePct(Number(e.target.value))}
+            />
+          </label>
+
+          <label className="ll-slider-row">
+            <div className="row-between">
+              <span>Konvertering (kontakt → sälj)</span>
+              <b>{conversionPct}% ({f1(out.salesPerDay)} sälj/dag)</b>
+            </div>
+            <input
+              type="range"
+              min={5}
+              max={80}
+              step={1}
+              value={conversionPct}
+              onChange={(e) => setConversionPct(Number(e.target.value))}
+            />
+          </label>
+
+          <label className="ll-slider-row">
+            <div className="row-between">
+              <span>Snitt-TB per affär</span>
+              <b>{fmtMoney(avgTb)}</b>
+            </div>
+            <input
+              type="range"
+              min={200}
+              max={2500}
+              step={25}
+              value={avgTb}
+              onChange={(e) => setAvgTb(Number(e.target.value))}
+            />
+          </label>
+        </div>
+
+        <div className="ll-sim-result">
+          <span className="ll-kicker mint">Beräknat månadsresultat</span>
+          <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 6 }}>
+            {fmt(out.monthlySales)}{' '}
+            <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>
+              / {fmt(salesTarget)} sälj
+            </span>
+          </div>
+          <div style={{ marginTop: 10, marginBottom: 14 }}>
+            <Progress value={out.salesGoalPct} />
+          </div>
+
+          <div className="ll-kv-list">
+            <div className="ll-kv">
+              <span>Beräknad TB</span>
+              <b style={{ color: out.tbGoalPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>
+                {fmtMoney(out.monthlyTb)} ({out.tbGoalPct}%)
+              </b>
+            </div>
+            <div className="ll-kv">
+              <span>Dagstakt</span>
+              <b>{f1(out.salesPerDay)} sälj / dag</b>
+            </div>
+            <div className="ll-kv">
+              <span>Diff mot säljmål</span>
+              <b style={{ color: out.salesDelta >= 0 ? 'var(--mint)' : 'var(--amber)' }}>
+                {out.salesDelta >= 0 ? `+${fmt(out.salesDelta)} över` : `${fmt(Math.abs(out.salesDelta))} under`}
+              </b>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

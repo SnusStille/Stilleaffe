@@ -1057,6 +1057,71 @@ button.ll-rhythm-day:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- What-If Simulator ---------- */
+.ll-sim-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(240px, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+.ll-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+.ll-slider-row b {
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.ll-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--mint);
+  height: 5px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ll-sim-result {
+  padding-left: 22px;
+  border-left: 1px solid var(--bd);
+}
+
+/* ---------- Mini Jersey Crest (Team Page) ---------- */
+.ll-jersey-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #0056a8, #002857);
+  border: 1px solid rgba(254, 203, 0, 0.42);
+  color: #fecb00;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 8px 20px -10px rgba(0, 86, 168, 0.7);
+  flex-shrink: 0;
+}
+
+/* ---------- Daily Progress Ring (Dashboard) ---------- */
+.ll-ring-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.ll-ring {
+  width: 44px;
+  height: 44px;
+  transform: rotate(-90deg);
+}
+.ll-ring circle {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
 /* ---------- Advent Calendar Grid ---------- */
 .advent-grid {
   display: grid;
@@ -1107,8 +1172,8 @@ button.ll-rhythm-day:hover:not(:disabled) {
   :root { --nav-w: 0px; }
   .login-stage { grid-template-columns: 1fr; gap: 18px; max-width: 440px; }
   .login-jerseys-canvas { height: 220px; }
-  .ll-heatmap-layout { grid-template-columns: 1fr; }
-  .ll-weekday-dna { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
+  .ll-heatmap-layout, .ll-sim-grid { grid-template-columns: 1fr; }
+  .ll-weekday-dna, .ll-sim-result { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
   .app-shell { display: block; }
   .sidebar { display: none !important; }
   .mobile-only { display: grid !important; }

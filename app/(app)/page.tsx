@@ -14,6 +14,7 @@ import {
   f1,
   fmt,
   fmtMoney,
+  isWorkday,
   monthBounds,
   monthLabel,
   pct,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function DashboardPage() {
@@ -97,14 +99,21 @@ export default function DashboardPage() {
   const mySalesPct = pct(mySales, personalTarget.sales_target);
   const myTbPct = pct(myTb, personalTarget.tb_target);
 
-  // Pace calculation
+  // Pace calculation & remaining daily requirement
   const workdays = Math.max(1, workdaysInMonth(curMonth));
   const elapsed = Math.max(1, today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today));
+  const remainingDays = Math.max(0, workdays - elapsed + (isWorkday(today) && today <= bounds.end ? 1 : 0));
   const expectedPacePct = pct(elapsed, workdays);
   const teamExpectedSales = (resolvedGoals.team.sales_target * elapsed) / workdays;
   const teamPaceDiff = Math.round(teamSales - teamExpectedSales);
   const myExpectedSales = (personalTarget.sales_target * elapsed) / workdays;
   const myPaceDiff = Math.round(mySales - myExpectedSales);
+  const teamNeed = requiredDailyRate({ current: teamSales, target: resolvedGoals.team.sales_target, remainingWorkdays: remainingDays });
+  const myNeed = requiredDailyRate({ current: mySales, target: personalTarget.sales_target, remainingWorkdays: remainingDays });
+  const dailyTarget = Math.max(1, Math.round((isManager ? resolvedGoals.team.sales_target : personalTarget.sales_target) / workdays));
+  const todayRingPct = Math.min(100, pct(todaySales, dailyTarget));
+  const ringCircumference = 2 * Math.PI * 18;
+  const ringDashOffset = ringCircumference * (1 - todayRingPct / 100);
 
   const recentEntries = useMemo(() => {
     const src = isManager ? teamMonthEntries : (data?.myEntries || []);
@@ -158,6 +167,26 @@ export default function DashboardPage() {
         </div>
 
         <div className="ll-actions">
+          <div className="ll-ring-wrap" title={`Dagens mål: ${fmt(todaySales)} / ${fmt(dailyTarget)} sälj`}>
+            <svg className="ll-ring" viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="18" stroke="rgba(255,255,255,0.08)" />
+              <circle
+                cx="22"
+                cy="22"
+                r="18"
+                stroke={todayRingPct >= 100 ? '#34d399' : '#38bdf8'}
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringDashOffset}
+                style={{ transition: 'stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1)' }}
+              />
+            </svg>
+            <div style={{ lineHeight: 1.2 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                {fmt(todaySales)} / {fmt(dailyTarget)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--mu)' }}>Dagsmål ({todayRingPct}%)</div>
+            </div>
+          </div>
           {!isManager && (
             <>
               <button
@@ -235,8 +264,10 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <div className="ll-card-foot-label">Återstår</div>
-                <div className="ll-card-foot-val">{teamSales >= resolvedGoals.team.sales_target ? 'Uppnått' : `${fmt(resolvedGoals.team.sales_target - teamSales)} st`}</div>
+                <div className="ll-card-foot-label">{teamNeed.done ? 'Status' : 'Behov / dag'}</div>
+                <div className="ll-card-foot-val" style={{ color: teamNeed.done ? 'var(--mint)' : undefined }}>
+                  {teamNeed.done ? 'Uppnått' : teamNeed.perDay != null ? `${f1(teamNeed.perDay)} st/dag` : `${fmt(teamNeed.remaining)} kvar`}
+                </div>
               </div>
             </div>
           </Link>
@@ -273,9 +304,19 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <div className="ll-card-foot-label">Sälj / timme</div>
-                <div className="ll-card-foot-val">
-                  {mySalesPerHour != null ? f1(mySalesPerHour) : myHours > 0 ? `${f1(myHours)} h` : teamHours > 0 && isManager ? `${f1(teamHours)} h` : '—'}
+                <div className="ll-card-foot-label">{myNeed.done ? 'Status' : 'Behov / dag'}</div>
+                <div className="ll-card-foot-val" style={{ color: myNeed.done ? 'var(--mint)' : undefined }}>
+                  {myNeed.done
+                    ? 'Uppnått'
+                    : myNeed.perDay != null
+                      ? `${f1(myNeed.perDay)} st/dag`
+                      : mySalesPerHour != null
+                        ? `${f1(mySalesPerHour)}/h`
+                        : myHours > 0
+                          ? `${f1(myHours)} h`
+                          : teamHours > 0 && isManager
+                            ? `${f1(teamHours)} h`
+                            : '—'}
                 </div>
               </div>
             </div>
