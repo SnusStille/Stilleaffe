@@ -9,6 +9,11 @@ import { SceneBoundary, webglAvailable } from '@/components/three/scene-boundary
 
 import { SwedenJerseysBackdrop } from '@/components/sweden-jerseys';
 
+const LoginScene = dynamic(() => import('@/components/three/login-scene'), {
+  ssr: false,
+  loading: () => null,
+});
+
 const MSG: Record<string, { text: string; kind?: 'warn' | 'ok' }> = {
   session: { text: 'Sessionen har gått ut. Logga in igen.' },
   logged_out: { text: 'Du är nu utloggad.', kind: 'ok' },
@@ -102,21 +107,27 @@ export default function LoginPage() {
 
   return (
     <div className="auth">
-      <SwedenJerseysBackdrop />
-      <section className="auth-visual" aria-hidden="true" style={{ background: 'transparent' }}>
-        <div className="auth-overlay" style={{ position: 'relative', zIndex: 2 }}>
-          <BrandLockup markSize={48} />
-          <div className="auth-tagline">
-            <div className="eyebrow mint" style={{ marginBottom: 10 }}>LABEL LAB · STILLEAFFE 2.0</div>
-            <h1>
+      <section className="auth-visual" aria-hidden="true">
+        {scene ? (
+          <SceneBoundary fallback={<Orb />}>
+            <LoginScene />
+          </SceneBoundary>
+        ) : (
+          <Orb />
+        )}
+        <div className="auth-overlay" style={{ justifyContent: 'space-between', gap: 24 }}>
+          <BrandLockup markSize={44} />
+          <div className="auth-tagline" style={{ maxWidth: 460 }}>
+            <div className="eyebrow mint" style={{ marginBottom: 8 }}>LABEL LAB · SALES COMMAND CENTER</div>
+            <h1 style={{ fontSize: 'clamp(28px, 3.2vw, 40px)', lineHeight: 1.1 }}>
               One Team.<br />
-              One Target.<br />
-              <em>December 2026.</em>
+              <em>One Target.</em>
             </h1>
-            <p>
-              Vårt interna Sales Command Center — byggt för fokus, tempo och gemensam måljakt.
+            <p style={{ marginTop: 10 }}>
+              Vårt interna sälj-OS — byggt för fokus, tempo och gemensam måljakt.
             </p>
           </div>
+          <SwedenJerseysBackdrop />
           <div className="auth-meta">
             <div><span>Team</span><b>Affe · Fredland · Stille</b></div>
             <div><span>Tidszon</span><b>Europe/Stockholm</b></div>
