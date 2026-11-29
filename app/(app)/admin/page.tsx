@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
-import { DEFAULT_GOALS, fmt, fmtMoney, todayISO } from '@/lib/calc';
+import { DEFAULT_GOALS, fmt, fmtMoney, monthOf, todayISO } from '@/lib/calc';
 import { DEFAULT_DECEMBER_CONFIG, smartGoalEngine } from '@/lib/missions';
 import type { Entry } from '@/lib/types';
 
 export default function ManagerAdminPage() {
   const { me, data, reload, toast } = useApp();
   const today = todayISO();
+  const [selectedYm, setSelectedYm] = useState(monthOf(today));
 
   const seller = data?.team.find((t) => t.role === 'seller');
   const [dailySales, setDailySales] = useState(seller?.goals.daily_sales ?? DEFAULT_GOALS.daily_sales);
@@ -47,8 +48,8 @@ export default function ManagerAdminPage() {
 
   const allEntries = useMemo<Entry[]>(() => {
     if (!data) return [];
-    return data.team.flatMap((t) => t.entries as Entry[]);
-  }, [data]);
+    return data.team.flatMap((t) => t.entries as Entry[]).filter((e) => e.entry_date.startsWith(selectedYm));
+  }, [data, selectedYm]);
 
   const engine = useMemo(() => smartGoalEngine(allEntries, beastTb, today), [allEntries, beastTb, today]);
 
@@ -150,9 +151,25 @@ export default function ManagerAdminPage() {
 
   return (
     <div className="sa-page">
-      <div>
-        <div className="sa-label" style={{ marginBottom: 6 }}>Affe &amp; Fredland · Management</div>
-        <h1 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>Chefspanel</h1>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
+        <div>
+          <div className="sa-label" style={{ marginBottom: 6 }}>Affe &amp; Fredland · Management</div>
+          <h1 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>Chefspanel</h1>
+        </div>
+        <input
+          type="month"
+          value={selectedYm}
+          onChange={(e) => { if (e.target.value) setSelectedYm(e.target.value); }}
+          aria-label="Välj månad i chefspanelen"
+          style={{
+            padding: '7px 12px',
+            borderRadius: 9,
+            background: 'var(--sa-surface)',
+            border: '1px solid var(--sa-border)',
+            color: 'var(--sa-text)',
+            fontSize: 13,
+          }}
+        />
       </div>
 
       {/* Team & Forecast */}

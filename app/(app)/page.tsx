@@ -32,6 +32,10 @@ export default function CommandCenterPage() {
   const currentYm = monthOf(today);
   const [selectedYm, setSelectedYm] = useState(currentYm);
   const ym = selectedYm;
+  const prevYm = useMemo(() => {
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  }, [ym]);
   const weekStart = useMemo(() => {
     const d = new Date(today + 'T00:00:00Z');
     const day = d.getUTCDay() || 7;
@@ -67,6 +71,13 @@ export default function CommandCenterPage() {
   const targetTbForPeriod =
     period === 'today' ? goals.daily_tb : period === 'week' ? goals.weekly_tb : goals.monthly_tb || 100000;
   const targetPct = targetTbForPeriod > 0 ? Math.min(100, Math.round((totalTb / targetTbForPeriod) * 100)) : 0;
+
+  const prevMonthEntries = useMemo(
+    () => activeEntries.filter((e) => e.entry_date.startsWith(prevYm)),
+    [activeEntries, prevYm],
+  );
+  const prevMonthTb = prevMonthEntries.reduce((s, e) => s + e.tb_sek, 0);
+  const tbDiffPct = prevMonthTb > 0 ? Math.round(((totalTb - prevMonthTb) / prevMonthTb) * 100) : null;
 
   // Road to 100K (always team monthly TB)
   const engine = useMemo(() => smartGoalEngine(allEntries, 100000, today), [allEntries, today]);
@@ -195,6 +206,11 @@ export default function CommandCenterPage() {
             <div className="sa-value-lg" style={{ marginTop: 6 }}>{fmtMoney(totalTb)}</div>
             <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 2 }}>
               Mål {fmtMoney(targetTbForPeriod)}
+              {period === 'month' && tbDiffPct != null && (
+                <span style={{ marginLeft: 6, color: tbDiffPct >= 0 ? 'var(--sa-accent)' : 'var(--sa-amber)' }}>
+                  ({tbDiffPct >= 0 ? `+${tbDiffPct}%` : `${tbDiffPct}%`} vs {prevYm})
+                </span>
+              )}
             </div>
           </div>
           <div>
