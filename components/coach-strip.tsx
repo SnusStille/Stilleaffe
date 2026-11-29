@@ -21,7 +21,6 @@ export function CoachStrip({
   onSelectMissingDay: (iso: string) => void;
 }) {
   const topInsights = insights.slice(0, 3);
-  const topUnlocked = achievements.badges.filter((b) => b.unlocked).slice(0, 4);
 
   if (topInsights.length === 0 && missingDays.length === 0 && achievements.currentStreak === 0) {
     return null;
@@ -29,7 +28,7 @@ export function CoachStrip({
 
   return (
     <section className="card" aria-label="Coach & Svit">
-      <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+      <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
         <div>
           <span className="ll-kicker mint">Live Coach &amp; Momentum</span>
           <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
@@ -87,17 +86,6 @@ export function CoachStrip({
               </button>
             ))}
           </div>
-        </div>
-      )}
-
-      {topUnlocked.length > 0 && (
-        <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
-          {topUnlocked.map((b) => (
-            <span key={b.id} className="ll-badge-pill" title={b.desc}>
-              <span>{b.emoji}</span>
-              <span>{b.title}</span>
-            </span>
-          ))}
         </div>
       )}
     </section>

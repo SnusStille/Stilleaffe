@@ -121,6 +121,8 @@ export type SeriesPoint = {
   subLabel: string;
   sales: number | null;
   tb: number | null;
+  cumSales: number | null;
+  targetCumSales: number | null;
   cumTb: number | null;
   targetCumTb: number | null;
   ma7Tb: number | null;
@@ -586,6 +588,8 @@ export function buildPeriodSeries(
   // Daily granularity up to 62 days
   if (spanDays <= 62) {
     const out: SeriesPoint[] = [];
+    let cumSales = 0;
+    let targetCumSales = 0;
     let cumTb = 0;
     let targetCumTb = 0;
     for (let i = 0; i < spanDays; i++) {
@@ -593,10 +597,14 @@ export function buildPeriodSeries(
       const rows = byDate.get(iso) || [];
       const future = iso > today;
       const wd = isWorkday(iso);
-      if (wd) targetCumTb += dailyTbGoal;
+      if (wd) {
+        targetCumSales += dailySalesGoal;
+        targetCumTb += dailyTbGoal;
+      }
       const registered = !future && rows.length > 0;
       const daySales = registered ? rows.reduce((s, r) => s + Number(r.sales || 0), 0) : null;
       const dayTb = registered ? rows.reduce((s, r) => s + Number(r.tb_sek || 0), 0) : null;
+      if (daySales != null) cumSales += daySales;
       if (dayTb != null) cumTb += dayTb;
       const callsRows = rows.filter((r) => r.calls != null);
       const contactsRows = rows.filter((r) => r.contacts != null);
@@ -607,8 +615,10 @@ export function buildPeriodSeries(
         subLabel: dateLabelShort(iso),
         sales: daySales,
         tb: dayTb,
+        cumSales: future ? null : cumSales,
+        targetCumSales: targetCumSales ? Math.round(targetCumSales) : null,
         cumTb: future ? null : cumTb,
-        targetCumTb: targetCumTb || null,
+        targetCumTb: targetCumTb ? Math.round(targetCumTb) : null,
         ma7Tb: null,
         ma7Sales: null,
         convPct: null,
@@ -628,17 +638,22 @@ export function buildPeriodSeries(
     const endYm = monthOf(end);
     const out: SeriesPoint[] = [];
     let curYm = startYm;
+    let cumSales = 0;
+    let targetCumSales = 0;
     let cumTb = 0;
     let targetCumTb = 0;
     while (curYm <= endYm && out.length < 36) {
       const bounds = monthBounds(curYm);
       const monthRows = entries.filter((e) => monthOf(e.entry_date) === curYm && e.entry_date >= start && e.entry_date <= end);
       const future = bounds.start > today;
+      const mGoalSales = Number(goals.monthly_sales || dailySalesGoal * 20);
       const mGoalTb = Number(goals.monthly_tb || dailyTbGoal * 20);
+      targetCumSales += mGoalSales;
       targetCumTb += mGoalTb;
       const registered = !future && monthRows.length > 0;
       const mSales = registered ? monthRows.reduce((s, r) => s + Number(r.sales || 0), 0) : null;
       const mTb = registered ? monthRows.reduce((s, r) => s + Number(r.tb_sek || 0), 0) : null;
+      if (mSales != null) cumSales += mSales;
       if (mTb != null) cumTb += mTb;
       const callsRows = monthRows.filter((r) => r.calls != null);
       const contactsRows = monthRows.filter((r) => r.contacts != null);
@@ -649,14 +664,16 @@ export function buildPeriodSeries(
         subLabel: monthLabel(curYm),
         sales: mSales,
         tb: mTb,
+        cumSales: future ? null : cumSales,
+        targetCumSales: Math.round(targetCumSales),
         cumTb: future ? null : cumTb,
-        targetCumTb,
+        targetCumTb: Math.round(targetCumTb),
         ma7Tb: null,
         ma7Sales: null,
         convPct: null,
         calls: callsRows.length ? callsRows.reduce((s, r) => s + Number(r.calls || 0), 0) : null,
         contacts: contactsRows.length ? contactsRows.reduce((s, r) => s + Number(r.contacts || 0), 0) : null,
-        goalSales: Number(goals.monthly_sales || dailySalesGoal * 20),
+        goalSales: mGoalSales,
         isRegistered: registered,
         isWorkday: true,
       });
@@ -671,6 +688,8 @@ export function buildPeriodSeries(
   // Weekly granularity for Quarter (63..120 days)
   const out: SeriesPoint[] = [];
   let cursor = weekMonday(start);
+  let cumSales = 0;
+  let targetCumSales = 0;
   let cumTb = 0;
   let targetCumTb = 0;
   while (cursor <= end && out.length < 24) {
@@ -680,11 +699,14 @@ export function buildPeriodSeries(
       (e) => e.entry_date >= cursor && e.entry_date <= weekEnd && e.entry_date >= start && e.entry_date <= end,
     );
     const future = cursor > today;
+    const wGoalSales = Number(goals.weekly_sales || dailySalesGoal * 5);
     const wGoalTb = Number(goals.weekly_tb || dailyTbGoal * 5);
+    targetCumSales += wGoalSales;
     targetCumTb += wGoalTb;
     const registered = !future && wRows.length > 0;
     const wSales = registered ? wRows.reduce((s, r) => s + Number(r.sales || 0), 0) : null;
     const wTb = registered ? wRows.reduce((s, r) => s + Number(r.tb_sek || 0), 0) : null;
+    if (wSales != null) cumSales += wSales;
     if (wTb != null) cumTb += wTb;
     const callsRows = wRows.filter((r) => r.calls != null);
     const contactsRows = wRows.filter((r) => r.contacts != null);
@@ -695,14 +717,16 @@ export function buildPeriodSeries(
       subLabel: `${cursor} – ${weekEnd}`,
       sales: wSales,
       tb: wTb,
+      cumSales: future ? null : cumSales,
+      targetCumSales: Math.round(targetCumSales),
       cumTb: future ? null : cumTb,
-      targetCumTb,
+      targetCumTb: Math.round(targetCumTb),
       ma7Tb: null,
       ma7Sales: null,
       convPct: null,
       calls: callsRows.length ? callsRows.reduce((s, r) => s + Number(r.calls || 0), 0) : null,
       contacts: contactsRows.length ? contactsRows.reduce((s, r) => s + Number(r.contacts || 0), 0) : null,
-      goalSales: Number(goals.weekly_sales || dailySalesGoal * 5),
+      goalSales: wGoalSales,
       isRegistered: registered,
       isWorkday: true,
     });

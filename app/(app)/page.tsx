@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { CoachStrip } from '@/components/coach-strip';
+import { SprintCompassCard } from '@/components/sprint-compass';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import { evaluateAchievements } from '@/lib/achievements';
@@ -20,18 +21,21 @@ import {
   isWorkday,
   monthBounds,
   monthLabel,
+  MOOD_EMOJI,
   pct,
   todayISO,
   workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
+import { buildShiftCompass, buildWeeklySprint } from '@/lib/compass';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import { buildDayStandupText } from '@/lib/report';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function DashboardPage() {
-  const { me, data, loading, openRegister } = useApp();
+  const { me, data, loading, openRegister, toast } = useApp();
   const { plus, busy: plussing } = useQuickPlus();
   const isManager = me.role === 'manager';
   const today = data?.now?.slice(0, 10) || todayISO();
@@ -169,6 +173,59 @@ export default function DashboardPage() {
     () => (isManager ? [] : openWorkdays((data?.myEntries || []) as Entry[], today, 10)),
     [isManager, data?.myEntries, today],
   );
+
+  const sprintEntries = useMemo(
+    () =>
+      isManager
+        ? allEntries.filter((e) => sellers.some((s) => s.username === e.seller_username))
+        : (data?.myEntries || []) as Entry[],
+    [isManager, allEntries, sellers, data?.myEntries],
+  );
+
+  const weeklyTarget = isManager
+    ? Math.max(1, Math.round((resolvedGoals.team.sales_target / workdays) * 5))
+    : Math.max(1, Math.round((personalTarget.sales_target / workdays) * 5));
+
+  const weeklySprint = useMemo(
+    () => buildWeeklySprint(sprintEntries, weeklyTarget, today),
+    [sprintEntries, weeklyTarget, today],
+  );
+
+  const shiftCompass = useMemo(
+    () =>
+      buildShiftCompass(sprintEntries, {
+        currentMonthSales: isManager ? teamSales : mySales,
+        currentMonthTb: isManager ? teamTb : myTb,
+        salesTarget: isManager ? resolvedGoals.team.sales_target : personalTarget.sales_target,
+        tbTarget: isManager ? resolvedGoals.team.tb_target : personalTarget.tb_target,
+        remainingWorkdays: remainingDays,
+        today,
+      }),
+    [sprintEntries, isManager, teamSales, mySales, teamTb, myTb, resolvedGoals.team, personalTarget, remainingDays, today],
+  );
+
+  async function copyStandup() {
+    const text = buildDayStandupText({
+      displayName: isManager ? 'Teamet' : me.display_name,
+      today,
+      todaySales,
+      todayTb,
+      todayCalls,
+      todayHours,
+      dailyTarget,
+      weekSales: weeklySprint.weekSales,
+      weekTarget: weeklySprint.target,
+      monthSales: isManager ? teamSales : mySales,
+      monthTarget: isManager ? resolvedGoals.team.sales_target : personalTarget.sales_target,
+      note: myTodayRow?.note || null,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Dagens avstämning är kopierad.');
+    } catch {
+      toast('Kunde inte kopiera automatiskt.', 'err');
+    }
+  }
 
   if (loading) {
     return (
@@ -361,7 +418,19 @@ export default function DashboardPage() {
         </TiltCard>
       </div>
 
-      {/* Live Coach, Streaks, Missing Workdays & Unlocked Badges */}
+      {/* Weekly Sprint (Mon-Fri) & Actionable Shift Compass */}
+      <SprintCompassCard
+        sprint={weeklySprint}
+        compass={shiftCompass}
+        canEdit={!isManager}
+        onSelectDay={(iso) => {
+          const existing = (data?.myEntries || []).find((e) => e.entry_date === iso) || null;
+          openRegister({ date: iso, entry: existing });
+        }}
+        onCopyStandup={() => void copyStandup()}
+      />
+
+      {/* Live Coach, Streaks & Missing Workdays */}
       <CoachStrip
         insights={insights}
         achievements={achievements}
@@ -370,7 +439,7 @@ export default function DashboardPage() {
         onSelectMissingDay={(iso) => openRegister({ date: iso })}
       />
 
-      {/* Month Trend Chart */}
+      {/* Month Trend Chart (with Månadsloppet S-curve toggle) */}
       <SalesTrendPro
         series={monthSeries}
         dailyGoalSales={resolvedGoals.team.sales_target / workdays}
@@ -405,9 +474,22 @@ export default function DashboardPage() {
               <tbody>
                 {recentEntries.map((e) => {
                   const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+                  const moodIcon = e.mood ? MOOD_EMOJI[e.mood] : '';
+                  const tagText = Array.isArray(e.tags) && e.tags.length > 0 ? `#${e.tags[0]}` : '';
                   return (
                     <tr key={e.id}>
-                      <td className="nowrap">{dateLabel(e.entry_date)}</td>
+                      <td>
+                        <div className="nowrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {moodIcon && <span title={`Humör: ${e.mood}`}>{moodIcon}</span>}
+                          <span>{dateLabel(e.entry_date)}</span>
+                          {tagText && <span className="ll-tag-chip">{tagText}</span>}
+                        </div>
+                        {e.note && (
+                          <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.note}>
+                            {e.note}
+                          </div>
+                        )}
+                      </td>
                       {isManager && <td>{sellerName}</td>}
                       <td className="r num"><b>{fmt(e.sales)}</b></td>
                       <td className="r num">{fmtMoney(e.tb_sek)}</td>

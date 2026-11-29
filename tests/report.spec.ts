@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShareText, buildWeeklyDigest } from '@/lib/report';
+import { buildDayStandupText, buildShareText, buildWeeklyDigest } from '@/lib/report';
 import { fmtMoney } from '@/lib/calc';
 import type { AuthUser, Entry, Goals, TeamMember } from '@/lib/types';
 
@@ -104,5 +104,30 @@ describe('buildWeeklyDigest — week letter for managers', () => {
     ];
     expect(buildWeeklyDigest(mixed, ME, '2026-11-24')).toContain('Fokus nästa vecka: Håll takten – veckomålet är inom räckhåll.');
     expect(buildWeeklyDigest([member('stille', 'seller', [])], ME, '2026-11-24')).toContain('Inga registreringar denna vecka ännu.');
+  });
+});
+
+describe('buildDayStandupText', () => {
+  it('formats a crisp daily check-in with optional calls/hours and note', () => {
+    const txt = buildDayStandupText({
+      displayName: 'Stille',
+      today: '2026-11-25',
+      todaySales: 8,
+      todayTb: 3600,
+      todayCalls: 52,
+      todayHours: 7.5,
+      dailyTarget: 7,
+      weekSales: 22,
+      weekTarget: 35,
+      monthSales: 98,
+      monthTarget: 140,
+      note: 'Bra tryck på förmiddagen',
+    });
+    expect(txt).toContain('Dagens avstämning — Stille');
+    expect(txt).toContain('Idag: 8 / 7 sälj (114 %)');
+    expect(txt).toContain('Aktivitet: 52 samtal · 7,5 h');
+    expect(txt).toContain('Vecka: 22 / 35 sälj (63 %)');
+    expect(txt).toContain('Månad: 98 / 140 sälj (70 %)');
+    expect(txt).toContain('Notering: Bra tryck på förmiddagen');
   });
 });

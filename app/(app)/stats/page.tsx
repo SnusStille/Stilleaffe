@@ -6,7 +6,9 @@ import { Badge, Delta, Skeleton } from '@/components/ui';
 import { ActivityHeatmapPro } from '@/components/activity-heatmap';
 import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import { WhatIfSimulator } from '@/components/what-if-simulator';
+import { WinPatternsCard } from '@/components/win-patterns';
 import { buildBenchmarks } from '@/lib/achievements';
+import { analyzeWinPatterns } from '@/lib/patterns';
 import {
   currentMonthKey,
   f1,
@@ -111,6 +113,8 @@ export default function StatsPage() {
     const win = resolvePeriodWindow(sel, subject.goals, today);
     return buildPeriodSeries(allEntries, win, subject.goals, today);
   }, [subject, data?.now, selectedMonth, allEntries]);
+
+  const winPatterns = useMemo(() => analyzeWinPatterns(allEntries), [allEntries]);
 
   if (loading) {
     return (
@@ -323,6 +327,12 @@ export default function StatsPage() {
           konsTb={metrics.konsTb}
         />
       </div>
+
+      {/* Win Patterns & Shift DNA (tags, mood, rating, unit TB, shift notes) */}
+      <WinPatternsCard
+        patterns={winPatterns}
+        onSelectNoteDate={!isManager ? (iso) => openRegister({ date: iso, entry: allEntries.find((e) => e.entry_date === iso) || null }) : undefined}
+      />
 
       {/* What-If Simulator */}
       <WhatIfSimulator

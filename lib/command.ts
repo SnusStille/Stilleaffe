@@ -6,6 +6,7 @@ export type CommandAction =
   | { type: 'register'; date?: string }
   | { type: 'quick-plus' }
   | { type: 'refresh' }
+  | { type: 'copy-day' }
   | { type: 'copy-report' }
   | { type: 'copy-weekly' }
   | { type: 'toggle-sound' }
@@ -48,6 +49,7 @@ export function buildCommands(): Command[] {
     { id: 'act:register', label: 'Registrera dagens siffror', group: 'Åtgärder', icon: 'plus', action: { type: 'register' }, keywords: 'ny registrering lägg in spara dag', role: 'seller', hint: 'N' },
     { id: 'act:quick-plus', label: '+1 sälj idag', group: 'Åtgärder', icon: 'zap', action: { type: 'quick-plus' }, keywords: 'snabb plus lägg till', role: 'seller' },
     { id: 'act:refresh', label: 'Uppdatera siffrorna', group: 'Åtgärder', icon: 'refresh', action: { type: 'refresh' }, keywords: 'ladda om refresh hämta', hint: 'R' },
+    { id: 'act:copy-day', label: 'Kopiera dagens avstämning', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-day' }, keywords: 'dagens avstämning standup check-in kopiera slack whatsapp' },
     { id: 'act:copy-report', label: 'Kopiera månadsrapport', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-report' }, keywords: 'dela whatsapp sammanfattning text rapport' },
     { id: 'act:copy-weekly', label: 'Kopiera veckobrev', group: 'Åtgärder', icon: 'mail', action: { type: 'copy-weekly' }, keywords: 'veckobrev fokus sammanfattning veckorapport' },
     { id: 'act:shortcuts', label: 'Visa kortkommandon', group: 'Åtgärder', icon: 'keyboard', action: { type: 'shortcuts' }, keywords: 'hjälp tangentbord shortcuts', hint: '?' },
