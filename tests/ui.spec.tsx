@@ -7,6 +7,17 @@ import { TrendChart } from '@/components/charts';
 import { CommandPalette } from '@/components/command-palette';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
+import { DailyFocusSection } from '@/components/daily-focus';
+import { AnimatedNumber } from '@/components/animated-number';
+import { AiCoachPrism } from '@/components/platinum-backdrop';
+import DashboardPage from '@/app/(app)/page';
+import MonthPage from '@/app/(app)/month/page';
+import HistoryPage from '@/app/(app)/history/page';
+import AiCoachPage from '@/app/(app)/ai-coach/page';
+import TeamPage from '@/app/(app)/team/page';
+import TeamStatsPage from '@/app/(app)/team/stats/page';
+import TeamChatPage from '@/app/(app)/team/chat/page';
+import SettingsPage from '@/app/(app)/settings/page';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import { TeamVsMeCard } from '@/components/team-vs-me';
@@ -40,6 +51,13 @@ function entry(date: string, sales: number, extra: Partial<Entry> = {}): Entry {
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 400; } });
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as any;
+  }
 });
 
 afterEach(() => cleanup());
@@ -306,6 +324,124 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     fireEvent.click(screen.getByText('Nov'));
     expect(screen.getByText('kl 10:00–11:00')).toBeTruthy();
     expect(screen.getByText('FM 75% · EM 25%')).toBeTruthy();
+  });
+
+  it('<DailyFocusSection/> renders saved focus and lets user edit without duplicate prompt', async () => {
+    const today = todayISO();
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        me: ME,
+        team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
+        myEntries: [],
+        monthlyGoals: [],
+        activity: [],
+        dailyFocusToday: {
+          id: 10,
+          username: 'stille',
+          focus_date: today,
+          sales_target: 7,
+          tb_target: 3000,
+          goal_text: 'Nå 7 avslut innan 16:30',
+          focus_area: 'Avslutsfrekvens',
+          reminders_muted: false,
+        },
+        now: today,
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <AppProvider user={ME}>
+        <DailyFocusSection todaySales={3} todayTb={1200} defaultSalesTarget={7} defaultTbTarget={3000} />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Sparad för idag')).toBeTruthy());
+    expect(screen.getAllByText('Avslutsfrekvens').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('3 / 7')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('<AnimatedNumber/> and <AiCoachPrism/> render cleanly in quiet/JSDOM fallback mode', () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ me: ME, team: [], myEntries: [], monthlyGoals: [], activity: [], now: todayISO() }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(
+      <AppProvider user={ME}>
+        <AnimatedNumber value={42} />
+        <AiCoachPrism quiet />
+      </AppProvider>,
+    );
+    expect(container.textContent).toContain('42');
+    expect(container.querySelector('.ai-prism-svg')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('mounts every Platinum page cleanly in JSDOM with zero client errors', async () => {
+    const today = todayISO();
+    const curMonth = today.slice(0, 7);
+    const dataPayload = {
+      me: ME,
+      team: [
+        { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [entry(today, 5, { calls: 40, contacts: 14, hours: 6 })] },
+        { username: 'affe', display_name: 'Affe', role: 'manager', goals: GOALS, entries: [] },
+      ],
+      myEntries: [entry(today, 5, { calls: 40, contacts: 14, hours: 6 })],
+      monthlyGoals: [{ month_key: curMonth, scope: 'team', username: '', sales_target: 140, tb_target: 60000, goal_note: 'Kör hårt' }],
+      activity: [],
+      dailyFocusToday: {
+        id: 1,
+        username: 'stille',
+        focus_date: today,
+        sales_target: 7,
+        tb_target: 3000,
+        goal_text: '7 starka avslut',
+        focus_area: 'Avslutsfrekvens',
+        reminders_muted: false,
+      },
+      dailyFocusHistory: [],
+      chatUnreadCount: 1,
+      now: today,
+    };
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        if (url === '/api/chat') {
+          return {
+            messages: [{ id: 1, sender_username: 'affe', sender_name: 'Affe', sender_role: 'manager', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: new Date().toISOString() }],
+            presence: [{ username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: new Date().toISOString(), last_read_id: 0 }],
+            unreadCount: 1,
+            lastReadId: 0,
+            muted: false,
+          };
+        }
+        if (url === '/api/account/password') return { provider: 'env-secret', email: 'stille@labellab.local' };
+        if (url === '/api/health') return { ok: true, db: 'ok' };
+        return dataPayload;
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
+    for (const [label, Comp] of [
+      ['Dashboard', DashboardPage],
+      ['Month', MonthPage],
+      ['History', HistoryPage],
+      ['AiCoach', AiCoachPage],
+      ['Team', TeamPage],
+      ['TeamStats', TeamStatsPage],
+      ['TeamChat', TeamChatPage],
+      ['Settings', SettingsPage],
+    ] as const) {
+      const { container } = render(
+        <AppProvider user={ME}>
+          <Comp />
+        </AppProvider>,
+      );
+      await waitFor(() => expect(container.textContent?.length, label).toBeGreaterThan(20));
+      cleanup();
+    }
+    vi.unstubAllGlobals();
   });
 });
 

@@ -27,13 +27,28 @@ export type Command = {
   hint?: string;
 };
 
-export const NAV_ITEMS: { href: string; label: string; icon: IconName; keywords: string }[] = [
-  { href: '/', label: 'Dashboard', icon: 'overview', keywords: 'hem översikt start idag ring behov' },
-  { href: '/month', label: 'Månad', icon: 'month', keywords: 'månadsöversikt mål historik resultat team prognos csv' },
-  { href: '/stats', label: 'Statistik', icon: 'stats', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if prognos veckodag' },
-  { href: '/team', label: 'Team', icon: 'team', keywords: 'säljare kollegor chef prestation rekord milstolpar tröja streak' },
-  { href: '/advent', label: 'Julkalendern', icon: 'calendar', keywords: 'julkalender luckor december' },
-  { href: '/settings', label: 'Inställningar', icon: 'settings', keywords: 'konto preferenser herobase synk' },
+export type NavSection = 'PERSONLIGT' | 'TEAM' | 'KONTO';
+
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: IconName;
+  section: NavSection;
+  keywords: string;
+  badge?: 'chat' | 'ai';
+};
+
+export const NAV_ITEMS: NavItem[] = [
+  { href: '/', label: 'Min Dashboard', icon: 'overview', section: 'PERSONLIGT', keywords: 'hem översikt start idag ring behov daily focus morgonmål' },
+  { href: '/month', label: 'Min Månad', icon: 'month', section: 'PERSONLIGT', keywords: 'månadsöversikt mål tb resultat prognos csv kalkyl' },
+  { href: '/stats', label: 'Min Statistik', icon: 'stats', section: 'PERSONLIGT', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if veckodag' },
+  { href: '/history', label: 'Min Historik', icon: 'history', section: 'PERSONLIGT', keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid' },
+  { href: '/ai-coach', label: 'AI Coach', icon: 'ai', section: 'PERSONLIGT', keywords: 'ai coach rådgivare förslag analys prompt', badge: 'ai' },
+  { href: '/team', label: 'Team Dashboard', icon: 'team', section: 'TEAM', keywords: 'team säljare ranking mål chef prestation rekord milstolpar tröja streak' },
+  { href: '/team/stats', label: 'Teamets Statistik', icon: 'bar-chart', section: 'TEAM', keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap' },
+  { href: '/team/chat', label: 'Team Chat', icon: 'comments', section: 'TEAM', keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara', badge: 'chat' },
+  { href: '/advent', label: 'Julkalendern', icon: 'calendar', section: 'TEAM', keywords: 'julkalender luckor december' },
+  { href: '/settings', label: 'Inställningar', icon: 'settings', section: 'KONTO', keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk' },
 ];
 
 export function buildCommands(): Command[] {

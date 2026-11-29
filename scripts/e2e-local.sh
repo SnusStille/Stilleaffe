@@ -48,10 +48,36 @@ echo "$D" | grep -q '"monthlyGoals"'; check "/api/data includes monthlyGoals" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== streamlined 6 pages render for stille =="
-for p in / /month /stats /team /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
-for p in /goals /history; do C=$(code "$STILLE" "$p"); check "GET $p → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"; done
-HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE"); echo "$HTML" | grep -q 'Dashboard'; check "shell renders Dashboard navigation" $?
+echo "== Platinum 10 pages render for stille (plus /goals redirect) =="
+for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+C=$(code "$STILLE" /goals); check "GET /goals → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
+echo "$HTML" | grep -q 'PERSONLIGT' && echo "$HTML" | grep -q 'TEAM'; check "shell renders PERSONLIGT and TEAM sections" $?
+
+echo "== Daily Focus, Team Chat, AI Coach & Password Change (Supabase Auth) =="
+R=$(api "$STILLE" POST /api/daily-focus '{"sales_target":8,"tb_target":3600,"goal_text":"Nå 8 starka avslut","focus_area":"Avslutsfrekvens"}')
+echo "$R" | grep -q '"ok":true' && echo "$R" | grep -q 'Avslutsfrekvens'; check "Daily Focus saved once for today" $?
+
+CHAT_SEND=$(api "$STILLE" POST /api/chat '{"action":"send","body":"Kör hårt idag laget!"}')
+echo "$CHAT_SEND" | grep -q '"ok":true'; check "Team Chat send ok" $?
+MSG_ID=$(echo "$CHAT_SEND" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('message',{}).get('id',0))")
+CHAT_REACT=$(api "$STILLE" POST /api/chat "{\"action\":\"react\",\"message_id\":$MSG_ID,\"emoji\":\"🔥\"}")
+echo "$CHAT_REACT" | grep -q '"ok":true'; check "Team Chat emoji reaction ok" $?
+CHAT_ANON=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/chat")
+check "Team Chat anonymous → 401" $([ "$CHAT_ANON" = "401" ] && echo 0 || echo 1) "$CHAT_ANON"
+
+AI_RES=$(curl -s -o /tmp/ai.json -w '%{http_code}' -X POST "$BASE/api/ai-coach" -H "cookie: ll_session=$STILLE" -H 'content-type: application/json' --data '{"prompt":"Analysera min månad"}')
+check "AI Coach returns honest 501 (not connected)" $([ "$AI_RES" = "501" ] && grep -q '"connected":false' /tmp/ai.json && echo 0 || echo 1) "$AI_RES"
+
+PW_CHANGE=$(api "$STILLE" POST /api/account/password '{"currentPassword":"StilleTest2026!","newPassword":"PlatinumNew2026!","confirmPassword":"PlatinumNew2026!"}')
+echo "$PW_CHANGE" | grep -q '"ok":true'; check "Password change via Supabase Auth ok" $?
+OLD_FAIL=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/login" -H 'content-type: application/json' --data '{"username":"stille","password":"StilleTest2026!"}')
+check "Old password rejected after Supabase Auth change" $([ "$OLD_FAIL" = "401" ] && echo 0 || echo 1) "$OLD_FAIL"
+NEW_OK=$(cookie_of stille 'PlatinumNew2026!')
+[ -n "$NEW_OK" ]; check "New password login via Supabase Auth ok" $?
+PW_RESTORE=$(api "$NEW_OK" POST /api/account/password '{"currentPassword":"PlatinumNew2026!","newPassword":"StilleTest2026!","confirmPassword":"StilleTest2026!"}')
+echo "$PW_RESTORE" | grep -q '"ok":true'; check "Password restore ok" $?
+STILLE="$NEW_OK"
 
 echo "== entries, monthly goals & herobase permissions =="
 R=$(api "$STILLE" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":5,"tb_sek":2500,"calls":45,"contacts":16,"avg_call_minutes":3.5,"hours":7.5,"brandkollen_sales":2,"konsumentkollen_sales":3}'); echo "$R" | grep -q '"ok":true'; check "seller upsert ok" $?
@@ -70,7 +96,7 @@ C=$(code "$A" /api/herobase/status); check "manager /api/herobase/status → 200
 F=$(cookie_of fredland 'FredlandTest2026!')
 [ -n "$F" ]; check "fredland login ok" $?
 R=$(api "$F" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "fredland cannot write entries (403)" $?
-for p in / /month /stats /team /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== logout =="
 LO=$(curl -s -i -X POST "$BASE/api/logout" -H "cookie: ll_session=$STILLE"); echo "$LO" | grep -qi 'll_session=;'; check "logout clears cookie" $?

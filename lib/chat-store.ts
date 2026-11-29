@@ -1,0 +1,354 @@
+import { EventEmitter } from 'node:events';
+import { admin } from '@/lib/secrets';
+import { getUsers } from '@/lib/users';
+import type { ChatMemberPresence, ChatMessage, ChatReactions } from '@/lib/types';
+
+import { ALLOWED_CHAT_REACTIONS } from '@/lib/chat-constants';
+export { ALLOWED_CHAT_REACTIONS };
+const ONLINE_WINDOW_MS = 90_000;
+const TYPING_WINDOW_MS = 6_000;
+
+const CHAT_FALLBACK_PREFIX = 'team_chat_msg:';
+const READ_FALLBACK_PREFIX = 'team_chat_read:';
+
+type ChatEventPayload = {
+  type: 'message' | 'reaction' | 'delete' | 'presence' | 'read';
+  ts: string;
+};
+
+const bus = globalThis as typeof globalThis & { __llChatBus?: EventEmitter };
+function chatBus(): EventEmitter {
+  if (!bus.__llChatBus) {
+    const ee = new EventEmitter();
+    ee.setMaxListeners(100);
+    bus.__llChatBus = ee;
+  }
+  return bus.__llChatBus;
+}
+
+export function emitChatEvent(ev: ChatEventPayload) {
+  chatBus().emit('chat', ev);
+}
+
+export function subscribeChatEvents(fn: (ev: ChatEventPayload) => void): () => void {
+  const ee = chatBus();
+  ee.on('chat', fn);
+  return () => ee.off('chat', fn);
+}
+
+function isMissingTable(err: any): boolean {
+  const msg = String(err?.message || '');
+  const code = String(err?.code || '');
+  return code === '42P01' || code === 'PGRST205' || /relation .*team_chat_.* does not exist|could not find the table/i.test(msg);
+}
+
+export function computeUnreadCount(messages: Pick<ChatMessage, 'id' | 'sender_username' | 'deleted_at'>[], username: string, lastReadId: number): number {
+  let count = 0;
+  for (const m of messages) {
+    if (!m.deleted_at && m.id > lastReadId && m.sender_username !== username) count++;
+  }
+  return count;
+}
+
+export function toggleReactionMap(
+  current: ChatReactions | null | undefined,
+  emoji: string,
+  username: string,
+): ChatReactions {
+  const next: ChatReactions = {};
+  for (const [k, list] of Object.entries(current || {})) {
+    if (Array.isArray(list) && list.length > 0) next[k] = [...list];
+  }
+  const existing = next[emoji] || [];
+  if (existing.includes(username)) {
+    const filtered = existing.filter((u) => u !== username);
+    if (filtered.length > 0) next[emoji] = filtered;
+    else delete next[emoji];
+  } else {
+    next[emoji] = [...existing, username];
+  }
+  return next;
+}
+
+export async function listTeamChatSnapshot(viewerUsername: string, limit = 80): Promise<{
+  messages: ChatMessage[];
+  presence: ChatMemberPresence[];
+  unreadCount: number;
+  lastReadId: number;
+  muted: boolean;
+}> {
+  const sb = admin();
+  const users = await getUsers();
+  const userMap = new Map(users.map((u) => [u.username, u]));
+
+  let rawMsgs: any[] = [];
+  let rawReads: any[] = [];
+  let useFallback = false;
+
+  const [msgRes, readRes] = await Promise.all([
+    sb.from('team_chat_messages').select('*').order('id', { ascending: false }).limit(limit),
+    sb.from('team_chat_reads').select('*'),
+  ]);
+
+  if (msgRes.error && isMissingTable(msgRes.error)) {
+    useFallback = true;
+  } else if (msgRes.error) {
+    throw new Error(msgRes.error.message);
+  } else {
+    rawMsgs = (msgRes.data || []).reverse();
+  }
+
+  if (!useFallback) {
+    if (readRes.error && !isMissingTable(readRes.error)) throw new Error(readRes.error.message);
+    rawReads = readRes.data || [];
+  } else {
+    const { data: settings } = await sb.from('app_settings').select('key,value');
+    const msgs: any[] = [];
+    const reads: any[] = [];
+    for (const row of settings || []) {
+      const k = String(row.key || '');
+      if (k.startsWith(CHAT_FALLBACK_PREFIX)) {
+        try {
+          msgs.push(JSON.parse(String(row.value)));
+        } catch {}
+      } else if (k.startsWith(READ_FALLBACK_PREFIX)) {
+        try {
+          reads.push(JSON.parse(String(row.value)));
+        } catch {}
+      }
+    }
+    rawMsgs = msgs.sort((a, b) => Number(a.id) - Number(b.id)).slice(-limit);
+    rawReads = reads;
+  }
+
+  const byId = new Map<number, any>(rawMsgs.map((m) => [Number(m.id), m]));
+  const messages: ChatMessage[] = rawMsgs.map((m) => {
+    const sender = userMap.get(m.sender_username);
+    const parent = m.reply_to_id ? byId.get(Number(m.reply_to_id)) : null;
+    const parentSender = parent ? userMap.get(parent.sender_username) : null;
+    return {
+      id: Number(m.id),
+      sender_username: String(m.sender_username),
+      sender_name: sender?.display_name || String(m.sender_username),
+      sender_role: sender?.role || 'seller',
+      body: m.deleted_at ? 'Meddelandet har tagits bort' : String(m.body || ''),
+      reply_to_id: m.reply_to_id ? Number(m.reply_to_id) : null,
+      reply_preview: parent
+        ? {
+            id: Number(parent.id),
+            sender_name: parentSender?.display_name || String(parent.sender_username),
+            body: parent.deleted_at ? 'Borttaget meddelande' : String(parent.body || '').slice(0, 120),
+          }
+        : null,
+      reactions: (m.reactions && typeof m.reactions === 'object' ? m.reactions : {}) as ChatReactions,
+      edited_at: m.edited_at || null,
+      deleted_at: m.deleted_at || null,
+      created_at: String(m.created_at || new Date().toISOString()),
+    };
+  });
+
+  const nowMs = Date.now();
+  const readMap = new Map<string, any>(rawReads.map((r) => [String(r.username), r]));
+  const presence: ChatMemberPresence[] = users.map((u) => {
+    const r = readMap.get(u.username);
+    const seenMs = r?.last_seen_at ? Date.parse(String(r.last_seen_at)) : 0;
+    const typingMs = r?.typing_at ? Date.parse(String(r.typing_at)) : 0;
+    return {
+      username: u.username,
+      display_name: u.display_name,
+      role: u.role,
+      online: Boolean(seenMs && nowMs - seenMs < ONLINE_WINDOW_MS),
+      typing: Boolean(typingMs && nowMs - typingMs < TYPING_WINDOW_MS),
+      last_seen_at: r?.last_seen_at || null,
+      last_read_id: Number(r?.last_read_id || 0),
+    };
+  });
+
+  const myRead = readMap.get(viewerUsername);
+  const lastReadId = Number(myRead?.last_read_id || 0);
+  const unreadCount = computeUnreadCount(messages, viewerUsername, lastReadId);
+
+  return {
+    messages,
+    presence,
+    unreadCount,
+    lastReadId,
+    muted: Boolean(myRead?.muted),
+  };
+}
+
+export async function sendChatMessage(params: {
+  sender_username: string;
+  body: string;
+  reply_to_id?: number | null;
+}): Promise<ChatMessage> {
+  const clean = params.body.trim().slice(0, 2000);
+  if (!clean) throw new Error('Meddelandet kan inte vara tomt.');
+
+  const sb = admin();
+  const users = await getUsers();
+  const sender = users.find((u) => u.username === params.sender_username);
+  if (!sender) throw new Error('Behörig användare saknas.');
+
+  const insertPayload: Record<string, unknown> = {
+    sender_username: params.sender_username,
+    body: clean,
+    reply_to_id: params.reply_to_id || null,
+    reactions: {},
+  };
+
+  const { data, error } = await sb.from('team_chat_messages').insert(insertPayload).select('*').maybeSingle();
+  let created: any;
+
+  if (!error && data) {
+    created = data;
+  } else if (error && !isMissingTable(error)) {
+    throw new Error(error.message);
+  } else {
+    const id = Date.now();
+    created = { ...insertPayload, id, edited_at: null, deleted_at: null, created_at: new Date().toISOString() };
+    await sb.from('app_settings').upsert(
+      {
+        key: `${CHAT_FALLBACK_PREFIX}${String(id).padStart(16, '0')}`,
+        value: JSON.stringify(created),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' },
+    );
+  }
+
+  await updateChatReadCursor({ username: params.sender_username, last_read_id: Number(created.id), typing: false });
+  emitChatEvent({ type: 'message', ts: new Date().toISOString() });
+
+  return {
+    id: Number(created.id),
+    sender_username: sender.username,
+    sender_name: sender.display_name,
+    sender_role: sender.role,
+    body: String(created.body),
+    reply_to_id: created.reply_to_id ? Number(created.reply_to_id) : null,
+    reactions: created.reactions || {},
+    created_at: String(created.created_at),
+  };
+}
+
+export async function toggleChatReaction(params: {
+  message_id: number;
+  emoji: string;
+  username: string;
+}): Promise<ChatReactions> {
+  if (!ALLOWED_CHAT_REACTIONS.includes(params.emoji as any)) {
+    throw new Error('Ogiltig reaktion.');
+  }
+  const sb = admin();
+  const { data: row, error } = await sb
+    .from('team_chat_messages')
+    .select('id,reactions')
+    .eq('id', params.message_id)
+    .maybeSingle();
+
+  if (!error) {
+    if (!row) throw new Error('Meddelandet hittades inte.');
+    const next = toggleReactionMap(row.reactions, params.emoji, params.username);
+    const { error: upErr } = await sb
+      .from('team_chat_messages')
+      .update({ reactions: next })
+      .eq('id', params.message_id);
+    if (upErr) throw new Error(upErr.message);
+    emitChatEvent({ type: 'reaction', ts: new Date().toISOString() });
+    return next;
+  }
+
+  if (!isMissingTable(error)) throw new Error(error.message);
+
+  const key = `${CHAT_FALLBACK_PREFIX}${String(params.message_id).padStart(16, '0')}`;
+  const { data: s } = await sb.from('app_settings').select('value').eq('key', key).maybeSingle();
+  if (!s?.value) throw new Error('Meddelandet hittades inte.');
+  const msg = JSON.parse(String(s.value));
+  const next = toggleReactionMap(msg.reactions, params.emoji, params.username);
+  msg.reactions = next;
+  await sb.from('app_settings').upsert({ key, value: JSON.stringify(msg), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  emitChatEvent({ type: 'reaction', ts: new Date().toISOString() });
+  return next;
+}
+
+export async function deleteChatMessage(params: { message_id: number; username: string }): Promise<void> {
+  const sb = admin();
+  const { data: row, error } = await sb
+    .from('team_chat_messages')
+    .select('id,sender_username')
+    .eq('id', params.message_id)
+    .maybeSingle();
+
+  if (!error) {
+    if (!row) throw new Error('Meddelandet hittades inte.');
+    if (row.sender_username !== params.username) throw new Error('Du kan bara ta bort dina egna meddelanden.');
+    const { error: delErr } = await sb
+      .from('team_chat_messages')
+      .update({ deleted_at: new Date().toISOString(), body: 'Meddelandet har tagits bort' })
+      .eq('id', params.message_id);
+    if (delErr) throw new Error(delErr.message);
+    emitChatEvent({ type: 'delete', ts: new Date().toISOString() });
+    return;
+  }
+
+  if (!isMissingTable(error)) throw new Error(error.message);
+  const key = `${CHAT_FALLBACK_PREFIX}${String(params.message_id).padStart(16, '0')}`;
+  const { data: s } = await sb.from('app_settings').select('value').eq('key', key).maybeSingle();
+  if (!s?.value) throw new Error('Meddelandet hittades inte.');
+  const msg = JSON.parse(String(s.value));
+  if (msg.sender_username !== params.username) throw new Error('Du kan bara ta bort dina egna meddelanden.');
+  msg.deleted_at = new Date().toISOString();
+  msg.body = 'Meddelandet har tagits bort';
+  await sb.from('app_settings').upsert({ key, value: JSON.stringify(msg), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  emitChatEvent({ type: 'delete', ts: new Date().toISOString() });
+}
+
+export async function updateChatReadCursor(params: {
+  username: string;
+  last_read_id?: number;
+  typing?: boolean;
+  muted?: boolean;
+}): Promise<void> {
+  const sb = admin();
+  const nowIso = new Date().toISOString();
+  const { data: cur, error: readErr } = await sb
+    .from('team_chat_reads')
+    .select('*')
+    .eq('username', params.username)
+    .maybeSingle();
+
+  const merged = {
+    username: params.username,
+    last_read_id: Math.max(Number(cur?.last_read_id || 0), Number(params.last_read_id || 0)),
+    last_seen_at: nowIso,
+    typing_at: params.typing === true ? nowIso : params.typing === false ? null : cur?.typing_at ?? null,
+    muted: params.muted === undefined ? Boolean(cur?.muted) : params.muted,
+    updated_at: nowIso,
+  };
+
+  if (!readErr || readErr.code === 'PGRST116') {
+    const { error } = await sb.from('team_chat_reads').upsert(merged, { onConflict: 'username' });
+    if (!error) {
+      if (params.typing !== undefined) emitChatEvent({ type: 'presence', ts: nowIso });
+      return;
+    }
+    if (!isMissingTable(error)) throw new Error(error.message);
+  } else if (!isMissingTable(readErr)) {
+    throw new Error(readErr.message);
+  }
+
+  const key = `${READ_FALLBACK_PREFIX}${params.username}`;
+  const { data: existingSetting } = await sb.from('app_settings').select('value').eq('key', key).maybeSingle();
+  const prev = existingSetting?.value ? JSON.parse(String(existingSetting.value)) : {};
+  const fallbackVal = {
+    username: params.username,
+    last_read_id: Math.max(Number(prev.last_read_id || 0), Number(params.last_read_id || 0)),
+    last_seen_at: nowIso,
+    typing_at: params.typing === true ? nowIso : params.typing === false ? null : prev.typing_at ?? null,
+    muted: params.muted === undefined ? Boolean(prev.muted) : params.muted,
+    updated_at: nowIso,
+  };
+  await sb.from('app_settings').upsert({ key, value: JSON.stringify(fallbackVal), updated_at: nowIso }, { onConflict: 'key' });
+  if (params.typing !== undefined) emitChatEvent({ type: 'presence', ts: nowIso });
+}

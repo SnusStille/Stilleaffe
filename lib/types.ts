@@ -129,6 +129,57 @@ export type HeroBaseVerificationStatus = {
   lastSyncedAt: string | null;
 };
 
+export type DailyFocus = {
+  id: number;
+  username: string;
+  focus_date: string;
+  sales_target: number;
+  tb_target: number;
+  goal_text: string;
+  focus_area: string;
+  reminders_muted: boolean;
+  reminder_dismissed_date?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type ChatReactions = Record<string, string[]>;
+
+export type ChatMessage = {
+  id: number;
+  sender_username: string;
+  sender_name: string;
+  sender_role: Role;
+  body: string;
+  reply_to_id: number | null;
+  reply_preview?: {
+    id: number;
+    sender_name: string;
+    body: string;
+  } | null;
+  reactions: ChatReactions;
+  edited_at?: string | null;
+  deleted_at?: string | null;
+  created_at: string;
+};
+
+export type ChatMemberPresence = {
+  username: string;
+  display_name: string;
+  role: Role;
+  online: boolean;
+  typing: boolean;
+  last_seen_at: string | null;
+  last_read_id: number;
+};
+
+export type AiCoachStatus = {
+  connected: boolean;
+  provider: string;
+  model: string | null;
+  reason: string;
+};
+
 export type DataPayload = {
   me: AuthUser;
   team: TeamMember[];
@@ -136,5 +187,8 @@ export type DataPayload = {
   monthlyGoals: MonthlyGoalRow[];
   activity: Activity[];
   heroBaseStatus?: HeroBaseVerificationStatus;
+  dailyFocusToday?: DailyFocus | null;
+  dailyFocusHistory?: DailyFocus[];
+  chatUnreadCount?: number;
   now: string;
 };

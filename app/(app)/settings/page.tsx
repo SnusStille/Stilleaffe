@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Skeleton } from '@/components/ui';
 import { addDays, downloadText, todayISO } from '@/lib/calc';
+import { evaluatePasswordStrength } from '@/lib/password-strength';
 
 type Health = {
   ok?: boolean;
@@ -54,6 +55,20 @@ export default function SettingsPage() {
   const [mapOrgCode, setMapOrgCode] = useState('');
   const [mapLabelUser, setMapLabelUser] = useState('stille');
 
+  // Säkerhet: Lösenordsbyte via Supabase Auth
+  const [securityInfo, setSecurityInfo] = useState<{ provider: 'supabase-auth' | 'env-secret'; email: string } | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCur, setShowCur] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConf, setShowConf] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+
+  const strength = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);
+  const remindersOn = !(data?.dailyFocusToday?.reminders_muted);
   const isManager = me.role === 'manager';
 
   const loadHero = useCallback(async (probe = false) => {
@@ -80,8 +95,73 @@ export default function SettingsPage() {
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => setHealth({ ok: false, db: 'FEL' }));
+    fetch('/api/account/password', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j) setSecurityInfo(j); })
+      .catch(() => {});
     if (isManager) loadHero(false);
   }, [isManager, loadHero]);
+
+  async function toggleDailyFocusReminders(nextOn: boolean) {
+    try {
+      const res = await fetch('/api/daily-focus', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ focus_date: todayISO(), reminders_muted: !nextOn }),
+      });
+      if (res.ok) {
+        toast(nextOn ? 'Påminnelser om dagens fokus är påslagna.' : 'Påminnelser om dagens fokus är avstängda.', 'info');
+        await reload();
+      }
+    } catch {
+      toast('Kunde inte ändra påminnelseläge.', 'err');
+    }
+  }
+
+  async function submitPasswordChange(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError('');
+    setPwSuccess('');
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPwError('Fyll i alla tre fälten.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('De nya lösenorden matchar inte.');
+      return;
+    }
+    if (!strength.valid) {
+      setPwError('Lösenordet måste innehålla minst 8 tecken samt stor bokstav, liten bokstav och siffra eller specialtecken.');
+      return;
+    }
+
+    setPwSaving(true);
+    try {
+      const res = await fetch('/api/account/password', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPwError(json?.error || 'Kunde inte byta lösenord.');
+        return;
+      }
+      setPwSuccess(json?.message || 'Lösenordet har uppdaterats säkert via Supabase Auth.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setSecurityInfo((prev) => ({ provider: 'supabase-auth', email: prev?.email || `${me.username}@labellab.local` }));
+      toast('Lösenordet uppdaterat via Supabase Auth!', 'ok');
+    } catch {
+      setPwError('Nätverksfel – försök igen.');
+    } finally {
+      setPwSaving(false);
+    }
+  }
 
   function exportMyData() {
     if (!data) return;
@@ -150,16 +230,16 @@ export default function SettingsPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">Konto &amp; System</span>
+          <span className="ll-kicker mint">KONTO &amp; SÄKERHET</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Inställningar</h1>
           <p className="ll-subtitle">
-            Konto, upplevelse och för chefer — HeroBase03-synk och databasstatus.
+            Konto, lösenordsbyte via Supabase Auth, upplevelse och för chefer — HeroBase03-synk och systemstatus.
           </p>
         </div>
       </header>
 
       <div className="grid g-2">
-        {/* Left column: Account + Preferences */}
+        {/* Left column: Account + Security (Password Change) + Preferences */}
         <div className="stack">
           <section className="card">
             <div className="row-between" style={{ marginBottom: 16 }}>
@@ -187,17 +267,147 @@ export default function SettingsPage() {
             <div style={{ fontSize: 12.5, color: 'var(--mu)', paddingTop: 12, borderTop: '1px solid var(--bd)' }}>
               Mål per månad sätts och sparas direkt i{' '}
               <Link href="/month" style={{ color: 'var(--mint)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                Månadsöversikten
+                Min Månad
               </Link>.
             </div>
+          </section>
+
+          {/* Säkerhet: Lösenordsbyte med Supabase Auth */}
+          <section className="card" aria-label="Säkerhet och lösenordsbyte">
+            <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <span className="ll-kicker ice">Säkerhet</span>
+                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Byta lösenord</h2>
+              </div>
+              <Badge tone={securityInfo?.provider === 'supabase-auth' ? 'mint' : 'ice'}>
+                {securityInfo?.provider === 'supabase-auth' ? 'Supabase Auth aktiv' : 'Supabase Auth redo'}
+              </Badge>
+            </div>
+
+            <p className="muted" style={{ fontSize: 12.5, marginTop: 0, marginBottom: 14 }}>
+              Lösenord hanteras säkert av Supabase Auth i krypterad autentiseringskatalog — inga lösenord lagras någonsin i appens databas.
+            </p>
+
+            <form onSubmit={submitPasswordChange} className="stack" style={{ gap: 12 }}>
+              <div>
+                <label className="label" htmlFor="pw-current">Nuvarande lösenord</label>
+                <div className="pw-input-wrap">
+                  <input
+                    id="pw-current"
+                    type={showCur ? 'text' : 'password'}
+                    className="input"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Ange ditt nuvarande lösenord"
+                  />
+                  <button
+                    type="button"
+                    className="pw-eye-btn"
+                    onClick={() => setShowCur(!showCur)}
+                    aria-label={showCur ? 'Dölj nuvarande lösenord' : 'Visa nuvarande lösenord'}
+                  >
+                    <Icon name={showCur ? 'eye-off' : 'eye'} size={15} />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="label" htmlFor="pw-new">Nytt lösenord</label>
+                <div className="pw-input-wrap">
+                  <input
+                    id="pw-new"
+                    type={showNew ? 'text' : 'password'}
+                    className="input"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minst 8 tecken, stor/liten bokstav & siffra"
+                  />
+                  <button
+                    type="button"
+                    className="pw-eye-btn"
+                    onClick={() => setShowNew(!showNew)}
+                    aria-label={showNew ? 'Dölj nytt lösenord' : 'Visa nytt lösenord'}
+                  >
+                    <Icon name={showNew ? 'eye-off' : 'eye'} size={15} />
+                  </button>
+                </div>
+
+                {newPassword.length > 0 && (
+                  <div className="pw-strength-box">
+                    <div className="pw-strength-bars" aria-label={`Lösenordsstyrka: ${strength.label}`}>
+                      {[1, 2, 3, 4].map((step) => (
+                        <span key={step} className={`pw-bar ${strength.score >= step ? `score-${strength.score}` : ''}`} />
+                      ))}
+                    </div>
+                    <div className="row-between" style={{ fontSize: 11.5, marginTop: 4 }}>
+                      <span className="muted">Styrka: <strong>{strength.label}</strong></span>
+                      <span className="muted">
+                        {strength.checks.minLength ? '✓ 10+ tecken' : 'Min 8 tecken'} · {strength.checks.hasUpper && strength.checks.hasLower ? '✓ A/a' : 'A/a'} · {strength.checks.hasDigitOrSymbol ? '✓ 0–9/!' : '0–9/!'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="label" htmlFor="pw-confirm">Bekräfta nytt lösenord</label>
+                <div className="pw-input-wrap">
+                  <input
+                    id="pw-confirm"
+                    type={showConf ? 'text' : 'password'}
+                    className="input"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Upprepa det nya lösenordet"
+                  />
+                  <button
+                    type="button"
+                    className="pw-eye-btn"
+                    onClick={() => setShowConf(!showConf)}
+                    aria-label={showConf ? 'Dölj bekräftelse' : 'Visa bekräftelse'}
+                  >
+                    <Icon name={showConf ? 'eye-off' : 'eye'} size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {pwError && (
+                <div className="auth-alert" role="alert">
+                  <Icon name="alert-circle" size={15} />
+                  <span>{pwError}</span>
+                </div>
+              )}
+
+              {pwSuccess && (
+                <div className="ll-info-box mint" role="status">
+                  <Icon name="check-circle" size={15} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />
+                  {pwSuccess}
+                </div>
+              )}
+
+              <button type="submit" className="btn btn-primary" disabled={pwSaving}>
+                <Icon name="key" size={15} />
+                {pwSaving ? 'Uppdaterar lösenord…' : 'Byt lösenord säkert'}
+              </button>
+            </form>
           </section>
 
           <section className="card">
             <div className="card-head">
               <div>
-                <span className="ll-kicker">Upplevelse</span>
-                <h3>Ljud, haptik &amp; rörelse</h3>
+                <span className="ll-kicker">Upplevelse &amp; Påminnelser</span>
+                <h3>Ljud, haptik, fokus &amp; rörelse</h3>
               </div>
+            </div>
+            <div className="setting-row">
+              <div style={{ flex: 1 }}>
+                <div className="s-title">Daily Focus-påminnelser</div>
+                <div className="s-desc">Diskreta påminnelser om ditt eget morgonmål under arbetsdagen.</div>
+              </div>
+              <Switch on={remindersOn} onChange={toggleDailyFocusReminders} label="Daily Focus-påminnelser" />
             </div>
             <div className="setting-row">
               <div style={{ flex: 1 }}>
@@ -216,7 +426,7 @@ export default function SettingsPage() {
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Rörelse</div>
-                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio eller Tyst läge.'}</div>
+                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio (WebGL-aurora & animationer) eller Tyst läge.'}</div>
               </div>
               <div className="segmented">
                 <button className={motionMode === 'studio' ? 'on' : ''} onClick={() => setMotionMode('studio')}>Studio</button>
@@ -391,10 +601,10 @@ export default function SettingsPage() {
             </>
           ) : (
             <section className="card">
-              <span className="ll-kicker">Säkerhet</span>
+              <span className="ll-kicker">Integritet &amp; Data</span>
               <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; behörighet</h2>
               <p style={{ fontSize: 13, color: 'var(--tx-2)', marginTop: 8, lineHeight: 1.6 }}>
-                Alla siffror sparas säkert i Supabase. Endast du kan logga och redigera dina egna säljdagar. HeroBase03-koppling och systemstatus sköts av chefer.
+                Alla siffror, dagliga fokusmål och chattmeddelanden skyddas av rollbaserad behörighet och Row Level Security i Supabase. Endast du kan logga och redigera dina egna säljdagar.
               </p>
             </section>
           )}

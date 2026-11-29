@@ -5,33 +5,27 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from './app-provider';
 import { BrandMark } from './brand';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import { EntryForm } from './entry-form';
 import { Modal } from './ui';
 import { CommandPalette } from './command-palette';
 import { ShortcutsModal } from './shortcuts';
+import { PlatinumAurora } from './platinum-backdrop';
 import { useQuickPlus } from './use-quick-plus';
-import { buildCommands, commandsFor, type Command } from '@/lib/command';
+import { buildCommands, commandsFor, NAV_ITEMS, type Command, type NavItem } from '@/lib/command';
 import { buildDayStandupText, buildShareText, buildWeeklyDigest } from '@/lib/report';
 import { addDays, dateLabel, monthBounds, todayISO, weekMonday, workdaysInMonth } from '@/lib/calc';
 import type { Entry } from '@/lib/types';
 
-type NavItem = { href: string; label: string; icon: IconName };
-
-const NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Dashboard', icon: 'overview' },
-  { href: '/month', label: 'Månad', icon: 'month' },
-  { href: '/stats', label: 'Statistik', icon: 'stats' },
-  { href: '/team', label: 'Team', icon: 'team' },
-  { href: '/advent', label: 'Julkalendern', icon: 'calendar' },
-  { href: '/settings', label: 'Inställningar', icon: 'settings' },
-];
-
 const TITLES: Record<string, string> = {
-  '/': 'Dashboard',
-  '/month': 'Månadsöversikt',
-  '/stats': 'Statistik',
-  '/team': 'Team & Säljare',
+  '/': 'Min Dashboard',
+  '/month': 'Min Månad',
+  '/stats': 'Min Statistik',
+  '/history': 'Min Historik',
+  '/ai-coach': 'AI Coach',
+  '/team': 'Team Dashboard',
+  '/team/stats': 'Teamets Statistik',
+  '/team/chat': 'Team Chat',
   '/advent': 'Julkalendern',
   '/settings': 'Inställningar',
 };
@@ -52,6 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const {
     me, data, reload, toast, motionMode, sound, setSound, setMotionMode,
     register, openRegister, closeRegister, paletteOpen, setPaletteOpen, helpOpen, setHelpOpen,
+    unreadChatCount,
   } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -81,7 +76,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   const isSeller = me.role === 'seller';
-  const active = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const active = (href: string) => {
+    if (href === '/') return pathname === '/';
+    if (href === '/team') return pathname === '/team';
+    return pathname === href || pathname.startsWith(href + '/');
+  };
+
+  const personalNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'PERSONLIGT'), []);
+  const teamNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'TEAM'), []);
+  const accountNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'KONTO'), []);
   const commands = useMemo(() => commandsFor(buildCommands(), me.role), [me.role]);
 
   async function refresh(quiet = false) {
@@ -215,30 +218,57 @@ export function Shell({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen]);
 
+  function renderNavLink(item: NavItem) {
+    const isOn = active(item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`nav-item ${isOn ? 'on' : ''}`}
+        aria-current={isOn ? 'page' : undefined}
+      >
+        <Icon name={item.icon} />
+        <span>{item.label}</span>
+        {item.badge === 'chat' && unreadChatCount > 0 && (
+          <span className="nav-badge-count" aria-label={`${unreadChatCount} olästa meddelanden`}>
+            {unreadChatCount > 99 ? '99+' : unreadChatCount}
+          </span>
+        )}
+        {item.badge === 'ai' && (
+          <span className="nav-badge-pill">Snart</span>
+        )}
+      </Link>
+    );
+  }
+
   return (
     <div ref={shellRef} className="app-shell" data-motion={motionMode} onPointerMove={onShellPointerMove}>
+      <PlatinumAurora active={motionMode === 'studio'} />
       <div className="shell-lantern" aria-hidden="true" />
       <aside className="sidebar" aria-label="Huvudnavigation">
         <div className="sidebar_brand">
           <BrandMark size={36} />
           <div>
             <div className="brand-name">LABEL <span className="lab">LAB</span></div>
-            <div className="brand-sub">SALES PERFORMANCE</div>
+            <div className="brand-sub">PLATINUM EDITION</div>
           </div>
         </div>
 
-        <nav className="nav-group" aria-label="Meny">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`nav-item ${active(item.href) ? 'on' : ''}`}
-              aria-current={active(item.href) ? 'page' : undefined}
-            >
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-            </Link>
-          ))}
+        <nav className="nav-sections" aria-label="Meny">
+          <div className="nav-section">
+            <div className="nav-section-label">PERSONLIGT</div>
+            <div className="nav-group">{personalNav.map(renderNavLink)}</div>
+          </div>
+
+          <div className="nav-section">
+            <div className="nav-section-label">TEAM</div>
+            <div className="nav-group">{teamNav.map(renderNavLink)}</div>
+          </div>
+
+          <div className="nav-section">
+            <div className="nav-section-label">KONTO</div>
+            <div className="nav-group">{accountNav.map(renderNavLink)}</div>
+          </div>
         </nav>
 
         <div className="sidebar-spacer" />
@@ -279,6 +309,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
           <div className="topbar-right">
+            <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Team Chat" title="Team Chat">
+              <Icon name="comments" size={16} />
+              {unreadChatCount > 0 && <span className="top-dot-badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
+            </Link>
             <button className="icon-btn" onClick={() => setHelpOpen(true)} aria-label="Kortkommandon (?)" title="Kortkommandon (?)">
               <Icon name="keyboard" size={16} />
             </button>
@@ -293,7 +327,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="page" id="main">{children}</main>
+        <main className="page page-enter" key={pathname} id="main">{children}</main>
       </div>
 
       {register && (
@@ -317,12 +351,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
               <button className="modal-x" onClick={() => setMenuOpen(false)} aria-label="Stäng"><Icon name="x" size={16} /></button>
             </div>
-            <div className="stack" style={{ gap: 4 }}>
-              {NAV_ITEMS.map((item) => (
-                <Link key={item.href} href={item.href} className={`nav-item ${active(item.href) ? 'on' : ''}`}>
-                  <Icon name={item.icon} /> <span>{item.label}</span>
-                </Link>
-              ))}
+            <div className="nav-section" style={{ marginBottom: 14 }}>
+              <div className="nav-section-label">PERSONLIGT</div>
+              <div className="stack" style={{ gap: 3 }}>{personalNav.map(renderNavLink)}</div>
+            </div>
+            <div className="nav-section" style={{ marginBottom: 14 }}>
+              <div className="nav-section-label">TEAM</div>
+              <div className="stack" style={{ gap: 3 }}>{teamNav.map(renderNavLink)}</div>
+            </div>
+            <div className="nav-section">
+              <div className="nav-section-label">KONTO</div>
+              <div className="stack" style={{ gap: 3 }}>{accountNav.map(renderNavLink)}</div>
             </div>
             <div className="divider" />
             <div className="sidebar-user" style={{ marginBottom: 8 }}>
@@ -354,14 +393,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span>Logga</span>
           </button>
         ) : (
-          <Link href="/stats" className={`mobile-dock-item ${active('/stats') ? 'on' : ''}`}>
-            <Icon name="stats" size={17} />
-            <span>Statistik</span>
+          <Link href="/team" className={`mobile-dock-item ${active('/team') ? 'on' : ''}`}>
+            <Icon name="team" size={17} />
+            <span>Team</span>
           </Link>
         )}
-        <Link href="/team" className={`mobile-dock-item ${active('/team') ? 'on' : ''}`}>
-          <Icon name="team" size={17} />
-          <span>Team</span>
+        <Link href="/team/chat" className={`mobile-dock-item ${active('/team/chat') ? 'on' : ''}`} style={{ position: 'relative' }}>
+          <Icon name="comments" size={17} />
+          <span>Chat</span>
+          {unreadChatCount > 0 && <span className="dock-unread">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
         </Link>
         <button type="button" className="mobile-dock-item" onClick={() => setMenuOpen(true)}>
           <Icon name="menu" size={17} />
