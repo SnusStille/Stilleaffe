@@ -26,10 +26,10 @@ export type Command = {
 };
 
 export const NAV_ITEMS: { href: string; label: string; icon: IconName; keywords: string }[] = [
-  { href: '/', label: 'Dashboard', icon: 'overview', keywords: 'hem översikt start idag' },
-  { href: '/month', label: 'Månad', icon: 'month', keywords: 'månadsöversikt mål historik resultat team' },
-  { href: '/stats', label: 'Statistik', icon: 'stats', keywords: 'grafer timme samtal konvertering trender' },
-  { href: '/team', label: 'Team', icon: 'team', keywords: 'säljare kollegor chef prestation' },
+  { href: '/', label: 'Dashboard', icon: 'overview', keywords: 'hem översikt start idag ring behov' },
+  { href: '/month', label: 'Månad', icon: 'month', keywords: 'månadsöversikt mål historik resultat team prognos csv' },
+  { href: '/stats', label: 'Statistik', icon: 'stats', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if prognos veckodag' },
+  { href: '/team', label: 'Team', icon: 'team', keywords: 'säljare kollegor chef prestation rekord milstolpar tröja streak' },
   { href: '/advent', label: 'Julkalendern', icon: 'calendar', keywords: 'julkalender luckor december' },
   { href: '/settings', label: 'Inställningar', icon: 'settings', keywords: 'konto preferenser herobase synk' },
 ];

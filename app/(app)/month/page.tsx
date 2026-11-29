@@ -29,6 +29,7 @@ import {
 import { projectMonthOutcome } from '@/lib/heatmap';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import { buildShareText } from '@/lib/report';
 import type { Entry, Goals } from '@/lib/types';
 
 function nextMonthKey(monthKey: string): string {
@@ -241,6 +242,19 @@ export default function MonthPage() {
     toast(`Exporterade ${monthLabel(selectedMonth)} som CSV.`);
   }
 
+  async function copyShareReport() {
+    if (!data) return;
+    const membersForReport = data.team.map((t) => ({ ...t, entries: t.entries as Entry[] }));
+    const text = buildShareText(selectedMonth, membersForReport, me, today);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`Kopierade månadsrapport för ${monthLabel(selectedMonth)} till urklipp.`);
+    } catch {
+      downloadText(`label-lab-${selectedMonth}-rapport.txt`, text, 'text/plain;charset=utf-8');
+      toast('Sparade månadsrapporten som textfil.');
+    }
+  }
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -326,6 +340,9 @@ export default function MonthPage() {
           ))}
         </div>
         <div className="ll-actions">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copyShareReport} title="Kopiera månadsrapport till urklipp (Slack/WhatsApp)">
+            <Icon name="share" size={14} /> Dela rapport
+          </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
             <Icon name="download" size={14} /> CSV
           </button>

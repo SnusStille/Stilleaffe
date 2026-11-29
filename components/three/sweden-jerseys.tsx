@@ -75,97 +75,135 @@ function createFloorGlowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Draws a crisp, high-resolution 1024x1024 Sweden national team back-of-jersey texture
- * with authentic royal blue gradient, gold collar/shoulder accents, subtle triple-crown mark,
- * bold back name (STILLE / FREDLAND / AFFE), and number.
+ * Draws a crisp 2048x1024 full-wrap Sweden jersey texture:
+ * - Left half [0..1024]: BACK view with bold STILLE / FREDLAND / AFFE + number
+ * - Right half [1024..2048]: FRONT view with Swedish crest, chest number & Label Lab emblem
  */
 function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 1024;
+  c.width = 2048;
   c.height = 1024;
   const ctx = c.getContext('2d')!;
 
-  // Base Sweden royal-to-deep-cobalt gradient
+  // Base Sweden royal-to-deep-cobalt gradient across full wrap
   const grad = ctx.createLinearGradient(0, 0, 0, 1024);
   grad.addColorStop(0, '#0056a8');
   grad.addColorStop(0.55, '#00438a');
   grad.addColorStop(1, '#002857');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 1024);
+  ctx.fillRect(0, 0, 2048, 1024);
 
-  // Subtle woven athletic mesh stripes & breathability texture
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+  // Subtle woven athletic mesh stripes
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.024)';
   for (let y = 0; y < 1024; y += 6) {
-    ctx.fillRect(0, y, 1024, 1);
+    ctx.fillRect(0, y, 2048, 1);
   }
-  // Subtle vertical side shadow/athletic seam shading
-  const sideShadowL = ctx.createLinearGradient(0, 0, 220, 0);
-  sideShadowL.addColorStop(0, 'rgba(0, 14, 34, 0.48)');
-  sideShadowL.addColorStop(1, 'rgba(0, 14, 34, 0)');
-  ctx.fillStyle = sideShadowL;
-  ctx.fillRect(0, 0, 220, 1024);
 
-  const sideShadowR = ctx.createLinearGradient(804, 0, 1024, 0);
-  sideShadowR.addColorStop(0, 'rgba(0, 14, 34, 0)');
-  sideShadowR.addColorStop(1, 'rgba(0, 14, 34, 0.48)');
-  ctx.fillStyle = sideShadowR;
-  ctx.fillRect(804, 0, 220, 1024);
+  // Helper to paint side seam gradients & gold rib trim on each 1024px panel
+  const paintPanelBase = (ox: number) => {
+    const sideL = ctx.createLinearGradient(ox, 0, ox + 200, 0);
+    sideL.addColorStop(0, 'rgba(0, 14, 34, 0.45)');
+    sideL.addColorStop(1, 'rgba(0, 14, 34, 0)');
+    ctx.fillStyle = sideL;
+    ctx.fillRect(ox, 0, 200, 1024);
 
-  // Classic Sweden yellow/gold shoulder trim bands (back view spans centered UV [0..1])
-  ctx.fillStyle = '#fecb00';
-  ctx.fillRect(0, 0, 1024, 32);
+    const sideR = ctx.createLinearGradient(ox + 824, 0, ox + 1024, 0);
+    sideR.addColorStop(0, 'rgba(0, 14, 34, 0)');
+    sideR.addColorStop(1, 'rgba(0, 14, 34, 0.45)');
+    ctx.fillStyle = sideR;
+    ctx.fillRect(ox + 824, 0, 200, 1024);
 
-  // Side gold athletic trim down the ribs
-  ctx.fillStyle = 'rgba(254, 203, 0, 0.85)';
-  ctx.fillRect(16, 140, 18, 760);
-  ctx.fillRect(990, 140, 18, 760);
+    // Shoulder & hem gold trim
+    ctx.fillStyle = '#fecb00';
+    ctx.fillRect(ox, 0, 1024, 28);
+    ctx.fillRect(ox, 964, 1024, 16);
 
-  // Bottom hem double gold trim
-  ctx.fillStyle = '#fecb00';
-  ctx.fillRect(0, 964, 1024, 16);
+    // Side gold rib stripes
+    ctx.fillStyle = 'rgba(254, 203, 0, 0.85)';
+    ctx.fillRect(ox + 12, 130, 14, 770);
+    ctx.fillRect(ox + 998, 130, 14, 770);
+  };
 
-  // Subtle geometric Three-Crowns / Star crest at the upper neck
+  paintPanelBase(0);
+  paintPanelBase(1024);
+
+  // ---------- BACK PANEL (0..1024) ----------
   ctx.save();
   ctx.translate(512, 128);
   ctx.fillStyle = '#fecb00';
-  const drawCrownDot = (cx: number, cy: number, r: number) => {
+  for (const [cx, cy] of [[-18, -10], [18, -10], [0, 14]]) {
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
     ctx.fill();
-  };
-  drawCrownDot(-18, -10, 6);
-  drawCrownDot(18, -10, 6);
-  drawCrownDot(0, 14, 6);
+  }
   ctx.restore();
 
-  // Player Name on back (e.g. STILLE, FREDLAND, AFFE)
   const fontSize = player.label.length >= 8 ? 92 : 108;
   ctx.font = `800 ${fontSize}px "Inter", "Arial Narrow", "Helvetica Neue", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Soft depth shadow behind letters
   ctx.fillStyle = 'rgba(0, 15, 38, 0.55)';
   ctx.fillText(player.label, 515, 294);
   ctx.fillStyle = '#fecb00';
   ctx.fillText(player.label, 512, 290);
 
-  // Jersey Number
   ctx.font = '800 340px "Inter", "Arial Narrow", "Helvetica Neue", sans-serif';
   ctx.fillStyle = 'rgba(0, 12, 32, 0.45)';
   ctx.fillText(player.number, 518, 592);
   ctx.fillStyle = '#fecb00';
   ctx.fillText(player.number, 512, 584);
-
-  // Subtle crisp inner highlight stroke on number
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(255, 240, 160, 0.45)';
   ctx.strokeText(player.number, 512, 584);
 
-  // Small Label Lab monogram near the hem
   ctx.font = '700 22px "Inter", sans-serif';
   ctx.fillStyle = 'rgba(254, 203, 0, 0.72)';
   ctx.fillText('LABEL LAB · SVERIGE', 512, 910);
+
+  // ---------- FRONT PANEL (1024..2048) ----------
+  const fx = 1536;
+  // Subtle vertical Nordic cross watermark in soft lighter cobalt
+  ctx.fillStyle = 'rgba(254, 203, 0, 0.1)';
+  ctx.fillRect(fx - 135, 0, 56, 964);
+  ctx.fillRect(1024, 340, 1024, 52);
+
+  // Left chest shield crest (Swedish gold shield)
+  ctx.save();
+  ctx.translate(fx - 145, 290);
+  ctx.fillStyle = '#002c62';
+  ctx.strokeStyle = '#fecb00';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-42, -46);
+  ctx.lineTo(42, -46);
+  ctx.lineTo(42, 10);
+  ctx.quadraticCurveTo(42, 54, 0, 68);
+  ctx.quadraticCurveTo(-42, 54, -42, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fecb00';
+  for (const [cx, cy] of [[-14, -12], [14, -12], [0, 16]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Right chest number & clean Label Lab chest wordmark
+  ctx.font = '800 84px "Inter", "Arial Narrow", sans-serif';
+  ctx.fillStyle = 'rgba(0, 12, 32, 0.4)';
+  ctx.fillText(player.number, fx + 150, 296);
+  ctx.fillStyle = '#fecb00';
+  ctx.fillText(player.number, fx + 146, 292);
+
+  ctx.font = '800 44px "Inter", sans-serif';
+  ctx.fillStyle = '#fecb00';
+  ctx.fillText('LABEL LAB', fx, 510);
+  ctx.font = '600 22px "Inter", sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.fillText('SALES PERFORMANCE', fx, 560);
 
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 8;
@@ -174,8 +212,8 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
 }
 
 /**
- * Parametric, anatomically tapered 3D jersey torso (shoulders, chest/back curve,
- * tapered waist, subtle vertical fabric folds) with clean back UV mapping.
+ * Parametric, anatomically tapered 3D jersey torso with split UV seam at side ribs
+ * so BACK maps cleanly to [0..0.5] and FRONT maps cleanly to [0.5..1.0].
  */
 function createTorsoGeometry(): THREE.BufferGeometry {
   const segX = 36;
@@ -185,19 +223,17 @@ function createTorsoGeometry(): THREE.BufferGeometry {
   const uvs: number[] = [];
   const indices: number[] = [];
 
-  // Build double-sided rounded torso shell (front + back fused smoothly into closed loop)
-  // Parametric angle theta in [0, 2*PI]: theta around PI/2 = back facing +Z, 3*PI/2 = front
   const rings = segY + 1;
   const cols = segX * 2;
+  // Duplicate seam column at ix = segX so back ends at u=0 and front starts at u=1 cleanly
+  const rowLen = cols + 2;
 
   for (let iy = 0; iy < rings; iy++) {
-    const v = iy / segY; // 0 = hem, 1 = shoulders/collar
+    const v = iy / segY;
     const y = (v - 0.5) * height;
 
-    // Width profile: slightly wider at shoulders, tapered at waist, flare at hem
     let halfW = 0.56;
     if (v > 0.72) {
-      // Shoulder slope up to neck opening
       const t = (v - 0.72) / 0.28;
       halfW = 0.64 - t * 0.22;
     } else if (v > 0.35) {
@@ -208,24 +244,22 @@ function createTorsoGeometry(): THREE.BufferGeometry {
       halfW = 0.54 - t * 0.04;
     }
 
-    // Depth profile (chest/back thickness)
     const halfD = 0.17 + Math.sin(v * Math.PI) * 0.06;
 
-    for (let ix = 0; ix <= cols; ix++) {
-      const frac = ix / cols; // 0..1 around circumference
+    for (let k = 0; k < rowLen; k++) {
+      const isFront = k > segX;
+      const ix = isFront ? k - 1 : k;
+      const frac = ix / cols;
       const angle = frac * Math.PI * 2;
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
 
-      // Slightly squared athletic torso silhouette (superellipse)
       const px = Math.sign(cosA) * Math.pow(Math.abs(cosA), 0.78) * halfW;
       let pz = Math.sign(sinA) * Math.pow(Math.abs(sinA), 0.85) * halfD;
 
-      // Subtle vertical athletic drapery folds on lower back & sides
       const foldAmp = (1 - Math.abs(v - 0.35)) * 0.012;
       pz += Math.sin(angle * 5) * foldAmp;
 
-      // Gentle neck scoop on top edge
       let py = y;
       if (v > 0.92 && Math.abs(px) < 0.22) {
         const neckDepth = (1 - Math.abs(px) / 0.22) * (sinA > 0 ? 0.055 : 0.11);
@@ -234,24 +268,17 @@ function createTorsoGeometry(): THREE.BufferGeometry {
 
       positions.push(px, py, pz);
 
-      // Map back face cleanly (sinA >= 0 corresponds to frac 0..0.5) across [0..1]
-      // Map front face cleanly too so shoulders/sides stay blue
-      let u = 0.5;
-      if (frac <= 0.5) {
-        u = 1 - frac * 2; // 0..0.5 -> 1..0 across the back (+Z)
-      } else {
-        u = (frac - 0.5) * 2;
-      }
+      const u = isFront ? 1.5 - frac : 0.5 - frac;
       uvs.push(u, v);
     }
   }
 
-  const stride = cols + 1;
   for (let iy = 0; iy < segY; iy++) {
-    for (let ix = 0; ix < cols; ix++) {
-      const a = iy * stride + ix;
+    for (let k = 0; k < rowLen - 1; k++) {
+      if (k === segX) continue; // skip degenerate duplicated seam edge
+      const a = iy * rowLen + k;
       const b = a + 1;
-      const c = a + stride;
+      const c = a + rowLen;
       const d = c + 1;
       indices.push(a, b, d, a, d, c);
     }
@@ -421,6 +448,7 @@ function JerseysScene({
   selectedUser,
   hoveredUser,
   reducedMotion,
+  showFront,
   isDraggingRef,
   dragSpinRef,
   onHover,
@@ -429,6 +457,7 @@ function JerseysScene({
   selectedUser: string;
   hoveredUser: string | null;
   reducedMotion: boolean;
+  showFront: boolean;
   isDraggingRef: React.MutableRefObject<boolean>;
   dragSpinRef: React.MutableRefObject<number>;
   onHover: (u: JerseyPlayer['username'] | null) => void;
@@ -447,9 +476,10 @@ function JerseysScene({
   }, [torsoGeo, bumpMap, floorTex]);
 
   useFrame((_, delta) => {
-    // Gently spring back to back view after user stops dragging
-    if (!isDraggingRef.current && Math.abs(dragSpinRef.current) > 0.001) {
-      dragSpinRef.current = THREE.MathUtils.lerp(dragSpinRef.current, 0, Math.min(1, delta * 3.2));
+    // Gently spring back to current target view (0 = back, PI = front) after user stops dragging
+    const restAngle = showFront ? Math.PI : 0;
+    if (!isDraggingRef.current && Math.abs(dragSpinRef.current - restAngle) > 0.001) {
+      dragSpinRef.current = THREE.MathUtils.lerp(dragSpinRef.current, restAngle, Math.min(1, delta * 3.8));
     }
   });
 
@@ -523,9 +553,11 @@ function JerseysScene({
 
 function JerseySvgFallback({
   selectedUser,
+  showFront,
   onSelect,
 }: {
   selectedUser: string;
+  showFront: boolean;
   onSelect: (u: JerseyPlayer['username']) => void;
 }) {
   return (
@@ -554,12 +586,26 @@ function JerseySvgFallback({
                 strokeWidth="2.5"
               />
               <path d="M68 14 C75 26 105 26 112 14" stroke="#fecb00" strokeWidth="5" strokeLinecap="round" />
-              <text x="90" y="64" textAnchor="middle" fill="#fecb00" fontSize="16" fontWeight="800" fontFamily="Inter, sans-serif">
-                {p.label}
-              </text>
-              <text x="90" y="130" textAnchor="middle" fill="#fecb00" fontSize="54" fontWeight="800" fontFamily="Inter, sans-serif">
-                {p.number}
-              </text>
+              {showFront ? (
+                <>
+                  <text x="114" y="68" textAnchor="middle" fill="#fecb00" fontSize="22" fontWeight="800" fontFamily="Inter, sans-serif">
+                    {p.number}
+                  </text>
+                  <circle cx="68" cy="60" r="8" fill="#002c62" stroke="#fecb00" strokeWidth="2.5" />
+                  <text x="90" y="114" textAnchor="middle" fill="#fecb00" fontSize="13" fontWeight="800" fontFamily="Inter, sans-serif">
+                    LABEL LAB
+                  </text>
+                </>
+              ) : (
+                <>
+                  <text x="90" y="64" textAnchor="middle" fill="#fecb00" fontSize="16" fontWeight="800" fontFamily="Inter, sans-serif">
+                    {p.label}
+                  </text>
+                  <text x="90" y="130" textAnchor="middle" fill="#fecb00" fontSize="54" fontWeight="800" fontFamily="Inter, sans-serif">
+                    {p.number}
+                  </text>
+                </>
+              )}
             </svg>
           </button>
         );
@@ -578,6 +624,7 @@ export function SwedenJerseysStage({
   reducedMotion?: boolean;
 }) {
   const [hoveredUser, setHoveredUser] = useState<JerseyPlayer['username'] | null>(null);
+  const [showFront, setShowFront] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
   const isDraggingRef = useRef(false);
   const dragSpinRef = useRef(0);
@@ -593,7 +640,7 @@ export function SwedenJerseysStage({
     }
   }, []);
 
-  const fallback = <JerseySvgFallback selectedUser={selectedUser} onSelect={onSelectUser} />;
+  const fallback = <JerseySvgFallback selectedUser={selectedUser} showFront={showFront} onSelect={onSelectUser} />;
 
   return (
     <div className="login-jerseys-wrap">
@@ -608,7 +655,7 @@ export function SwedenJerseysStage({
           if (!isDraggingRef.current) return;
           const dx = e.clientX - lastXRef.current;
           lastXRef.current = e.clientX;
-          dragSpinRef.current = Math.max(-2.8, Math.min(2.8, dragSpinRef.current + dx * 0.012));
+          dragSpinRef.current = Math.max(-3.6, Math.min(3.8, dragSpinRef.current + dx * 0.012));
         }}
         onPointerUp={() => { isDraggingRef.current = false; }}
         onPointerCancel={() => { isDraggingRef.current = false; }}
@@ -627,6 +674,7 @@ export function SwedenJerseysStage({
                   selectedUser={selectedUser}
                   hoveredUser={hoveredUser}
                   reducedMotion={reducedMotion}
+                  showFront={showFront}
                   isDraggingRef={isDraggingRef}
                   dragSpinRef={dragSpinRef}
                   onHover={setHoveredUser}
@@ -640,7 +688,7 @@ export function SwedenJerseysStage({
         )}
       </div>
 
-      {/* Subtle player selector pills under the floating 3D jerseys */}
+      {/* Subtle player selector pills + front/back toggle under the floating 3D jerseys */}
       <div className="jersey-pills" role="group" aria-label="Snabbval av konto">
         {TEAM_JERSEYS.map((p) => {
           const active = selectedUser === p.username;
@@ -658,6 +706,15 @@ export function SwedenJerseysStage({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setShowFront((f) => !f)}
+          className={`jersey-pill ${showFront ? 'on' : ''}`}
+          title="Vänd tröjorna 180° mellan rygg och bröst"
+          aria-pressed={showFront}
+        >
+          <span>{showFront ? 'Visa rygg' : 'Vänd fram'}</span>
+        </button>
       </div>
     </div>
   );

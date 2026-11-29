@@ -201,6 +201,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="topbar-date">{dateLabel(todayISO())}</span>
           </div>
           <div className="topbar-right">
+            <button className="icon-btn" onClick={() => setHelpOpen(true)} aria-label="Kortkommandon (?)" title="Kortkommandon (?)">
+              <Icon name="keyboard" size={16} />
+            </button>
             <button className="icon-btn" onClick={() => refresh()} aria-label="Uppdatera (R)" title="Uppdatera (R)">
               <Icon name="refresh" size={16} className={refreshing ? 'spin-icon' : ''} />
             </button>

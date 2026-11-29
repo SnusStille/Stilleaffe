@@ -50,11 +50,14 @@ describe('command palette search', () => {
     expect(manager.some((x) => x.action.type === 'quick-plus')).toBe(false);
   });
 
-  it('search finds register, month goals, calendar and settings by synonym', () => {
+  it('search finds register, month goals, calendar, heatmap, simulator, records, and settings by synonym', () => {
     const all = commandsFor(buildCommands(), 'seller');
     expect(searchCommands('spara', all).some((x) => x.action.type === 'register')).toBe(true);
     expect(searchCommands('ljud', all).some((x) => x.action.type === 'toggle-sound')).toBe(true);
     expect(searchCommands('mål', all).some((x) => x.id === 'nav:/month')).toBe(true);
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
+    expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/stats')).toBe(true);
+    expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/stats')).toBe(true);
+    expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
   });
 });

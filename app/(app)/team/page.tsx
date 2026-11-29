@@ -26,6 +26,7 @@ const JERSEY_NUMBER: Record<string, string> = {
   affe: '9',
 };
 import { resolveMonthGoals } from '@/lib/monthly-goals';
+import { computeTeamRecords } from '@/lib/records';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function TeamPage() {
@@ -103,6 +104,16 @@ export default function TeamPage() {
       null,
     );
   }, [allEntries, sellers, bounds]);
+
+  const records = useMemo(() => {
+    const sellerIds = new Set(sellers.map((s) => s.username));
+    const nameByUser: Record<string, string> = {};
+    for (const m of data?.team || []) nameByUser[m.username] = m.display_name;
+    return computeTeamRecords(
+      allEntries.filter((e) => sellerIds.has(e.seller_username)),
+      nameByUser,
+    );
+  }, [allEntries, sellers, data?.team]);
 
   if (loading) {
     return (
@@ -240,6 +251,44 @@ export default function TeamPage() {
           </TiltCard>
         ))}
       </div>
+
+      {/* Team Records & Milestones */}
+      <section aria-label="Rekord & Milstolpar">
+        <div className="row-between" style={{ marginBottom: 12 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 650 }}>Rekord &amp; Milstolpar</h2>
+          <Badge tone="gold">Hela historiken</Badge>
+        </div>
+        <div className="ll-strip">
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Bästa enskilda dag</span>
+            <span className="ll-strip-val">{records.bestDay ? `${fmt(records.bestDay.sales)} st` : '—'}</span>
+            <span className="ll-strip-sub">
+              {records.bestDay
+                ? `${records.bestDay.display_name} · ${dateLabel(records.bestDay.entry_date)}`
+                : 'Inga loggade dagar än'}
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Bästa månad</span>
+            <span className="ll-strip-val">{records.bestMonth ? `${fmt(records.bestMonth.sales)} st` : '—'}</span>
+            <span className="ll-strip-sub">
+              {records.bestMonth
+                ? `${monthLabel(records.bestMonth.month_key)} · ${fmtMoney(records.bestMonth.tb_sek)}`
+                : '—'}
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Längsta teamstreak</span>
+            <span className="ll-strip-val">{records.longestStreak} dgr</span>
+            <span className="ll-strip-sub">Arbetsdagar i följd med sälj</span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Total historik</span>
+            <span className="ll-strip-val">{fmt(records.lifetime.sales)} st</span>
+            <span className="ll-strip-sub">{fmtMoney(records.lifetime.tb)} · {records.lifetime.days} aktiva dagar</span>
+          </div>
+        </div>
+      </section>
 
       {goalModal && editingTarget && (
         <MonthlyGoalModal
