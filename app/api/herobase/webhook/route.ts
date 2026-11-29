@@ -3,10 +3,13 @@ import { admin } from '@/lib/secrets';
 import {
   extractProfitFromLead,
   getHeroBaseWebhookSecret,
+  mergeHourlyBucket,
   stockholmDayFromIso,
+  stockholmHourFromIso,
   timingSafeSecretMatch,
   type HeroBaseLead,
 } from '@/lib/herobase';
+import type { HourlyMap } from '@/lib/types';
 import { getUsers } from '@/lib/users';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +43,9 @@ export async function POST(req: Request) {
   const sb = admin();
   const lead: HeroBaseLead = payload?.lead || payload || {};
   const userObj = lead.lastModifiedByUser || lead.firstProcessedByUser || lead.ownerUser || payload?.user || null;
-  const day = stockholmDayFromIso(lead.lastModifiedTime || lead.firstProcessedTime || new Date().toISOString());
+  const eventTimestamp = lead.lastModifiedTime || lead.firstProcessedTime || new Date().toISOString();
+  const day = stockholmDayFromIso(eventTimestamp);
+  const hour = stockholmHourFromIso(eventTimestamp);
 
   let labelUsername: string | null = null;
   try {
@@ -66,6 +71,60 @@ export async function POST(req: Request) {
   } catch {}
 
   const profit = extractProfitFromLead(lead);
+  const isSuccess =
+    (!lead.status || lead.status === 'UserProcessed') &&
+    (!lead.closure || lead.closure === 'Success');
+
+  let updatedEntry = false;
+  if (labelUsername && day && hour) {
+    try {
+      const existing = await sb
+        .from('sales_entries')
+        .select('*')
+        .eq('seller_username', labelUsername)
+        .eq('entry_date', day)
+        .maybeSingle();
+
+      const nowIso = new Date().toISOString();
+      const prevHourly = (existing.data?.hourly_sales as HourlyMap | null | undefined) || null;
+      const mergedHourly = mergeHourlyBucket(prevHourly, hour, {
+        calls: 1,
+        contacts: 1,
+        sales: isSuccess ? 1 : 0,
+      });
+
+      if (existing.data) {
+        const updatePayload: Record<string, unknown> = {
+          herobase_synced_at: nowIso,
+          updated_at: nowIso,
+        };
+        if (mergedHourly) updatePayload.hourly_sales = mergedHourly;
+        const up = await sb
+          .from('sales_entries')
+          .update(updatePayload)
+          .eq('id', existing.data.id);
+        if (!up.error) updatedEntry = true;
+      } else if (mergedHourly && isSuccess) {
+        const ins = await sb.from('sales_entries').upsert(
+          {
+            seller_username: labelUsername,
+            entry_date: day,
+            sales: 1,
+            tb_sek: profit ?? 0,
+            calls: 1,
+            contacts: 1,
+            hourly_sales: mergedHourly,
+            herobase_synced_at: nowIso,
+            updated_at: nowIso,
+          },
+          { onConflict: 'seller_username,entry_date' },
+        );
+        if (!ins.error) updatedEntry = true;
+      }
+    } catch {
+      // Safe fallback if hourly_sales column hasn't been migrated yet
+    }
+  }
 
   await sb
     .from('herobase_sync_runs')
@@ -77,11 +136,11 @@ export async function POST(req: Request) {
       period_end: day,
       status: 'ok',
       leads_fetched: 1,
-      days_updated: labelUsername && day ? 1 : 0,
-      message: `Webhook mottagen${labelUsername ? ` för @${labelUsername}` : ''}${profit != null ? ` · TB ${profit} kr` : ''}.`,
+      days_updated: updatedEntry ? 1 : 0,
+      message: `Webhook mottagen${labelUsername ? ` för @${labelUsername}` : ''}${hour ? ` kl ${hour}:00` : ''}${profit != null ? ` · TB ${profit} kr` : ''}.`,
     })
     .then(() => {})
     .catch(() => {});
 
-  return NextResponse.json({ ok: true, mappedUser: labelUsername, day, profit });
+  return NextResponse.json({ ok: true, mappedUser: labelUsername, day, hour, profit, updatedEntry });
 }

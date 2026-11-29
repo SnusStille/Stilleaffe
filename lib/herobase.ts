@@ -509,3 +509,22 @@ export function aggregateHeroBaseHourlyMap(params: {
 
   return out;
 }
+
+/**
+ * Pure immutable merge for a single HeroBase webhook event into an existing HourlyMap.
+ */
+export function mergeHourlyBucket(
+  existing: HourlyMap | null | undefined,
+  hour: string | null,
+  delta: { calls?: number; contacts?: number; sales?: number },
+): HourlyMap | null {
+  if (!hour || !/^\d{2}$/.test(hour)) return existing ? { ...existing } : null;
+  const next: HourlyMap = existing ? { ...existing } : {};
+  const prev = next[hour] || { calls: 0, contacts: 0, sales: 0 };
+  next[hour] = {
+    calls: Math.max(0, Number(prev.calls || 0) + Number(delta.calls || 0)),
+    contacts: Math.max(0, Number(prev.contacts || 0) + Number(delta.contacts || 0)),
+    sales: Math.max(0, Number(prev.sales || 0) + Number(delta.sales || 0)),
+  };
+  return next;
+}

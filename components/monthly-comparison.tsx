@@ -28,10 +28,16 @@ export function MonthlyComparisonCard({
   comparison,
   selectedMonth,
   onSelectMonth,
+  scopeOptions,
+  scopeValue,
+  onScopeChange,
 }: {
   comparison: MonthlyComparisonSummary;
   selectedMonth: string;
   onSelectMonth: (monthKey: string) => void;
+  scopeOptions?: { value: string; label: string }[];
+  scopeValue?: string;
+  onScopeChange?: (val: string) => void;
 }) {
   const canChart = useCanChart();
   const [chartMetric, setChartMetric] = useState<'sales' | 'tb'>('sales');
@@ -47,13 +53,27 @@ export function MonthlyComparisonCard({
           </h2>
         </div>
 
-        <div className="segmented" aria-label="Mått i månadsjämförelse">
-          <button type="button" className={chartMetric === 'sales' ? 'on' : ''} onClick={() => setChartMetric('sales')}>
-            Sälj
-          </button>
-          <button type="button" className={chartMetric === 'tb' ? 'on' : ''} onClick={() => setChartMetric('tb')}>
-            TB (kr)
-          </button>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {scopeOptions && scopeOptions.length > 1 && onScopeChange && (
+            <select
+              className="select"
+              value={scopeValue || scopeOptions[0].value}
+              onChange={(e) => onScopeChange(e.target.value)}
+              aria-label="Filtrera månadsjämförelse"
+            >
+              {scopeOptions.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          )}
+          <div className="segmented" aria-label="Mått i månadsjämförelse">
+            <button type="button" className={chartMetric === 'sales' ? 'on' : ''} onClick={() => setChartMetric('sales')}>
+              Sälj
+            </button>
+            <button type="button" className={chartMetric === 'tb' ? 'on' : ''} onClick={() => setChartMetric('tb')}>
+              TB (kr)
+            </button>
+          </div>
         </div>
       </div>
 
@@ -209,7 +229,9 @@ export function MonthlyComparisonCard({
               <th className="r">Sälj</th>
               <th className="r">TB</th>
               <th className="r">Dagar</th>
+              <th className="r hide-mobile">Sälj/dag</th>
               <th className="r">Sälj / h</th>
+              <th className="r hide-mobile">Snitt-TB</th>
               <th className="r">Mål</th>
               <th className="r">MoM</th>
             </tr>
@@ -239,7 +261,9 @@ export function MonthlyComparisonCard({
                   <td className="r num"><b>{fmt(row.sales)}</b></td>
                   <td className="r num">{fmtMoney(row.tb)}</td>
                   <td className="r num">{row.loggedDays}</td>
+                  <td className="r num hide-mobile">{row.salesPerDay != null ? f1(row.salesPerDay) : '—'}</td>
                   <td className="r num">{row.salesPerHour != null ? f1(row.salesPerHour) : '—'}</td>
+                  <td className="r num hide-mobile">{row.avgTbPerSale != null ? fmtMoney(row.avgTbPerSale) : '—'}</td>
                   <td className="r">
                     <Badge tone={row.hitGoal ? 'mint' : 'default'}>{row.salesGoalPct}%</Badge>
                   </td>

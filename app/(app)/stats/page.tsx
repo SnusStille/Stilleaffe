@@ -229,6 +229,12 @@ export default function StatsPage() {
 
           <p style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 12 }}>
             Källa: {salesPerHourSummary.sourceLabel}
+            {salesPerHourSummary.salesPerTalkHour != null && (
+              <>
+                {' · '}
+                <b style={{ color: 'var(--tx-2)' }}>{f1(salesPerHourSummary.salesPerTalkHour)}</b> sälj / aktiv samtalstimme
+              </>
+            )}
           </p>
         </section>
 

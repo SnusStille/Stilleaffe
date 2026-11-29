@@ -171,14 +171,19 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     expect(screen.getByText('Samtal')).toBeTruthy();
     expect(screen.getByText('Kontakter')).toBeTruthy();
     expect(screen.getByText('Avslut (sälj)')).toBeTruthy();
+    expect(screen.getByText(/TB \/ samtal:/i)).toBeTruthy();
+
+    const answeredOnly = computeAdaptiveFunnel([entry('2026-11-20', 6, { calls: 60, answered_calls: 30 })]);
+    rerender(<ConversionFunnelCard funnel={answeredOnly} />);
+    expect(screen.getByText('Besvarade samtal')).toBeTruthy();
   });
 
-  it('<HourlyPerformanceCard/> shows honest waiting message without hourly timestamps and filters Team vs Seller', () => {
+  it('<HourlyPerformanceCard/> shows honest waiting message without hourly timestamps and filters Team vs Seller + Konv.%', () => {
     const rows = [
       entry('2026-11-23', 5),
       entry('2026-11-24', 3, { seller_username: 'fredland' }),
     ];
-    render(
+    const { rerender } = render(
       <HourlyPerformanceCard
         teamEntries={rows}
         sellers={[
@@ -193,6 +198,25 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     const filter = screen.getByLabelText('Filtrera heatmap på lag eller säljare') as HTMLSelectElement;
     fireEvent.change(filter, { target: { value: 'stille' } });
     expect(screen.getByText(/Heatmap · Stille/)).toBeTruthy();
+
+    rerender(
+      <HourlyPerformanceCard
+        teamEntries={[
+          entry('2026-11-23', 4, {
+            hourly_sales: {
+              '09': { calls: 20, contacts: 10, sales: 2 },
+              '14': { calls: 10, contacts: 4, sales: 2 },
+            },
+          }),
+        ]}
+        sellers={[{ username: 'stille', display_name: 'Stille' }]}
+        today="2026-11-25"
+        dailyGoalSales={7}
+      />,
+    );
+    expect(screen.getByText(/FM 2 vs EM 2 sälj/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Konv.%'));
+    expect(screen.getByText('20%')).toBeTruthy();
   });
 
   it('<TeamVsMeCard/> compares personal vs team average honestly', () => {

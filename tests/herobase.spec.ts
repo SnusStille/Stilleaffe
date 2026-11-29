@@ -3,6 +3,7 @@ import {
   aggregateHeroBaseDailyStats,
   aggregateHeroBaseHourlyMap,
   extractProfitFromLead,
+  mergeHourlyBucket,
   parseIsoDurationSeconds,
   stockholmDayFromIso,
   stockholmHourFromIso,
@@ -150,6 +151,16 @@ describe('HeroBase03 parsers and aggregation', () => {
     expect(hourly['stille::2026-11-28']).toEqual({
       '10': { calls: 2, contacts: 1, sales: 1 },
       '14': { calls: 1, contacts: 0, sales: 0 },
+    });
+  });
+
+  it('merges incoming webhook hour buckets incrementally without clobbering existing hours', () => {
+    const first = mergeHourlyBucket(null, '09', { calls: 1, contacts: 1, sales: 0 });
+    const second = mergeHourlyBucket(first, '09', { calls: 2, contacts: 1, sales: 1 });
+    const third = mergeHourlyBucket(second, '13', { calls: 1, contacts: 0, sales: 0 });
+    expect(third).toEqual({
+      '09': { calls: 3, contacts: 2, sales: 1 },
+      '13': { calls: 1, contacts: 0, sales: 0 },
     });
   });
 });

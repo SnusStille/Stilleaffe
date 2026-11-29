@@ -260,6 +260,14 @@ export default function SettingsPage() {
                           {hero.webhookConfigured ? 'Aktiv (/api/herobase/webhook)' : 'Ej konfigurerad'}
                         </Badge>
                       </div>
+                      <div className="ll-kv">
+                        <span>Timstämplar (hourly_sales)</span>
+                        <Badge tone={data?.heroBaseStatus?.hasHourlyData ? 'mint' : 'default'}>
+                          {data?.heroBaseStatus?.hasHourlyData
+                            ? `Aktiv (${data.heroBaseStatus.verifiedSyncedDays} synkade dgr)`
+                            : 'Väntar på synk'}
+                        </Badge>
+                      </div>
                     </div>
 
                     {!hero.configured && (

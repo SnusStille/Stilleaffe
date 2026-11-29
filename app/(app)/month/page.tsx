@@ -51,6 +51,7 @@ export default function MonthPage() {
   const upcomingMonth = nextMonthKey(curMonth);
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
   const [selectedSeller, setSelectedSeller] = useState<string>('stille');
+  const [comparisonScope, setComparisonScope] = useState<string>('team');
   const [goalModal, setGoalModal] = useState<{ scope: 'team' | 'personal'; username?: string } | null>(null);
 
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
@@ -191,11 +192,19 @@ export default function MonthPage() {
         monthlyGoals: data?.monthlyGoals || [],
         team: data?.team || [],
         baselineByUser,
-        scope: isManager ? 'team' : activeSellerUsername,
+        scope: isManager ? comparisonScope : activeSellerUsername,
         selectedMonth,
       }),
-    [allEntries, data?.monthlyGoals, data?.team, baselineByUser, isManager, activeSellerUsername, selectedMonth],
+    [allEntries, data?.monthlyGoals, data?.team, baselineByUser, isManager, comparisonScope, activeSellerUsername, selectedMonth],
   );
+
+  const comparisonScopeOptions = useMemo(() => {
+    if (!isManager) return undefined;
+    return [
+      { value: 'team', label: 'Hela laget' },
+      ...sellers.map((s) => ({ value: s.username, label: s.display_name })),
+    ];
+  }, [isManager, sellers]);
 
   const rhythmDays = useMemo(() => {
     const byDate = new Map<string, { sales: number; tb: number; entry?: Entry }>();
@@ -470,7 +479,7 @@ export default function MonthPage() {
                 >
                   {teamProjection
                     ? teamProjection.reliable && teamProjection.projectedSales != null
-                      ? `~${fmt(teamProjection.projectedSales)} st (${teamProjection.salesForecastPct}%)`
+                      ? `~${fmt(teamProjection.projectedSales)} st · ~${fmtMoney(teamProjection.projectedTb || 0)}`
                       : 'Behöver ≥ 2 dgr'
                     : teamSales >= teamSalesTarget
                       ? 'Uppnått'
@@ -551,7 +560,7 @@ export default function MonthPage() {
                 >
                   {personalProjection
                     ? personalProjection.reliable && personalProjection.projectedSales != null
-                      ? `~${fmt(personalProjection.projectedSales)} st (${personalProjection.salesForecastPct}%)`
+                      ? `~${fmt(personalProjection.projectedSales)} st · ~${fmtMoney(personalProjection.projectedTb || 0)}`
                       : 'Behöver ≥ 2 dgr'
                     : myHours > 0
                       ? `${f1(myHours)} h`
@@ -626,6 +635,9 @@ export default function MonthPage() {
         comparison={monthlyComparison}
         selectedMonth={selectedMonth}
         onSelectMonth={(mk) => setSelectedMonth(mk)}
+        scopeOptions={comparisonScopeOptions}
+        scopeValue={comparisonScope}
+        onScopeChange={setComparisonScope}
       />
 
       {/* Registered Days Table */}

@@ -31,7 +31,7 @@ export function HourlyPerformanceCard({
 }) {
   const [sellerFilter, setSellerFilter] = useState<string>(defaultFilter);
   const [tab, setTab] = useState<'hourly' | 'calendar'>('hourly');
-  const [metric, setMetric] = useState<'sales' | 'calls'>('sales');
+  const [metric, setMetric] = useState<'sales' | 'calls' | 'conversion'>('sales');
   const [selectedSlot, setSelectedSlot] = useState<HourlyMatrixCell | null>(null);
   const [selectedDay, setSelectedDay] = useState<HeatmapCell | null>(null);
 
@@ -101,6 +101,9 @@ export function HourlyPerformanceCard({
               </button>
               <button type="button" className={metric === 'calls' ? 'on' : ''} onClick={() => setMetric('calls')}>
                 Samtal
+              </button>
+              <button type="button" className={metric === 'conversion' ? 'on' : ''} onClick={() => setMetric('conversion')}>
+                Konv.%
               </button>
             </div>
           )}
@@ -192,16 +195,30 @@ export function HourlyPerformanceCard({
                             aria-label={label}
                             className={`ll-hour-cell ${cell.observed ? `lvl-${cell.level}` : 'unlogged'}${active ? ' selected' : ''}`}
                           >
-                            {cell.observed && (metric === 'sales' ? cell.sales > 0 : cell.calls > 0)
+                            {cell.observed
                               ? metric === 'sales'
-                                ? cell.sales
-                                : cell.calls
+                                ? cell.sales > 0
+                                  ? cell.sales
+                                  : ''
+                                : metric === 'calls'
+                                  ? cell.calls > 0
+                                    ? cell.calls
+                                    : ''
+                                  : cell.calls > 0 && cell.sales > 0
+                                    ? `${Math.round((cell.sales / cell.calls) * 100)}%`
+                                    : ''
                               : ''}
                           </button>
                         );
                       })}
                       <span className="ll-hour-sum">
-                        {metric === 'sales' ? fmt(row.rowSales) : fmt(row.rowCalls)}
+                        {metric === 'sales'
+                          ? fmt(row.rowSales)
+                          : metric === 'calls'
+                            ? fmt(row.rowCalls)
+                            : row.rowCalls > 0
+                              ? `${f1((row.rowSales / row.rowCalls) * 100)}%`
+                              : '—'}
                       </span>
                     </div>
                   ))}
@@ -226,6 +243,12 @@ export function HourlyPerformanceCard({
                           {hourlyMatrix.peakSlot.weekdayLabel} kl {hourlyMatrix.peakSlot.hourLabel}
                         </b>{' '}
                         ({fmt(hourlyMatrix.peakSlot.sales)} sälj · {fmt(hourlyMatrix.peakSlot.calls)} samtal)
+                        {hourlyMatrix.morningVsAfternoon.strongerHalf && (
+                          <>
+                            {' · '}
+                            FM {fmt(hourlyMatrix.morningVsAfternoon.morningSales)} vs EM {fmt(hourlyMatrix.morningVsAfternoon.afternoonSales)} sälj
+                          </>
+                        )}
                       </span>
                     ) : (
                       <span>Klicka på en ruta för timdetaljer</span>

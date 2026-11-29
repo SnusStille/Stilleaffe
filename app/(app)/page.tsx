@@ -336,8 +336,8 @@ export default function DashboardPage() {
             {monthHourSummary.salesPerHour != null ? f1(monthHourSummary.salesPerHour) : '—'}
           </span>
           <span className="ll-strip-sub">
-            {monthHourSummary.tbPerHour != null
-              ? `${fmtMoney(monthHourSummary.tbPerHour)}/h · ${monthHourSummary.sourceMode === 'herobase_verified' ? 'HeroBase' : 'Manuell tid'}`
+            {monthHourSummary.tbPerHour != null && monthHourSummary.workedHours != null
+              ? `${fmtMoney(monthHourSummary.tbPerHour)}/h · ${f1(monthHourSummary.workedHours)} h (${monthHourSummary.sourceMode === 'herobase_verified' ? 'HeroBase' : 'Manuell'})`
               : 'Ingen arbetstid loggad'}
           </span>
         </div>
@@ -392,7 +392,7 @@ export default function DashboardPage() {
                   }}
                 >
                   {teamForecast.reliable && teamForecast.projectedSales != null
-                    ? `~${fmt(teamForecast.projectedSales)} st (${teamForecast.salesForecastPct}%)`
+                    ? `~${fmt(teamForecast.projectedSales)} st · ~${fmtMoney(teamForecast.projectedTb || 0)}`
                     : 'Väntar på ≥ 2 dgr'}
                 </div>
               </div>
@@ -450,7 +450,7 @@ export default function DashboardPage() {
                   }}
                 >
                   {myForecast.reliable && myForecast.projectedSales != null
-                    ? `~${fmt(myForecast.projectedSales)} st (${myForecast.salesForecastPct}%)`
+                    ? `~${fmt(myForecast.projectedSales)} st · ~${fmtMoney(myForecast.projectedTb || 0)}`
                     : 'Väntar på ≥ 2 dgr'}
                 </div>
               </div>
