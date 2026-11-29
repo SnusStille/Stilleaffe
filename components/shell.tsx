@@ -18,33 +18,38 @@ import type { Entry } from '@/lib/types';
 
 type NavItem = { href: string; label: string; icon: IconName };
 
-const MAIN: NavItem[] = [
-  { href: '/', label: 'Översikt', icon: 'overview' },
-  { href: '/month', label: 'Månadsresultat', icon: 'month' },
-  { href: '/team', label: 'Team', icon: 'team' },
-  { href: '/guide', label: 'Spelguide', icon: 'guide' },
+const NAV_COMMON: NavItem[] = [
+  { href: '/', label: 'Command Center', icon: 'overview' },
+  { href: '/december', label: 'December 2026', icon: 'month' },
+  { href: '/missions', label: 'Missions & Arena', icon: 'goals' },
+  { href: '/playbook', label: 'Playbook', icon: 'guide' },
+  { href: '/ai', label: 'AI Coach', icon: 'ai' },
+];
+
+const NAV_MANAGER: NavItem[] = [
+  { href: '/admin', label: 'Chefspanel', icon: 'team' },
+];
+
+const MAIN: NavItem[] = NAV_COMMON;
+const TOOLS: NavItem[] = [
   { href: '/settings', label: 'Inställningar', icon: 'settings' },
 ];
 
-const TOOLS: NavItem[] = [
-  { href: '/history', label: 'Historik', icon: 'history' },
-  { href: '/stats', label: 'Statistik', icon: 'stats' },
-  { href: '/goals', label: 'Mål', icon: 'goals' },
-  { href: '/comments', label: 'Kommentarer', icon: 'comments' },
-  { href: '/ai', label: 'AI-coach', icon: 'ai' },
-];
-
 const TITLES: Record<string, string> = {
-  '/': 'Översikt',
+  '/': 'Command Center',
+  '/december': 'December 2026 — The Takeover',
+  '/missions': 'Missions & Sales Arena',
+  '/playbook': 'Vipo Playbook',
+  '/ai': 'AI Sales Coach',
+  '/admin': 'Chefspanel',
+  '/settings': 'Inställningar',
   '/month': 'Månadsresultat',
   '/team': 'Team',
-  '/guide': 'Spelguide',
-  '/settings': 'Inställningar',
+  '/guide': 'Playbook',
   '/history': 'Historik',
   '/stats': 'Statistik',
   '/goals': 'Mål',
-  '/comments': 'Kommentarer',
-  '/ai': 'AI-coach',
+  '/comments': 'Team Pulse',
 };
 
 function isMac() {
@@ -199,6 +204,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="nav-group">
           {MAIN.map((item) => (
+            <Link key={item.href} href={item.href} className={`nav-item ${active(item.href) ? 'on' : ''}`} aria-current={active(item.href) ? 'page' : undefined}>
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+          {!isSeller && NAV_MANAGER.map((item) => (
             <Link key={item.href} href={item.href} className={`nav-item ${active(item.href) ? 'on' : ''}`} aria-current={active(item.href) ? 'page' : undefined}>
               <Icon name={item.icon} />
               <span>{item.label}</span>

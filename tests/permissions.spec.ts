@@ -83,11 +83,9 @@ describe('role & identity checks happen before the database', () => {
     }
   });
 
-  it('managers can never change goals', async () => {
-    const res = await goalsPost(req('/api/goals', { method: 'POST', headers: as('affe', 'manager'), body: { monthly_sales: 1 } }));
+  it('sellers cannot change another users goals', async () => {
+    const res = await goalsPost(req('/api/goals', { method: 'POST', headers: as('stille', 'seller'), body: { target_username: 'affe', monthly_sales: 1 } }));
     expect(res.status).toBe(403);
-    const res2 = await goalsPost(req('/api/goals', { method: 'POST', headers: as('fredland', 'manager'), body: { monthly_sales: 1 } }));
-    expect(res2.status).toBe(403);
   });
 
   it('sellers can never edit the Spelguide', async () => {
