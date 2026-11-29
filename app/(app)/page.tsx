@@ -110,6 +110,34 @@ export default function CommandCenterPage() {
         </div>
       </div>
 
+      {/* Milestone Celebration (subtle, only when >= 60K) */}
+      {engine.currentTb >= 60000 && (
+        <div
+          className="sa-card"
+          style={{
+            background: 'var(--sa-accent-soft)',
+            borderColor: 'rgba(16, 185, 129, 0.3)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <div className="sa-label" style={{ color: 'var(--sa-accent)' }}>Milestone Unlocked</div>
+            <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2 }}>
+              {engine.currentTb >= 100000
+                ? 'BEAST MODE — 100 000 kr TB passerat!'
+                : engine.currentTb >= 80000
+                  ? 'MAIN TARGET — 80 000 kr TB passerat!'
+                  : 'MINIMUM TARGET — 60 000 kr TB passerat!'}
+            </div>
+          </div>
+          <Link href="/december" className="sa-btn">Se December Takeover →</Link>
+        </div>
+      )}
+
       {/* Hero: ROAD TO 100K */}
       <section className="sa-hero">
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 18 }}>
