@@ -137,6 +137,9 @@ export default function CommandCenterPage() {
               + Registrera
             </button>
           )}
+          <button type="button" className="sa-btn" onClick={() => window.print()} title="Skriv ut eller spara som PDF">
+            Exportera PDF
+          </button>
         </div>
       </div>
 

@@ -146,11 +146,26 @@ export async function POST(req: Request) {
     };
   });
 
+  const historyMap = new Map<string, { ym: string; sales: number; tb: number; days: number }>();
+  for (const r of rows) {
+    const ym = String((r as any).entry_date || '').slice(0, 7);
+    if (!ym) continue;
+    const cur = historyMap.get(ym) || { ym, sales: 0, tb: 0, days: 0 };
+    cur.sales += Number((r as any).sales || 0);
+    cur.tb += Number((r as any).tb_sek || 0);
+    cur.days += 1;
+    historyMap.set(ym, cur);
+  }
+  const monthlyHistory = Array.from(historyMap.values())
+    .sort((a, b) => a.ym.localeCompare(b.ym))
+    .slice(-6);
+
   const data = {
     idag: td,
     veckodag: new Intl.DateTimeFormat('sv-SE', { weekday: 'long', timeZone: 'Europe/Stockholm' }).format(new Date()),
     arbetsdagar_kvar_i_manaden: workdaysBetween(td, monthBounds(monthOf(td)).end),
     team,
+    manadshistorik_senaste_6: monthlyHistory,
     team_totals:
       session.role === 'seller'
         ? {
