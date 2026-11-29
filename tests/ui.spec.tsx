@@ -147,7 +147,35 @@ describe('<EntryForm/> inside the app', () => {
     const body = JSON.parse((saveCall[1] as RequestInit).body as string);
     expect(body).toMatchObject({ action: 'upsert', entry_date: '2026-11-23', sales: 7, tb_sek: 2800 });
     expect(body).not.toHaveProperty('brandkollen_sales');
+    expect(body).not.toHaveProperty('calls');
     expect(screen.getByText(/Målet är nått/)).toBeTruthy(); // 7 of 7 → celebration copy in the toast
+    vi.unstubAllGlobals();
+  });
+
+  it('validates contacts <= calls and sends optional activity metrics when filled', async () => {
+    const fetchMock = setup(null);
+    const onSaved = vi.fn();
+    render(
+      <AppProvider user={ME}>
+        <EntryForm date="2026-11-24" onSaved={onSaved} />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/data', expect.anything()));
+    fireEvent.change(screen.getByLabelText('Antal sälj'), { target: { value: '5' } });
+    fireEvent.change(document.getElementById('ef-tb')!, { target: { value: '2500' } });
+    fireEvent.change(screen.getByLabelText('Samtal'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Kontakter'), { target: { value: '15' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Spara registrering/ })); });
+    expect(screen.getAllByText(/Kontakter kan inte överstiga/).length).toBeGreaterThanOrEqual(1);
+    expect(fetchMock.mock.calls.some((c) => c[0] === '/api/entries')).toBe(false);
+
+    fireEvent.change(screen.getByLabelText('Samtal'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Snittid (min)'), { target: { value: '3.5' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Spara registrering/ })); });
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const saveCall = fetchMock.mock.calls.find((c) => c[0] === '/api/entries')!;
+    const body = JSON.parse((saveCall[1] as RequestInit).body as string);
+    expect(body).toMatchObject({ action: 'upsert', sales: 5, tb_sek: 2500, calls: 45, contacts: 15, avg_call_minutes: 3.5 });
     vi.unstubAllGlobals();
   });
 });
@@ -197,7 +225,7 @@ describe('<DuelCard/>', () => {
   });
   it('renders the headline, seven day columns, scores and eight history dots', () => {
     const { container } = render(
-      <DuelCard today={WED} highlight="stille" members={[member('stille', 'seller', [['2026-11-23', 5], ['2026-11-24', 7], ['2026-11-25', 3]]), member('kvist', 'seller', [['2026-11-23', 5], ['2026-11-24', 4]])]} />,
+      <DuelCard today={WED} highlight="stille" members={[member('stille', 'seller', [['2026-11-23', 5], ['2026-11-24', 7], ['2026-11-25', 3]]), member('sara', 'seller', [['2026-11-23', 5], ['2026-11-24', 4]])]} />,
     );
     expect(screen.getByText('Stille leder med 6 sälj')).toBeTruthy();
     expect(container.querySelectorAll('.duel-day')).toHaveLength(7);
@@ -206,7 +234,7 @@ describe('<DuelCard/>', () => {
     expect(container.querySelectorAll('.duel-cell.win')).toHaveLength(1);
     expect(container.querySelectorAll('.duel-dot')).toHaveLength(8);
     expect(screen.getByText('du')).toBeTruthy();
-    expect(container.querySelector('.duel-foot')!.textContent).toContain('Stille 1 · Kvist 0');
+    expect(container.querySelector('.duel-foot')!.textContent).toContain('Stille 1 · Sara 0');
   });
 });
 

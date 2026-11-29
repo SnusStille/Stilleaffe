@@ -10,10 +10,10 @@ export const PASSWORD_ENV: Record<string, string[]> = {
   stille: ['STILLE_PASSWORD', 'SELLER_PASSWORD'],
   affe: ['AFFE_PASSWORD', 'MANAGER_PASSWORD'],
   fredland: ['FREDLAND_PASSWORD'],
-  kvist: ['KVIST_PASSWORD'],
 };
 
 export function passwordFor(username: string): string | undefined {
+  if (username === 'kvist') return undefined;
   const keys = PASSWORD_ENV[username];
   if (!keys) return undefined;
   for (const key of keys) {
@@ -80,6 +80,7 @@ export function sessionFromRequest(req: Request): SessionUser | null {
 }
 
 export async function resolveUser(username: string): Promise<{ username: string; display_name: string; role: Role } | null> {
+  if (username === 'kvist') return null;
   const user = await getUser(username);
   return user ? { username: user.username, display_name: user.display_name, role: user.role } : null;
 }

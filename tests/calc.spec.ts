@@ -175,23 +175,23 @@ describe('leaderboard & team — only sellers are ranked', () => {
   const TODAY = '2026-11-20';
   const members = [
     { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [entry('2026-11-02', 12), entry('2026-11-03', 8)] },
-    { username: 'kvist', display_name: 'Kvist', role: 'seller', goals: GOALS, entries: [entry('2026-11-02', 15), entry('2026-11-03', 10), entry('2026-11-04', 5)] },
+    { username: 'sara', display_name: 'Sara', role: 'seller', goals: GOALS, entries: [entry('2026-11-02', 15), entry('2026-11-03', 10), entry('2026-11-04', 5)] },
     { username: 'affe', display_name: 'Affe', role: 'manager', goals: GOALS, entries: [entry('2026-11-02', 99)] },
     { username: 'fredland', display_name: 'Fredland', role: 'manager', goals: GOALS, entries: [] },
   ];
 
   it('ranks sellers by sales, then TB', () => {
     const rows = buildLeaderboard(members, '2026-11', TODAY);
-    expect(rows.map((r) => r.username)).toEqual(['kvist', 'stille']);
+    expect(rows.map((r) => r.username)).toEqual(['sara', 'stille']);
     expect(rows.map((r) => r.rank)).toEqual([1, 2]);
     expect(rows.some((r) => r.username === 'affe' || r.username === 'fredland')).toBe(false);
   });
 
   it('team totals ignore managers and sum only sellers, rows ranked by sales', () => {
     const t = teamStats(members, '2026-11', TODAY);
-    expect(t.rows.map((r) => r.username)).toEqual(['kvist', 'stille']);
+    expect(t.rows.map((r) => r.username)).toEqual(['sara', 'stille']);
     expect(t.sales).toBe(50);
-    expect(t.leader?.username).toBe('kvist');
+    expect(t.leader?.username).toBe('sara');
     expect(t.goal).toBe(280);
     expect(t.goalPct).toBe(18);
     expect(t.rows).toHaveLength(2);

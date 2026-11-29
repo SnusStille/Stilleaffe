@@ -4,7 +4,7 @@
 //   node scripts/hash-password.mjs "DittLosenord"
 //
 // Klistra in hela utmatningen (scrypt:...) som värde i Vercel Secrets:
-//   STILLE_PASSWORD, AFFE_PASSWORD, FREDLAND_PASSWORD, KVIST_PASSWORD
+//   STILLE_PASSWORD, AFFE_PASSWORD, FREDLAND_PASSWORD
 // Lösenord får aldrig finnas i Git, SQL eller klientkod.
 import { randomBytes, scryptSync } from 'node:crypto';
 

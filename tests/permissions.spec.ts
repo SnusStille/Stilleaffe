@@ -61,10 +61,15 @@ describe('anonymous callers are rejected before any database access', () => {
     const res = await healthGet(req('/api/health'));
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.v).toBe('label-lab-1.0');
+    expect(json.v).toBe('label-lab-2.0');
     expect(json.env).toBeUndefined();
     expect(json.tables).toBeUndefined();
     expect(JSON.stringify(json)).not.toContain('ANTHROPIC');
+  });
+
+  it('deactivated kvist account cannot log in', async () => {
+    const res = await loginPost(req('/api/login', { method: 'POST', body: { username: 'kvist', password: 'anything' } }));
+    expect(res.status).toBe(401);
   });
 });
 
@@ -89,12 +94,10 @@ describe('role & identity checks happen before the database', () => {
   });
 
   it('sellers can never edit the Spelguide', async () => {
-    for (const seller of ['stille', 'kvist']) {
-      const res = await guidePost(req('/api/guide', { method: 'POST', headers: as(seller, 'seller'), body: { id: 'bk-manus', body: { body: 'x' } } }));
-      expect(res.status).toBe(403);
-      const del = await guideDelete(req('/api/guide', { method: 'DELETE', headers: as(seller, 'seller'), body: { id: 'bk-manus' } }));
-      expect(del.status).toBe(403);
-    }
+    const res = await guidePost(req('/api/guide', { method: 'POST', headers: as('stille', 'seller'), body: { id: 'bk-manus', body: { body: 'x' } } }));
+    expect(res.status).toBe(403);
+    const del = await guideDelete(req('/api/guide', { method: 'DELETE', headers: as('stille', 'seller'), body: { id: 'bk-manus' } }));
+    expect(del.status).toBe(403);
   });
 
   it('sellers cannot unlock achievements for anyone else and managers cannot unlock at all', async () => {
@@ -104,7 +107,7 @@ describe('role & identity checks happen before the database', () => {
 
   it('a seller with a valid session reaches the storage layer (fails safely without DB config)', async () => {
     const res = await entriesPost(
-      req('/api/entries', { method: 'POST', headers: as('kvist', 'seller'), body: { action: 'upsert', entry_date: '2026-11-20', sales: 10, tb_sek: 100 } }),
+      req('/api/entries', { method: 'POST', headers: as('stille', 'seller'), body: { action: 'upsert', entry_date: '2026-11-20', sales: 10, tb_sek: 100 } }),
     );
     expect(res.status).toBe(503);
     expect((await res.json()).error).toMatch(/Databasen är inte konfigurerad/);
@@ -112,7 +115,7 @@ describe('role & identity checks happen before the database', () => {
 
   it('validates input before touching the database', async () => {
     const bad = await entriesPost(
-      req('/api/entries', { method: 'POST', headers: as('kvist', 'seller'), body: { action: 'upsert', entry_date: '2026-11-xx', sales: -1, tb_sek: 100 } }),
+      req('/api/entries', { method: 'POST', headers: as('stille', 'seller'), body: { action: 'upsert', entry_date: '2026-11-xx', sales: -1, tb_sek: 100 } }),
     );
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toMatch(/Ogiltigt datum/);

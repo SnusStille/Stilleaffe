@@ -79,12 +79,22 @@ async function handle(req: Request) {
     const konsSales = optionalInt(b.konsumentkollen_sales);
     const brandTb = optionalMoney(b.brandkollen_tb);
     const konsTb = optionalMoney(b.konsumentkollen_tb);
+    const calls = optionalInt(b.calls);
+    const contacts = optionalInt(b.contacts);
+    const avgCallMinutes = optionalMoney(b.avg_call_minutes);
 
     if (!validDate(entry_date)) return err('Ogiltigt datum.');
     if (entry_date > todayISO()) return err('Du kan inte registrera försäljning för ett framtidsdatum.');
     if (!Number.isInteger(sales) || sales < 0) return err('Antal sälj måste vara ett heltal ≥ 0.');
     if (!Number.isFinite(tb) || tb < 0) return err('TB måste vara ett tal ≥ 0.');
     if (hours != null && !(hours >= 0 && hours <= 24)) return err('Timmar måste vara mellan 0 och 24.');
+    if ([calls, contacts].some((v) => v !== undefined && Number.isNaN(v as any))) return err('Samtal och kontakter måste vara heltal ≥ 0.');
+    if (avgCallMinutes !== undefined && (Number.isNaN(avgCallMinutes as any) || (avgCallMinutes != null && avgCallMinutes > 600))) {
+      return err('Genomsnittlig samtalstid måste vara mellan 0 och 600 minuter.');
+    }
+    if (calls != null && contacts != null && contacts > calls) {
+      return err('Kontakter kan inte överstiga totalt antal samtal.');
+    }
     if ([brandSales, konsSales, brandTb, konsTb].some((v) => v !== undefined && Number.isNaN(v as any))) return err('Ogiltig produktuppdelning.');
     if (brandSales != null || konsSales != null) {
       const sum = (brandSales ?? 0) + (konsSales ?? 0);
@@ -121,6 +131,14 @@ async function handle(req: Request) {
       konsumentkollen_tb: konsTb === undefined ? existed.data?.konsumentkollen_tb ?? null : konsTb,
       updated_at: new Date().toISOString(),
     };
+    // Only include optional activity columns when provided or already existing on row
+    if (calls !== undefined) values.calls = calls;
+    else if (existed.data && 'calls' in existed.data) values.calls = existed.data.calls;
+    if (contacts !== undefined) values.contacts = contacts;
+    else if (existed.data && 'contacts' in existed.data) values.contacts = existed.data.contacts;
+    if (avgCallMinutes !== undefined) values.avg_call_minutes = avgCallMinutes;
+    else if (existed.data && 'avg_call_minutes' in existed.data) values.avg_call_minutes = existed.data.avg_call_minutes;
+
     // If one product is split, the other is an explicit zero rather than "unknown".
     if (values.brandkollen_sales != null || values.konsumentkollen_sales != null) {
       values.brandkollen_sales = values.brandkollen_sales ?? 0;
@@ -131,7 +149,11 @@ async function handle(req: Request) {
       values.konsumentkollen_tb = values.konsumentkollen_tb ?? 0;
     }
 
-    const { error } = await sb.from('sales_entries').upsert(values, { onConflict: 'seller_username,entry_date' });
+    let { error } = await sb.from('sales_entries').upsert(values, { onConflict: 'seller_username,entry_date' });
+    if (error && /calls|contacts|avg_call_minutes|PGRST204|42703/i.test(error.message)) {
+      const { calls: _c, contacts: _ct, avg_call_minutes: _acm, ...legacyValues } = values;
+      ({ error } = await sb.from('sales_entries').upsert(legacyValues, { onConflict: 'seller_username,entry_date' }));
+    }
     if (error) {
       const hint = /duplicate key|unique constraint/i.test(error.message)
         ? ' Det finns redan en registrering för dig och datumet.'
@@ -141,7 +163,7 @@ async function handle(req: Request) {
 
     const changed =
       !existed.data ||
-      ['sales', 'tb_sek', 'hours', 'note', 'mood', 'rating', 'brandkollen_sales', 'konsumentkollen_sales', 'brandkollen_tb', 'konsumentkollen_tb'].some(
+      ['sales', 'tb_sek', 'hours', 'calls', 'contacts', 'avg_call_minutes', 'note', 'mood', 'rating', 'brandkollen_sales', 'konsumentkollen_sales', 'brandkollen_tb', 'konsumentkollen_tb'].some(
         (k) => String((existed.data as any)[k] ?? '') !== String(values[k] ?? ''),
       ) ||
       JSON.stringify(existed.data.tags || []) !== JSON.stringify(values.tags || []);
@@ -159,6 +181,9 @@ async function handle(req: Request) {
                 sales: existed.data.sales,
                 tb_sek: existed.data.tb_sek,
                 hours: existed.data.hours ?? null,
+                calls: existed.data.calls ?? null,
+                contacts: existed.data.contacts ?? null,
+                avg_call_minutes: existed.data.avg_call_minutes ?? null,
                 note: existed.data.note ?? null,
                 mood: existed.data.mood ?? null,
                 rating: existed.data.rating ?? null,
@@ -169,6 +194,9 @@ async function handle(req: Request) {
             sales,
             tb_sek: tb,
             hours: values.hours ?? null,
+            calls: values.calls ?? null,
+            contacts: values.contacts ?? null,
+            avg_call_minutes: values.avg_call_minutes ?? null,
             note: values.note ?? null,
             mood: values.mood ?? null,
             rating: values.rating ?? null,

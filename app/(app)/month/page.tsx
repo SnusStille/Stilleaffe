@@ -6,6 +6,8 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Card, Delta, Empty, Kpi, Progress, Ring, Skeleton, Sparkline, StackedBar } from '@/components/ui';
 import { TrendChart, dailyPoints } from '@/components/charts';
+import { SalesTrendPro } from '@/components/charts-pro';
+import { buildPeriodSeries, resolvePeriodWindow } from '@/lib/period';
 import { buildShareText } from '@/lib/report';
 import { PlannerCard } from '@/components/planner-card';
 import type { PlannerRow } from '@/lib/analysis';
@@ -283,10 +285,24 @@ function TrendsPanel({ members, monthKey }: { members: CalcMember[]; monthKey: s
               </div>
               <div style={{ marginTop: 14 }}>
                 <div className="row-between" style={{ marginBottom: 4 }}>
-                  <div className="card-kicker">Senaste 30 dagarna · sälj per dag</div>
+                  <div className="card-kicker">{monthLabel(monthKey)} · sälj &amp; TB per dag</div>
                   <span className="card-note">streckad linje = dagsmål {m.goals.daily_sales}</span>
                 </div>
-                <TrendChart points={dailyPoints(m.entries, 30, weekdayShort, todayISO())} goal={m.goals.daily_sales} height={170} unit=" sälj" ariaLabel={`${m.display_name}, sälj per dag de senaste 30 dagarna`} />
+                <SalesTrendPro
+                  series={buildPeriodSeries(
+                    m.entries,
+                    resolvePeriodWindow({ mode: 'month', month: monthKey, date: todayISO(), year: Number(monthKey.slice(0, 4)), quarter: 1, customStart: todayISO(), customEnd: todayISO() }, m.goals, todayISO()),
+                    m.goals,
+                    todayISO(),
+                  )}
+                  dailyGoalSales={Number(m.goals.daily_sales || 0)}
+                  dailyGoalTb={Number(m.goals.daily_tb || 0)}
+                  windowLabel={monthLabel(monthKey)}
+                />
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <div className="card-kicker" style={{ marginBottom: 6 }}>Senaste 30 dagarna · trendlinje</div>
+                <TrendChart points={dailyPoints(m.entries, 30, weekdayShort, todayISO())} goal={m.goals.daily_sales} height={150} unit=" sälj" ariaLabel={`${m.display_name}, sälj per dag de senaste 30 dagarna`} />
               </div>
               <div style={{ marginTop: 10 }}>
                 <div className="card-kicker" style={{ marginBottom: 6 }}>8 veckor · sälj</div>

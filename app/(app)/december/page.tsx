@@ -36,12 +36,28 @@ export default function DecemberTakeoverPage() {
     [allEntries],
   );
 
-  // Use December entries if we are in December, otherwise show live month-to-date + December target
-  const activeEntries = decEntries.length > 0 ? decEntries : allEntries;
-  const engine = useMemo(() => smartGoalEngine(activeEntries, config.beast_target_tb, today), [activeEntries, config.beast_target_tb, today]);
-  const missions = useMemo(() => evaluateAllMissions(DEFAULT_MISSIONS, allEntries), [allEntries]);
+  const inDecember = today >= '2026-12-01' && today <= '2026-12-31';
+  const currentYm = today.slice(0, 7);
+  const currentMonthEntries = useMemo(
+    () => allEntries.filter((e) => e.entry_date.startsWith(currentYm)),
+    [allEntries, currentYm],
+  );
 
-  const daysLeft = Math.max(0, Math.ceil((new Date('2026-12-31T23:59:59Z').getTime() - new Date(today + 'T00:00:00Z').getTime()) / 86400000));
+  const activeEntries = inDecember || decEntries.length > 0 ? decEntries : currentMonthEntries;
+  const paceRefDate = inDecember || decEntries.length > 0 ? today : '2026-12-01';
+  const engine = useMemo(
+    () => smartGoalEngine(decEntries.length > 0 || inDecember ? decEntries : [], config.beast_target_tb, paceRefDate),
+    [decEntries, inDecember, config.beast_target_tb, paceRefDate],
+  );
+  const tempoEngine = useMemo(
+    () => smartGoalEngine(currentMonthEntries, config.beast_target_tb, today),
+    [currentMonthEntries, config.beast_target_tb, today],
+  );
+  const missions = useMemo(() => evaluateAllMissions(DEFAULT_MISSIONS, activeEntries), [activeEntries]);
+
+  const daysLeft = inDecember
+    ? Math.max(0, Math.ceil((new Date('2026-12-31T23:59:59Z').getTime() - new Date(today + 'T00:00:00Z').getTime()) / 86400000))
+    : 31;
 
   const tiers = [
     { label: 'Minimum Target', target: config.min_target_tb },
@@ -102,18 +118,20 @@ export default function DecemberTakeoverPage() {
       {/* Daily Briefing */}
       <section className="sa-grid-2">
         <div className="sa-card">
-          <div className="sa-label" style={{ marginBottom: 10 }}>Daily Briefing</div>
+          <div className="sa-label" style={{ marginBottom: 10 }}>
+            Daily Briefing · {inDecember || decEntries.length > 0 ? 'December live' : `Referenstempo (${currentYm})`}
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--sa-text-2)' }}>Nuvarande dagssnitt</span>
-              <strong>{fmtMoney(engine.avgDailyTb)} / dag</strong>
+              <strong>{fmtMoney(tempoEngine.avgDailyTb)} / dag</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--sa-text-2)' }}>Prognos vid nuvarande takt</span>
-              <strong>{fmtMoney(engine.projectedTb)}</strong>
+              <span style={{ color: 'var(--sa-text-2)' }}>Prognos vid nuvarande tempo</span>
+              <strong>{fmtMoney(tempoEngine.projectedTb)}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--sa-text-2)' }}>Återstående arbetsdagar</span>
+              <span style={{ color: 'var(--sa-text-2)' }}>Återstående arbetsdagar i dec</span>
               <strong>{engine.remainingDays} dagar</strong>
             </div>
           </div>

@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     const p = await probe(() => admin().from('app_users').select('username', { head: true }));
     dbStatus = p.status === 'ok' ? 'ok' : 'FEL';
   }
-  const base = { ok: dbStatus === 'ok', v: 'label-lab-1.0', db: dbStatus, now: new Date().toISOString() };
+  const base = { ok: dbStatus === 'ok', v: 'label-lab-2.0', db: dbStatus, now: new Date().toISOString() };
   if (!isManager) return NextResponse.json(base, { headers: noStore });
 
   // Manager-only diagnostics
@@ -43,7 +43,6 @@ export async function GET(req: Request) {
     STILLE_PASSWORD: !!process.env.STILLE_PASSWORD?.trim() || !!process.env.SELLER_PASSWORD?.trim(),
     AFFE_PASSWORD: !!process.env.AFFE_PASSWORD?.trim() || !!process.env.MANAGER_PASSWORD?.trim(),
     FREDLAND_PASSWORD: !!process.env.FREDLAND_PASSWORD?.trim(),
-    KVIST_PASSWORD: !!process.env.KVIST_PASSWORD?.trim(),
     NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim(),
     SUPABASE_SECRET_KEY: !!process.env.SUPABASE_SECRET_KEY?.trim(),
     SUPABASE_SERVICE_ROLE_KEY: !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
@@ -60,8 +59,9 @@ export async function GET(req: Request) {
   if (config.url) {
     try {
       const sb = admin();
-      const [sales, goals, userGoals, users, comments, activity, guide, audit, achievements] = await Promise.all([
+      const [sales, activityCols, goals, userGoals, users, comments, activity, guide, audit, achievements] = await Promise.all([
         probe(() => sb.from('sales_entries').select('id,seller_username,entry_date,sales,brandkollen_sales,konsumentkollen_sales', { head: true })),
+        probe(() => sb.from('sales_entries').select('calls,contacts,avg_call_minutes', { head: true })),
         probe(() => sb.from('goals').select('id', { head: true }).eq('id', 1)),
         probe(() => sb.from('user_goals').select('username', { head: true })),
         probe(() => sb.from('app_users').select('username', { head: true })),
@@ -88,6 +88,7 @@ export async function GET(req: Request) {
         app_users: users,
         seller_username: sales,
         product_split: sales,
+        command_center_metrics: activityCols,
         user_goals: userGoals,
         comments_attribution: comments,
         activity_attribution: activity,

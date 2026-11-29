@@ -31,19 +31,20 @@ describe('password hashing (scrypt)', () => {
     expect(verifyPassword('hemli', 'hemlig')).toBe(false);
   });
 
-  it('maps every account to its own environment variable', () => {
+  it('maps every active account to its own environment variable and disables kvist', () => {
     expect(PASSWORD_ENV.stille).toEqual(['STILLE_PASSWORD', 'SELLER_PASSWORD']);
     expect(PASSWORD_ENV.affe).toEqual(['AFFE_PASSWORD', 'MANAGER_PASSWORD']);
     expect(PASSWORD_ENV.fredland).toEqual(['FREDLAND_PASSWORD']);
-    expect(PASSWORD_ENV.kvist).toEqual(['KVIST_PASSWORD']);
+    expect((PASSWORD_ENV as any).kvist).toBeUndefined();
+    expect(passwordFor('kvist')).toBeUndefined();
     expect(passwordFor('unknown')).toBeUndefined();
   });
 });
 
 describe('signed sessions', () => {
   it('round-trips a payload and rejects tampering', async () => {
-    const token = await signSession({ u: 'kvist', r: 'seller', e: Date.now() + 60_000 }, 'test-secret-test-secret-test-secret-32');
-    expect(await verifySession(token, 'test-secret-test-secret-test-secret-32')).toMatchObject({ u: 'kvist', r: 'seller' });
+    const token = await signSession({ u: 'stille', r: 'seller', e: Date.now() + 60_000 }, 'test-secret-test-secret-test-secret-32');
+    expect(await verifySession(token, 'test-secret-test-secret-test-secret-32')).toMatchObject({ u: 'stille', r: 'seller' });
     const [body, sig] = token.split('.');
     expect(await verifySession(`${body}x.${sig}`, 'test-secret-test-secret-test-secret-32')).toBeNull();
     expect(await verifySession(token, 'another-secret-another-secret-another-32')).toBeNull();

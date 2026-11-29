@@ -13,26 +13,29 @@ function Jersey({ name, number, featured }: JerseyProps) {
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        transform: featured ? 'translateY(-8px) scale(1.04)' : 'none',
+        transform: featured ? 'translateY(-10px) scale(1.06)' : 'none',
         transition: 'transform 0.3s ease',
       }}
     >
       <svg
         viewBox="0 0 220 250"
         style={{
-          width: featured ? 'clamp(105px, 12vw, 150px)' : 'clamp(92px, 10.5vw, 132px)',
+          width: featured ? 'clamp(108px, 12vw, 152px)' : 'clamp(92px, 10.5vw, 132px)',
           height: 'auto',
-          filter: 'drop-shadow(0 20px 40px rgba(0, 0, 0, 0.75))',
+          filter: featured
+            ? 'drop-shadow(0 24px 44px rgba(52, 211, 153, 0.16)) drop-shadow(0 18px 34px rgba(0, 0, 0, 0.8))'
+            : 'drop-shadow(0 20px 36px rgba(0, 0, 0, 0.78))',
         }}
         aria-label={`Sverigetröja ${name} nummer ${number}`}
       >
         <defs>
-          <linearGradient id={`swe-gold-${name}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#facc15" />
+          <linearGradient id={`swe-gold-${name}`} x1="0" y1="0" x2="0.2" y2="1">
+            <stop offset="0%" stopColor="#fde047" />
+            <stop offset="55%" stopColor="#facc15" />
             <stop offset="100%" stopColor="#ca8a04" />
           </linearGradient>
           <linearGradient id={`swe-blue-${name}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#1d4ed8" />
+            <stop offset="0%" stopColor="#2563eb" />
             <stop offset="100%" stopColor="#0f172a" />
           </linearGradient>
         </defs>
@@ -40,8 +43,8 @@ function Jersey({ name, number, featured }: JerseyProps) {
         <path
           d="M65 20 L88 12 Q110 26 132 12 L155 20 L205 56 L186 102 L162 88 L162 232 Q110 242 58 232 L58 88 L34 102 L15 56 Z"
           fill={`url(#swe-gold-${name})`}
-          stroke="rgba(255,255,255,0.18)"
-          strokeWidth="2"
+          stroke={featured ? 'rgba(52, 211, 153, 0.45)' : 'rgba(255,255,255,0.22)'}
+          strokeWidth="2.2"
         />
         <path
           d="M88 12 Q110 28 132 12"

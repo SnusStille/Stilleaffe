@@ -56,7 +56,6 @@ export function sessionSecret(): string {
     process.env.AFFE_PASSWORD,
     process.env.MANAGER_PASSWORD,
     process.env.FREDLAND_PASSWORD,
-    process.env.KVIST_PASSWORD,
   ]
     .map((v) => (v || '').trim())
     .join('::');

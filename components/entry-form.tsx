@@ -20,6 +20,9 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   const [brandTb, setBrandTb] = useState(initial?.brandkollen_tb == null ? '' : String(initial.brandkollen_tb));
   const [konsTb, setKonsTb] = useState(initial?.konsumentkollen_tb == null ? '' : String(initial.konsumentkollen_tb));
   const [hours, setHours] = useState(initial?.hours == null ? '' : String(initial.hours));
+  const [calls, setCalls] = useState(initial?.calls == null ? '' : String(initial.calls));
+  const [contacts, setContacts] = useState(initial?.contacts == null ? '' : String(initial.contacts));
+  const [avgCallMin, setAvgCallMin] = useState(initial?.avg_call_minutes == null ? '' : String(initial.avg_call_minutes));
   const [mood, setMood] = useState<Mood>(initial?.mood || null);
   const [rating, setRating] = useState(initial?.rating == null ? '' : String(initial.rating));
   const [tags, setTags] = useState(initial?.tags?.join(', ') || '');
@@ -51,6 +54,27 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   const splitSum = (brandN || 0) + (konsN || 0);
   const splitTouched = brand !== '' || kons !== '';
   const splitError = splitTouched && (splitSum > salesN || !Number.isInteger(brandN ?? 0) || !Number.isInteger(konsN ?? 0));
+  const callsN = calls === '' ? null : Number(calls);
+  const contactsN = contacts === '' ? null : Number(contacts);
+  const avgCallN = avgCallMin === '' ? null : Number(avgCallMin);
+  const activityError =
+    callsN != null && contactsN != null && contactsN > callsN
+      ? 'Kontakter kan inte överstiga totalt antal samtal.'
+      : null;
+  const liveConv =
+    contactsN != null && contactsN > 0
+      ? ((salesN / contactsN) * 100).toFixed(1).replace('.', ',')
+      : callsN != null && callsN > 0
+        ? ((salesN / callsN) * 100).toFixed(1).replace('.', ',')
+        : null;
+  const liveAnswerRate =
+    callsN != null && callsN > 0 && contactsN != null
+      ? Math.round((contactsN / callsN) * 100)
+      : null;
+  const liveTbPerCall =
+    callsN != null && callsN > 0 && tbN > 0
+      ? Math.round(tbN / callsN)
+      : null;
   const dateError = date > todayISO() ? 'Framtida datum kan inte registreras.' : null;
   const goalPct = goals && goals.daily_sales > 0 ? pct(salesN, goals.daily_sales) : 0;
   const avgTb = useMemo(() => {
@@ -94,6 +118,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
     setError(null);
     if (dateError) return setError(dateError);
     if (splitError) return setError('Produktuppdelningen kan inte överstiga totalt antal sälj.');
+    if (activityError) return setError(activityError);
     setBusy(true);
     try {
       const body: Record<string, unknown> = {
@@ -107,6 +132,9 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         tags: currentTags,
         note: note.trim() || null,
       };
+      if (calls !== '' || initial?.calls != null) body.calls = callsN;
+      if (contacts !== '' || initial?.contacts != null) body.contacts = contactsN;
+      if (avgCallMin !== '' || initial?.avg_call_minutes != null) body.avg_call_minutes = avgCallN;
       if (splitTouched) {
         body.brandkollen_sales = brandN ?? 0;
         body.konsumentkollen_sales = konsN ?? 0;
@@ -178,7 +206,22 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <input id="ef-date" className="input" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} required disabled={busy} />
           </div>
           <div className="field">
-            <label className="label" htmlFor="ef-hours">Timmar (valfritt)</label>
+            <label className="label" htmlFor="ef-hours">
+              Timmar (valfritt)
+              <span className="row" style={{ gap: 4 }}>
+                {[4, 6, 8].map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    className="label-action"
+                    onClick={() => setHours(String(h))}
+                    disabled={busy}
+                  >
+                    {h}h
+                  </button>
+                ))}
+              </span>
+            </label>
             <input id="ef-hours" className="input" type="number" min="0" max="24" step="0.25" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="t.ex. 8" disabled={busy} />
           </div>
         </div>
@@ -247,6 +290,58 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
           </div>
         </details>
         {splitError && <div className="error-text" style={{ marginTop: 8 }}>Summan får inte överstiga totalt antal sälj.</div>}
+      </div>
+
+      <div className="card flat tight" style={{ background: 'rgba(255,255,255,.025)' }}>
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <div>
+            <div className="card-kicker">Samtalsaktivitet (valfritt)</div>
+            <div className="card-note">Låser upp konverteringsgrad &amp; samtalstid i Command Center.</div>
+          </div>
+          <div className="row" style={{ gap: 5 }}>
+            {liveAnswerRate != null && <span className="badge ice">{liveAnswerRate}% svar</span>}
+            {liveConv != null && <span className="badge mint">{liveConv}% konv.</span>}
+            {liveTbPerCall != null && <span className="badge gold">{liveTbPerCall} kr/samtal</span>}
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+          <div className="field">
+            <label className="label" htmlFor="ef-calls">Samtal</label>
+            <input id="ef-calls" className="input" type="number" min="0" step="1" inputMode="numeric" value={calls} onChange={(e) => setCalls(e.target.value)} placeholder="t.ex. 45" disabled={busy} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="ef-contacts">Kontakter</label>
+            <input id="ef-contacts" className="input" type="number" min="0" step="1" inputMode="numeric" value={contacts} onChange={(e) => setContacts(e.target.value)} placeholder="t.ex. 16" disabled={busy} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="ef-avgcall">Snittid (min)</label>
+            <input id="ef-avgcall" className="input" type="number" min="0" max="600" step="0.1" inputMode="decimal" value={avgCallMin} onChange={(e) => setAvgCallMin(e.target.value)} placeholder="t.ex. 3.4" disabled={busy} />
+          </div>
+        </div>
+        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+          {[10, 25, 50].map((inc) => (
+            <button
+              key={inc}
+              type="button"
+              className="chip-btn"
+              onClick={() => setCalls(String((callsN || 0) + inc))}
+              disabled={busy}
+            >
+              +{inc} samtal
+            </button>
+          ))}
+          {(calls !== '' || contacts !== '' || avgCallMin !== '') && (
+            <button
+              type="button"
+              className="chip-btn ghost"
+              onClick={() => { setCalls(''); setContacts(''); setAvgCallMin(''); }}
+              disabled={busy}
+            >
+              Rensa aktivitet
+            </button>
+          )}
+        </div>
+        {activityError && <div className="error-text" style={{ marginTop: 8 }}>{activityError}</div>}
       </div>
 
       <div className="field">

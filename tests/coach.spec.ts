@@ -27,11 +27,11 @@ describe('coach prompts carry evidence, never invent numbers', () => {
   it('manager support prompt names every seller and forbids goal changes', () => {
     const members = [
       { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [e('2026-11-17', 7)] },
-      { username: 'kvist', display_name: 'Kvist', role: 'seller', goals: GOALS, entries: [] as Entry[] },
+      { username: 'sara', display_name: 'Sara', role: 'seller', goals: GOALS, entries: [] as Entry[] },
     ];
     const p = supportPrompt(teamStats(members, '2026-11', '2026-11-23'));
     expect(p).toContain('Stille:');
-    expect(p).toContain('Kvist:');
+    expect(p).toContain('Sara:');
     expect(p).toContain('Föreslå inga ändringar av säljsiffror eller mål');
   });
 });

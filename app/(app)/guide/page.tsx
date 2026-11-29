@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, CopyButton, Empty, SourceTag } from '@/components/ui';
@@ -80,11 +81,11 @@ export default function GuidePage() {
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
     fetch('/api/guide', { credentials: 'same-origin' })
       .then((r) => r.json())
       .then((j) => { if (j.overrides) setOverrides(j.overrides); })
       .catch(() => {});
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const grouped = useMemo(() => {
@@ -178,6 +179,9 @@ export default function GuidePage() {
           <p className="page-sub">Allt du behöver under samtalet — manus, invändningar, loop och avslut. Sök, filtrera och kopiera.</p>
         </div>
         <div className="page-head-actions">
+          <Link href="/playbook" className="btn">
+            <Icon name="guide" size={15} /> Vipo Playbook →
+          </Link>
           {service !== 'gemensamt' && (
             <button className="btn" onClick={() => { copyManuscript(service === 'all' ? 'konsumentkollen' : service); toast('Hela manuset är kopierat.'); }}>
               <Icon name="copy" size={15} /> Kopiera helt manus

@@ -8,6 +8,7 @@ import { Avatar, Badge, Empty, Kpi, Modal, Skeleton } from '@/components/ui';
 import {
   dateLabel,
   dateLabelShort,
+  downloadText,
   elapsedWorkdays,
   fmt,
   fmtMoney,
@@ -21,6 +22,7 @@ import {
   workdaysBetween,
   type Entry,
 } from '@/lib/calc';
+import { computeKpis } from '@/lib/period';
 import type { PublicEntry } from '@/lib/types';
 
 type Row = {
@@ -30,6 +32,9 @@ type Row = {
   sales: number;
   tb_sek: number;
   hours: number | null;
+  calls?: number | null;
+  contacts?: number | null;
+  avg_call_minutes?: number | null;
   brandkollen_sales: number | null;
   konsumentkollen_sales: number | null;
   brandkollen_tb: number | null;
@@ -71,8 +76,36 @@ export default function HistoryPage() {
     const brand = monthRows.reduce((s, r) => s + Number(r.brandkollen_sales || 0), 0);
     const kons = monthRows.reduce((s, r) => s + Number(r.konsumentkollen_sales || 0), 0);
     const unsplit = monthRows.filter((r) => r.brandkollen_sales == null && r.konsumentkollen_sales == null).reduce((s, r) => s + Number(r.sales || 0), 0);
-    return { sales, tb, hours, brand, kons, unsplit };
+    const kpis = computeKpis(monthRows as Entry[]);
+    return { sales, tb, hours, brand, kons, unsplit, kpis };
   }, [monthRows]);
+
+  function exportCsv() {
+    if (!monthRows.length) return toast('Inga rader att exportera.', 'info');
+    const headers = ['datum', 'säljare', 'sälj', 'tb_sek', 'samtal', 'kontakter', 'snitt_samtal_min', 'timmar', 'brandkollen_sälj', 'konsumentkollen_sälj'];
+    const lines = [
+      headers.join(';'),
+      ...monthRows
+        .slice()
+        .sort((a, b) => a.entry_date.localeCompare(b.entry_date))
+        .map((r) =>
+          [
+            r.entry_date,
+            r.seller_username,
+            r.sales,
+            r.tb_sek,
+            r.calls ?? '',
+            r.contacts ?? '',
+            r.avg_call_minutes ?? '',
+            r.hours ?? '',
+            r.brandkollen_sales ?? '',
+            r.konsumentkollen_sales ?? '',
+          ].join(';'),
+        ),
+    ];
+    downloadText(`label-lab-historik-${active}.csv`, `\uFEFF${lines.join('\n')}`);
+    toast('Historik-CSV exporterad.');
+  }
 
   // Coverage: which elapsed workdays in the month have no registration. Those are "missing", never zero.
   const coverage = useMemo(() => {
@@ -128,15 +161,23 @@ export default function HistoryPage() {
           <select className="select month-select" value={active} onChange={(e) => setMonthKey(e.target.value)} aria-label="Välj månad">
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
+          <button type="button" className="btn btn-sm" onClick={exportCsv}>
+            <Icon name="download" size={14} /> CSV
+          </button>
         </div>
       </div>
 
       <div className="kpi-grid" style={{ marginBottom: 14 }}>
         <Kpi label="Sälj" value={fmt(totals.sales)} sub={`${monthRows.length} registrerade dagar`} tone="mint" />
         <Kpi label="TB" value={fmtMoney(totals.tb)} sub={totals.hours ? `${totals.hours.toLocaleString('sv-SE')} h · ${fmt(totals.sales / totals.hours)} sälj/h` : 'Inga timmar registrerade'} tone="ice" />
-        <Kpi label="Brandkollen" value={fmt(totals.brand)} sub="sälj" />
-        <Kpi label="Konsumentkollen" value={fmt(totals.kons)} sub="sälj" />
-        <Kpi label="Ej uppdelat" value={fmt(totals.unsplit)} sub="sälj utan produktuppdelning" />
+        <Kpi label="Samtal" value={totals.kpis.calls != null ? fmt(totals.kpis.calls) : '—'} sub={totals.kpis.contacts != null ? `${fmt(totals.kpis.contacts)} kontakter` : 'Ej loggat ännu'} />
+        <Kpi
+          label="Konvertering"
+          value={totals.kpis.conversionPct != null ? `${totals.kpis.conversionPct.toFixed(1).replace('.', ',')}%` : '—'}
+          sub={totals.kpis.avgCallMinutes != null ? `Snitt ${totals.kpis.avgCallMinutes.toFixed(1).replace('.', ',')} min/samtal` : 'Kräver samtalslogg'}
+          tone="violet"
+        />
+        <Kpi label="Brand / Konsument" value={`${fmt(totals.brand)} / ${fmt(totals.kons)}`} sub={`${fmt(totals.unsplit)} ej uppdelat`} />
         <Kpi label="Täckning" value={`${coverage.registered}/${coverage.elapsed}`} sub="registrerade av passerade arbetsdagar" tone={coverage.missing.length ? 'gold' : 'mint'} />
       </div>
 
@@ -163,6 +204,18 @@ export default function HistoryPage() {
                 <div className="d">{dateLabelShort(e.entry_date)}<small>{e.hours != null ? `${e.hours} h` : weekdayShort(e.entry_date)}</small></div>
                 <div className="n">
                   <span className="badge" style={{ marginRight: 6 }}>{splitLabel(e)}</span>
+                  {e.calls != null && (
+                    <span className="badge mint" style={{ marginRight: 6 }}>
+                      {fmt(e.calls)} samtal
+                      {e.contacts != null ? ` · ${fmt(e.contacts)} kont. (${e.calls > 0 ? Math.round((e.contacts / e.calls) * 100) : 0}%)` : ''}
+                      {e.avg_call_minutes != null ? ` · ${e.avg_call_minutes}m` : ''}
+                    </span>
+                  )}
+                  {e.sales > 0 && (
+                    <span className="badge" style={{ marginRight: 6 }}>
+                      {fmtMoney(e.tb_sek / e.sales)}/affär
+                    </span>
+                  )}
                   {e.note ? <span className="dim">{e.note}</span> : <span className="dim">Ingen anteckning</span>}
                 </div>
                 <div className="v">{fmt(e.sales)}<small>sälj</small><div style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>{fmtMoney(e.tb_sek)}</div></div>

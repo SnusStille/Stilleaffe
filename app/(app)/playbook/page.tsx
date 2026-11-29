@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 
 type PlaybookItem = {
@@ -32,6 +33,18 @@ export default function PlaybookPage() {
   const [content, setContent] = useState('');
   const [newCat, setNewCat] = useState('brandkollen');
   const [saving, setSaving] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const copyScript = async (item: PlaybookItem) => {
+    try {
+      await navigator.clipboard.writeText(`${item.title}\n\n${item.content}`);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId((cur) => (cur === item.id ? null : cur)), 1500);
+      toast('Manus kopierat till urklipp', 'ok');
+    } catch {
+      toast('Kunde inte kopiera', 'err');
+    }
+  };
 
   const load = () => {
     fetch('/api/playbook', { credentials: 'same-origin' })
@@ -91,11 +104,16 @@ export default function PlaybookPage() {
           <div className="sa-label" style={{ marginBottom: 6 }}>Kunskapsbibliotek</div>
           <h1 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>Vipo Playbook</h1>
         </div>
-        {isManager && (
-          <button type="button" className="sa-btn sa-btn-primary" onClick={() => setAdding((v) => !v)}>
-            {adding ? 'Avbryt' : '+ Nytt material'}
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link href="/guide" className="sa-btn">
+            Spelguide &amp; Manus →
+          </Link>
+          {isManager && (
+            <button type="button" className="sa-btn sa-btn-primary" onClick={() => setAdding((v) => !v)}>
+              {adding ? 'Avbryt' : '+ Nytt material'}
+            </button>
+          )}
+        </div>
       </div>
 
       {adding && isManager && (
@@ -161,9 +179,14 @@ export default function PlaybookPage() {
       <div className="sa-grid-2">
         {filtered.map((item) => (
           <div key={item.id} className="sa-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
               <span className="sa-pill">{item.category}</span>
-              {item.author_username && <span style={{ fontSize: 12, color: 'var(--sa-muted)' }}>av {item.author_username}</span>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {item.author_username && <span style={{ fontSize: 12, color: 'var(--sa-muted)' }}>av {item.author_username}</span>}
+                <button type="button" className="ai-copy-btn" onClick={() => void copyScript(item)}>
+                  {copiedId === item.id ? 'Kopierad ✓' : 'Kopiera'}
+                </button>
+              </div>
             </div>
             <h2 style={{ fontSize: 16.5, fontWeight: 600, marginBottom: 8 }}>{item.title}</h2>
             <p style={{ fontSize: 13.5, color: 'var(--sa-text-2)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{item.content}</p>

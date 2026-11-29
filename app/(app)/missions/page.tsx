@@ -38,6 +38,15 @@ export default function MissionsAndArenaPage() {
   const missions = useMemo(() => evaluateAllMissions(missionDefs, allEntries), [missionDefs, allEntries]);
   const achievements = useMemo(() => computeAchievements(data?.team || [], allEntries), [data?.team, allEntries]);
   const bestDay = useMemo(() => personalRecord(allEntries), [allEntries]);
+  const bestTbDay = useMemo(
+    () => (allEntries.length ? allEntries.reduce((a, b) => (b.tb_sek > a.tb_sek ? b : a)) : null),
+    [allEntries],
+  );
+  const bestCallsDay = useMemo(() => {
+    const withCalls = allEntries.filter((e) => e.calls != null);
+    return withCalls.length ? withCalls.reduce((a, b) => ((b.calls ?? 0) > (a.calls ?? 0) ? b : a)) : null;
+  }, [allEntries]);
+  const longestStreak = useMemo(() => computeStreak(allEntries), [allEntries]);
 
   return (
     <div className="sa-page">
@@ -142,12 +151,32 @@ export default function MissionsAndArenaPage() {
             </div>
           </div>
           <div className="sa-card">
-            <div className="sa-label">Totalt upparbetat TB</div>
+            <div className="sa-label">Högsta TB på en dag</div>
+            <div className="sa-value-xl" style={{ marginTop: 8, color: '#34d399' }}>
+              {bestTbDay ? fmtMoney(bestTbDay.tb_sek) : '—'}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>
+              {bestTbDay ? `${bestTbDay.entry_date} · ${bestTbDay.sales} affärer` : 'Inga registreringar ännu'}
+            </div>
+          </div>
+          <div className="sa-card">
+            <div className="sa-label">Flest samtal på en dag</div>
+            <div className="sa-value-xl" style={{ marginTop: 8, color: '#38bdf8' }}>
+              {bestCallsDay ? `${fmt(bestCallsDay.calls ?? 0)} samtal` : '—'}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>
+              {bestCallsDay
+                ? `${bestCallsDay.entry_date}${bestCallsDay.contacts != null ? ` · ${fmt(bestCallsDay.contacts)} kontakter` : ''}`
+                : 'Logga samtalsantal för att sätta rekord'}
+            </div>
+          </div>
+          <div className="sa-card">
+            <div className="sa-label">Totalt upparbetat TB · Streak</div>
             <div className="sa-value-xl" style={{ marginTop: 8 }}>
               {fmtMoney(allEntries.reduce((s, e) => s + e.tb_sek, 0))}
             </div>
             <div style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>
-              Fördelat på {allEntries.length} registrerade dagar
+              Fördelat på {allEntries.length} registrerade dagar · Längsta svit: {longestStreak} dagar
             </div>
           </div>
         </div>
