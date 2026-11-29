@@ -25,6 +25,7 @@ import {
 } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { computeTeamRecords } from '@/lib/records';
+import { buildWeeklyDigest } from '@/lib/report';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function TeamPage() {
@@ -131,6 +132,18 @@ export default function TeamPage() {
   }, [allEntries, sellers, data?.team]);
 
   const today = data?.now?.slice(0, 10) || todayISO();
+
+  async function copyWeeklyDigest() {
+    if (!data) return;
+    const members = data.team.map((t) => ({ ...t, entries: t.entries as Entry[] }));
+    const text = buildWeeklyDigest(members, me, today);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Veckobrevet är kopierat till urklipp.');
+    } catch {
+      toast('Kunde inte kopiera automatiskt.', 'err');
+    }
+  }
   const weeklyGrid = useMemo(() => {
     if (!data?.team) return null;
     return weekDuel(
@@ -191,9 +204,14 @@ export default function TeamPage() {
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
           {isManager && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoalModal({ scope: 'team' })}>
-              <Icon name="target" size={14} /> Teammål
-            </button>
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => void copyWeeklyDigest()}>
+                <Icon name="copy" size={14} /> Veckobrev
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoalModal({ scope: 'team' })}>
+                <Icon name="target" size={14} /> Teammål
+              </button>
+            </>
           )}
           <Link href="/month" className="btn btn-sm btn-ghost">
             Månadsöversikt

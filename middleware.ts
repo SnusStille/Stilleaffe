@@ -46,6 +46,10 @@ export async function middleware(req: NextRequest) {
       return NextResponse.next({ request: { headers } });
     }
 
+    if (pathname === '/api/herobase/sync' && (req.headers.get('authorization') || '').startsWith('Bearer ')) {
+      return NextResponse.next({ request: { headers } });
+    }
+
     if (!session) {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'Inte inloggad' }, { status: 401 });

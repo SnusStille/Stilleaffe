@@ -24,6 +24,7 @@ export function useQuickPlus() {
     const body: Record<string, unknown> = {
       action: 'upsert',
       entry_date: today,
+      record_hour: true,
       sales: nextSales,
       tb_sek: row?.tb_sek || 0,
       hours: row?.hours ?? null,

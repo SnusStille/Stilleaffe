@@ -456,15 +456,17 @@ export function aggregateHeroBaseDailyStats(params: {
 
 /**
  * Pure aggregation of real Stockholm hour-of-day ("00".."23") calls, contacts, and closed sales
- * keyed by `${labelUsername}::${entryDate}`. Returns an empty object for days lacking timestamped calls.
+ * keyed by `${labelUsername}::${entryDate}`. Returns an empty object for days lacking timestamped calls/leads.
  */
 export function aggregateHeroBaseHourlyMap(params: {
   calls: HeroBaseCall[];
+  leads?: HeroBaseLead[];
   userMap: Record<string, string>;
 }): Record<string, HourlyMap> {
-  const { calls, userMap } = params;
+  const { calls, leads = [], userMap } = params;
   const out: Record<string, HourlyMap> = {};
   const contactedPerBucket = new Map<string, Set<string>>();
+  const wonLeadIdsPerDay = new Map<string, Set<string>>();
 
   const resolveLabelUser = (user?: HeroBaseUser | null): string | null => {
     const keys = [user?.orgCode, user?.username, user?.name]
@@ -504,6 +506,37 @@ export function aggregateHeroBaseHourlyMap(params: {
     }
     if (call.leadStatus === 'UserProcessed' && call.leadClosure === 'Success') {
       slot.sales += 1;
+      if (call.uniqueLeadId) {
+        let won = wonLeadIdsPerDay.get(key);
+        if (!won) {
+          won = new Set<string>();
+          wonLeadIdsPerDay.set(key, won);
+        }
+        won.add(call.uniqueLeadId);
+      }
+    }
+  }
+
+  for (const lead of leads) {
+    if (lead.status !== 'UserProcessed' || lead.closure !== 'Success') continue;
+    const labelUser = resolveLabelUser(lead.lastModifiedByUser || lead.firstProcessedByUser || lead.ownerUser);
+    const ts = lead.lastModifiedTime || lead.firstProcessedTime;
+    const day = stockholmDayFromIso(ts);
+    const hour = stockholmHourFromIso(ts);
+    if (!labelUser || !day || !hour) continue;
+    const key = `${labelUser}::${day}`;
+    const won = wonLeadIdsPerDay.get(key);
+    if (lead.uniqueId && won?.has(lead.uniqueId)) continue;
+    if (!out[key]) out[key] = {};
+    if (!out[key][hour]) out[key][hour] = { calls: 0, contacts: 0, sales: 0 };
+    out[key][hour].sales += 1;
+    if (lead.uniqueId) {
+      if (!won) {
+        const nextWon = new Set<string>([lead.uniqueId]);
+        wonLeadIdsPerDay.set(key, nextWon);
+      } else {
+        won.add(lead.uniqueId);
+      }
     }
   }
 
@@ -511,7 +544,32 @@ export function aggregateHeroBaseHourlyMap(params: {
 }
 
 /**
- * Pure immutable merge for a single HeroBase webhook event into an existing HourlyMap.
+ * Merges two HourlyMaps using the max count per hour so a scheduled sync never
+ * drops real-time webhook or quick-plus hourly buckets.
+ */
+export function mergeMaxHourlyMaps(
+  existing: HourlyMap | null | undefined,
+  incoming: HourlyMap | null | undefined,
+): HourlyMap | null {
+  if (!existing && !incoming) return null;
+  const out: HourlyMap = {};
+  for (const src of [existing, incoming]) {
+    if (!src) continue;
+    for (const [hour, b] of Object.entries(src)) {
+      if (!/^\d{2}$/.test(hour) || !b) continue;
+      const prev = out[hour] || { calls: 0, contacts: 0, sales: 0 };
+      out[hour] = {
+        calls: Math.max(prev.calls, Math.max(0, Number(b.calls || 0))),
+        contacts: Math.max(prev.contacts, Math.max(0, Number(b.contacts || 0))),
+        sales: Math.max(prev.sales, Math.max(0, Number(b.sales || 0))),
+      };
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * Pure immutable merge for a single HeroBase webhook or quick-plus event into an existing HourlyMap.
  */
 export function mergeHourlyBucket(
   existing: HourlyMap | null | undefined,

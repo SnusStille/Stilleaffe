@@ -4,6 +4,7 @@ import {
   aggregateHeroBaseHourlyMap,
   extractProfitFromLead,
   mergeHourlyBucket,
+  mergeMaxHourlyMaps,
   parseIsoDurationSeconds,
   stockholmDayFromIso,
   stockholmHourFromIso,
@@ -161,6 +162,53 @@ describe('HeroBase03 parsers and aggregation', () => {
     expect(third).toEqual({
       '09': { calls: 3, contacts: 2, sales: 1 },
       '13': { calls: 1, contacts: 0, sales: 0 },
+    });
+  });
+
+  it('enriches hourly map from Success leads without double-counting Calls and merges non-destructively', () => {
+    const hourly = aggregateHeroBaseHourlyMap({
+      userMap: { 'hb-stille': 'stille' },
+      calls: [
+        {
+          uniqueId: 'c1',
+          uniqueLeadId: 'L1',
+          connected: true,
+          startTime: '2026-11-28T09:10:00Z',
+          leadStatus: 'UserProcessed',
+          leadClosure: 'Success',
+          user: { orgCode: 'hb-stille' },
+        },
+      ],
+      leads: [
+        {
+          uniqueId: 'L1', // already counted in c1 -> skipped
+          status: 'UserProcessed',
+          closure: 'Success',
+          lastModifiedTime: '2026-11-28T09:15:00Z',
+          lastModifiedByUser: { orgCode: 'hb-stille' },
+        },
+        {
+          uniqueId: 'L2', // new lead without call closure -> adds sale at 15 CET
+          status: 'UserProcessed',
+          closure: 'Success',
+          lastModifiedTime: '2026-11-28T14:20:00Z',
+          lastModifiedByUser: { orgCode: 'hb-stille' },
+        },
+      ],
+    });
+    expect(hourly['stille::2026-11-28']).toEqual({
+      '10': { calls: 1, contacts: 1, sales: 1 },
+      '15': { calls: 0, contacts: 0, sales: 1 },
+    });
+
+    const combined = mergeMaxHourlyMaps(
+      { '10': { calls: 2, contacts: 1, sales: 2 }, '11': { calls: 0, contacts: 0, sales: 1 } },
+      hourly['stille::2026-11-28'],
+    );
+    expect(combined).toEqual({
+      '10': { calls: 2, contacts: 1, sales: 2 },
+      '11': { calls: 0, contacts: 0, sales: 1 },
+      '15': { calls: 0, contacts: 0, sales: 1 },
     });
   });
 });

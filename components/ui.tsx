@@ -99,16 +99,6 @@ export function Delta({ value, suffix = '%', digits = 0 }: { value: number | nul
   );
 }
 
-export function SourceTag({ source }: { source: 'official' | 'internal' | 'verify' }) {
-  const map = {
-    official: ['official', 'Officiell produktinformation'],
-    internal: ['internal', 'Internt säljargument'],
-    verify: ['verify', 'Kontrollera med ledning'],
-  } as const;
-  const [tone, label] = map[source];
-  return <span className={`source-tag ${tone}`}>{label}</span>;
-}
-
 export function Empty({ title, children, icon = 'layers', action }: { title: string; children?: React.ReactNode; icon?: React.ComponentProps<typeof Icon>['name']; action?: React.ReactNode }) {
   return (
     <div className="empty">
