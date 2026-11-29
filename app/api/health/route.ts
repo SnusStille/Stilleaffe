@@ -46,9 +46,10 @@ export async function GET(req: Request) {
     NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim(),
     SUPABASE_SECRET_KEY: !!process.env.SUPABASE_SECRET_KEY?.trim(),
     SUPABASE_SERVICE_ROLE_KEY: !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
-    ANTHROPIC_API_KEY: !!process.env.ANTHROPIC_API_KEY?.trim(),
-    ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL || '(standard claude-sonnet-5-5)',
     SESSION_SECRET: !!process.env.SESSION_SECRET?.trim() && (process.env.SESSION_SECRET || '').trim().length >= 32,
+    HEROBASE_USERNAME: !!process.env.HEROBASE_USERNAME?.trim(),
+    HEROBASE_PASSWORD: !!process.env.HEROBASE_PASSWORD?.trim(),
+    HEROBASE_WEBHOOK_SECRET: !!process.env.HEROBASE_WEBHOOK_SECRET?.trim(),
   };
   const adminKey = { source: config.keySource, type: classifySupabaseAdminKey(config.key) };
 
@@ -59,42 +60,40 @@ export async function GET(req: Request) {
   if (config.url) {
     try {
       const sb = admin();
-      const [sales, activityCols, goals, userGoals, users, comments, activity, guide, audit, achievements] = await Promise.all([
+      const [sales, activityCols, heroCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns] = await Promise.all([
         probe(() => sb.from('sales_entries').select('id,seller_username,entry_date,sales,brandkollen_sales,konsumentkollen_sales', { head: true })),
         probe(() => sb.from('sales_entries').select('calls,contacts,avg_call_minutes', { head: true })),
+        probe(() => sb.from('sales_entries').select('logged_in_minutes,active_talk_minutes,pause_minutes,answered_calls,unanswered_calls,herobase_synced_at', { head: true })),
         probe(() => sb.from('goals').select('id', { head: true }).eq('id', 1)),
         probe(() => sb.from('user_goals').select('username', { head: true })),
+        probe(() => sb.from('monthly_goals').select('month_key', { head: true })),
         probe(() => sb.from('app_users').select('username', { head: true })),
-        probe(() => sb.from('comments').select('id,author_username', { head: true })),
         probe(() => sb.from('activity_log').select('id,actor_username', { head: true })),
-        probe(() => sb.from('guide_overrides').select('id', { head: true })),
         probe(() => sb.from('sales_audit').select('id,actor_username', { head: true })),
-        probe(() => sb.from('achievements').select('username', { head: true })),
+        probe(() => sb.from('advent_progress').select('username', { head: true })),
+        probe(() => sb.from('herobase_sync_runs').select('id', { head: true })),
       ]);
       tables.sales_entries = sales;
       tables.goals = goals;
       tables.user_goals = userGoals;
+      tables.monthly_goals = monthlyGoals;
       tables.app_users = users;
-      tables.comments = comments;
       tables.activity_log = activity;
-      tables.guide_overrides = guide;
       tables.sales_audit = audit;
-      tables.achievements = achievements;
+      tables.advent_progress = advent;
+      tables.herobase_sync_runs = heroRuns;
 
       const failed = Object.values(tables).filter((t) => t.status === 'FEL');
       db = failed.length ? { status: 'FEL', detail: failed.map((t) => t.detail).join('; ') } : { status: 'ok' };
 
       migration = {
         app_users: users,
-        seller_username: sales,
-        product_split: sales,
+        monthly_goals: monthlyGoals,
+        herobase_telemetry: heroCols,
+        herobase_sync_runs: heroRuns,
         command_center_metrics: activityCols,
-        user_goals: userGoals,
-        comments_attribution: comments,
-        activity_attribution: activity,
-        guide_overrides: guide,
+        advent_progress: advent,
         sales_audit: audit,
-        achievements,
       };
     } catch (e: any) {
       db = { status: 'FEL', detail: e?.message || String(e) };

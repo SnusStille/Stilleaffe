@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
+import { normalizeMonthlyGoalRow } from '@/lib/monthly-goals';
 import { getAllGoals, getUsers, normalizeGoals } from '@/lib/users';
-import type { DataPayload, Entry, PublicEntry, TeamMember } from '@/lib/types';
+import type { DataPayload, Entry, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -26,6 +27,12 @@ function toEntry(row: any): Entry {
     calls: row.calls == null ? null : Number(row.calls),
     contacts: row.contacts == null ? null : Number(row.contacts),
     avg_call_minutes: row.avg_call_minutes == null ? null : Number(row.avg_call_minutes),
+    logged_in_minutes: row.logged_in_minutes == null ? null : Number(row.logged_in_minutes),
+    active_talk_minutes: row.active_talk_minutes == null ? null : Number(row.active_talk_minutes),
+    pause_minutes: row.pause_minutes == null ? null : Number(row.pause_minutes),
+    answered_calls: row.answered_calls == null ? null : Number(row.answered_calls),
+    unanswered_calls: row.unanswered_calls == null ? null : Number(row.unanswered_calls),
+    herobase_synced_at: row.herobase_synced_at ?? null,
     note: row.note ?? null,
     rating: row.rating == null ? null : Number(row.rating),
     mood: row.mood || null,
@@ -50,6 +57,12 @@ function publicEntry(e: Entry): PublicEntry {
     calls: e.calls ?? null,
     contacts: e.contacts ?? null,
     avg_call_minutes: e.avg_call_minutes ?? null,
+    logged_in_minutes: e.logged_in_minutes ?? null,
+    active_talk_minutes: e.active_talk_minutes ?? null,
+    pause_minutes: e.pause_minutes ?? null,
+    answered_calls: e.answered_calls ?? null,
+    unanswered_calls: e.unanswered_calls ?? null,
+    herobase_synced_at: e.herobase_synced_at ?? null,
     brandkollen_sales: e.brandkollen_sales,
     konsumentkollen_sales: e.konsumentkollen_sales,
     brandkollen_tb: e.brandkollen_tb,
@@ -69,11 +82,12 @@ export async function GET(req: Request) {
   }
 
   try {
-    const [users, goalsMap, sales, activity] = await Promise.all([
+    const [users, goalsMap, sales, monthlyGoalsRes, activity] = await Promise.all([
       getUsers(),
       getAllGoals(),
       sb.from('sales_entries').select('*').order('entry_date', { ascending: true }),
-      sb.from('activity_log').select('*').order('created_at', { ascending: false }).limit(30),
+      sb.from('monthly_goals').select('*').order('month_key', { ascending: false }),
+      sb.from('activity_log').select('*').order('created_at', { ascending: false }).limit(20),
     ]);
 
     if (sales.error) {
@@ -86,6 +100,14 @@ export async function GET(req: Request) {
     const allEntries: Entry[] = (sales.data || []).map(toEntry);
     const me = users.find((u) => u.username === session.username);
     if (!me) return fail('Ditt konto är inaktiverat eller saknas.', 403);
+
+    const monthlyGoals: MonthlyGoalRow[] = [];
+    if (!monthlyGoalsRes.error && Array.isArray(monthlyGoalsRes.data)) {
+      for (const item of monthlyGoalsRes.data) {
+        const norm = normalizeMonthlyGoalRow(item);
+        if (norm) monthlyGoals.push(norm);
+      }
+    }
 
     const team: TeamMember[] = users.map((u) => {
       const own = allEntries.filter((e) => e.seller_username === u.username);
@@ -102,6 +124,7 @@ export async function GET(req: Request) {
       me: { username: me.username, display_name: me.display_name, role: me.role },
       team,
       myEntries: allEntries.filter((e) => e.seller_username === me.username),
+      monthlyGoals,
       activity: (activity.data || []).map((a: any) => ({
         id: Number(a.id),
         actor_username: a.actor_username || null,

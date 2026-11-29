@@ -1,21 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { POST as entriesPost } from '@/app/api/entries/route';
 import { POST as goalsPost, GET as goalsGet } from '@/app/api/goals/route';
-import { POST as guidePost, DELETE as guideDelete } from '@/app/api/guide/route';
-import { GET as guideGet, } from '@/app/api/guide/route';
-import { GET as commentsGet, POST as commentsPost } from '@/app/api/comments/route';
+import { POST as monthlyGoalsPost, GET as monthlyGoalsGet } from '@/app/api/monthly-goals/route';
+import { GET as herobaseStatusGet } from '@/app/api/herobase/status/route';
+import { POST as herobaseSyncPost } from '@/app/api/herobase/sync/route';
 import { GET as auditGet } from '@/app/api/audit/route';
 import { GET as dataGet } from '@/app/api/data/route';
-import { POST as achievementsPost } from '@/app/api/achievements/route';
 import { GET as settingsGet } from '@/app/api/settings/route';
 import { GET as healthGet } from '@/app/api/health/route';
 import { POST as loginPost } from '@/app/api/login/route';
 
-/**
- * Route handlers are exercised directly. The middleware is the only component
- * that writes x-user/x-role (after verifying the HttpOnly cookie), so a request
- * without those headers is exactly what an anonymous caller looks like.
- */
 const req = (path: string, init: { method?: string; headers?: Record<string, string>; body?: unknown } = {}) =>
   new Request(`http://localhost${path}`, {
     method: init.method || 'GET',
@@ -34,10 +28,11 @@ describe('anonymous callers are rejected before any database access', () => {
   it('API routes answer 401 with a Swedish error', async () => {
     for (const [name, call] of [
       ['data', () => dataGet(req('/api/data'))],
-      ['comments', () => commentsGet(req('/api/comments'))],
       ['audit', () => auditGet(req('/api/audit'))],
       ['goals', () => goalsGet(req('/api/goals'))],
-      ['guide', () => guideGet(req('/api/guide'))],
+      ['monthly-goals', () => monthlyGoalsGet(req('/api/monthly-goals'))],
+      ['herobase-status', () => herobaseStatusGet(req('/api/herobase/status'))],
+      ['herobase-sync', () => herobaseSyncPost(req('/api/herobase/sync', { method: 'POST', body: {} }))],
       ['settings', () => settingsGet(req('/api/settings'))],
       ['entries', () => entriesPost(req('/api/entries', { method: 'POST', body: { action: 'upsert' } }))],
     ] as const) {
@@ -64,7 +59,7 @@ describe('anonymous callers are rejected before any database access', () => {
     expect(json.v).toBe('label-lab-2.0');
     expect(json.env).toBeUndefined();
     expect(json.tables).toBeUndefined();
-    expect(JSON.stringify(json)).not.toContain('ANTHROPIC');
+    expect(JSON.stringify(json)).not.toContain('HEROBASE');
   });
 
   it('deactivated kvist account cannot log in', async () => {
@@ -88,21 +83,34 @@ describe('role & identity checks happen before the database', () => {
     }
   });
 
-  it('sellers cannot change another users goals', async () => {
+  it('sellers cannot change another users goals or team monthly goals', async () => {
     const res = await goalsPost(req('/api/goals', { method: 'POST', headers: as('stille', 'seller'), body: { target_username: 'affe', monthly_sales: 1 } }));
     expect(res.status).toBe(403);
+
+    const mgTeam = await monthlyGoalsPost(
+      req('/api/monthly-goals', {
+        method: 'POST',
+        headers: as('stille', 'seller'),
+        body: { month_key: '2026-11', scope: 'team', sales_target: 200, tb_target: 80000 },
+      }),
+    );
+    expect(mgTeam.status).toBe(403);
+
+    const mgOther = await monthlyGoalsPost(
+      req('/api/monthly-goals', {
+        method: 'POST',
+        headers: as('stille', 'seller'),
+        body: { month_key: '2026-11', scope: 'personal', username: 'affe', sales_target: 200, tb_target: 80000 },
+      }),
+    );
+    expect(mgOther.status).toBe(403);
   });
 
-  it('sellers can never edit the Spelguide', async () => {
-    const res = await guidePost(req('/api/guide', { method: 'POST', headers: as('stille', 'seller'), body: { id: 'bk-manus', body: { body: 'x' } } }));
-    expect(res.status).toBe(403);
-    const del = await guideDelete(req('/api/guide', { method: 'DELETE', headers: as('stille', 'seller'), body: { id: 'bk-manus' } }));
-    expect(del.status).toBe(403);
-  });
-
-  it('sellers cannot unlock achievements for anyone else and managers cannot unlock at all', async () => {
-    const res = await achievementsPost(req('/api/achievements', { method: 'POST', headers: as('affe', 'manager'), body: { key: 'first_sale' } }));
-    expect(res.status).toBe(403);
+  it('sellers cannot view HeroBase03 integration status or trigger sync', async () => {
+    const st = await herobaseStatusGet(req('/api/herobase/status', { headers: as('stille', 'seller') }));
+    expect(st.status).toBe(403);
+    const sy = await herobaseSyncPost(req('/api/herobase/sync', { method: 'POST', headers: as('stille', 'seller'), body: {} }));
+    expect(sy.status).toBe(403);
   });
 
   it('a seller with a valid session reaches the storage layer (fails safely without DB config)', async () => {
@@ -119,14 +127,5 @@ describe('role & identity checks happen before the database', () => {
     );
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toMatch(/Ogiltigt datum/);
-  });
-
-  it('comment creation requires a session and a body', async () => {
-    const anon = await commentsPost(req('/api/comments', { method: 'POST', body: { body: 'hej' } }));
-    expect(anon.status).toBe(401);
-    // Without a DB the manager's write fails safely *after* the identity check.
-    const mgr = await commentsPost(req('/api/comments', { method: 'POST', headers: as('fredland', 'manager'), body: { body: '' } }));
-    expect(mgr.status).toBe(400);
-    expect((await mgr.json()).error).toMatch(/Skriv något/);
   });
 });
