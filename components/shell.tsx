@@ -22,7 +22,6 @@ const NAV_COMMON: NavItem[] = [
   { href: '/', label: 'Command Center', icon: 'overview' },
   { href: '/month', label: 'Månadsöversikt', icon: 'month' },
   { href: '/advent', label: 'Julkalender', icon: 'calendar' },
-  { href: '/missions', label: 'Missions & Arena', icon: 'goals' },
   { href: '/playbook', label: 'Playbook', icon: 'guide' },
   { href: '/ai', label: 'AI Coach', icon: 'ai' },
 ];

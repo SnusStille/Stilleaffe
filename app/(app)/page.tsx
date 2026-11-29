@@ -233,48 +233,6 @@ export default function CommandCenterPage() {
         </div>
       </section>
 
-      {/* 3-Column Focused Row: Active Mission | Team Momentum | AI Insight */}
-      <section className="sa-grid-3">
-        <Link href="/missions" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div className="sa-label">Active Mission</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 8 }}>{activeMission?.title}</div>
-            <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>{activeMission?.description}</p>
-          </div>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}>
-              <span style={{ color: 'var(--sa-text-2)' }}>{activeMission?.pct}% klart</span>
-              <span style={{ color: 'var(--sa-accent)' }}>{activeMission?.reward}</span>
-            </div>
-            <div className="sa-progress-track">
-              <div className="sa-progress-fill" style={{ width: `${activeMission?.pct || 0}%` }} />
-            </div>
-          </div>
-        </Link>
-
-        <Link href="/december" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div className="sa-label">Team Momentum</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 8 }}>
-              {engine.momentum === 'accelerating' ? 'Stark acceleration' : engine.momentum === 'on-track' ? 'Stabil takt' : 'Öka takten'}
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>
-              Prognos för månaden: {fmtMoney(engine.projectedTb)} TB med nuvarande snitt ({fmtMoney(engine.avgDailyTb)}/dag).
-            </p>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-accent)' }}>Öppna December Takeover →</div>
-        </Link>
-
-        <Link href="/ai" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div className="sa-label">AI Insight</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 8 }}>{headline.title}</div>
-            <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>{headline.copy}</p>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-accent)' }}>Fråga AI Sales Coach →</div>
-        </Link>
-      </section>
-
       {/* Weekly Recap & Team Pulse */}
       <WeeklyRecap entries={activeEntries} />
       <TeamPulse />
