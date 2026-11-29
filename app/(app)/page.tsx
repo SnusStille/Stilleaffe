@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
-import { Progress, Skeleton } from '@/components/ui';
+import { Badge, Progress, Skeleton } from '@/components/ui';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
@@ -16,8 +16,8 @@ import {
   monthBounds,
   monthLabel,
   pct,
-  previousMonthKey,
   todayISO,
+  workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
@@ -30,9 +30,7 @@ export default function DashboardPage() {
   const isManager = me.role === 'manager';
   const today = data?.now?.slice(0, 10) || todayISO();
   const curMonth = currentMonthKey();
-  const prevMonth = previousMonthKey(curMonth);
   const bounds = useMemo(() => monthBounds(curMonth), [curMonth]);
-  const prevBounds = useMemo(() => monthBounds(prevMonth), [prevMonth]);
 
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
   const primarySeller = sellers[0] || data?.team[0];
@@ -77,10 +75,11 @@ export default function DashboardPage() {
   );
   const teamSales = teamMonthEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const teamTb = teamMonthEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const teamHours = teamMonthEntries.reduce((s, e) => s + Number(e.hours || 0), 0);
   const teamSalesPct = pct(teamSales, resolvedGoals.team.sales_target);
   const teamTbPct = pct(teamTb, resolvedGoals.team.tb_target);
 
-  // Personal month totals (for manager: primary seller)
+  // Personal month totals
   const mySubjectUsername = isManager ? (primarySeller?.username || 'stille') : me.username;
   const mySubjectName = isManager ? (primarySeller?.display_name || 'Stille') : me.display_name;
   const mySourceEntries = isManager ? primarySeller?.entries || [] : data?.myEntries || [];
@@ -97,8 +96,11 @@ export default function DashboardPage() {
   const mySalesPct = pct(mySales, personalTarget.sales_target);
   const myTbPct = pct(myTb, personalTarget.tb_target);
 
-  // Clean month trajectory chart
+  // Pace calculation
   const workdays = Math.max(1, workdaysInMonth(curMonth));
+  const elapsed = Math.max(1, today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today));
+  const expectedPacePct = pct(elapsed, workdays);
+
   const monthSeries = useMemo(() => {
     const fakeGoals: Goals = {
       daily_sales: resolvedGoals.team.sales_target / workdays,
@@ -114,39 +116,38 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="sa-page">
-        <Skeleton height={80} />
+      <div className="ll-page">
+        <Skeleton height={56} />
+        <Skeleton height={100} />
         <div className="grid g-2">
-          <Skeleton height={200} />
-          <Skeleton height={200} />
+          <Skeleton height={180} />
+          <Skeleton height={180} />
         </div>
-        <Skeleton height={260} />
+        <Skeleton height={280} />
       </div>
     );
   }
 
   return (
-    <div className="sa-page">
-      {/* Clean Hero Header */}
-      <div className="sa-hero" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+    <div className="ll-page">
+      {/* Open Header */}
+      <header className="ll-header">
         <div>
-          <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6 }}>
+          <div className="ll-kicker mint">
             <span className="live-dot" />
-            {dateLabel(today).toUpperCase()}
+            {dateLabel(today)}
           </div>
-          <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, letterSpacing: '-0.03em' }}>
-            Hej {me.display_name}
-          </h1>
-          <p style={{ fontSize: 13.5, color: 'var(--sa-text-2)', marginTop: 4 }}>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Hej {me.display_name}</h1>
+          <p className="ll-subtitle">
             {isManager
-              ? `Snabb överblick över teamets dag och resultat i ${monthLabel(curMonth)}.`
+              ? `Överblick för ${monthLabel(curMonth)} — ${elapsed} av ${workdays} arbetsdagar (${expectedPacePct}% av månaden).`
               : myTodayRow
-                ? `Idag har du loggat ${fmt(myTodayRow.sales)} sälj och ${fmtMoney(myTodayRow.tb_sek)}.`
-                : `Du har inte registrerat dagens siffror ännu.`}
+                ? `Idag har du registrerat ${fmt(myTodayRow.sales)} sälj och ${fmtMoney(myTodayRow.tb_sek)}.`
+                : `Du har inte loggat dagens siffror ännu.`}
           </p>
         </div>
 
-        <div className="cc-hero-actions">
+        <div className="ll-actions">
           {!isManager && (
             <>
               <button
@@ -156,13 +157,8 @@ export default function DashboardPage() {
               >
                 <Icon name="plus" size={15} /> {myTodayRow ? 'Uppdatera idag' : 'Registrera idag'}
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => plus()}
-                disabled={plussing}
-              >
-                <Icon name="zap" size={15} /> +1 sälj
+              <button type="button" className="btn" onClick={() => plus()} disabled={plussing}>
+                <Icon name="zap" size={14} /> +1 sälj
               </button>
             </>
           )}
@@ -170,86 +166,104 @@ export default function DashboardPage() {
             Månadsöversikt <Icon name="arrow-right" size={14} />
           </Link>
         </div>
-      </div>
+      </header>
 
-      {/* Today Strip (1 clean row) */}
-      <section className="sa-card" aria-label="Dagens siffror">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div className="sa-label">IDAG · {today}</div>
-          <span style={{ fontSize: 12, color: 'var(--sa-muted)' }}>
-            {todayEntries.length > 0 ? 'Registrerat' : 'Ingen registrering idag'}
-          </span>
+      {/* Today Strip */}
+      <section className="ll-strip" aria-label="Dagens siffror">
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Sälj idag</span>
+          <span className="ll-strip-val">{fmt(todaySales)}</span>
+          <span className="ll-strip-sub">{todayEntries.length > 0 ? 'Registrerat' : 'Ej registrerat'}</span>
         </div>
-        <div className="grid g-4">
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Sälj idag</div>
-            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>{fmt(todaySales)}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>TB idag</div>
-            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>{fmtMoney(todayTb)}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Arbetade timmar</div>
-            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>{todayHours > 0 ? `${f1(todayHours)} h` : '—'}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Samtal idag</div>
-            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>{todayCalls > 0 ? fmt(todayCalls) : '—'}</div>
-          </div>
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">TB idag</span>
+          <span className="ll-strip-val">{fmtMoney(todayTb)}</span>
+          <span className="ll-strip-sub">{todaySales > 0 ? `${fmtMoney(todayTb / todaySales)} / affär` : '—'}</span>
+        </div>
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Arbetade timmar</span>
+          <span className="ll-strip-val">{todayHours > 0 ? `${f1(todayHours)} h` : '—'}</span>
+          <span className="ll-strip-sub">{todayHours > 0 ? `${f1(todaySales / todayHours)} sälj/h` : 'Ingen tid loggad'}</span>
+        </div>
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Samtal idag</span>
+          <span className="ll-strip-val">{todayCalls > 0 ? fmt(todayCalls) : '—'}</span>
+          <span className="ll-strip-sub">{todayCalls > 0 && todayHours > 0 ? `${f1(todayCalls / todayHours)} samtal/h` : 'Via logg eller HeroBase'}</span>
         </div>
       </section>
 
-      {/* Two clean cards: TEAM & MIN PRESTATION this month */}
+      {/* Two Balanced Monthly Cards: Team & Personal */}
       <div className="grid g-2">
-        <Link href="/month" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="row-between">
             <div>
-              <div className="sa-label" style={{ color: 'var(--sa-accent)' }}>TEAM · {monthLabel(curMonth).toUpperCase()}</div>
-              <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 3 }}>Lagets månad</h2>
+              <span className="ll-kicker mint">Team · {monthLabel(curMonth)}</span>
+              <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Lagets månad</h2>
             </div>
-            <span style={{ fontSize: 13, fontWeight: 650, color: '#34d399' }}>{teamSalesPct}% av säljmål</span>
+            <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}% av säljmål</Badge>
           </div>
-          <div className="grid g-2">
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Försäljningar</div>
-              <div style={{ fontSize: 24, fontWeight: 700 }}>{fmt(teamSales)} <span style={{ fontSize: 13, color: 'var(--sa-muted)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)}</span></div>
+
+          <div>
+            <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+              {fmt(teamSales)} <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Total TB</div>
-              <div style={{ fontSize: 24, fontWeight: 700 }}>{fmtMoney(teamTb)}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--sa-muted)' }}>{teamTbPct}% av {fmtMoney(resolvedGoals.team.tb_target)}</div>
+            <div style={{ marginTop: 12 }}>
+              <Progress value={teamSalesPct} />
             </div>
           </div>
-          <Progress value={teamSalesPct} />
+
+          <div className="ll-card-foot">
+            <div>
+              <div className="ll-card-foot-label">Total TB</div>
+              <div className="ll-card-foot-val">{fmtMoney(teamTb)}</div>
+            </div>
+            <div>
+              <div className="ll-card-foot-label">TB-mål</div>
+              <div className="ll-card-foot-val">{teamTbPct}% <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>av {fmtMoney(resolvedGoals.team.tb_target)}</span></div>
+            </div>
+            <div>
+              <div className="ll-card-foot-label">Återstår</div>
+              <div className="ll-card-foot-val">{teamSales >= resolvedGoals.team.sales_target ? 'Uppnått' : `${fmt(resolvedGoals.team.sales_target - teamSales)} st`}</div>
+            </div>
+          </div>
         </Link>
 
-        <Link href="/month" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="row-between">
             <div>
-              <div className="sa-label" style={{ color: '#38bdf8' }}>
-                {isManager ? `${mySubjectName.toUpperCase()} · ${monthLabel(curMonth).toUpperCase()}` : `MIN PRESTATION · ${monthLabel(curMonth).toUpperCase()}`}
-              </div>
-              <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 3 }}>Personligt mål &amp; takt</h2>
+              <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth)}` : `Min prestation · ${monthLabel(curMonth)}`}</span>
+              <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Personligt mål &amp; takt</h2>
             </div>
-            <span style={{ fontSize: 13, fontWeight: 650, color: '#38bdf8' }}>{mySalesPct}% av mål</span>
+            <Badge tone="ice">{mySalesPct}% av mål</Badge>
           </div>
-          <div className="grid g-2">
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Försäljningar</div>
-              <div style={{ fontSize: 24, fontWeight: 700 }}>{fmt(mySales)} <span style={{ fontSize: 13, color: 'var(--sa-muted)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span></div>
+
+          <div>
+            <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+              {fmt(mySales)} <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Sälj / arbetad timme</div>
-              <div style={{ fontSize: 24, fontWeight: 700 }}>{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--sa-muted)' }}>{fmtMoney(myTb)} ({myTbPct}% av TB-mål)</div>
+            <div style={{ marginTop: 12 }}>
+              <Progress value={mySalesPct} tone="ice" />
             </div>
           </div>
-          <Progress value={mySalesPct} />
+
+          <div className="ll-card-foot">
+            <div>
+              <div className="ll-card-foot-label">Total TB</div>
+              <div className="ll-card-foot-val">{fmtMoney(myTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({myTbPct}%)</span></div>
+            </div>
+            <div>
+              <div className="ll-card-foot-label">Sälj / timme</div>
+              <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
+            </div>
+            <div>
+              <div className="ll-card-foot-label">Arbetad tid</div>
+              <div className="ll-card-foot-val">{myHours > 0 ? `${f1(myHours)} h` : teamHours > 0 && isManager ? `${f1(teamHours)} h` : '—'}</div>
+            </div>
+          </div>
         </Link>
       </div>
 
-      {/* Single clean chart for the month */}
+      {/* Month Trend Chart */}
       <SalesTrendPro
         series={monthSeries}
         dailyGoalSales={resolvedGoals.team.sales_target / workdays}

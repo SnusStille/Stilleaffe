@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Skeleton } from '@/components/ui';
-import { EfficiencyChartPro, SalesTrendPro } from '@/components/charts-pro';
+import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import {
   currentMonthKey,
   f1,
@@ -19,7 +19,7 @@ import { buildPeriodSeries, computeKpis, resolvePeriodWindow, defaultPeriodSelec
 import type { Entry } from '@/lib/types';
 
 export default function StatsPage() {
-  const { data, loading, me } = useApp();
+  const { data, loading, me, openRegister } = useApp();
   const isManager = me.role === 'manager';
   const curMonth = currentMonthKey();
   const [who, setWho] = useState<string>('stille');
@@ -38,8 +38,8 @@ export default function StatsPage() {
   }, [subject, isManager, data?.myEntries]);
 
   const months = useMemo(
-    () => monthOptions(allEntries.map((e) => ({ entry_date: e.entry_date }))).slice().reverse(),
-    [allEntries],
+    () => monthOptions(allEntries.map((e) => ({ entry_date: e.entry_date })), curMonth).slice().reverse(),
+    [allEntries, curMonth],
   );
 
   const filteredEntries = useMemo(() => {
@@ -60,6 +60,12 @@ export default function StatsPage() {
     const hasReady = filteredEntries.some((e) => e.logged_in_minutes != null);
     const pauseMinutes = filteredEntries.reduce((s, e) => s + Number(e.pause_minutes || 0), 0);
     const hasPause = filteredEntries.some((e) => e.pause_minutes != null);
+
+    const brandSales = filteredEntries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0);
+    const konsSales = filteredEntries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0);
+    const unsplitSales = Math.max(0, totalSales - brandSales - konsSales);
+    const brandTb = filteredEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
+    const konsTb = filteredEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
 
     const salesPerHour = totalHours > 0 ? totalSales / totalHours : null;
     const tbPerHour = totalHours > 0 ? totalTb / totalHours : null;
@@ -87,6 +93,11 @@ export default function StatsPage() {
       answerRate,
       readyHours: hasReady ? readyMinutes / 60 : null,
       pauseMinutes: hasPause ? pauseMinutes : null,
+      brandSales,
+      konsSales,
+      unsplitSales,
+      brandTb,
+      konsTb,
     };
   }, [filteredEntries]);
 
@@ -100,11 +111,12 @@ export default function StatsPage() {
 
   if (loading) {
     return (
-      <div className="sa-page">
-        <Skeleton height={68} />
+      <div className="ll-page">
+        <Skeleton height={64} />
+        <Skeleton height={106} />
         <div className="grid g-2">
-          <Skeleton height={200} />
-          <Skeleton height={200} />
+          <Skeleton height={210} />
+          <Skeleton height={210} />
         </div>
         <Skeleton height={280} />
       </div>
@@ -112,163 +124,144 @@ export default function StatsPage() {
   }
 
   if (!data || !subject) {
-    return (
-      <div className="card">
-        <h3>Ingen statistik tillgänglig</h3>
-      </div>
-    );
+    return <div className="ll-page"><div className="card"><h3>Ingen statistik tillgänglig</h3></div></div>;
   }
 
   const workdays = Math.max(1, workdaysInMonth(selectedMonth));
 
   return (
-    <div className="sa-page">
-      <div className="sa-hero" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+    <div className="ll-page">
+      {/* Open Header */}
+      <header className="ll-header">
         <div>
-          <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6 }}>
-            STATISTIK · {subject.display_name.toUpperCase()}
-          </div>
-          <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, letterSpacing: '-0.03em' }}>
-            Statistik &amp; Effektivitet
-          </h1>
-          <p style={{ fontSize: 13.5, color: 'var(--sa-text-2)', marginTop: 4 }}>
-            Ärliga nyckeltal per arbetad timme, samtalsdata och konvertering. Fält utan loggad data visas som &ldquo;—&rdquo;.
+          <span className="ll-kicker mint">Statistik · {subject.display_name}</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Effektivitet &amp; Tratt</h1>
+          <p className="ll-subtitle">
+            Ärliga nyckeltal per arbetad timme och konvertering. Fält utan data visas alltid som &ldquo;—&rdquo;.
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="ll-actions">
           {isManager && sellers.length > 1 && (
-            <select
-              className="select"
-              value={subject.username}
-              onChange={(e) => setWho(e.target.value)}
-              aria-label="Välj säljare"
-            >
-              {sellers.map((m) => (
-                <option key={m.username} value={m.username}>{m.display_name}</option>
-              ))}
+            <select className="select" value={subject.username} onChange={(e) => setWho(e.target.value)} aria-label="Välj säljare">
+              {sellers.map((m) => <option key={m.username} value={m.username}>{m.display_name}</option>)}
             </select>
           )}
-
-          <div className="sa-segmented">
-            <button
-              type="button"
-              data-active={periodFilter === 'month'}
-              onClick={() => setPeriodFilter('month')}
-            >
-              Månad
-            </button>
-            <button
-              type="button"
-              data-active={periodFilter === 'all'}
-              onClick={() => setPeriodFilter('all')}
-            >
-              Totalt
-            </button>
+          <div className="segmented">
+            <button type="button" className={periodFilter === 'month' ? 'on' : ''} onClick={() => setPeriodFilter('month')}>Månad</button>
+            <button type="button" className={periodFilter === 'all' ? 'on' : ''} onClick={() => setPeriodFilter('all')}>Totalt</button>
           </div>
-
           {periodFilter === 'month' && (
-            <select
-              className="select"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              aria-label="Välj månad"
-            >
-              {months.map((m) => (
-                <option key={m} value={m}>{monthLabel(m)}</option>
-              ))}
+            <select className="select" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} aria-label="Välj månad">
+              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
             </select>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Section 1 & 2 side by side */}
+      {/* Clean 4-Step Funnel */}
+      <section className="ll-funnel" aria-label="Säljtratt">
+        <div className="ll-funnel-step">
+          <span className="ll-kicker">1 · Samtal</span>
+          <span className="f-val">{metrics.kpis.calls != null ? fmt(metrics.kpis.calls) : '—'}</span>
+          <span className="f-sub">{metrics.callsPerHour != null ? `${f1(metrics.callsPerHour)} samtal/h` : 'Ej loggat eller synkat'}</span>
+        </div>
+        <div className="ll-funnel-step">
+          <span className="ll-kicker">2 · Kontakter</span>
+          <span className="f-val">{metrics.kpis.contacts != null ? fmt(metrics.kpis.contacts) : '—'}</span>
+          <span className="f-sub">{metrics.answerRate != null ? `Svarsfrekvens ${f1(metrics.answerRate)}%` : '—'}</span>
+        </div>
+        <div className="ll-funnel-step">
+          <span className="ll-kicker mint">3 · Affärer</span>
+          <span className="f-val" style={{ color: 'var(--mint)' }}>{fmt(metrics.totalSales)}</span>
+          <span className="f-sub">{metrics.kpis.conversionPct != null ? `Konvertering ${f1(metrics.kpis.conversionPct)}%` : '—'}</span>
+        </div>
+        <div className="ll-funnel-step">
+          <span className="ll-kicker ice">4 · Total TB</span>
+          <span className="f-val">{fmtMoney(metrics.totalTb)}</span>
+          <span className="f-sub">{metrics.kpis.avgTbPerSale != null ? `Snitt ${fmtMoney(metrics.kpis.avgTbPerSale)} / affär` : '—'}</span>
+        </div>
+      </section>
+
+      {/* Two Clean Key-Value Cards */}
       <div className="grid g-2">
-        <section className="sa-card" aria-label="Effektivitet och resultat">
-          <div className="sa-label" style={{ marginBottom: 14 }}>EFFEKTIVITET &amp; RESULTAT</div>
-          <div className="grid g-2" style={{ gap: 14 }}>
+        <section className="card" aria-label="Effektivitet per arbetad timme">
+          <div className="card-head">
             <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Försäljning / arbetad timme</div>
-              <div style={{ fontSize: 24, fontWeight: 700, marginTop: 2 }}>
-                {metrics.salesPerHour != null ? f1(metrics.salesPerHour) : '—'}
-              </div>
+              <span className="ll-kicker">Produktivitet</span>
+              <h3>Per arbetad timme</h3>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>TB / arbetad timme</div>
-              <div style={{ fontSize: 24, fontWeight: 700, marginTop: 2 }}>
-                {metrics.tbPerHour != null ? fmtMoney(metrics.tbPerHour) : '—'}
-              </div>
+          </div>
+          <div className="ll-kv-list">
+            <div className="ll-kv">
+              <span>Försäljning / timme</span>
+              <b>{metrics.salesPerHour != null ? f1(metrics.salesPerHour) : '—'}</b>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Snitt-TB / affär</div>
-              <div style={{ fontSize: 20, fontWeight: 650, marginTop: 2 }}>
-                {metrics.kpis.avgTbPerSale != null ? fmtMoney(metrics.kpis.avgTbPerSale) : '—'}
-              </div>
+            <div className="ll-kv">
+              <span>TB / timme</span>
+              <b>{metrics.tbPerHour != null ? fmtMoney(metrics.tbPerHour) : '—'}</b>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Konverteringsgrad</div>
-              <div style={{ fontSize: 20, fontWeight: 650, marginTop: 2 }}>
-                {metrics.kpis.conversionPct != null ? `${f1(metrics.kpis.conversionPct)}%` : '—'}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--sa-muted)' }}>Sälj av kontakter</div>
+            <div className="ll-kv">
+              <span>Samtal / timme</span>
+              <b>{metrics.callsPerHour != null ? f1(metrics.callsPerHour) : '—'}</b>
+            </div>
+            <div className="ll-kv">
+              <span>Kontakter / timme</span>
+              <b>{metrics.contactsPerHour != null ? f1(metrics.contactsPerHour) : '—'}</b>
             </div>
           </div>
         </section>
 
-        <section className="sa-card" aria-label="Samtalsdata och tid">
-          <div className="sa-label" style={{ marginBottom: 14 }}>SAMTAL &amp; ARBETSTID</div>
-          <div className="grid g-2" style={{ gap: 14 }}>
+        <section className="card" aria-label="Arbetstid och HeroBase-telemetri">
+          <div className="card-head">
             <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Totala samtal</div>
-              <div style={{ fontSize: 24, fontWeight: 700, marginTop: 2 }}>
-                {metrics.kpis.calls != null ? fmt(metrics.kpis.calls) : '—'}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--sa-muted)' }}>
-                {metrics.hasHeroCalls
-                  ? `${fmt(metrics.answeredCalls)} besv. / ${fmt(metrics.unansweredCalls)} obesv.`
-                  : metrics.kpis.contacts != null
-                    ? `${fmt(metrics.kpis.contacts)} kontakter`
-                    : 'Ej synkat eller loggat'}
-              </div>
+              <span className="ll-kicker">Tid &amp; Telemetri</span>
+              <h3>Arbetstid &amp; HeroBase03</h3>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Samtal / timme · Kontakter / h</div>
-              <div style={{ fontSize: 20, fontWeight: 650, marginTop: 2 }}>
-                {metrics.callsPerHour != null ? f1(metrics.callsPerHour) : '—'}
-                {' · '}
-                {metrics.contactsPerHour != null ? f1(metrics.contactsPerHour) : '—'}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--sa-muted)' }}>
-                {metrics.answerRate != null ? `Svarsfrekvens ${f1(metrics.answerRate)}%` : '—'}
-              </div>
+          </div>
+          <div className="ll-kv-list">
+            <div className="ll-kv">
+              <span>Arbetade timmar (loggade)</span>
+              <b>{metrics.totalHours > 0 ? `${f1(metrics.totalHours)} h` : '—'}</b>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Snitt samtalstid</div>
-              <div style={{ fontSize: 20, fontWeight: 650, marginTop: 2 }}>
-                {metrics.kpis.avgCallMinutes != null ? `${f1(metrics.kpis.avgCallMinutes)} min` : '—'}
-              </div>
+            <div className="ll-kv">
+              <span>Ready-tid (HeroBase)</span>
+              <b>{metrics.readyHours != null ? `${f1(metrics.readyHours)} h` : '—'}</b>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Arbetad tid · Ready · Paus</div>
-              <div style={{ fontSize: 16, fontWeight: 650, marginTop: 4 }}>
-                {metrics.totalHours > 0 ? `${f1(metrics.totalHours)} h` : '—'}
-                {metrics.readyHours != null && ` · Ready ${f1(metrics.readyHours)} h`}
-                {metrics.pauseMinutes != null && ` · Paus ${fmt(metrics.pauseMinutes)} m`}
-              </div>
+            <div className="ll-kv">
+              <span>Paustid (HeroBase)</span>
+              <b>{metrics.pauseMinutes != null ? `${fmt(metrics.pauseMinutes)} min` : '—'}</b>
+            </div>
+            <div className="ll-kv">
+              <span>Besvarade / obesvarade samtal</span>
+              <b>{metrics.hasHeroCalls ? `${fmt(metrics.answeredCalls)} / ${fmt(metrics.unansweredCalls)}` : '—'}</b>
+            </div>
+            <div className="ll-kv">
+              <span>Snitt samtalstid</span>
+              <b>{metrics.kpis.avgCallMinutes != null ? `${f1(metrics.kpis.avgCallMinutes)} min` : '—'}</b>
             </div>
           </div>
         </section>
       </div>
 
-      {/* Two clean visualizations */}
+      {/* Main Trend Chart */}
+      <SalesTrendPro
+        series={series}
+        dailyGoalSales={subject.goals.monthly_sales / workdays}
+        dailyGoalTb={subject.goals.monthly_tb / workdays}
+        windowLabel={monthLabel(selectedMonth)}
+      />
+
+      {/* Funnel & Product Split */}
       <div className="grid g-2">
-        <SalesTrendPro
-          series={series}
-          dailyGoalSales={subject.goals.monthly_sales / workdays}
-          dailyGoalTb={subject.goals.monthly_tb / workdays}
-          windowLabel={monthLabel(selectedMonth)}
+        <EfficiencyChartPro series={series} onOpenRegister={!isManager ? () => openRegister() : undefined} />
+        <ProductMixPro
+          brandSales={metrics.brandSales}
+          konsSales={metrics.konsSales}
+          unsplitSales={metrics.unsplitSales}
+          brandTb={metrics.brandTb}
+          konsTb={metrics.konsTb}
         />
-        <EfficiencyChartPro series={series} />
       </div>
     </div>
   );

@@ -197,7 +197,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="brand-name" style={{ fontSize: 12 }}>LABEL <span className="lab">LAB</span></span>
             </div>
             <span className="topbar-title">{TITLES[pathname] || 'Label Lab'}</span>
-            <span className="topbar-sep">/</span>
+            <span className="topbar-sep">·</span>
             <span className="topbar-date">{dateLabel(todayISO())}</span>
           </div>
           <div className="topbar-right">

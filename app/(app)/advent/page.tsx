@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useApp } from '@/components/app-provider';
-import { Modal } from '@/components/ui';
+import { Badge, Modal } from '@/components/ui';
 import { AdventSnow } from '@/components/advent-snow';
 
 type DoorState = {
@@ -94,99 +94,76 @@ export default function AdventCalendarPage() {
   const completedCount = doors.filter((d) => d.completedByMe).length;
 
   return (
-    <div className="sa-page">
+    <div className="ll-page">
       <AdventSnow />
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
+
+      <header className="ll-header">
         <div>
-          <div className="sa-pill sa-pill-amber" style={{ marginBottom: 10 }}>DECEMBER 1–24, 2026 · SVENSK TID</div>
-          <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 600, letterSpacing: '-0.03em' }}>
-            Label Lab Julkalender
-          </h1>
-          <p style={{ color: 'var(--sa-text-2)', fontSize: 14, marginTop: 4 }}>
-            24 luckor av säljutmaningar, quiz, skraplotter och gemensamma team-bonusar.
+          <span className="ll-kicker gold">1–24 December 2026</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Label Lab Julkalender</h1>
+          <p className="ll-subtitle">
+            24 luckor med säljuppdrag, quiz och gemensamma team-bonusar.
           </p>
         </div>
-        <div className="sa-card" style={{ padding: '12px 18px', textAlign: 'right' }}>
-          <div className="sa-label">Teamets Julpoäng</div>
-          <div style={{ fontSize: 22, fontWeight: 600, marginTop: 2, color: 'var(--sa-accent)' }}>{teamPoints} p</div>
-          <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>{completedCount} / 24 klara av dig ({me.display_name})</div>
-        </div>
-      </div>
 
-      {/* 24 Doors Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))',
-          gap: 12,
-        }}
-      >
+        <div className="row" style={{ gap: 10 }}>
+          <Badge tone="gold">{teamPoints} team-poäng</Badge>
+          <Badge tone="mint">{completedCount} / 24 klara ({me.display_name})</Badge>
+        </div>
+      </header>
+
+      <div className="advent-grid">
         {doors.map((d) => {
           const isFinale = d.day === 24;
+          const cls = [
+            'advent-door',
+            d.completedByMe ? 'done' : '',
+            isFinale && d.unlocked ? 'finale' : '',
+            !d.unlocked ? 'locked' : '',
+          ].filter(Boolean).join(' ');
+
           return (
-            <button
-              key={d.day}
-              type="button"
-              onClick={() => openDoor(d)}
-              className="sa-card sa-card-hover"
-              style={{
-                textAlign: 'left',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                minHeight: 124,
-                opacity: d.unlocked ? 1 : 0.45,
-                borderColor: d.completedByMe
-                  ? 'rgba(16, 185, 129, 0.35)'
-                  : isFinale && d.unlocked
-                    ? 'rgba(245, 158, 11, 0.4)'
-                    : 'var(--sa-border)',
-                background: d.completedByMe ? 'var(--sa-accent-soft)' : 'var(--sa-surface)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em' }}>{d.day}</span>
-                <span className={`sa-pill ${d.completedByMe ? 'sa-pill-accent' : d.unlocked ? 'sa-pill-amber' : ''}`}>
-                  {d.completedByMe ? 'Klar' : d.unlocked ? 'Öppen' : 'Låst'}
+            <button key={d.day} type="button" onClick={() => openDoor(d)} className={cls}>
+              <div className="row-between" style={{ width: '100%' }}>
+                <span style={{ fontSize: 22, fontWeight: 750, letterSpacing: '-0.03em', color: isFinale ? 'var(--gold)' : 'var(--tx)' }}>
+                  {d.day}
                 </span>
+                <Badge tone={d.completedByMe ? 'mint' : d.unlocked ? 'gold' : 'default'}>
+                  {d.completedByMe ? 'Klar' : d.unlocked ? 'Öppen' : 'Låst'}
+                </Badge>
               </div>
-              <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--sa-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <div style={{ marginTop: 12 }}>
+                <div style={{ fontSize: 10.5, color: 'var(--mu)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   {d.category}
                 </div>
-                <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 2 }}>{d.title}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 2, color: 'var(--tx)' }}>{d.title}</div>
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Interactive Door Modal */}
       {selected && (
-        <Modal
-          open={Boolean(selected)}
-          onClose={() => setSelected(null)}
-          title={`Lucka ${selected.day} — ${selected.title}`}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="sa-pill">{selected.category}</span>
-              <span style={{ fontSize: 13, color: 'var(--sa-accent)', fontWeight: 600 }}>+{selected.points} poäng</span>
+        <Modal open onClose={() => setSelected(null)} title={`Lucka ${selected.day} — ${selected.title}`}>
+          <div className="stack" style={{ gap: 16 }}>
+            <div className="row-between">
+              <Badge>{selected.category}</Badge>
+              <span style={{ fontSize: 13, color: 'var(--mint)', fontWeight: 650 }}>+{selected.points} poäng</span>
             </div>
 
-            <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--sa-text)' }}>{selected.prompt}</p>
+            <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--tx-2)' }}>{selected.prompt}</p>
 
-            {/* Quiz */}
             {selected.kind === 'quiz' && selected.options && !selected.completedByMe && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="stack" style={{ gap: 8 }}>
                 {selected.options.map((opt, idx) => (
                   <button
                     key={opt}
                     type="button"
-                    className="sa-btn"
+                    className="btn"
                     style={{
                       justifyContent: 'flex-start',
-                      borderColor: quizChoice === idx ? 'var(--sa-accent)' : 'var(--sa-border)',
+                      borderColor: quizChoice === idx ? 'var(--mint)' : undefined,
+                      background: quizChoice === idx ? 'rgba(52, 211, 153, 0.1)' : undefined,
                     }}
                     onClick={() => setQuizChoice(idx)}
                   >
@@ -195,14 +172,11 @@ export default function AdventCalendarPage() {
                 ))}
                 <button
                   type="button"
-                  className="sa-btn sa-btn-primary"
+                  className="btn btn-primary"
                   disabled={quizChoice === null || busy}
                   onClick={() => {
-                    if (quizChoice === selected.correctIndex) {
-                      completeDoor(selected, String(quizChoice));
-                    } else {
-                      toast('Inte riktigt! Testa igen.', 'err');
-                    }
+                    if (quizChoice === selected.correctIndex) completeDoor(selected, String(quizChoice));
+                    else toast('Inte riktigt! Testa igen.', 'err');
                   }}
                 >
                   Svara
@@ -210,11 +184,10 @@ export default function AdventCalendarPage() {
               </div>
             )}
 
-            {/* Scratch */}
             {selected.kind === 'scratch' && !scratched && (
               <button
                 type="button"
-                className="sa-btn sa-btn-primary"
+                className="btn btn-primary"
                 onClick={() => {
                   setScratched(true);
                   completeDoor(selected, 'scratched');
@@ -224,27 +197,24 @@ export default function AdventCalendarPage() {
               </button>
             )}
 
-            {/* Riddle */}
             {selected.kind === 'riddle' && !selected.completedByMe && (
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="row" style={{ gap: 8 }}>
                 <input
                   type="text"
+                  className="input"
+                  style={{ flex: 1 }}
                   value={riddleInput}
                   onChange={(e) => setRiddleInput(e.target.value)}
-                  placeholder="Ditt svar..."
-                  style={{ flex: 1, padding: '9px 12px', borderRadius: 9, background: 'var(--sa-bg)', border: '1px solid var(--sa-border)' }}
+                  placeholder="Ditt svar…"
                 />
                 <button
                   type="button"
-                  className="sa-btn sa-btn-primary"
+                  className="btn btn-primary"
                   disabled={!riddleInput.trim() || busy}
                   onClick={() => {
                     const norm = riddleInput.trim().toLowerCase();
-                    if (selected.answerText && norm.includes(selected.answerText)) {
-                      completeDoor(selected, norm);
-                    } else {
-                      toast('Fel svar – tänk en gång till!', 'err');
-                    }
+                    if (selected.answerText && norm.includes(selected.answerText)) completeDoor(selected, norm);
+                    else toast('Fel svar – tänk en gång till!', 'err');
                   }}
                 >
                   Gissa
@@ -252,31 +222,24 @@ export default function AdventCalendarPage() {
               </div>
             )}
 
-            {/* Team Gate */}
             {selected.kind === 'team_gate' && (
-              <div className="sa-card" style={{ background: 'rgba(255,255,255,0.03)' }}>
-                <div className="sa-label" style={{ marginBottom: 6 }}>Team Gate ({selected.completedBy.length} / 3 klara)</div>
-                <div style={{ fontSize: 13, color: 'var(--sa-text-2)' }}>
+              <div className="card tight flat">
+                <div className="ll-kicker" style={{ marginBottom: 4 }}>Team Gate ({selected.completedBy.length} / 3 klara)</div>
+                <div style={{ fontSize: 13, color: 'var(--tx-2)' }}>
                   Klara: {selected.completedBy.length ? selected.completedBy.join(', ') : 'Ingen ännu'}
                 </div>
               </div>
             )}
 
-            {/* Standard complete button for challenge, tip, team_gate, finale */}
             {['challenge', 'tip', 'team_gate', 'finale'].includes(selected.kind) && !selected.completedByMe && (
-              <button
-                type="button"
-                className="sa-btn sa-btn-primary"
-                disabled={busy}
-                onClick={() => completeDoor(selected, 'done')}
-              >
-                {busy ? 'Sparar...' : 'Markera som klar'}
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => completeDoor(selected, 'done')}>
+                {busy ? 'Sparar…' : 'Markera som klar'}
               </button>
             )}
 
             {(selected.completedByMe || scratched) && (
-              <div className="sa-card" style={{ background: 'var(--sa-accent-soft)', borderColor: 'rgba(16, 185, 129, 0.3)' }}>
-                <div className="sa-label" style={{ color: 'var(--sa-accent)' }}>Belöning</div>
+              <div className="card tight flat" style={{ borderColor: 'rgba(52, 211, 153, 0.3)', background: 'rgba(16, 185, 129, 0.08)' }}>
+                <span className="ll-kicker mint">Belöning</span>
                 <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{selected.rewardText}</div>
               </div>
             )}
@@ -285,7 +248,7 @@ export default function AdventCalendarPage() {
       )}
 
       {today && (
-        <div style={{ fontSize: 12, color: 'var(--sa-muted)', textAlign: 'center' }}>
+        <div style={{ fontSize: 12, color: 'var(--mu)', textAlign: 'center' }}>
           Kalenderdatum (Europe/Stockholm): {today}
         </div>
       )}

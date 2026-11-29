@@ -296,7 +296,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         <div className="row-between" style={{ marginBottom: 10 }}>
           <div>
             <div className="card-kicker">Samtalsaktivitet (valfritt)</div>
-            <div className="card-note">Låser upp konverteringsgrad &amp; samtalstid i Command Center.</div>
+            <div className="card-note">Låser upp konverteringsgrad och samtalsdata i Statistik.</div>
           </div>
           <div className="row" style={{ gap: 5 }}>
             {liveAnswerRate != null && <span className="badge ice">{liveAnswerRate}% svar</span>}

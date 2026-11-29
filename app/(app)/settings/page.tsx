@@ -11,7 +11,6 @@ type Health = {
   ok?: boolean;
   v?: string;
   db?: string;
-  env?: Record<string, boolean | string>;
   tables?: Record<string, { status: string; detail?: string }>;
   migration?: Record<string, { status: string; detail?: string }>;
 };
@@ -148,64 +147,76 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="sa-page">
-      <div className="sa-hero">
-        <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6 }}>KONTO · SYSTEM · INTEGRATION</div>
-        <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, letterSpacing: '-0.03em' }}>Inställningar</h1>
-        <p style={{ fontSize: 13.5, color: 'var(--sa-text-2)', marginTop: 4 }}>
-          Konto, upplevelse och för chefer — säker HeroBase03-integration och systemstatus.
-        </p>
-      </div>
+    <div className="ll-page">
+      <header className="ll-header">
+        <div>
+          <span className="ll-kicker mint">Konto &amp; System</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Inställningar</h1>
+          <p className="ll-subtitle">
+            Konto, upplevelse och för chefer — HeroBase03-synk och databasstatus.
+          </p>
+        </div>
+      </header>
 
       <div className="grid g-2">
         {/* Left column: Account + Preferences */}
-        <div className="stack" style={{ gap: 14 }}>
-          <section className="sa-card">
-            <div className="row-between" style={{ marginBottom: 14 }}>
+        <div className="stack">
+          <section className="card">
+            <div className="row-between" style={{ marginBottom: 16 }}>
               <div>
-                <div className="sa-label">KONTO</div>
-                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 2 }}>{me.display_name}</h2>
+                <span className="ll-kicker">Konto</span>
+                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>{me.display_name}</h2>
               </div>
               <Badge tone={isManager ? 'violet' : 'mint'}>{isManager ? 'Chef' : 'Säljare'}</Badge>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+
+            <div className="row" style={{ gap: 12, marginBottom: 16 }}>
               <Avatar name={me.display_name} role={me.role} size="lg" />
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>@{me.username}</div>
-                <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Inloggad med säker HttpOnly-session</div>
+                <div style={{ fontSize: 12, color: 'var(--mu)' }}>HttpOnly-skyddad session</div>
               </div>
               <button className="btn btn-sm btn-ghost" onClick={exportMyData}>
-                <Icon name="download" size={14} /> Mina data
+                <Icon name="download" size={14} /> JSON
               </button>
               <button className="btn btn-danger btn-sm" onClick={logout}>
                 <Icon name="logout" size={14} /> Logga ut
               </button>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--sa-muted)' }}>
-              Mål per månad hanteras under <Link href="/month" style={{ color: '#34d399', textDecoration: 'underline' }}>Månadsöversikt</Link>.
+
+            <div style={{ fontSize: 12.5, color: 'var(--mu)', paddingTop: 12, borderTop: '1px solid var(--bd)' }}>
+              Mål per månad sätts och sparas direkt i{' '}
+              <Link href="/month" style={{ color: 'var(--mint)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                Månadsöversikten
+              </Link>.
             </div>
           </section>
 
-          <section className="sa-card">
-            <div className="sa-label" style={{ marginBottom: 10 }}>UPPLEVELSE</div>
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <span className="ll-kicker">Upplevelse</span>
+                <h3>Ljud, haptik &amp; rörelse</h3>
+              </div>
+            </div>
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Ljud</div>
-                <div className="s-desc">Diskret ljud vid sparad registrering.</div>
+                <div className="s-desc">Diskret bekräftelse när sälj sparas.</div>
               </div>
               <Switch on={sound} onChange={setSound} label="Ljud" />
             </div>
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Haptik</div>
-                <div className="s-desc">Vibration på mobil vid bekräftelse.</div>
+                <div className="s-desc">Subtil vibration på mobil.</div>
               </div>
               <Switch on={haptics} onChange={setHaptics} label="Haptik" />
             </div>
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Rörelse</div>
-                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i systemet.' : 'Studio eller Tyst läge.'}</div>
+                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio eller Tyst läge.'}</div>
               </div>
               <div className="segmented">
                 <button className={motionMode === 'studio' ? 'on' : ''} onClick={() => setMotionMode('studio')}>Studio</button>
@@ -215,18 +226,18 @@ export default function SettingsPage() {
           </section>
         </div>
 
-        {/* Right column: HeroBase03 & System Status (Managers only for admin diagnostics) */}
-        <div className="stack" style={{ gap: 14 }}>
+        {/* Right column: HeroBase03 & System Status */}
+        <div className="stack">
           {isManager ? (
             <>
-              <section className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="row-between">
                   <div>
-                    <div className="sa-label" style={{ color: '#38bdf8' }}>HEROBASE03 · OUTBOUND API</div>
-                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 2 }}>Automatisk synk &amp; telemetri</h2>
+                    <span className="ll-kicker ice">HeroBase03 · Outbound API</span>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Automatisk synk &amp; telemetri</h2>
                   </div>
                   <Badge tone={hero?.configured ? 'green' : 'gold'}>
-                    {hero?.configured ? 'Ansluten (Vercel)' : 'Väntar på Webservice-konto'}
+                    {hero?.configured ? 'Ansluten' : 'Väntar på Webservice-konto'}
                   </Badge>
                 </div>
 
@@ -234,20 +245,20 @@ export default function SettingsPage() {
                   <Skeleton height={110} />
                 ) : (
                   <>
-                    <div style={{ fontSize: 12.5, color: 'var(--sa-text-2)', lineHeight: 1.5 }}>
-                      Ansluter enbart via server-side HTTP Basic Auth mot <code>{hero.baseUrl}</code>. Lösenord lagras endast i Vercel Secrets, aldrig i webbläsaren.
-                    </div>
-
-                    <div className="grid g-2" style={{ gap: 8 }}>
-                      <div className="stat-tile">
-                        <span>API-konto</span>
-                        <b style={{ fontSize: 14 }}>{hero.usernameMasked || 'Saknas'}</b>
-                        <small>{hero.configured ? 'HEROBASE_USERNAME satt' : 'Lägg till i Vercel'}</small>
+                    <div className="ll-kv-list">
+                      <div className="ll-kv">
+                        <span>API-värd</span>
+                        <code>{hero.baseUrl}</code>
                       </div>
-                      <div className="stat-tile">
+                      <div className="ll-kv">
+                        <span>Webservice-konto</span>
+                        <b>{hero.usernameMasked || 'Ej konfigurerat i Vercel'}</b>
+                      </div>
+                      <div className="ll-kv">
                         <span>Realtids-webhook</span>
-                        <b style={{ fontSize: 14 }}>{hero.webhookConfigured ? 'Aktiv' : 'Ej konfigurerad'}</b>
-                        <small>POST /api/herobase/webhook</small>
+                        <Badge tone={hero.webhookConfigured ? 'mint' : 'default'}>
+                          {hero.webhookConfigured ? 'Aktiv (/api/herobase/webhook)' : 'Ej konfigurerad'}
+                        </Badge>
                       </div>
                     </div>
 
@@ -259,31 +270,25 @@ export default function SettingsPage() {
                     )}
 
                     {hero.liveAccount && (
-                      <div style={{ padding: 10, borderRadius: 10, background: 'rgba(52, 211, 153, 0.06)', border: '1px solid rgba(52, 211, 153, 0.18)', fontSize: 12 }}>
-                        <div><b>Kontorättigheter:</b> Lead-data: {hero.liveAccount.leadDefinitionEntryAccess || 'Okänd'} · Projekt: {(hero.liveAccount.projectRights || []).join(', ') || '—'}</div>
+                      <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(52, 211, 153, 0.2)', fontSize: 12.5 }}>
+                        <div><b>Rättigheter:</b> Lead-data: {hero.liveAccount.leadDefinitionEntryAccess || 'Okänd'} · Projekt: {(hero.liveAccount.projectRights || []).join(', ') || '—'}</div>
                         {hero.liveUsers && hero.liveUsers.length > 0 && (
-                          <div style={{ marginTop: 4, color: 'var(--sa-muted)' }}>
-                            HeroBase-agenter hittade: {hero.liveUsers.map((u) => `${u.name || u.username} (${u.orgCode})`).join(', ')}
+                          <div style={{ marginTop: 4, color: 'var(--mu)' }}>
+                            Agenter: {hero.liveUsers.map((u) => `${u.name || u.username} (${u.orgCode})`).join(', ')}
                           </div>
                         )}
                       </div>
                     )}
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => loadHero(true)}
-                        disabled={!hero.configured || probing}
-                      >
+                    <div className="row" style={{ gap: 8 }}>
+                      <button type="button" className="btn btn-sm" onClick={() => loadHero(true)} disabled={!hero.configured || probing}>
                         <Icon name="refresh" size={14} /> {probing ? 'Kontrollerar…' : 'Kontrollera API & rättigheter'}
                       </button>
                     </div>
 
-                    {/* Manual Sync Window */}
-                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12 }}>
-                      <div className="sa-label" style={{ marginBottom: 8 }}>SYNKRONISERA DATA</div>
-                      <div className="grid g-2" style={{ gap: 8, marginBottom: 8 }}>
+                    <div style={{ borderTop: '1px solid var(--bd)', paddingTop: 14 }}>
+                      <span className="ll-kicker" style={{ marginBottom: 10 }}>Synkronisera datumintervall</span>
+                      <div className="grid g-2" style={{ gap: 10, marginBottom: 10 }}>
                         <div>
                           <label className="label" htmlFor="hb-from">Från</label>
                           <input id="hb-from" type="date" className="input" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
@@ -293,52 +298,44 @@ export default function SettingsPage() {
                           <input id="hb-to" type="date" className="input" value={toDate} onChange={(e) => setToDate(e.target.value)} />
                         </div>
                       </div>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--sa-text-2)', marginBottom: 10, cursor: 'pointer' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--tx-2)', marginBottom: 12, cursor: 'pointer' }}>
                         <input type="checkbox" checked={syncSales} onChange={(e) => setSyncSales(e.target.checked)} />
-                        Uppdatera även antal sälj/TB från HeroBase Success-leads (annars bara samtal, svarstid &amp; ready-tid)
+                        Uppdatera även antal sälj/TB från HeroBase Success-leads
                       </label>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={runHeroSync}
-                        disabled={!hero.configured || !hero.tablesReady || syncing}
-                      >
+                      <button type="button" className="btn btn-primary btn-sm" onClick={runHeroSync} disabled={!hero.configured || !hero.tablesReady || syncing}>
                         <Icon name="refresh" size={14} /> {syncing ? 'Synkar…' : 'Synka från HeroBase03'}
                       </button>
                     </div>
 
-                    {/* OrgCode -> Label Lab seller mapping */}
-                    <form onSubmit={saveUserMap} style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12 }}>
-                      <div className="sa-label" style={{ marginBottom: 8 }}>ANVÄNDARMAPPNING (ORGCODE → SÄLJARE)</div>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <form onSubmit={saveUserMap} style={{ borderTop: '1px solid var(--bd)', paddingTop: 14 }}>
+                      <span className="ll-kicker" style={{ marginBottom: 10 }}>Användarmappning (OrgCode → säljare)</span>
+                      <div className="row" style={{ gap: 8 }}>
                         <input
                           type="text"
                           className="input"
-                          style={{ flex: 1, minWidth: 140 }}
+                          style={{ flex: 1, minWidth: 130 }}
                           placeholder="HeroBase OrgCode"
                           value={mapOrgCode}
                           onChange={(e) => setMapOrgCode(e.target.value)}
                         />
                         <select className="select" value={mapLabelUser} onChange={(e) => setMapLabelUser(e.target.value)}>
-                          {hero.sellers.map((s) => (
-                            <option key={s.username} value={s.username}>{s.display_name}</option>
-                          ))}
+                          {hero.sellers.map((s) => <option key={s.username} value={s.username}>{s.display_name}</option>)}
                         </select>
                         <button type="submit" className="btn btn-sm" disabled={!hero.tablesReady}>Mappa</button>
                       </div>
                       {hero.userMap.length > 0 && (
-                        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--sa-muted)' }}>
-                          Aktiva mappningar: {hero.userMap.map((m) => `${m.herobase_org_code} → @${m.label_username}`).join(' · ')}
+                        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--mu)' }}>
+                          Aktiva: {hero.userMap.map((m) => `${m.herobase_org_code} → @${m.label_username}`).join(' · ')}
                         </div>
                       )}
                     </form>
 
                     {hero.syncRuns.length > 0 && (
-                      <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 10 }}>
-                        <div className="sa-label" style={{ marginBottom: 6 }}>SENASTE KÖRNINGAR</div>
-                        <div className="stack" style={{ gap: 6 }}>
+                      <div style={{ borderTop: '1px solid var(--bd)', paddingTop: 12 }}>
+                        <span className="ll-kicker" style={{ marginBottom: 8 }}>Senaste synkningar</span>
+                        <div className="ll-kv-list">
                           {hero.syncRuns.slice(0, 4).map((r) => (
-                            <div key={r.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 8, color: 'var(--sa-text-2)' }}>
+                            <div key={r.id} className="ll-kv">
                               <span>{r.source} · {r.message || `${r.period_start}–${r.period_end}`}</span>
                               <Badge tone={r.status === 'ok' ? 'green' : r.status === 'error' ? 'red' : 'gold'}>{r.status}</Badge>
                             </div>
@@ -350,21 +347,21 @@ export default function SettingsPage() {
                 )}
               </section>
 
-              <section className="sa-card">
-                <div className="row-between" style={{ marginBottom: 10 }}>
+              <section className="card">
+                <div className="row-between" style={{ marginBottom: 12 }}>
                   <div>
-                    <div className="sa-label">SYSTEM</div>
-                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 2 }}>Databas &amp; Miljö</h2>
+                    <span className="ll-kicker">System</span>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Databas &amp; Migration</h2>
                   </div>
                   <Badge tone={health?.ok ? 'green' : 'red'}>{health?.ok ? 'Drift' : 'Kontrollera'}</Badge>
                 </div>
                 {!health ? (
                   <Skeleton height={80} />
                 ) : (
-                  <div style={{ fontSize: 12.5, color: 'var(--sa-text-2)' }}>
-                    <div className="metric-row"><span>Databas</span><b>{health.db}</b></div>
-                    {health.migration && Object.entries(health.migration).map(([k, v]: [string, any]) => (
-                      <div key={k} className="metric-row">
+                  <div className="ll-kv-list">
+                    <div className="ll-kv"><span>Databas</span><b>{health.db}</b></div>
+                    {health.migration && Object.entries(health.migration).map(([k, v]) => (
+                      <div key={k} className="ll-kv">
                         <span>{k}</span>
                         <Badge tone={v.status === 'ok' ? 'green' : 'red'}>{v.status}</Badge>
                       </div>
@@ -374,11 +371,11 @@ export default function SettingsPage() {
               </section>
             </>
           ) : (
-            <section className="sa-card">
-              <div className="sa-label" style={{ marginBottom: 6 }}>SYSTEM</div>
-              <h2 style={{ fontSize: 17, fontWeight: 650 }}>Säkerhet &amp; Status</h2>
-              <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 6 }}>
-                Dina siffror lagras säkert i Supabase. Endast du kan lägga in eller redigera dina egna säljdagar. Systeminställningar och integrationer hanteras av chefer.
+            <section className="card">
+              <span className="ll-kicker">Säkerhet</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; behörighet</h2>
+              <p style={{ fontSize: 13, color: 'var(--tx-2)', marginTop: 8, lineHeight: 1.6 }}>
+                Alla siffror sparas säkert i Supabase. Endast du kan logga och redigera dina egna säljdagar. HeroBase03-koppling och systemstatus sköts av chefer.
               </p>
             </section>
           )}
