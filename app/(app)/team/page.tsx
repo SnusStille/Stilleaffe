@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
+import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import {
   currentMonthKey,
@@ -159,62 +160,64 @@ export default function TeamPage() {
       {/* Active Sellers */}
       <div className="stack">
         {sellerRows.map((row) => (
-          <section key={row.username} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div className="row-between" style={{ flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Avatar name={row.display_name} role="seller" size="sm" />
+          <TiltCard key={row.username} maxTilt={2.8}>
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div className="row-between" style={{ flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <Avatar name={row.display_name} role="seller" size="sm" />
+                  <div>
+                    <div style={{ fontSize: 17, fontWeight: 650 }}>
+                      {row.display_name}
+                      {row.username === me.username && <span style={{ fontSize: 12, color: 'var(--mu)', marginLeft: 6 }}>(du)</span>}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--mu)' }}>
+                      {row.days} loggade dagar · {row.hours > 0 ? `${f1(row.hours)} h arbetad tid` : 'inga timmar loggade'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="row" style={{ gap: 8 }}>
+                  <Badge tone={row.salesPct >= 100 ? 'mint' : 'ice'}>{row.salesPct}% säljmål</Badge>
+                  {(isManager || row.username === me.username) && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => setGoalModal({ scope: 'personal', username: row.username })}
+                    >
+                      <Icon name="edit" size={14} /> Ändra mål
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <Progress value={row.salesPct} />
+
+              <div className="ll-card-foot" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
                 <div>
-                  <div style={{ fontSize: 17, fontWeight: 650 }}>
-                    {row.display_name}
-                    {row.username === me.username && <span style={{ fontSize: 12, color: 'var(--mu)', marginLeft: 6 }}>(du)</span>}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--mu)' }}>
-                    {row.days} loggade dagar · {row.hours > 0 ? `${f1(row.hours)} h arbetad tid` : 'inga timmar loggade'}
+                  <div className="ll-card-foot-label">Försäljningar</div>
+                  <div className="ll-card-foot-val">
+                    {fmt(row.sales)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(row.salesTarget)}</span>
                   </div>
                 </div>
-              </div>
-
-              <div className="row" style={{ gap: 8 }}>
-                <Badge tone={row.salesPct >= 100 ? 'mint' : 'ice'}>{row.salesPct}% säljmål</Badge>
-                {(isManager || row.username === me.username) && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => setGoalModal({ scope: 'personal', username: row.username })}
-                  >
-                    <Icon name="edit" size={14} /> Ändra mål
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <Progress value={row.salesPct} />
-
-            <div className="ll-card-foot" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
-              <div>
-                <div className="ll-card-foot-label">Försäljningar</div>
-                <div className="ll-card-foot-val">
-                  {fmt(row.sales)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(row.salesTarget)}</span>
+                <div>
+                  <div className="ll-card-foot-label">Total TB</div>
+                  <div className="ll-card-foot-val">
+                    {fmtMoney(row.tb)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>({row.tbPct}%)</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="ll-card-foot-label">Sälj / timme</div>
+                  <div className="ll-card-foot-val">{row.salesPerHour != null ? f1(row.salesPerHour) : '—'}</div>
+                </div>
+                <div>
+                  <div className="ll-card-foot-label">Återstår</div>
+                  <div className="ll-card-foot-val">
+                    {row.sales >= row.salesTarget ? 'Uppnått' : `${fmt(row.salesTarget - row.sales)} st`}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="ll-card-foot-label">Total TB</div>
-                <div className="ll-card-foot-val">
-                  {fmtMoney(row.tb)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>({row.tbPct}%)</span>
-                </div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Sälj / timme</div>
-                <div className="ll-card-foot-val">{row.salesPerHour != null ? f1(row.salesPerHour) : '—'}</div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Återstår</div>
-                <div className="ll-card-foot-val">
-                  {row.sales >= row.salesTarget ? 'Uppnått' : `${fmt(row.salesTarget - row.sales)} st`}
-                </div>
-              </div>
-            </div>
-          </section>
+            </section>
+          </TiltCard>
         ))}
       </div>
 

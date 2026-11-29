@@ -762,8 +762,11 @@ table.tbl, table.table { width: 100%; border-collapse: collapse; font-size: 13px
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 18px 40px;
-  background: radial-gradient(700px 420px at 50% 18%, rgba(16, 185, 129, 0.07), transparent 60%), #06070a;
+  padding: 28px 24px 36px;
+  background:
+    radial-gradient(680px 440px at 28% 46%, rgba(0, 86, 168, 0.14), transparent 64%),
+    radial-gradient(560px 380px at 72% 28%, rgba(16, 185, 129, 0.08), transparent 62%),
+    #06070a;
   overflow: hidden;
 }
 .login-lamp {
@@ -782,8 +785,95 @@ table.tbl, table.table { width: 100%; border-collapse: collapse; font-size: 13px
     linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
   background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 65% 55% at 50% 42%, #000 12%, transparent 76%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 45%, #000 12%, transparent 78%);
 }
+.login-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 400px);
+  align-items: center;
+  gap: 40px;
+}
+.login-jerseys-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.login-jerseys-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.login-jerseys-canvas {
+  width: 100%;
+  height: 390px;
+  position: relative;
+  /* Radial fade melts the 3D scene seamlessly into the Obsidian background — zero clipped edges */
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.45) 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.45) 78%, transparent 100%);
+}
+.jersey-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--bd);
+}
+.jersey-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--tx-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s var(--eio);
+}
+.jersey-pill:hover { color: var(--tx); background: rgba(255, 255, 255, 0.05); }
+.jersey-pill.on {
+  color: #fecb00;
+  background: rgba(0, 86, 168, 0.28);
+  border-color: rgba(254, 203, 0, 0.36);
+}
+.jersey-pill-num {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mu);
+}
+.jersey-pill.on .jersey-pill-num { color: #fecb00; }
+
+.jersey-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.jersey-fallback-item {
+  width: 132px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.86;
+  transition: transform 0.2s var(--eio), opacity 0.2s var(--eio);
+}
+.jersey-fallback-item.center { width: 150px; transform: translateY(-8px); opacity: 0.96; }
+.jersey-fallback-item:hover, .jersey-fallback-item.on { opacity: 1; transform: translateY(-6px) scale(1.04); }
+
 .login-wrap {
   position: relative;
   z-index: 2;
@@ -792,7 +882,8 @@ table.tbl, table.table { width: 100%; border-collapse: collapse; font-size: 13px
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 22px;
+  justify-self: center;
 }
 .login-card {
   width: 100%;
@@ -854,6 +945,118 @@ button.ll-rhythm-day:hover:not(:disabled) {
 .ll-rhythm-day.zero b { color: var(--red); }
 .ll-rhythm-day.today { box-shadow: 0 0 0 1.5px var(--mint); border-color: var(--mint); }
 
+/* ---------- Subtle 3D Tilt Cards ---------- */
+.ll-tilt {
+  position: relative;
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.ll-tilt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(360px circle at var(--gx, 50%) var(--gy, 20%), rgba(255, 255, 255, 0.055), transparent 65%);
+  transition: opacity 0.25s var(--eio);
+}
+.ll-tilt:hover::after { opacity: 1; }
+
+/* ---------- Activity Heatmap & Weekday DNA ---------- */
+.ll-heatmap-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ll-heatmap-panel {
+  min-width: 0;
+}
+.ll-heatmap-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.ll-heatmap-days-col {
+  display: grid;
+  grid-template-rows: repeat(7, 13px);
+  gap: 4px;
+  font-size: 9.5px;
+  color: var(--mu);
+  padding-top: 1px;
+  user-select: none;
+}
+.ll-heatmap-days-col span { line-height: 13px; }
+.ll-heatmap-grid {
+  display: flex;
+  gap: 4px;
+}
+.ll-heatmap-col {
+  display: grid;
+  grid-template-rows: repeat(7, 13px);
+  gap: 4px;
+}
+.ll-heatmap-cell {
+  width: 13px;
+  height: 13px;
+  border-radius: 3.5px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.025);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s var(--eio), border-color 0.12s var(--eio);
+}
+.ll-heatmap-cell.legend { cursor: default; }
+.ll-heatmap-cell:hover:not(:disabled):not(.legend) {
+  transform: scale(1.22);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.ll-heatmap-cell.future { opacity: 0.26; cursor: default; }
+.ll-heatmap-cell.lvl-1 { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.32); }
+.ll-heatmap-cell.lvl-2 { background: rgba(16, 185, 129, 0.34); border-color: rgba(52, 211, 153, 0.38); }
+.ll-heatmap-cell.lvl-3 { background: rgba(52, 211, 153, 0.72); border-color: rgba(110, 231, 183, 0.65); }
+.ll-heatmap-cell.lvl-4 { background: linear-gradient(135deg, #fbbf24, #34d399); border-color: rgba(251, 191, 36, 0.75); }
+.ll-heatmap-cell.today { box-shadow: 0 0 0 1.5px var(--mint); }
+.ll-heatmap-cell.selected { box-shadow: 0 0 0 1.5px #ffffff; }
+
+.ll-weekday-dna {
+  padding-left: 20px;
+  border-left: 1px solid var(--bd);
+}
+.ll-dna-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 42px;
+  align-items: center;
+  gap: 10px;
+}
+.ll-dna-day { font-size: 12px; font-weight: 600; }
+.ll-dna-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  overflow: hidden;
+}
+.ll-dna-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.65);
+  transition: width 0.4s var(--eio);
+}
+.ll-dna-fill.best {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+.ll-dna-val {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--tx);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Advent Calendar Grid ---------- */
 .advent-grid {
   display: grid;
@@ -902,6 +1105,10 @@ button.ll-rhythm-day:hover:not(:disabled) {
 
 @media (max-width: 900px) {
   :root { --nav-w: 0px; }
+  .login-stage { grid-template-columns: 1fr; gap: 18px; max-width: 440px; }
+  .login-jerseys-canvas { height: 220px; }
+  .ll-heatmap-layout { grid-template-columns: 1fr; }
+  .ll-weekday-dna { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
   .app-shell { display: block; }
   .sidebar { display: none !important; }
   .mobile-only { display: grid !important; }

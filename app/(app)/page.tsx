@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, Progress, Skeleton } from '@/components/ui';
+import { TiltCard } from '@/components/tilt-card';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
@@ -201,81 +202,85 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Two Balanced Monthly Cards: Team & Personal */}
+      {/* Two Balanced Monthly Cards: Team & Personal (with subtle 3D tilt) */}
       <div className="grid g-2">
-        <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="row-between">
-            <div>
-              <span className="ll-kicker mint">Team · {monthLabel(curMonth)}</span>
-              <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Lagets månad</h2>
+        <TiltCard>
+          <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 18, height: '100%' }}>
+            <div className="row-between">
+              <div>
+                <span className="ll-kicker mint">Team · {monthLabel(curMonth)}</span>
+                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Lagets månad</h2>
+              </div>
+              <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}% av säljmål</Badge>
             </div>
-            <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}% av säljmål</Badge>
-          </div>
 
-          <div>
-            <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-              {fmt(teamSales)} <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <Progress value={teamSalesPct} />
-            </div>
-          </div>
-
-          <div className="ll-card-foot">
             <div>
-              <div className="ll-card-foot-label">Total TB</div>
-              <div className="ll-card-foot-val">{fmtMoney(teamTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({teamTbPct}%)</span></div>
-            </div>
-            <div>
-              <div className="ll-card-foot-label">Takt just nu</div>
-              <div className="ll-card-foot-val" style={{ color: teamPaceDiff >= 0 ? 'var(--mint)' : 'var(--amber)' }}>
-                {teamPaceDiff > 0 ? `+${fmt(teamPaceDiff)} före` : teamPaceDiff < 0 ? `${fmt(Math.abs(teamPaceDiff))} efter` : 'I fas'}
+              <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+                {fmt(teamSales)} <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <Progress value={teamSalesPct} />
               </div>
             </div>
-            <div>
-              <div className="ll-card-foot-label">Återstår</div>
-              <div className="ll-card-foot-val">{teamSales >= resolvedGoals.team.sales_target ? 'Uppnått' : `${fmt(resolvedGoals.team.sales_target - teamSales)} st`}</div>
-            </div>
-          </div>
-        </Link>
 
-        <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="row-between">
-            <div>
-              <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth)}` : `Min prestation · ${monthLabel(curMonth)}`}</span>
-              <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Personligt mål &amp; takt</h2>
-            </div>
-            <Badge tone="ice">{mySalesPct}% av mål</Badge>
-          </div>
-
-          <div>
-            <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-              {fmt(mySales)} <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <Progress value={mySalesPct} tone="ice" />
-            </div>
-          </div>
-
-          <div className="ll-card-foot">
-            <div>
-              <div className="ll-card-foot-label">Total TB</div>
-              <div className="ll-card-foot-val">{fmtMoney(myTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({myTbPct}%)</span></div>
-            </div>
-            <div>
-              <div className="ll-card-foot-label">Takt just nu</div>
-              <div className="ll-card-foot-val" style={{ color: myPaceDiff >= 0 ? 'var(--ice)' : 'var(--amber)' }}>
-                {myPaceDiff > 0 ? `+${fmt(myPaceDiff)} före` : myPaceDiff < 0 ? `${fmt(Math.abs(myPaceDiff))} efter` : 'I fas'}
+            <div className="ll-card-foot">
+              <div>
+                <div className="ll-card-foot-label">Total TB</div>
+                <div className="ll-card-foot-val">{fmtMoney(teamTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({teamTbPct}%)</span></div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Takt just nu</div>
+                <div className="ll-card-foot-val" style={{ color: teamPaceDiff >= 0 ? 'var(--mint)' : 'var(--amber)' }}>
+                  {teamPaceDiff > 0 ? `+${fmt(teamPaceDiff)} före` : teamPaceDiff < 0 ? `${fmt(Math.abs(teamPaceDiff))} efter` : 'I fas'}
+                </div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Återstår</div>
+                <div className="ll-card-foot-val">{teamSales >= resolvedGoals.team.sales_target ? 'Uppnått' : `${fmt(resolvedGoals.team.sales_target - teamSales)} st`}</div>
               </div>
             </div>
+          </Link>
+        </TiltCard>
+
+        <TiltCard>
+          <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 18, height: '100%' }}>
+            <div className="row-between">
+              <div>
+                <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth)}` : `Min prestation · ${monthLabel(curMonth)}`}</span>
+                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Personligt mål &amp; takt</h2>
+              </div>
+              <Badge tone="ice">{mySalesPct}% av mål</Badge>
+            </div>
+
             <div>
-              <div className="ll-card-foot-label">Sälj / timme</div>
-              <div className="ll-card-foot-val">
-                {mySalesPerHour != null ? f1(mySalesPerHour) : myHours > 0 ? `${f1(myHours)} h` : teamHours > 0 && isManager ? `${f1(teamHours)} h` : '—'}
+              <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+                {fmt(mySales)} <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <Progress value={mySalesPct} tone="ice" />
               </div>
             </div>
-          </div>
-        </Link>
+
+            <div className="ll-card-foot">
+              <div>
+                <div className="ll-card-foot-label">Total TB</div>
+                <div className="ll-card-foot-val">{fmtMoney(myTb)} <span style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>({myTbPct}%)</span></div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Takt just nu</div>
+                <div className="ll-card-foot-val" style={{ color: myPaceDiff >= 0 ? 'var(--ice)' : 'var(--amber)' }}>
+                  {myPaceDiff > 0 ? `+${fmt(myPaceDiff)} före` : myPaceDiff < 0 ? `${fmt(Math.abs(myPaceDiff))} efter` : 'I fas'}
+                </div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Sälj / timme</div>
+                <div className="ll-card-foot-val">
+                  {mySalesPerHour != null ? f1(mySalesPerHour) : myHours > 0 ? `${f1(myHours)} h` : teamHours > 0 && isManager ? `${f1(teamHours)} h` : '—'}
+                </div>
+              </div>
+            </div>
+          </Link>
+        </TiltCard>
       </div>
 
       {/* Month Trend Chart */}

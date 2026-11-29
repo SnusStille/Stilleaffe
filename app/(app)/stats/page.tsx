@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Skeleton } from '@/components/ui';
+import { ActivityHeatmapPro } from '@/components/activity-heatmap';
 import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import {
   currentMonthKey,
@@ -128,6 +129,7 @@ export default function StatsPage() {
   }
 
   const workdays = Math.max(1, workdaysInMonth(selectedMonth));
+  const today = data?.now?.slice(0, 10) || todayISO();
 
   return (
     <div className="ll-page">
@@ -250,6 +252,15 @@ export default function StatsPage() {
         dailyGoalSales={subject.goals.monthly_sales / workdays}
         dailyGoalTb={subject.goals.monthly_tb / workdays}
         windowLabel={monthLabel(selectedMonth)}
+      />
+
+      {/* 20-Week Activity Heatmap & Weekday DNA */}
+      <ActivityHeatmapPro
+        entries={allEntries}
+        today={today}
+        dailyGoalSales={subject.goals.monthly_sales / workdays}
+        canEdit={!isManager}
+        onSelectDate={(iso) => openRegister({ date: iso })}
       />
 
       {/* Funnel & Product Split */}

@@ -1,9 +1,19 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { BrandLockup } from '@/components/brand';
 import { Icon } from '@/components/icons';
+import type { JerseyPlayer } from '@/components/three/sweden-jerseys';
+
+const SwedenJerseysStage = dynamic(
+  () => import('@/components/three/sweden-jerseys').then((m) => m.SwedenJerseysStage),
+  {
+    ssr: false,
+    loading: () => <div className="login-jerseys-canvas" aria-hidden="true" />,
+  },
+);
 
 const MSG: Record<string, { text: string; kind?: 'warn' | 'ok' }> = {
   session: { text: 'Sessionen har gått ut. Logga in igen.' },
@@ -14,6 +24,7 @@ const MSG: Record<string, { text: string; kind?: 'warn' | 'ok' }> = {
 export default function LoginPage() {
   const router = useRouter();
   const rootRef = useRef<HTMLElement>(null);
+  const pwRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -39,6 +50,12 @@ export default function LoginPage() {
     if (reducedMotion || !rootRef.current) return;
     rootRef.current.style.setProperty('--lx', `${Math.round(e.clientX)}px`);
     rootRef.current.style.setProperty('--ly', `${Math.round(e.clientY)}px`);
+  }
+
+  function onSelectJersey(u: JerseyPlayer['username']) {
+    setUsername(u);
+    setError(null);
+    window.setTimeout(() => pwRef.current?.focus(), 40);
   }
 
   function bad() {
@@ -93,98 +110,109 @@ export default function LoginPage() {
       <div className="login-grid-bg" aria-hidden="true" />
       <div className="login-lamp" aria-hidden="true" />
 
-      <div className="login-wrap">
-        <BrandLockup markSize={40} />
+      <div className="login-stage">
+        <div className="login-jerseys-col">
+          <SwedenJerseysStage
+            selectedUser={username}
+            onSelectUser={onSelectJersey}
+            reducedMotion={reducedMotion}
+          />
+        </div>
 
-        <section className={`login-card ${shake ? 'shake' : ''}`} aria-label="Inloggning">
-          <h1>Logga in</h1>
-          <p className="sub">Ange dina uppgifter för att öppna Label Lab.</p>
+        <div className="login-wrap">
+          <BrandLockup markSize={40} />
 
-          {error && (
-            <div className={`auth-alert ${error.kind === 'ok' ? 'ok' : ''}`} role="alert" style={{ marginBottom: 16 }}>
-              <Icon name={error.kind === 'ok' ? 'check-circle' : 'alert-circle'} size={15} />
-              <span>{error.text}</span>
-            </div>
-          )}
+          <section className={`login-card ${shake ? 'shake' : ''}`} aria-label="Inloggning">
+            <h1>Logga in</h1>
+            <p className="sub">Välj tröja eller ange dina uppgifter för Label Lab.</p>
 
-          <form onSubmit={onSubmit} noValidate>
-            <div className="auth-field">
-              <label className="label" htmlFor="username">Användarnamn</label>
-              <div className="input-group">
-                <span className="input-icon">
-                  <Icon name="user" size={15} />
-                </span>
-                <input
-                  id="username"
-                  name="username"
-                  className="input has-icon"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
-                  placeholder="Användarnamn"
-                  disabled={busy || !userReady}
-                />
+            {error && (
+              <div className={`auth-alert ${error.kind === 'ok' ? 'ok' : ''}`} role="alert" style={{ marginBottom: 16 }}>
+                <Icon name={error.kind === 'ok' ? 'check-circle' : 'alert-circle'} size={15} />
+                <span>{error.text}</span>
               </div>
-            </div>
+            )}
 
-            <div className="auth-field">
-              <label className="label" htmlFor="password">Lösenord</label>
-              <div className="input-group">
-                <span className="input-icon">
-                  <Icon name="lock" size={15} />
-                </span>
-                <input
-                  id="password"
-                  name="password"
-                  className="input has-icon"
-                  type={show ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyUp={capsState}
-                  onKeyDown={capsState}
-                  placeholder="Lösenord"
-                  disabled={busy}
-                  aria-invalid={!!error && !caps}
-                  aria-describedby={caps ? 'caps-warn' : undefined}
-                />
-                <button
-                  type="button"
-                  className="toggle"
-                  onClick={() => setShow((v) => !v)}
-                  aria-label={show ? 'Dölj lösenord' : 'Visa lösenord'}
-                >
-                  <Icon name={show ? 'eye-off' : 'eye'} size={15} />
-                </button>
-              </div>
-              {caps && (
-                <div id="caps-warn" className="caps-warn" role="status">
-                  <Icon name="alert" size={13} /> Caps Lock är påslaget.
+            <form onSubmit={onSubmit} noValidate>
+              <div className="auth-field">
+                <label className="label" htmlFor="username">Användarnamn</label>
+                <div className="input-group">
+                  <span className="input-icon">
+                    <Icon name="user" size={15} />
+                  </span>
+                  <input
+                    id="username"
+                    name="username"
+                    className="input has-icon"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                    placeholder="Användarnamn"
+                    disabled={busy || !userReady}
+                  />
                 </div>
-              )}
-            </div>
+              </div>
 
-            <button
-              className="btn btn-primary btn-lg btn-block"
-              type="submit"
-              disabled={busy}
-              style={{ marginTop: 8 }}
-            >
-              {busy ? 'Loggar in…' : (
-                <>
-                  Logga in <Icon name="arrow-right" size={15} />
-                </>
-              )}
-            </button>
-          </form>
-        </section>
+              <div className="auth-field">
+                <label className="label" htmlFor="password">Lösenord</label>
+                <div className="input-group">
+                  <span className="input-icon">
+                    <Icon name="lock" size={15} />
+                  </span>
+                  <input
+                    ref={pwRef}
+                    id="password"
+                    name="password"
+                    className="input has-icon"
+                    type={show ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyUp={capsState}
+                    onKeyDown={capsState}
+                    placeholder="Lösenord"
+                    disabled={busy}
+                    aria-invalid={!!error && !caps}
+                    aria-describedby={caps ? 'caps-warn' : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="toggle"
+                    onClick={() => setShow((v) => !v)}
+                    aria-label={show ? 'Dölj lösenord' : 'Visa lösenord'}
+                  >
+                    <Icon name={show ? 'eye-off' : 'eye'} size={15} />
+                  </button>
+                </div>
+                {caps && (
+                  <div id="caps-warn" className="caps-warn" role="status">
+                    <Icon name="alert" size={13} /> Caps Lock är påslaget.
+                  </div>
+                )}
+              </div>
 
-        <footer style={{ fontSize: 12, color: 'var(--mu-2)', textAlign: 'center' }}>
-          Label Lab · Partner till ViPo Säkerhetstjänster
-        </footer>
+              <button
+                className="btn btn-primary btn-lg btn-block"
+                type="submit"
+                disabled={busy}
+                style={{ marginTop: 8 }}
+              >
+                {busy ? 'Loggar in…' : (
+                  <>
+                    Logga in <Icon name="arrow-right" size={15} />
+                  </>
+                )}
+              </button>
+            </form>
+          </section>
+
+          <footer style={{ fontSize: 12, color: 'var(--mu-2)', textAlign: 'center' }}>
+            Label Lab · Partner till ViPo Säkerhetstjänster
+          </footer>
+        </div>
       </div>
     </main>
   );
