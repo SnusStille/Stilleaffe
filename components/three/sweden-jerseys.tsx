@@ -301,6 +301,7 @@ function SwedenJerseyMesh({
   selected,
   hovered,
   reducedMotion,
+  autoSpin,
   dragSpinRef,
   torsoGeo,
   bumpMap,
@@ -315,6 +316,7 @@ function SwedenJerseyMesh({
   selected: boolean;
   hovered: boolean;
   reducedMotion: boolean;
+  autoSpin: boolean;
   dragSpinRef: React.MutableRefObject<number>;
   torsoGeo: THREE.BufferGeometry;
   bumpMap: THREE.CanvasTexture;
@@ -333,12 +335,14 @@ function SwedenJerseyMesh({
     if (!g) return;
 
     const t = clock.getElapsedTime();
-    const targetScale = scale * (hovered || selected ? 1.07 : 1);
-    const targetZ = position[2] + (selected ? 0.36 : hovered ? 0.24 : 0);
+    const targetScale = scale * (hovered || selected ? 1.08 : 1);
+    const targetZ = position[2] + (selected ? 0.38 : hovered ? 0.24 : 0);
     const targetY = position[1] + (reducedMotion ? 0 : Math.sin(t * 1.15 + phase) * 0.055);
+    const autoAngle = autoSpin && !reducedMotion ? t * 0.72 : 0;
     const targetRotY =
       baseRotationY +
       dragSpinRef.current +
+      autoAngle +
       (reducedMotion ? 0 : pointer.x * 0.14 + Math.sin(t * 0.65 + phase) * 0.04) +
       (hovered ? 0.08 : 0);
     const targetRotX = reducedMotion ? 0 : -pointer.y * 0.06;
@@ -382,12 +386,25 @@ function SwedenJerseyMesh({
           map={texture}
           bumpMap={bumpMap}
           bumpScale={0.015}
-          roughness={0.74}
-          metalness={0.07}
+          roughness={0.72}
+          metalness={0.08}
           emissive={selected ? new THREE.Color('#09294d') : new THREE.Color('#000000')}
-          emissiveIntensity={selected ? 0.38 : 0}
+          emissiveIntensity={selected ? 0.42 : 0}
         />
       </mesh>
+
+      {/* Studio Pedestal Ring under selected / hovered jersey */}
+      {(selected || hovered) && (
+        <mesh position={[0, -0.96, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.42, 0.56, 48]} />
+          <meshBasicMaterial
+            color={selected ? '#34d399' : '#fecb00'}
+            transparent
+            opacity={selected ? 0.48 : 0.34}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
 
       {/* Ribbed Gold Collar */}
       <mesh position={[0, 0.77, 0.01]} rotation={[Math.PI / 2 - 0.1, 0, 0]}>
@@ -449,6 +466,7 @@ function JerseysScene({
   hoveredUser,
   reducedMotion,
   showFront,
+  autoSpin,
   isDraggingRef,
   dragSpinRef,
   onHover,
@@ -458,6 +476,7 @@ function JerseysScene({
   hoveredUser: string | null;
   reducedMotion: boolean;
   showFront: boolean;
+  autoSpin: boolean;
   isDraggingRef: React.MutableRefObject<boolean>;
   dragSpinRef: React.MutableRefObject<number>;
   onHover: (u: JerseyPlayer['username'] | null) => void;
@@ -509,6 +528,7 @@ function JerseysScene({
         selected={selectedUser === 'fredland'}
         hovered={hoveredUser === 'fredland'}
         reducedMotion={reducedMotion}
+        autoSpin={autoSpin}
         dragSpinRef={dragSpinRef}
         torsoGeo={torsoGeo}
         bumpMap={bumpMap}
@@ -525,6 +545,7 @@ function JerseysScene({
         selected={selectedUser === 'stille'}
         hovered={hoveredUser === 'stille'}
         reducedMotion={reducedMotion}
+        autoSpin={autoSpin}
         dragSpinRef={dragSpinRef}
         torsoGeo={torsoGeo}
         bumpMap={bumpMap}
@@ -541,6 +562,7 @@ function JerseysScene({
         selected={selectedUser === 'affe'}
         hovered={hoveredUser === 'affe'}
         reducedMotion={reducedMotion}
+        autoSpin={autoSpin}
         dragSpinRef={dragSpinRef}
         torsoGeo={torsoGeo}
         bumpMap={bumpMap}
@@ -625,6 +647,7 @@ export function SwedenJerseysStage({
 }) {
   const [hoveredUser, setHoveredUser] = useState<JerseyPlayer['username'] | null>(null);
   const [showFront, setShowFront] = useState(false);
+  const [autoSpin, setAutoSpin] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
   const isDraggingRef = useRef(false);
   const dragSpinRef = useRef(0);
@@ -675,6 +698,7 @@ export function SwedenJerseysStage({
                   hoveredUser={hoveredUser}
                   reducedMotion={reducedMotion}
                   showFront={showFront}
+                  autoSpin={autoSpin}
                   isDraggingRef={isDraggingRef}
                   dragSpinRef={dragSpinRef}
                   onHover={setHoveredUser}
@@ -688,7 +712,7 @@ export function SwedenJerseysStage({
         )}
       </div>
 
-      {/* Subtle player selector pills + front/back toggle under the floating 3D jerseys */}
+      {/* Subtle player selector pills + front/back + 360° showcase toggles */}
       <div className="jersey-pills" role="group" aria-label="Snabbval av konto">
         {TEAM_JERSEYS.map((p) => {
           const active = selectedUser === p.username;
@@ -708,13 +732,27 @@ export function SwedenJerseysStage({
         })}
         <button
           type="button"
-          onClick={() => setShowFront((f) => !f)}
-          className={`jersey-pill ${showFront ? 'on' : ''}`}
+          onClick={() => {
+            setAutoSpin(false);
+            setShowFront((f) => !f);
+          }}
+          className={`jersey-pill ${showFront && !autoSpin ? 'on' : ''}`}
           title="Vänd tröjorna 180° mellan rygg och bröst"
           aria-pressed={showFront}
         >
           <span>{showFront ? 'Visa rygg' : 'Vänd fram'}</span>
         </button>
+        {!reducedMotion && webglOk && (
+          <button
+            type="button"
+            onClick={() => setAutoSpin((a) => !a)}
+            className={`jersey-pill ${autoSpin ? 'on' : ''}`}
+            title="Snurra tröjorna mjukt 360°"
+            aria-pressed={autoSpin}
+          >
+            <span>360°</span>
+          </button>
+        )}
       </div>
     </div>
   );

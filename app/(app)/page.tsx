@@ -6,8 +6,11 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
+import { CoachStrip } from '@/components/coach-strip';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { useQuickPlus } from '@/components/use-quick-plus';
+import { evaluateAchievements } from '@/lib/achievements';
+import { buildInsights, buildTeamInsights, openWorkdays } from '@/lib/analysis';
 import {
   currentMonthKey,
   dateLabel,
@@ -132,6 +135,40 @@ export default function DashboardPage() {
     const w = resolvePeriodWindow({ ...defaultPeriodSelection(today), mode: 'month', month: curMonth }, fakeGoals, today);
     return buildPeriodSeries(teamMonthEntries, w, fakeGoals, today);
   }, [curMonth, workdays, resolvedGoals.team, teamMonthEntries, today]);
+
+  const subjectGoals = useMemo<Goals>(
+    () => ({
+      daily_sales: Math.max(1, Math.round(personalTarget.sales_target / workdays)),
+      daily_tb: Math.round(personalTarget.tb_target / workdays),
+      weekly_sales: Math.round((personalTarget.sales_target / workdays) * 5),
+      weekly_tb: Math.round((personalTarget.tb_target / workdays) * 5),
+      monthly_sales: personalTarget.sales_target,
+      monthly_tb: personalTarget.tb_target,
+    }),
+    [personalTarget, workdays],
+  );
+
+  const insights = useMemo(() => {
+    if (!data) return [];
+    if (isManager) {
+      return buildTeamInsights(
+        data.team.map((t) => ({ ...t, entries: t.entries as Entry[] })),
+        curMonth,
+        today,
+      );
+    }
+    return buildInsights((data.myEntries || []) as Entry[], subjectGoals, today);
+  }, [data, isManager, curMonth, today, subjectGoals]);
+
+  const achievements = useMemo(
+    () => evaluateAchievements(mySourceEntries, subjectGoals, today),
+    [mySourceEntries, subjectGoals, today],
+  );
+
+  const missingDays = useMemo(
+    () => (isManager ? [] : openWorkdays((data?.myEntries || []) as Entry[], today, 10)),
+    [isManager, data?.myEntries, today],
+  );
 
   if (loading) {
     return (
@@ -323,6 +360,15 @@ export default function DashboardPage() {
           </Link>
         </TiltCard>
       </div>
+
+      {/* Live Coach, Streaks, Missing Workdays & Unlocked Badges */}
+      <CoachStrip
+        insights={insights}
+        achievements={achievements}
+        missingDays={missingDays}
+        isManager={isManager}
+        onSelectMissingDay={(iso) => openRegister({ date: iso })}
+      />
 
       {/* Month Trend Chart */}
       <SalesTrendPro

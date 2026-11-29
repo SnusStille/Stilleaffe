@@ -29,7 +29,7 @@ import {
 import { projectMonthOutcome } from '@/lib/heatmap';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
-import { buildShareText } from '@/lib/report';
+import { buildShareText, buildWeeklyDigest } from '@/lib/report';
 import type { Entry, Goals } from '@/lib/types';
 
 function nextMonthKey(monthKey: string): string {
@@ -255,6 +255,19 @@ export default function MonthPage() {
     }
   }
 
+  async function copyWeeklyDigest() {
+    if (!data) return;
+    const membersForReport = data.team.map((t) => ({ ...t, entries: t.entries as Entry[] }));
+    const text = buildWeeklyDigest(membersForReport, me, today);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Kopierade veckobrevet till urklipp.');
+    } catch {
+      downloadText(`label-lab-veckobrev-${today}.txt`, text, 'text/plain;charset=utf-8');
+      toast('Sparade veckobrevet som textfil.');
+    }
+  }
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -340,6 +353,9 @@ export default function MonthPage() {
           ))}
         </div>
         <div className="ll-actions">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copyWeeklyDigest} title="Kopiera veckobrev med veckans fokus">
+            <Icon name="mail" size={14} /> Veckobrev
+          </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={copyShareReport} title="Kopiera månadsrapport till urklipp (Slack/WhatsApp)">
             <Icon name="share" size={14} /> Dela rapport
           </button>

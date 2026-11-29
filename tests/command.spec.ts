@@ -59,5 +59,6 @@ describe('command palette search', () => {
     expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/stats')).toBe(true);
     expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/stats')).toBe(true);
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
+    expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);
   });
 });

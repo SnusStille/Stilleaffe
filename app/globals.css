@@ -1146,6 +1146,87 @@ button.ll-rhythm-day:hover:not(:disabled) {
 .advent-door.locked { opacity: 0.44; }
 .advent-door.locked:hover { transform: none; }
 
+/* ---------- Coach & Insights Strip (Dashboard) ---------- */
+.ll-coach-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ll-coach-item {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.02);
+}
+.ll-coach-item.tone-good { border-color: rgba(52, 211, 153, 0.25); background: rgba(16, 185, 129, 0.05); }
+.ll-coach-item.tone-warn { border-color: rgba(245, 194, 107, 0.28); background: rgba(245, 194, 107, 0.05); }
+.ll-coach-item.tone-info { border-color: rgba(56, 189, 248, 0.24); background: rgba(56, 189, 248, 0.04); }
+.ll-missing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bd);
+}
+.ll-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tx-2);
+}
+
+/* ---------- 3D Trophy & Achievements Showcase (Team) ---------- */
+.ll-trophy-grid {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+.ll-trophy-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ll-trophy-canvas {
+  width: 100%;
+  height: 230px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.ll-trophy-canvas:active { cursor: grabbing; }
+.ll-trophy-badges {
+  min-width: 0;
+  padding-left: 22px;
+  border-left: 1px solid var(--bd);
+}
+.ll-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+.ll-ach-card {
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.02);
+  transition: transform 0.16s var(--eio), border-color 0.16s var(--eio);
+}
+.ll-ach-card.unlocked:hover { transform: translateY(-2px); }
+.ll-ach-card.unlocked.tone-mint { border-color: rgba(52, 211, 153, 0.35); background: rgba(16, 185, 129, 0.07); }
+.ll-ach-card.unlocked.tone-gold { border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.06); }
+.ll-ach-card.unlocked.tone-ice { border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.06); }
+.ll-ach-card.unlocked.tone-violet { border-color: rgba(167, 139, 250, 0.35); background: rgba(167, 139, 250, 0.06); }
+.ll-ach-card.locked { opacity: 0.56; }
+
 /* ---------- Mobile Drawer & Dock ---------- */
 .drawer { width: min(320px, 85vw); height: 100%; background: #0b0e14; border-right: 1px solid var(--bd); padding: 20px; overflow-y: auto; animation: drawerIn 0.2s var(--eio); }
 .mobile-dock { display: none; }
@@ -1172,8 +1253,8 @@ button.ll-rhythm-day:hover:not(:disabled) {
   :root { --nav-w: 0px; }
   .login-stage { grid-template-columns: 1fr; gap: 18px; max-width: 440px; }
   .login-jerseys-canvas { height: 220px; }
-  .ll-heatmap-layout, .ll-sim-grid { grid-template-columns: 1fr; }
-  .ll-weekday-dna, .ll-sim-result { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
+  .ll-heatmap-layout, .ll-sim-grid, .ll-coach-grid, .ll-trophy-grid { grid-template-columns: 1fr; }
+  .ll-weekday-dna, .ll-sim-result, .ll-trophy-badges { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
   .app-shell { display: block; }
   .sidebar { display: none !important; }
   .mobile-only { display: grid !important; }

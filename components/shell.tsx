@@ -12,7 +12,7 @@ import { CommandPalette } from './command-palette';
 import { ShortcutsModal } from './shortcuts';
 import { useQuickPlus } from './use-quick-plus';
 import { buildCommands, commandsFor, type Command } from '@/lib/command';
-import { buildShareText } from '@/lib/report';
+import { buildShareText, buildWeeklyDigest } from '@/lib/report';
 import { dateLabel, todayISO } from '@/lib/calc';
 import type { Entry } from '@/lib/types';
 
@@ -87,6 +87,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  async function copyWeekly() {
+    if (!data) return toast('Ingen data att kopiera ännu.', 'err');
+    const members = (data.team || []).map((t) => ({
+      ...t,
+      entries: t.entries.map((e) => ({ ...e, note: null, rating: null, mood: null, tags: [] })) as Entry[],
+    }));
+    const text = buildWeeklyDigest(members, me);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Veckobrevet är kopierat.');
+    } catch {
+      toast('Kunde inte kopiera automatiskt.', 'err');
+    }
+  }
+
   async function runCommand(c: Command) {
     switch (c.action.type) {
       case 'navigate': return router.push(c.action.href);
@@ -94,6 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       case 'quick-plus': return void plus();
       case 'refresh': return void refresh();
       case 'copy-report': return void copyReport();
+      case 'copy-weekly': return void copyWeekly();
       case 'toggle-sound': setSound(!sound); return toast(sound ? 'Ljudet är avstängt.' : 'Ljudet är påslaget.', 'info');
       case 'toggle-motion': {
         const next = motionMode === 'studio' ? 'quiet' : 'studio';

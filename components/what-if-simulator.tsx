@@ -53,6 +53,13 @@ export function WhatIfSimulator({
     setAvgTb(safeTb);
   }
 
+  function applyGoalMode() {
+    const rate = (contactRatePct / 100) * (conversionPct / 100);
+    if (rate <= 0 || workdays <= 0) return;
+    const neededCalls = Math.ceil(salesTarget / (workdays * rate));
+    setCallsPerDay(Math.max(10, Math.min(150, neededCalls)));
+  }
+
   return (
     <section className="card" aria-label="Målkalkylator (What-If)">
       <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
@@ -60,12 +67,27 @@ export function WhatIfSimulator({
           <span className="ll-kicker ice">Målkalkylator · {workdays} arbetsdagar</span>
           <h3 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>What-If Simulator</h3>
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Badge tone={out.salesGoalPct >= 100 ? 'mint' : 'default'}>
             {out.salesGoalPct}% av säljmål
           </Badge>
           <button type="button" className="btn btn-sm btn-ghost" onClick={reset}>
-            Återställ snitt
+            Nuvarande snitt
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => setCallsPerDay((c) => Math.min(150, Math.round(c * 1.15)))}
+          >
+            +15% samtal
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={applyGoalMode}
+            title="Kalibrera samtal/dag för att exakt nå månadsmålet"
+          >
+            Mål-läge (100%)
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
@@ -17,20 +18,28 @@ import {
   monthLabel,
   monthOptions,
   pct,
+  todayISO,
   workdaysInMonth,
 } from '@/lib/calc';
+
+const TeamTrophy3D = dynamic(
+  () => import('@/components/three/team-trophy').then((m) => m.TeamTrophy3D),
+  { ssr: false, loading: () => <div className="ll-trophy-canvas" aria-hidden="true" /> },
+);
 
 const JERSEY_NUMBER: Record<string, string> = {
   stille: '10',
   fredland: '7',
   affe: '9',
 };
+import { evaluateAchievements } from '@/lib/achievements';
+import { weekDuel } from '@/lib/analysis';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { computeTeamRecords } from '@/lib/records';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function TeamPage() {
-  const { data, loading, me, reload, toast } = useApp();
+  const { data, loading, me, reload, toast, reducedMotion, motionMode } = useApp();
   const isManager = me.role === 'manager';
   const curMonth = currentMonthKey();
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
@@ -114,6 +123,30 @@ export default function TeamPage() {
       nameByUser,
     );
   }, [allEntries, sellers, data?.team]);
+
+  const today = data?.now?.slice(0, 10) || todayISO();
+  const topSeller = useMemo(
+    () => sellerRows.slice().sort((a, b) => b.sales - a.sales || b.tb - a.tb)[0] || sellerRows[0],
+    [sellerRows],
+  );
+  const teamAchievements = useMemo(() => {
+    const sellerIds = new Set(sellers.map((s) => s.username));
+    const sellerEntries = allEntries.filter((e) => sellerIds.has(e.seller_username));
+    const workdays = Math.max(1, workdaysInMonth(selectedMonth));
+    return evaluateAchievements(
+      sellerEntries,
+      { daily_sales: Math.max(1, Math.round(resolvedGoals.team.sales_target / workdays)) },
+      today,
+    );
+  }, [allEntries, sellers, selectedMonth, resolvedGoals.team.sales_target, today]);
+
+  const duel = useMemo(() => {
+    if (!data?.team) return null;
+    return weekDuel(
+      data.team.map((t) => ({ ...t, entries: t.entries as Entry[] })),
+      today,
+    );
+  }, [data?.team, today]);
 
   if (loading) {
     return (
@@ -289,6 +322,94 @@ export default function TeamPage() {
           </div>
         </div>
       </section>
+
+      {/* 3D Championship Trophy & Team Badges Showcase */}
+      <section className="card ll-trophy-grid" aria-label="Månadscup och Utmärkelser">
+        <div className="ll-trophy-stage">
+          <TeamTrophy3D
+            teamPct={teamSalesPct}
+            teamSales={teamSales}
+            leaderName={topSeller?.display_name || 'Team'}
+            reducedMotion={reducedMotion || motionMode === 'quiet'}
+          />
+          <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--mu)', marginTop: 4 }}>
+            Dra för att rotera 3D-pokalen · {monthLabel(selectedMonth)}
+          </div>
+        </div>
+
+        <div className="ll-trophy-badges">
+          <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <span className="ll-kicker gold">Troféskåp &amp; Utmärkelser</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
+                {teamAchievements.unlockedCount} av {teamAchievements.badges.length} upplåsta
+              </h2>
+            </div>
+            {teamAchievements.currentStreak > 0 && (
+              <Badge tone="gold">🔥 {teamAchievements.currentStreak} dgr aktiv svit</Badge>
+            )}
+          </div>
+          <div className="ll-badges-grid">
+            {teamAchievements.badges.map((b) => (
+              <div key={b.id} className={`ll-ach-card ${b.unlocked ? `unlocked tone-${b.tone}` : 'locked'}`}>
+                <div className="row-between" style={{ marginBottom: 4 }}>
+                  <span style={{ fontSize: 18 }}>{b.emoji}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 650, color: b.unlocked ? 'var(--mint)' : 'var(--mu)' }}>
+                    {b.unlocked ? 'Upplåst' : b.progressText}
+                  </span>
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 650, color: b.unlocked ? 'var(--tx)' : 'var(--tx-2)' }}>
+                  {b.title}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, lineHeight: 1.4 }}>
+                  {b.desc}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Head-to-Head Weekly Duel when 2+ sellers exist */}
+      {duel && (
+        <section className="card" aria-label="Veckoduell">
+          <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <span className="ll-kicker ice">Veckoduell · {duel.rangeLabel}</span>
+              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
+                {duel.leader != null
+                  ? `${duel.sellers[duel.leader].display_name} leder veckan med +${fmt(duel.margin)} sälj`
+                  : 'Veckans ställning mellan säljarna'}
+              </h2>
+            </div>
+            <Badge tone="ice">{duel.weekKey}</Badge>
+          </div>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Säljare</th>
+                  {duel.days.map((d) => <th key={d.date} className="r">{d.label}</th>)}
+                  <th className="r">Totalt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {duel.sellers.map((s, si) => (
+                  <tr key={s.username}>
+                    <td><b>{s.display_name}</b></td>
+                    {duel.days.map((d) => (
+                      <td key={d.date} className="r num">
+                        {d.future ? '·' : d.values[si] == null ? '—' : fmt(d.values[si]!)}
+                      </td>
+                    ))}
+                    <td className="r num"><b>{fmt(s.week)}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {goalModal && editingTarget && (
         <MonthlyGoalModal
