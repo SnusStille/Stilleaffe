@@ -5,8 +5,11 @@ import { AppProvider } from '@/components/app-provider';
 import { EntryForm } from '@/components/entry-form';
 import { TrendChart } from '@/components/charts';
 import { CommandPalette } from '@/components/command-palette';
+import { ConversionFunnelCard } from '@/components/conversion-funnel';
+import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
+import { TeamVsMeCard } from '@/components/team-vs-me';
 import { SwedenJerseysStage } from '@/components/three/sweden-jerseys';
-import { TeamTrophy3D } from '@/components/three/team-trophy';
+import { computeAdaptiveFunnel, computeTeamVsMe } from '@/lib/analytics';
 import { buildCommands, commandsFor } from '@/lib/command';
 import { todayISO, type Entry, type Goals } from '@/lib/calc';
 
@@ -143,7 +146,7 @@ describe('<CommandPalette/>', () => {
   });
 });
 
-describe('<SwedenJerseysStage/> & <TeamTrophy3D/>', () => {
+describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
   it('renders jerseys cleanly with SVG fallback when WebGL is absent and allows player selection + flip', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const onSelectUser = vi.fn();
@@ -158,11 +161,53 @@ describe('<SwedenJerseysStage/> & <TeamTrophy3D/>', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders team trophy cleanly with SVG fallback when WebGL is absent', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    render(<TeamTrophy3D teamPct={84} teamSales={142} leaderName="Stille" />);
-    expect(screen.getByLabelText('Teamtrofé 84%')).toBeTruthy();
-    vi.restoreAllMocks();
+  it('<ConversionFunnelCard/> hides missing calls/contacts stages honestly and renders full funnel when data exists', () => {
+    const empty = computeAdaptiveFunnel([entry('2026-11-20', 4)]);
+    const { rerender } = render(<ConversionFunnelCard funnel={empty} />);
+    expect(screen.getByText(/Inga samtals- eller kontaktdata loggade/i)).toBeTruthy();
+
+    const full = computeAdaptiveFunnel([entry('2026-11-20', 6, { calls: 60, contacts: 24 })]);
+    rerender(<ConversionFunnelCard funnel={full} />);
+    expect(screen.getByText('Samtal')).toBeTruthy();
+    expect(screen.getByText('Kontakter')).toBeTruthy();
+    expect(screen.getByText('Avslut (sälj)')).toBeTruthy();
+  });
+
+  it('<HourlyPerformanceCard/> shows honest waiting message without hourly timestamps and filters Team vs Seller', () => {
+    const rows = [
+      entry('2026-11-23', 5),
+      entry('2026-11-24', 3, { seller_username: 'fredland' }),
+    ];
+    render(
+      <HourlyPerformanceCard
+        teamEntries={rows}
+        sellers={[
+          { username: 'stille', display_name: 'Stille' },
+          { username: 'fredland', display_name: 'Fredland' },
+        ]}
+        today="2026-11-25"
+        dailyGoalSales={7}
+      />,
+    );
+    expect(screen.getByText(/Kräver timstämplar från HeroBase03/i)).toBeTruthy();
+    const filter = screen.getByLabelText('Filtrera heatmap på lag eller säljare') as HTMLSelectElement;
+    fireEvent.change(filter, { target: { value: 'stille' } });
+    expect(screen.getByText(/Heatmap · Stille/)).toBeTruthy();
+  });
+
+  it('<TeamVsMeCard/> compares personal vs team average honestly', () => {
+    const summary = computeTeamVsMe({
+      subjectUsername: 'stille',
+      start: '2026-11-01',
+      end: '2026-11-30',
+      members: [
+        { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [entry('2026-11-10', 12, { hours: 6 })] },
+        { username: 'emma', display_name: 'Emma', role: 'seller', goals: GOALS, entries: [entry('2026-11-10', 8, { hours: 4 })] },
+      ],
+    });
+    render(<TeamVsMeCard summary={summary} monthLabelText="November 2026" targetSales={140} />);
+    expect(screen.getByText('+20% mot teamsnitt')).toBeTruthy();
+    expect(screen.getByText('Placering #1 av 2')).toBeTruthy();
   });
 });
 

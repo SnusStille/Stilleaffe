@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { HourlyMap } from './types';
 
 export type HeroBaseConfig = {
   baseUrl: string;
@@ -148,6 +149,21 @@ export function stockholmDayFromIso(iso: string | null | undefined): string | nu
   }).formatToParts(new Date(ts));
   const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return `${map.year}-${map.month}-${map.day}`;
+}
+
+/** Convert an ISO timestamp to a Stockholm 2-digit hour string ("00".."23"). */
+export function stockholmHourFromIso(iso: string | null | undefined): string | null {
+  if (!iso || typeof iso !== 'string') return null;
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return null;
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: STOCKHOLM,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ts));
+  const hr = parts.find((p) => p.type === 'hour')?.value;
+  if (!hr || !/^\d{2}$/.test(hr)) return null;
+  return hr;
 }
 
 export function extractProfitFromLead(lead: HeroBaseLead): number | null {
@@ -436,4 +452,60 @@ export function aggregateHeroBaseDailyStats(params: {
         tbFromLeads: b.tbCount > 0 ? Math.round(b.tbSum * 100) / 100 : null,
       };
     });
+}
+
+/**
+ * Pure aggregation of real Stockholm hour-of-day ("00".."23") calls, contacts, and closed sales
+ * keyed by `${labelUsername}::${entryDate}`. Returns an empty object for days lacking timestamped calls.
+ */
+export function aggregateHeroBaseHourlyMap(params: {
+  calls: HeroBaseCall[];
+  userMap: Record<string, string>;
+}): Record<string, HourlyMap> {
+  const { calls, userMap } = params;
+  const out: Record<string, HourlyMap> = {};
+  const contactedPerBucket = new Map<string, Set<string>>();
+
+  const resolveLabelUser = (user?: HeroBaseUser | null): string | null => {
+    const keys = [user?.orgCode, user?.username, user?.name]
+      .filter(Boolean)
+      .map((s) => String(s).trim().toLowerCase());
+    for (const k of keys) {
+      if (userMap[k]) return userMap[k];
+    }
+    return null;
+  };
+
+  for (const call of calls) {
+    const labelUser = resolveLabelUser(call.user);
+    const day = stockholmDayFromIso(call.startTime);
+    const hour = stockholmHourFromIso(call.startTime);
+    if (!labelUser || !day || !hour) continue;
+    const key = `${labelUser}::${day}`;
+    if (!out[key]) out[key] = {};
+    if (!out[key][hour]) out[key][hour] = { calls: 0, contacts: 0, sales: 0 };
+    const slot = out[key][hour];
+    slot.calls += 1;
+    if (call.connected) {
+      const cKey = `${key}::${hour}`;
+      let seen = contactedPerBucket.get(cKey);
+      if (!seen) {
+        seen = new Set<string>();
+        contactedPerBucket.set(cKey, seen);
+      }
+      if (call.uniqueLeadId) {
+        if (!seen.has(call.uniqueLeadId)) {
+          seen.add(call.uniqueLeadId);
+          slot.contacts += 1;
+        }
+      } else {
+        slot.contacts += 1;
+      }
+    }
+    if (call.leadStatus === 'UserProcessed' && call.leadClosure === 'Success') {
+      slot.sales += 1;
+    }
+  }
+
+  return out;
 }

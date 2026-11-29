@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregateHeroBaseDailyStats,
+  aggregateHeroBaseHourlyMap,
   extractProfitFromLead,
   parseIsoDurationSeconds,
   stockholmDayFromIso,
+  stockholmHourFromIso,
   timingSafeSecretMatch,
 } from '@/lib/herobase';
 
@@ -109,5 +111,45 @@ describe('HeroBase03 parsers and aggregation', () => {
     expect(timingSafeSecretMatch('abc124', 'abc123')).toBe(false);
     expect(timingSafeSecretMatch('', 'abc123')).toBe(false);
     expect(timingSafeSecretMatch(null, 'abc123')).toBe(false);
+  });
+
+  it('extracts Stockholm hour-of-day buckets cleanly for the hourly performance heatmap', () => {
+    // 2026-11-28 is winter (CET = UTC+1) -> 09:15Z is 10 CET, 13:05Z is 14 CET
+    expect(stockholmHourFromIso('2026-11-28T09:15:00Z')).toBe('10');
+    const hourly = aggregateHeroBaseHourlyMap({
+      userMap: { 'hb-stille': 'stille' },
+      calls: [
+        {
+          uniqueId: 'c1',
+          uniqueLeadId: 'L1',
+          connected: true,
+          startTime: '2026-11-28T09:10:00Z',
+          leadStatus: 'UserProcessed',
+          leadClosure: 'Success',
+          user: { orgCode: 'hb-stille' },
+        },
+        {
+          uniqueId: 'c2',
+          uniqueLeadId: 'L1',
+          connected: true,
+          startTime: '2026-11-28T09:40:00Z',
+          leadStatus: 'RedialAutomatic',
+          user: { orgCode: 'hb-stille' },
+        },
+        {
+          uniqueId: 'c3',
+          uniqueLeadId: 'L2',
+          connected: false,
+          startTime: '2026-11-28T13:05:00Z',
+          leadStatus: 'RedialAutomatic',
+          user: { orgCode: 'hb-stille' },
+        },
+      ],
+    });
+
+    expect(hourly['stille::2026-11-28']).toEqual({
+      '10': { calls: 2, contacts: 1, sales: 1 },
+      '14': { calls: 1, contacts: 0, sales: 0 },
+    });
   });
 });

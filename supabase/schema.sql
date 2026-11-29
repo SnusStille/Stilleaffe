@@ -67,6 +67,7 @@ create table if not exists public.sales_entries (
   pause_minutes integer check (pause_minutes is null or pause_minutes >= 0),
   answered_calls integer check (answered_calls is null or answered_calls >= 0),
   unanswered_calls integer check (unanswered_calls is null or unanswered_calls >= 0),
+  hourly_sales jsonb,
   herobase_synced_at timestamptz,
   note text,
   rating integer check (rating is null or (rating between 1 and 5)),

@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildBenchmarks,
+  buildHourlyPerformanceMatrix,
+  buildMonthlyComparison,
+  computeAdaptiveFunnel,
+  computeMonthlyForecast,
+  computeSalesPerHourSummary,
+  computeTeamVsMe,
+  levelForQuantile,
+  quantileThresholds,
+} from '@/lib/analytics';
+import type { Entry, Goals, TeamMember } from '@/lib/types';
+
+const BASE_GOALS: Goals = {
+  daily_sales: 7,
+  daily_tb: 3000,
+  weekly_sales: 35,
+  weekly_tb: 15000,
+  monthly_sales: 140,
+  monthly_tb: 60000,
+};
+
+function makeEntry(date: string, sales: number, extra: Partial<Entry> = {}): Entry {
+  return {
+    id: Math.floor(Math.random() * 1e6),
+    seller_username: 'stille',
+    entry_date: date,
+    sales,
+    tb_sek: sales * 450,
+    hours: null,
+    calls: null,
+    contacts: null,
+    note: null,
+    rating: null,
+    mood: null,
+    tags: [],
+    brandkollen_sales: null,
+    konsumentkollen_sales: null,
+    brandkollen_tb: null,
+    konsumentkollen_tb: null,
+    ...extra,
+  };
+}
+
+describe('1. computeMonthlyForecast', () => {
+  it('stays unverified when fewer than 2 distinct days are logged', () => {
+    const f = computeMonthlyForecast({
+      entries: [makeEntry('2026-11-02', 9)],
+      currentSales: 9,
+      currentTb: 4050,
+      targetSales: 140,
+      targetTb: 60000,
+      elapsedWorkdays: 1,
+      totalWorkdays: 21,
+      remainingWorkdays: 20,
+    });
+    expect(f.reliable).toBe(false);
+    expect(f.confidence).toBe('insufficient');
+    expect(f.projectedSales).toBeNull();
+  });
+
+  it('projects full month outcome accurately from logged pace & workdays', () => {
+    const entries = [
+      makeEntry('2026-11-02', 8),
+      makeEntry('2026-11-03', 8),
+      makeEntry('2026-11-04', 8),
+      makeEntry('2026-11-05', 8),
+      makeEntry('2026-11-06', 8),
+      makeEntry('2026-11-09', 8),
+    ];
+    const f = computeMonthlyForecast({
+      entries,
+      currentSales: 48,
+      currentTb: 21600,
+      targetSales: 140,
+      targetTb: 60000,
+      elapsedWorkdays: 6,
+      totalWorkdays: 21,
+      remainingWorkdays: 15,
+    });
+    expect(f.reliable).toBe(true);
+    expect(f.confidence).toBe('high');
+    expect(f.projectedSales).toBe(168);
+    expect(f.salesForecastPct).toBe(120);
+    expect(f.status).toBe('ahead');
+    expect(f.neededSalesPerDay).toBe(6.1);
+  });
+});
+
+describe('2. computeTeamVsMe', () => {
+  it('flags solo seller transparently when only 1 active seller exists', () => {
+    const team: TeamMember[] = [
+      {
+        username: 'stille',
+        display_name: 'Stille',
+        role: 'seller',
+        goals: BASE_GOALS,
+        entries: [makeEntry('2026-11-05', 10, { hours: 5 })],
+      },
+      {
+        username: 'affe',
+        display_name: 'Affe',
+        role: 'manager',
+        goals: BASE_GOALS,
+        entries: [],
+      },
+    ];
+    const res = computeTeamVsMe({
+      subjectUsername: 'stille',
+      members: team,
+      start: '2026-11-01',
+      end: '2026-11-30',
+    });
+    expect(res.multiSeller).toBe(false);
+    expect(res.activeSellersCount).toBe(1);
+    expect(res.salesDeltaPct).toBeNull();
+    expect(res.shareOfTeamSalesPct).toBe(100);
+  });
+
+  it('computes honest personal vs active team average when 2+ sellers log data', () => {
+    const team: TeamMember[] = [
+      {
+        username: 'stille',
+        display_name: 'Stille',
+        role: 'seller',
+        goals: BASE_GOALS,
+        entries: [makeEntry('2026-11-05', 15, { hours: 5 })],
+      },
+      {
+        username: 'emma',
+        display_name: 'Emma',
+        role: 'seller',
+        goals: BASE_GOALS,
+        entries: [makeEntry('2026-11-05', 5, { hours: 5 })],
+      },
+    ];
+    const res = computeTeamVsMe({
+      subjectUsername: 'stille',
+      members: team,
+      start: '2026-11-01',
+      end: '2026-11-30',
+    });
+    expect(res.multiSeller).toBe(true);
+    expect(res.teamAvg.sales).toBe(10);
+    expect(res.salesDeltaPct).toBe(50);
+    expect(res.myRank).toBe(1);
+  });
+});
+
+describe('3. computeSalesPerHourSummary', () => {
+  it('marks manual vs verified HeroBase03 hours accurately', () => {
+    const manual = computeSalesPerHourSummary({
+      entries: [makeEntry('2026-11-05', 8, { hours: 4 })],
+      heroBaseStatus: { configured: false, verifiedSyncedDays: 0, hasHourlyData: false, lastSyncedAt: null },
+    });
+    expect(manual.sourceMode).toBe('manual_hours');
+    expect(manual.salesPerHour).toBe(2);
+    expect(manual.tbPerHour).toBe(900);
+
+    const verified = computeSalesPerHourSummary({
+      entries: [
+        makeEntry('2026-11-05', 10, {
+          hours: 4,
+          logged_in_minutes: 300, // 5h ready time
+          active_talk_minutes: 120,
+          herobase_synced_at: '2026-11-05T17:00:00Z',
+        }),
+      ],
+      heroBaseStatus: { configured: true, verifiedSyncedDays: 1, hasHourlyData: false, lastSyncedAt: '2026-11-05T17:00:00Z' },
+    });
+    expect(verified.sourceMode).toBe('herobase_verified');
+    expect(verified.workedHours).toBe(5);
+    expect(verified.salesPerHour).toBe(2);
+    expect(verified.salesPerTalkHour).toBe(5);
+  });
+});
+
+describe('4. buildHourlyPerformanceMatrix & quantile scale', () => {
+  it('leaves unobserved slots as honest gaps and maps observed sales with quantiles', () => {
+    const empty = buildHourlyPerformanceMatrix({
+      entries: [makeEntry('2026-11-23', 6)],
+    });
+    expect(empty.hasHourlyData).toBe(false);
+    expect(empty.peakSlot).toBeNull();
+    expect(empty.bestWeekdayByEntries?.short).toBe('Mån');
+
+    const withHours = buildHourlyPerformanceMatrix({
+      entries: [
+        makeEntry('2026-11-23', 6, {
+          hourly_sales: {
+            '09': { calls: 14, contacts: 6, sales: 1 },
+            '10': { calls: 18, contacts: 9, sales: 4 },
+          },
+        }),
+        makeEntry('2026-11-24', 3, {
+          hourly_sales: {
+            '11': { calls: 10, contacts: 4, sales: 2 },
+          },
+        }),
+      ],
+    });
+    expect(withHours.hasHourlyData).toBe(true);
+    expect(withHours.peakSlot).toEqual({
+      weekdayLabel: 'Måndag',
+      hourLabel: '10:00',
+      sales: 4,
+      calls: 18,
+    });
+    const monRow = withHours.rows[0];
+    const hour12 = monRow.cells.find((c) => c.hour === 12);
+    expect(hour12?.observed).toBe(false);
+    expect(hour12?.level).toBe(0);
+
+    const thresholds = quantileThresholds([1, 2, 4, 8], 4);
+    expect(thresholds).toEqual([1, 2, 4, 8]);
+    expect(levelForQuantile(0, thresholds, 4)).toBe(0);
+    expect(levelForQuantile(8, thresholds, 4)).toBe(4);
+  });
+});
+
+describe('5. buildMonthlyComparison', () => {
+  it('preserves full monthly history and computes MoM + historical average', () => {
+    const team: TeamMember[] = [
+      {
+        username: 'stille',
+        display_name: 'Stille',
+        role: 'seller',
+        goals: BASE_GOALS,
+        entries: [],
+      },
+    ];
+    const entries = [
+      makeEntry('2026-09-14', 20, { hours: 10 }),
+      makeEntry('2026-10-12', 40, { hours: 20 }),
+      makeEntry('2026-11-10', 60, { hours: 20 }),
+    ];
+    const cmp = buildMonthlyComparison({
+      entries,
+      monthlyGoals: [],
+      team,
+      baselineByUser: { stille: BASE_GOALS },
+      scope: 'team',
+      selectedMonth: '2026-11',
+    });
+    expect(cmp.rowsChronological.map((r) => r.monthKey)).toEqual(['2026-09', '2026-10', '2026-11']);
+    expect(cmp.vsPreviousSalesPct).toBe(50);
+    expect(cmp.historicalAvg?.avgSales).toBe(30); // avg(20, 40)
+    expect(cmp.vsHistoricalAvgSalesPct).toBe(100);
+  });
+});
+
+describe('6. computeAdaptiveFunnel & buildBenchmarks', () => {
+  it('only includes funnel stages backed by actual calls/contacts', () => {
+    const salesOnly = computeAdaptiveFunnel([makeEntry('2026-11-10', 5)]);
+    expect(salesOnly.mode).toBe('sales_only');
+    expect(salesOnly.stages).toHaveLength(0);
+
+    const callsOnly = computeAdaptiveFunnel([makeEntry('2026-11-10', 5, { calls: 50 })]);
+    expect(callsOnly.mode).toBe('calls_to_sales');
+    expect(callsOnly.stages.map((s) => s.id)).toEqual(['calls', 'sales']);
+
+    const full = computeAdaptiveFunnel([makeEntry('2026-11-10', 5, { calls: 50, contacts: 20 })]);
+    expect(full.mode).toBe('full');
+    expect(full.stages.map((s) => s.id)).toEqual(['calls', 'contacts', 'sales']);
+    expect(full.contactAnswerRatePct).toBe(40);
+    expect(full.contactCloseRatePct).toBe(25);
+  });
+
+  it('builds rolling 30d benchmarks cleanly without gamification dependencies', () => {
+    const rows = [
+      makeEntry('2026-10-10', 4, { hours: 4, calls: 40, contacts: 10 }),
+      makeEntry('2026-11-20', 8, { hours: 4, calls: 40, contacts: 20 }),
+    ];
+    const b = buildBenchmarks(rows, '2026-11-25');
+    expect(b.recentDays).toBe(1);
+    expect(b.prevDays).toBe(1);
+    expect(b.salesPerDayDeltaPct).toBe(100);
+    expect(b.answerRatePct).toBe(50);
+    expect(b.answerRateDeltaPts).toBe(25);
+  });
+});

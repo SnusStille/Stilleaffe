@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
+import { getHeroBaseConfig } from '@/lib/herobase';
 import { normalizeMonthlyGoalRow } from '@/lib/monthly-goals';
 import { getAllGoals, getUsers, normalizeGoals } from '@/lib/users';
-import type { DataPayload, Entry, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
+import type { DataPayload, Entry, HourlyMap, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,6 +16,21 @@ const privateHeaders = {
 
 const fail = (message: string, status = 500) =>
   NextResponse.json({ error: message }, { status, headers: privateHeaders });
+
+function parseHourlyMap(raw: unknown): HourlyMap | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: HourlyMap = {};
+  for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{2}$/.test(k) || !val || typeof val !== 'object') continue;
+    const v = val as Record<string, unknown>;
+    out[k] = {
+      calls: Math.max(0, Number(v.calls || 0)),
+      contacts: Math.max(0, Number(v.contacts || 0)),
+      sales: Math.max(0, Number(v.sales || 0)),
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
 
 function toEntry(row: any): Entry {
   return {
@@ -32,6 +48,7 @@ function toEntry(row: any): Entry {
     pause_minutes: row.pause_minutes == null ? null : Number(row.pause_minutes),
     answered_calls: row.answered_calls == null ? null : Number(row.answered_calls),
     unanswered_calls: row.unanswered_calls == null ? null : Number(row.unanswered_calls),
+    hourly_sales: parseHourlyMap(row.hourly_sales),
     herobase_synced_at: row.herobase_synced_at ?? null,
     note: row.note ?? null,
     rating: row.rating == null ? null : Number(row.rating),
@@ -62,6 +79,7 @@ function publicEntry(e: Entry): PublicEntry {
     pause_minutes: e.pause_minutes ?? null,
     answered_calls: e.answered_calls ?? null,
     unanswered_calls: e.unanswered_calls ?? null,
+    hourly_sales: e.hourly_sales ?? null,
     herobase_synced_at: e.herobase_synced_at ?? null,
     brandkollen_sales: e.brandkollen_sales,
     konsumentkollen_sales: e.konsumentkollen_sales,
@@ -120,6 +138,18 @@ export async function GET(req: Request) {
       };
     });
 
+    let hbConfigured = false;
+    try {
+      hbConfigured = getHeroBaseConfig() !== null;
+    } catch {
+      hbConfigured = false;
+    }
+    const syncedDates = allEntries.filter((e) => Boolean(e.herobase_synced_at));
+    const latestSync = syncedDates
+      .map((e) => e.herobase_synced_at as string)
+      .sort()
+      .pop() || null;
+
     const payload: DataPayload = {
       me: { username: me.username, display_name: me.display_name, role: me.role },
       team,
@@ -135,6 +165,12 @@ export async function GET(req: Request) {
         payload: (a.payload as Record<string, unknown>) || {},
         created_at: a.created_at,
       })),
+      heroBaseStatus: {
+        configured: hbConfigured,
+        verifiedSyncedDays: syncedDates.length,
+        hasHourlyData: allEntries.some((e) => e.hourly_sales != null && Object.keys(e.hourly_sales).length > 0),
+        lastSyncedAt: latestSync,
+      },
       now: new Date().toISOString(),
     };
 
