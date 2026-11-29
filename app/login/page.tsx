@@ -145,8 +145,8 @@ export default function LoginPage() {
       >
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
           <BrandLockup markSize={42} />
-          <p style={{ color: 'var(--sa-text-2)', fontSize: 13.5, margin: 0 }}>
-            Sales Command Center · Affe · Fredland · Stille
+          <p style={{ color: 'var(--sa-text-2)', fontSize: 13.5, margin: 0, letterSpacing: '0.02em' }}>
+            Sales Intelligence &amp; Command Center
           </p>
         </div>
 
