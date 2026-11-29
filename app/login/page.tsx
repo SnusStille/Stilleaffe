@@ -102,30 +102,23 @@ export default function LoginPage() {
 
   return (
     <div className="auth">
-      <section className="auth-visual" aria-hidden="true">
-        {scene ? (
-          <SceneBoundary fallback={<Orb />}>
       <SwedenJerseysBackdrop />
-          </SceneBoundary>
-        ) : (
-          <Orb />
-        )}
-        <div className="auth-overlay">
-          <BrandLockup markSize={54} />
+      <section className="auth-visual" aria-hidden="true" style={{ background: 'transparent' }}>
+        <div className="auth-overlay" style={{ position: 'relative', zIndex: 2 }}>
+          <BrandLockup markSize={48} />
           <div className="auth-tagline">
-            <div className="eyebrow mint" style={{ marginBottom: 10 }}>LABEL LAB · SALES PERFORMANCE</div>
+            <div className="eyebrow mint" style={{ marginBottom: 10 }}>LABEL LAB · STILLEAFFE 2.0</div>
             <h1>
-              Prestanda,<br />
-              i siffror du<br />
-              kan <em>lita på.</em>
+              One Team.<br />
+              One Target.<br />
+              <em>December 2026.</em>
             </h1>
             <p>
-              Månadsresultat, takt, prognoser och teamjämförelse — samlade i en dashboard byggd för
-              säljledning och säljare.
+              Vårt interna Sales Command Center — byggt för fokus, tempo och gemensam måljakt.
             </p>
           </div>
           <div className="auth-meta">
-            <div><span>Team</span><b>4 konton</b></div>
+            <div><span>Team</span><b>Affe · Fredland · Stille</b></div>
             <div><span>Tidszon</span><b>Europe/Stockholm</b></div>
             <div><span>Partner</span><b>ViPo Säkerhetstjänster</b></div>
           </div>
