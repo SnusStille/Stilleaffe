@@ -10,7 +10,7 @@ export function TiltCard({
   children,
   className = '',
   style,
-  maxTilt = 4.5,
+  maxTilt = 3.2,
 }: {
   children: React.ReactNode;
   className?: string;

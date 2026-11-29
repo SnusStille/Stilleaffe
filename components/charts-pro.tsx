@@ -214,16 +214,16 @@ export function SalesTrendPro({
                   <stop offset="95%" stopColor="#a78bfa" stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="rgba(255,255,255,0.055)" vertical={false} strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#8c98a8', fontSize: 11 }}
+                tick={{ fill: '#8b98ad', fontSize: 11 }}
                 axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                 tickLine={false}
                 minTickGap={16}
               />
               <YAxis
-                tick={{ fill: '#8c98a8', fontSize: 11 }}
+                tick={{ fill: '#8b98ad', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 width={52}
@@ -399,7 +399,7 @@ export function SalesTrendPro({
                       label={{ value: `Dagsmål ${dailyGoalSales} sälj`, position: 'insideTopRight', fill: '#f5c26b', fontSize: 10 }}
                     />
                   )}
-                  <Bar dataKey="sales" name="Sälj" radius={[5, 5, 0, 0]} maxBarSize={28}>
+                  <Bar dataKey="sales" name="Sälj" radius={[7, 7, 2, 2]} maxBarSize={28}>
                     {series.map((entry) => (
                       <Cell
                         key={entry.key}
@@ -510,11 +510,11 @@ export function ProductMixPro({
   const segments = [
     { name: 'Brandkollen', value: brandSales, tb: brandTb, color: '#34d399' },
     { name: 'Konsumentkollen', value: konsSales, tb: konsTb, color: '#38bdf8' },
-    { name: 'Ej uppdelat', value: unsplitSales, tb: 0, color: '#52525b' },
+    { name: 'Ej uppdelat', value: unsplitSales, tb: 0, color: '#64748b' },
   ].filter((s) => s.value > 0);
 
   return (
-    <div className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
         <div className="sa-label">Produktmix</div>
         <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>Brandkollen vs Konsumentkollen</div>
@@ -525,8 +525,8 @@ export function ProductMixPro({
           Ingen uppdelad eller registrerad försäljning i denna period ännu.
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 16, alignItems: 'center' }}>
-          <div style={{ width: 140, height: 140 }}>
+        <div className="ll-mix-grid">
+          <div style={{ width: 144, height: 144 }}>
             {canChart && (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -534,9 +534,10 @@ export function ProductMixPro({
                     data={segments}
                     dataKey="value"
                     nameKey="name"
-                    innerRadius={42}
-                    outerRadius={62}
-                    paddingAngle={3}
+                    innerRadius={43}
+                    outerRadius={64}
+                    cornerRadius={4}
+                    paddingAngle={4}
                     stroke="none"
                   >
                     {segments.map((s) => (
