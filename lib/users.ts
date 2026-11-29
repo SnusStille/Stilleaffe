@@ -6,7 +6,6 @@ export const FALLBACK_USERS: AuthUser[] = [
   { username: 'stille', display_name: 'Stille', role: 'seller' },
   { username: 'affe', display_name: 'Affe', role: 'manager' },
   { username: 'fredland', display_name: 'Fredland', role: 'manager' },
-  { username: 'kvist', display_name: 'Kvist', role: 'seller' },
 ];
 
 let userCache: { at: number; users: AuthUser[] } | null = null;

@@ -19,13 +19,18 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
-  if (session.role !== 'seller') return err('Bara säljaren kan ändra sina egna mål.', 403);
   let b: any;
   try {
     b = await req.json();
   } catch {
     return err('Ogiltig förfrågan');
   }
+  const requestedTarget = typeof b?.target_username === 'string' ? b.target_username.trim().toLowerCase() : '';
+  if (session.role !== 'manager' && requestedTarget && requestedTarget !== session.username) {
+    return err('Bara chefer kan ändra andra användares mål.', 403);
+  }
+  const targetUsername = session.role === 'manager' && requestedTarget ? requestedTarget : session.username;
+
   const goals = normalizeGoals(b);
   if (!Number.isInteger(goals.daily_sales) || goals.daily_sales < 0) return err('Ogiltigt dagsmål.');
   if (!Number.isInteger(goals.weekly_sales) || goals.weekly_sales < 0) return err('Ogiltigt veckomål.');
@@ -34,7 +39,7 @@ export async function POST(req: Request) {
 
   const { error } = await admin()
     .from('user_goals')
-    .upsert({ username: session.username, ...goals, updated_at: new Date().toISOString() });
+    .upsert({ username: targetUsername, ...goals, updated_at: new Date().toISOString() });
   if (error) return err('Kunde inte spara mål: ' + error.message, 500);
-  return NextResponse.json({ ok: true, goals }, { headers: privateHeaders });
+  return NextResponse.json({ ok: true, username: targetUsername, goals }, { headers: privateHeaders });
 }
