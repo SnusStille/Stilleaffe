@@ -271,7 +271,7 @@ export default function SettingsPage() {
                     </div>
 
                     {!hero.configured && (
-                      <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--bd)', fontSize: 12, color: 'var(--tx-2)', lineHeight: 1.55 }}>
+                      <div className="ll-info-box">
                         <b>Så aktiverar du:</b> Skapa ett Webservice-konto (API-konto) i HeroBase03 med <code>GET</code> på{' '}
                         <code>Account</code>, <code>Calls</code>, <code>Organization</code> &amp; <code>SimpleLeads</code>, och lägg in{' '}
                         <code>HEROBASE_USERNAME</code> + <code>HEROBASE_PASSWORD</code> i Vercel.
@@ -286,7 +286,7 @@ export default function SettingsPage() {
                     )}
 
                     {hero.liveAccount && (
-                      <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(52, 211, 153, 0.2)', fontSize: 12.5 }}>
+                      <div className="ll-info-box mint">
                         <div><b>Rättigheter:</b> Lead-data: {hero.liveAccount.leadDefinitionEntryAccess || 'Okänd'} · Projekt: {(hero.liveAccount.projectRights || []).join(', ') || '—'}</div>
                         {hero.liveUsers && hero.liveUsers.length > 0 && (
                           <div style={{ marginTop: 4, color: 'var(--mu)' }}>

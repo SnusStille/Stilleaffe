@@ -288,7 +288,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="modal-backdrop" style={{ alignItems: 'stretch', padding: 0 }} onClick={() => setMenuOpen(false)}>
           <div className="drawer" onClick={(e) => e.stopPropagation()}>
             <div className="row-between" style={{ marginBottom: 18 }}>
-              <div className="brand-name" style={{ fontSize: 14 }}>LABEL <span className="lab">LAB</span></div>
+              <div className="row" style={{ gap: 10 }}>
+                <BrandMark size={28} />
+                <div className="brand-name" style={{ fontSize: 13.5 }}>LABEL <span className="lab">LAB</span></div>
+              </div>
               <button className="modal-x" onClick={() => setMenuOpen(false)} aria-label="Stäng"><Icon name="x" size={16} /></button>
             </div>
             <div className="stack" style={{ gap: 4 }}>

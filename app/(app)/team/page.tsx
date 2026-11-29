@@ -289,7 +289,7 @@ export default function TeamPage() {
 
               <Progress value={row.salesPct} />
 
-              <div className="ll-card-foot" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+              <div className="ll-card-foot cols-4">
                 <div>
                   <div className="ll-card-foot-label">Försäljningar</div>
                   <div className="ll-card-foot-val">

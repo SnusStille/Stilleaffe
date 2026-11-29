@@ -313,7 +313,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             {liveTbPerCall != null && <span className="badge gold">{liveTbPerCall} kr/samtal</span>}
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+        <div className="ll-call-grid">
           <div className="field">
             <label className="label" htmlFor="ef-calls">Samtal</label>
             <input id="ef-calls" className="input" type="number" min="0" step="1" inputMode="numeric" value={calls} onChange={(e) => setCalls(e.target.value)} placeholder="t.ex. 45" disabled={busy} />

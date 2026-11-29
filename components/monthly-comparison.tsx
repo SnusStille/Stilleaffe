@@ -139,15 +139,15 @@ export function MonthlyComparisonCard({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rowsChronological} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} strokeDasharray="3 3" />
+                <CartesianGrid stroke="rgba(255,255,255,0.055)" vertical={false} strokeDasharray="3 3" />
                 <XAxis
                   dataKey="shortLabel"
-                  tick={{ fill: '#8c98a8', fontSize: 11 }}
+                  tick={{ fill: '#8b98ad', fontSize: 11 }}
                   axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#8c98a8', fontSize: 11 }}
+                  tick={{ fill: '#8b98ad', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   width={48}
@@ -197,7 +197,7 @@ export function MonthlyComparisonCard({
                 />
                 <Bar
                   dataKey={chartMetric}
-                  radius={[6, 6, 0, 0]}
+                  radius={[7, 7, 2, 2]}
                   maxBarSize={38}
                   onClick={(barData) => {
                     if (barData?.monthKey) onSelectMonth(barData.monthKey);
@@ -210,7 +210,7 @@ export function MonthlyComparisonCard({
                       ? '#34d399'
                       : isSelected
                         ? '#38bdf8'
-                        : 'rgba(148, 163, 184, 0.36)';
+                        : 'rgba(148, 163, 184, 0.3)';
                     return <Cell key={row.monthKey} fill={fill} />;
                   })}
                 </Bar>
@@ -240,7 +240,14 @@ export function MonthlyComparisonCard({
             {rowsNewestFirst.map((row) => {
               const active = row.monthKey === selectedMonth;
               return (
-                <tr key={row.monthKey} style={active ? { background: 'rgba(56, 189, 248, 0.06)' } : undefined}>
+                <tr
+                  key={row.monthKey}
+                  style={
+                    active
+                      ? { background: 'rgba(56, 189, 248, 0.08)', boxShadow: 'inset 3px 0 0 var(--ice)' }
+                      : undefined
+                  }
+                >
                   <td>
                     <button
                       type="button"
