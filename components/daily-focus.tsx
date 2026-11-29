@@ -110,7 +110,7 @@ export function DailyFocusSection({
               <Icon name="target" size={16} />
             </div>
             <div>
-              <div className="kicker">Dagens Fokus · {dateLabel(today)}</div>
+              <div className="ll-kicker aqua">Dagens Fokus · {dateLabel(today)}</div>
               <div className="focus-banner-title">
                 {focus
                   ? focus.focus_area || focus.goal_text || 'Dagens fokus är satt'

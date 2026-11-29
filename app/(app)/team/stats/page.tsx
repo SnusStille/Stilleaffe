@@ -116,7 +116,7 @@ export default function TeamStatsPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">TEAM · GEMENSAM UTVECKLING</span>
+          <span className="ll-kicker aqua">TEAM · GEMENSAM UTVECKLING</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Teamets Statistik</h1>
           <p className="ll-subtitle">
             Lagets gemensamma konvertering, timrytm, produktmix och samlade utveckling över tid. Privata säljanteckningar delas aldrig.

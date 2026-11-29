@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { CookieProvider } from '@/components/cookie-consent';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Label Lab — Sales Performance', template: '%s · Label Lab' },
   description:
-    'Label Lab är teamets interna sales performance-system: månadsresultat, takt, prognoser, teamjämförelse och spelguide.',
+    'Label Lab är teamets interna sales performance-system: månadsresultat, takt, prognoser, teamjämförelse och coachning.',
   applicationName: 'Label Lab',
   keywords: ['Label Lab', 'sales performance', 'ViPo', 'Brandkollen', 'Konsumentkollen'],
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
@@ -21,7 +22,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#05070c',
+  themeColor: '#05070b',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -31,11 +32,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="bg_ambient" aria-hidden="true">
           <span className="bg_glow bg_glow-a" />
           <span className="bg_glow bg_glow-b" />
-          <span className="bg_glow bg_glow-c" />
           <span className="bg_grid" />
-          <span className="bg_noise" />
         </div>
-        {children}
+        <CookieProvider>{children}</CookieProvider>
       </body>
     </html>
   );

@@ -202,27 +202,27 @@ export function SalesTrendPro({
             <ComposedChart data={series} margin={{ top: 12, right: 12, left: -6, bottom: 0 }}>
               <defs>
                 <linearGradient id="ccEmeraldGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#34d399" stopOpacity={0.36} />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                  <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#0891b2" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="ccIceGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.32} />
                   <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="ccVioletGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#a78bfa" stopOpacity={0.0} />
+                  <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#60a5fa" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="llBarHit" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#6ee7b7" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#34d399" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#059669" stopOpacity={0.7} />
                 </linearGradient>
                 <linearGradient id="llBarIce" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7dd3fc" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#0284c7" stopOpacity={0.62} />
+                  <stop offset="0%" stopColor="#67e8f9" stopOpacity={0.92} />
+                  <stop offset="100%" stopColor="#0891b2" stopOpacity={0.62} />
                 </linearGradient>
                 <filter id="llLineGlow" x="-8%" y="-25%" width="116%" height="150%">
-                  <feGaussianBlur stdDeviation="2.4" result="blur" />
+                  <feGaussianBlur stdDeviation="2" result="blur" />
                   <feMerge>
                     <feMergeNode in="blur" />
                     <feMergeNode in="SourceGraphic" />
@@ -382,13 +382,13 @@ export function SalesTrendPro({
                     type="monotone"
                     dataKey="tb"
                     name="TB"
-                    stroke="#34d399"
-                    strokeWidth={2.3}
+                    stroke="#22d3ee"
+                    strokeWidth={2.2}
                     fill="url(#ccEmeraldGrad)"
                     filter="url(#llLineGlow)"
                     connectNulls={false}
-                    dot={{ r: 3, fill: '#34d399', strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: '#fafafa', stroke: '#10b981', strokeWidth: 2 }}
+                    dot={{ r: 3, fill: '#22d3ee', strokeWidth: 0 }}
+                    activeDot={{ r: 5, fill: '#f8fafc', stroke: '#0891b2', strokeWidth: 2 }}
                   />
                   {showMa && (
                     <Line
@@ -486,13 +486,13 @@ export function SalesTrendPro({
                   type="monotone"
                   dataKey="convPct"
                   name="Konvertering %"
-                  stroke="#a78bfa"
-                  strokeWidth={2.3}
+                  stroke="#60a5fa"
+                  strokeWidth={2.2}
                   fill="url(#ccVioletGrad)"
                   filter="url(#llLineGlow)"
                   connectNulls={false}
-                  dot={{ r: 3.5, fill: '#a78bfa', strokeWidth: 0 }}
-                  activeDot={{ r: 5, fill: '#fafafa', stroke: '#a78bfa', strokeWidth: 2 }}
+                  dot={{ r: 3.5, fill: '#60a5fa', strokeWidth: 0 }}
+                  activeDot={{ r: 5, fill: '#f8fafc', stroke: '#60a5fa', strokeWidth: 2 }}
                 />
               )}
             </ComposedChart>
@@ -529,8 +529,8 @@ export function ProductMixPro({
   const canChart = useCanChart();
   const total = brandSales + konsSales + unsplitSales;
   const segments = [
-    { name: 'Brandkollen', value: brandSales, tb: brandTb, color: '#34d399' },
-    { name: 'Konsumentkollen', value: konsSales, tb: konsTb, color: '#38bdf8' },
+    { name: 'Brandkollen', value: brandSales, tb: brandTb, color: '#22d3ee' },
+    { name: 'Konsumentkollen', value: konsSales, tb: konsTb, color: '#3b82f6' },
     { name: 'Ej uppdelat', value: unsplitSales, tb: 0, color: '#64748b' },
   ].filter((s) => s.value > 0);
 

@@ -13,33 +13,33 @@ export function BrandMark({ size = 40, className = '', style }: { size?: number;
     >
       <defs>
         <linearGradient id="llBg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#161d25" />
-          <stop offset="0.55" stopColor="#0b0f14" />
-          <stop offset="1" stopColor="#06080b" />
+          <stop offset="0" stopColor="#141c28" />
+          <stop offset="0.55" stopColor="#0a0f18" />
+          <stop offset="1" stopColor="#05070b" />
         </linearGradient>
-        <linearGradient id="llMint" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8ff7dc" />
-          <stop offset="0.5" stopColor="#4fe3c1" />
-          <stop offset="1" stopColor="#1fb9a0" />
+        <linearGradient id="llAqua" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#a5f3fc" />
+          <stop offset="0.5" stopColor="#22d3ee" />
+          <stop offset="1" stopColor="#0891b2" />
         </linearGradient>
         <linearGradient id="llChrome" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f4f8fc" />
-          <stop offset="0.5" stopColor="#c3ceda" />
-          <stop offset="1" stopColor="#8291a2" />
+          <stop offset="0" stopColor="#f8fafc" />
+          <stop offset="0.55" stopColor="#cbd5e1" />
+          <stop offset="1" stopColor="#7c8ba1" />
         </linearGradient>
         <radialGradient id="llGlow" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#5eead4" stopOpacity=".38" />
-          <stop offset="1" stopColor="#5eead4" stopOpacity="0" />
+          <stop offset="0" stopColor="#22d3ee" stopOpacity=".36" />
+          <stop offset="1" stopColor="#22d3ee" stopOpacity="0" />
         </radialGradient>
       </defs>
       <rect width="128" height="128" rx="32" fill="url(#llBg)" />
-      <rect x="1" y="1" width="126" height="126" rx="31" fill="none" stroke="#fff" strokeOpacity=".14" />
-      <path d="M8 34 A26 26 0 0 1 34 8 H94 A26 26 0 0 1 120 34" fill="none" stroke="#fff" strokeOpacity=".18" strokeWidth="2" />
+      <rect x="1" y="1" width="126" height="126" rx="31" fill="none" stroke="#fff" strokeOpacity=".15" />
+      <path d="M8 34 A26 26 0 0 1 34 8 H94 A26 26 0 0 1 120 34" fill="none" stroke="#67e8f9" strokeOpacity=".22" strokeWidth="2" />
       <circle cx="64" cy="64" r="46" fill="url(#llGlow)" opacity=".55" />
-      <path d="M42 34 V86 H66" fill="none" stroke="url(#llChrome)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".62" />
-      <path d="M64 50 V100 H88" fill="none" stroke="url(#llMint)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="96" cy="48" r="6.5" fill="#0b0f14" />
-      <circle cx="96" cy="48" r="4.6" fill="url(#llMint)" />
+      <path d="M42 34 V86 H66" fill="none" stroke="url(#llChrome)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".68" />
+      <path d="M64 50 V100 H88" fill="none" stroke="url(#llAqua)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="96" cy="48" r="6.5" fill="#090d16" />
+      <circle cx="96" cy="48" r="4.6" fill="url(#llAqua)" />
     </svg>
   );
 }

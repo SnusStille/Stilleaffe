@@ -284,7 +284,7 @@ export default function MonthPage() {
       {/* Open Header */}
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">Aktuell Månadsöversikt &amp; TB · {workdays} arbetsdagar</span>
+          <span className="ll-kicker aqua">Aktuell Månadsöversikt &amp; TB · {workdays} arbetsdagar</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>{monthLabel(selectedMonth)}</h1>
           <p className="ll-subtitle">
             Här bor månadens fullständiga försäljning, detaljerade TB-ekonomi, måluppfyllelse och månadskalkyl.

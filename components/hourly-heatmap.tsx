@@ -65,7 +65,7 @@ export function HourlyPerformanceCard({
     <section className="card" aria-label="Tim- och veckodags-heatmap">
       <div className="row-between" style={{ marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <span className="ll-kicker mint">
+          <span className="ll-kicker aqua">
             {tab === 'hourly' ? 'Prestation per dag & timme' : 'Aktivitetsmatris · Senaste 20 veckorna'}
           </span>
           <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>
@@ -364,7 +364,7 @@ export function HourlyPerformanceCard({
                         style={{
                           background: 'none',
                           border: 0,
-                          color: 'var(--mint)',
+                          color: 'var(--aqua)',
                           fontWeight: 600,
                           cursor: 'pointer',
                           padding: 0,

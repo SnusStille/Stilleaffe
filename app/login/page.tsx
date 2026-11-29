@@ -4,7 +4,9 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { BrandLockup } from '@/components/brand';
+import { SiteFooter } from '@/components/cookie-consent';
 import { Icon } from '@/components/icons';
+import { readStoredCookieConsent } from '@/lib/cookie-consent';
 import type { JerseyPlayer } from '@/components/three/sweden-jerseys';
 
 const SwedenJerseysStage = dynamic(
@@ -39,8 +41,11 @@ export default function LoginPage() {
     const e = new URLSearchParams(location.search).get('e');
     if (e && MSG[e]) setError(MSG[e]);
     try {
-      const saved = localStorage.getItem('ll_user');
-      if (saved && saved !== 'kvist') setUsername(saved);
+      const c = readStoredCookieConsent();
+      if (c === null || c.preferences) {
+        const saved = localStorage.getItem('ll_user');
+        if (saved && saved !== 'kvist') setUsername(saved);
+      }
     } catch {}
     setUserReady(true);
     setReducedMotion(!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
@@ -93,7 +98,9 @@ export default function LoginPage() {
         return;
       }
       try {
-        localStorage.setItem('ll_user', cleanUser);
+        const c = readStoredCookieConsent();
+        if (c === null || c.preferences) localStorage.setItem('ll_user', cleanUser);
+        else localStorage.removeItem('ll_user');
       } catch {}
       router.replace('/');
       router.refresh();
@@ -123,8 +130,8 @@ export default function LoginPage() {
           <BrandLockup markSize={40} />
 
           <section className={`login-card ${shake ? 'shake' : ''}`} aria-label="Inloggning">
-            <span className="ll-kicker mint" style={{ marginBottom: 10 }}>
-              <span className="live-dot" /> Label Lab OS
+            <span className="ll-kicker aqua" style={{ marginBottom: 10 }}>
+              <span className="live-dot aqua" /> Label Lab Workspace
             </span>
             <h1>Logga in</h1>
             <p className="sub">Välj tröja eller ange dina uppgifter för Label Lab.</p>
@@ -212,9 +219,12 @@ export default function LoginPage() {
             </form>
           </section>
 
-          <footer style={{ fontSize: 12, color: 'var(--mu-2)', textAlign: 'center' }}>
-            Label Lab · Partner till ViPo Säkerhetstjänster
-          </footer>
+          <div className="login-meta-foot">
+            <div style={{ fontSize: 12, color: 'var(--mu)', textAlign: 'center', marginBottom: 4 }}>
+              Label Lab · Partner till ViPo Säkerhetstjänster
+            </div>
+            <SiteFooter compact />
+          </div>
         </div>
       </div>
     </main>

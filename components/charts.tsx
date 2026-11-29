@@ -6,8 +6,9 @@ import { fmt } from '@/lib/calc';
 export type TrendPoint = { label: string; value: number | null; sub?: string };
 
 const TONES = {
-  mint: ['#8ff7dc', '#14b8a6', 'rgba(94,234,212,'],
-  ice: ['#bae6fd', '#0284c7', 'rgba(125,211,252,'],
+  aqua: ['#67e8f9', '#0891b2', 'rgba(34,211,238,'],
+  mint: ['#6ee7b7', '#059669', 'rgba(52,211,153,'],
+  ice: ['#bae6fd', '#0284c7', 'rgba(56,189,248,'],
   gold: ['#fde68a', '#d97706', 'rgba(245,194,107,'],
   violet: ['#ddd6fe', '#7c3aed', 'rgba(167,139,250,'],
 } as const;
@@ -20,7 +21,7 @@ export function TrendChart({
   points,
   goal,
   height = 170,
-  tone = 'mint',
+  tone = 'aqua',
   format = fmt,
   goalLabel = 'Mål',
   unit = '',
@@ -139,7 +140,7 @@ export function TrendChart({
           ))}
           {points.map((p, i) =>
             p.value == null ? null : (
-              <circle key={`p${i}`} cx={x(i)} cy={y(p.value)} r={hover === i ? 4.5 : 2.6} fill="#07110f" stroke={c0} strokeWidth="1.8" style={{ transition: 'r .12s' }} />
+              <circle key={`p${i}`} cx={x(i)} cy={y(p.value)} r={hover === i ? 4.5 : 2.6} fill="#070d16" stroke={c0} strokeWidth="1.8" style={{ transition: 'r .12s' }} />
             ),
           )}
           {hover != null && (
