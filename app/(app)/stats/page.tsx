@@ -6,7 +6,9 @@ import { Icon } from '@/components/icons';
 import { Avatar, Badge, Delta, Empty, Skeleton } from '@/components/ui';
 import { HeatYear } from '@/components/heat-year';
 import { InsightsCard } from '@/components/insights-card';
+import { SalesTrendPro } from '@/components/charts-pro';
 import { buildInsights } from '@/lib/analysis';
+import { buildPeriodSeries, computeKpis, resolvePeriodWindow, defaultPeriodSelection } from '@/lib/period';
 import {
   bestGoalStreak,
   bestWeek,
@@ -78,6 +80,9 @@ export default function StatsPage() {
   const lifetimeTb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
   const lifetimeHours = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
   const salesDays = entries.filter((e) => Number(e.sales) > 0).length;
+  const kpisAll = computeKpis(entries);
+  const curWindow = resolvePeriodWindow(defaultPeriodSelection(todayISO()), subject.goals, todayISO());
+  const curSeries = buildPeriodSeries(entries, curWindow, subject.goals, todayISO());
 
   return (
     <div>
@@ -110,6 +115,17 @@ export default function StatsPage() {
         <div className="stat-tile"><span>Snitt per arbetsdag</span><b>{ms.avgPerWorkday == null ? '–' : f1(ms.avgPerWorkday)}</b><small>{ms.registeredWorkdays}/{ms.elapsedWorkdays} vardagar denna månad</small></div>
         <div className="stat-tile"><span>Dagar med sälj</span><b>{salesDays}</b><small>av {entries.length} registrerade dagar</small></div>
         <div className="stat-tile"><span>Snitt-TB totalt</span><b>{lifetimeSales ? fmtMoney(lifetimeTb / lifetimeSales) : '–'}</b><small>{lifetimeHours ? `${f1(lifetimeSales / lifetimeHours)} sälj/h totalt` : 'Inga timmar'}</small></div>
+        <div className="stat-tile"><span>Samtal · totalt</span><b>{kpisAll.calls != null ? fmt(kpisAll.calls) : '–'}</b><small>{kpisAll.contacts != null ? `${fmt(kpisAll.contacts)} kontakter` : 'Ej loggat ännu'}</small></div>
+        <div className="stat-tile"><span>Konvertering · totalt</span><b>{kpisAll.conversionPct != null ? `${f1(kpisAll.conversionPct)}%` : '–'}</b><small>{kpisAll.avgCallMinutes != null ? `Snitt ${f1(kpisAll.avgCallMinutes)} min/samtal` : 'Kräver samtalslogg'}</small></div>
+      </div>
+
+      <div style={{ marginBottom: 14 }}>
+        <SalesTrendPro
+          series={curSeries}
+          dailyGoalSales={Number(subject.goals.daily_sales || 0)}
+          dailyGoalTb={Number(subject.goals.daily_tb || 0)}
+          windowLabel={curWindow.label}
+        />
       </div>
 
       <div style={{ marginBottom: 14 }}>

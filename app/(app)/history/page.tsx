@@ -30,6 +30,9 @@ type Row = {
   sales: number;
   tb_sek: number;
   hours: number | null;
+  calls?: number | null;
+  contacts?: number | null;
+  avg_call_minutes?: number | null;
   brandkollen_sales: number | null;
   konsumentkollen_sales: number | null;
   brandkollen_tb: number | null;
@@ -163,6 +166,11 @@ export default function HistoryPage() {
                 <div className="d">{dateLabelShort(e.entry_date)}<small>{e.hours != null ? `${e.hours} h` : weekdayShort(e.entry_date)}</small></div>
                 <div className="n">
                   <span className="badge" style={{ marginRight: 6 }}>{splitLabel(e)}</span>
+                  {e.calls != null && (
+                    <span className="badge mint" style={{ marginRight: 6 }}>
+                      {fmt(e.calls)} samtal{e.contacts != null ? ` · ${fmt(e.contacts)} kont.` : ''}
+                    </span>
+                  )}
                   {e.note ? <span className="dim">{e.note}</span> : <span className="dim">Ingen anteckning</span>}
                 </div>
                 <div className="v">{fmt(e.sales)}<small>sälj</small><div style={{ fontSize: 11, color: 'var(--mu)', fontWeight: 500 }}>{fmtMoney(e.tb_sek)}</div></div>

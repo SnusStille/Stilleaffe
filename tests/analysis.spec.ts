@@ -154,18 +154,18 @@ describe('buildTeamInsights', () => {
   it('flags sellers without registrations and names the leader when the gap is clear', () => {
     const members = [
       member('stille', 'seller', allWorkdays('2026-11-24', 10)),
-      member('kvist', 'seller', []),
+      member('sara', 'seller', []),
       member('affe', 'manager', []),
     ];
     const list = buildTeamInsights(members, '2026-11', WED);
-    const kvist = list.find((x) => x.id === 'team-coverage-kvist')!;
-    expect(kvist.title).toBe('Kvist har inte registrerat än');
+    const sara = list.find((x) => x.id === 'team-coverage-sara')!;
+    expect(sara.title).toBe('Sara har inte registrerat än');
     expect(list.find((x) => x.id === 'team-gap')?.title).toBe('Stille leder med 170 sälj');
     expect(list.some((x) => x.id.includes('affe'))).toBe(false); // managers never appear
   });
 
   it('praises a fully registered team', () => {
-    const members = [member('stille', 'seller', allWorkdays(WED, 6)), member('kvist', 'seller', allWorkdays(WED, 6, 'kvist'))];
+    const members = [member('stille', 'seller', allWorkdays(WED, 6)), member('sara', 'seller', allWorkdays(WED, 6, 'sara'))];
     const list = buildTeamInsights(members, '2026-11', WED);
     expect(list.find((x) => x.id === 'team-coverage')?.tone).toBe('good');
   });
@@ -181,15 +181,15 @@ describe('weekDuel', () => {
   it('totals this week, counts won days (ties and solo days do not count) and keeps eight weeks of history', () => {
     const members = [
       member('stille', 'seller', [entry('2026-11-23', 5), entry('2026-11-24', 7), entry('2026-11-25', 3), entry('2026-11-16', 9), entry('2026-11-17', 9)]),
-      member('kvist', 'seller', [entry('2026-11-23', 5), entry('2026-11-24', 4), entry('2026-11-16', 20)]),
+      member('sara', 'seller', [entry('2026-11-23', 5), entry('2026-11-24', 4), entry('2026-11-16', 20)]),
     ];
     const d = weekDuel(members, WED)!;
     expect(d.weekKey).toBe(isoWeekKey('2026-11-23'));
     expect(d.rangeLabel).toBe('23–29 nov');
-    expect(d.sellers.map((s) => [s.display_name, s.week, s.days])).toEqual([['Stille', 15, 3], ['Kvist', 9, 2]]);
+    expect(d.sellers.map((s) => [s.display_name, s.week, s.days])).toEqual([['Stille', 15, 3], ['Sara', 9, 2]]);
     expect(d.leader).toBe(0);
     expect(d.margin).toBe(6);
-    expect(d.daysWon).toEqual([1, 0]); // Monday is a tie, Wednesday Kvist did not register
+    expect(d.daysWon).toEqual([1, 0]); // Monday is a tie, Wednesday Sara did not register
     expect(d.days.map((x) => x.future)).toEqual([false, false, false, true, true, true, true]);
     expect(d.days[0].values).toEqual([5, 5]);
     expect(d.days[3].values).toEqual([null, null]);
@@ -199,7 +199,7 @@ describe('weekDuel', () => {
   });
 
   it('reports a tie at the top instead of inventing a leader', () => {
-    const members = [member('stille', 'seller', [entry('2026-11-23', 5)]), member('kvist', 'seller', [entry('2026-11-23', 5)])];
+    const members = [member('stille', 'seller', [entry('2026-11-23', 5)]), member('sara', 'seller', [entry('2026-11-23', 5)])];
     const d = weekDuel(members, WED)!;
     expect(d.leader).toBeNull();
     expect(d.margin).toBe(0);
@@ -228,7 +228,7 @@ describe('simulateMonth — the planner', () => {
   });
 
   it('sums several sellers and falls back to the daily TB ratio when a seller has no sales yet', () => {
-    const s = simulateMonth([row(), row({ key: 'kvist', label: 'Kvist', sales: 0, tb: 0, avgTbPerSale: null, days: 0 })], 4, 280, 112000, 7, 3500);
+    const s = simulateMonth([row(), row({ key: 'sara', label: 'Sara', sales: 0, tb: 0, avgTbPerSale: null, days: 0 })], 4, 280, 112000, 7, 3500);
     expect(s.sales).toBe(100 + 40 + 40);
     expect(s.tb).toBe(40000 + 40 * 400 + 40 * 500);
     expect(s.openWorkdays).toBe(20);

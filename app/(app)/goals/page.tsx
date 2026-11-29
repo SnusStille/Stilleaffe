@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Empty, Progress, Skeleton } from '@/components/ui';
@@ -57,8 +58,13 @@ export default function GoalsPage() {
         <div>
           <div className="eyebrow mint" style={{ marginBottom: 6 }}>MÅL · {isManager ? 'TEAMET' : 'MITT KONTO'}</div>
           <h1 className="page-title">{isManager ? 'Teamets mål' : 'Mina mål'}</h1>
-          <p className="page-sub">{isManager ? 'Varje säljares egna mål. Chefer kan inte ändra dem — målen ägs av säljaren.' : 'Sätt dina egna mål för dag, vecka och månad. Målen styr måluppfyllelse, takt och prognos i hela Label Lab.'}</p>
+          <p className="page-sub">{isManager ? 'Varje säljares aktuella mål. Som chef kan du justera säljarens mål i Chefspanelen.' : 'Sätt dina egna mål för dag, vecka och månad. Målen styr måluppfyllelse, takt och prognos i hela Label Lab.'}</p>
         </div>
+        {isManager && (
+          <div className="page-head-actions">
+            <Link href="/admin" className="btn btn-primary"><Icon name="sliders" size={15} /> Justera mål i Chefspanel</Link>
+          </div>
+        )}
       </div>
 
       {!isManager && stat && mine && (
@@ -111,7 +117,7 @@ export default function GoalsPage() {
                 );
               })}
               {!data.team.some((t) => t.role === 'seller') && <Empty title="Inga säljare" icon="team">Lägg till säljarkonton i Supabase.</Empty>}
-              <div className="note"><Icon name="lock" size={15} /><span>Chefer läser målen men kan inte ändra dem. Endast säljaren själv sparar sina mål.</span></div>
+              <div className="note"><Icon name="info" size={15} /><span>Här visas säljarnas aktiva mål. Använd Chefspanelen om du som chef vill justera målen för Stille.</span></div>
             </div>
           ) : goals ? (
             <>

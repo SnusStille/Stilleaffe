@@ -80,11 +80,11 @@ export default function GuidePage() {
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
     fetch('/api/guide', { credentials: 'same-origin' })
       .then((r) => r.json())
       .then((j) => { if (j.overrides) setOverrides(j.overrides); })
       .catch(() => {});
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const grouped = useMemo(() => {

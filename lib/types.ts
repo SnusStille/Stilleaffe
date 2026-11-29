@@ -24,6 +24,9 @@ export type Entry = {
   sales: number;
   tb_sek: number;
   hours: number | null;
+  calls?: number | null;
+  contacts?: number | null;
+  avg_call_minutes?: number | null;
   note: string | null;
   rating: number | null;
   mood: Mood;
@@ -45,6 +48,9 @@ export type PublicEntry = Pick<
   | 'sales'
   | 'tb_sek'
   | 'hours'
+  | 'calls'
+  | 'contacts'
+  | 'avg_call_minutes'
   | 'brandkollen_sales'
   | 'konsumentkollen_sales'
   | 'brandkollen_tb'

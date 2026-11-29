@@ -52,6 +52,10 @@ export default function ManagerAdminPage() {
   }, [data, selectedYm]);
 
   const engine = useMemo(() => smartGoalEngine(allEntries, beastTb, today), [allEntries, beastTb, today]);
+  const sellerMonthSales = useMemo(
+    () => (seller?.entries || []).filter((e) => e.entry_date.startsWith(selectedYm)).reduce((s, e) => s + Number(e.sales || 0), 0),
+    [seller, selectedYm],
+  );
 
   if (me.role !== 'manager') {
     return (
@@ -180,8 +184,8 @@ export default function ManagerAdminPage() {
           <div style={{ fontSize: 12.5, color: 'var(--sa-muted)', marginTop: 4 }}>Prognos: {fmtMoney(engine.projectedTb)}</div>
         </div>
         <div className="sa-card">
-          <div className="sa-label">Stille · Säljare</div>
-          <div className="sa-value-lg" style={{ marginTop: 8 }}>{fmt(seller?.entries.reduce((s, e) => s + e.sales, 0) || 0)} sälj</div>
+          <div className="sa-label">Stille · Säljare ({selectedYm})</div>
+          <div className="sa-value-lg" style={{ marginTop: 8 }}>{fmt(sellerMonthSales)} sälj</div>
           <div style={{ fontSize: 12.5, color: 'var(--sa-muted)', marginTop: 4 }}>
             Dagsmål: {seller?.goals.daily_sales ?? 7} sälj
           </div>

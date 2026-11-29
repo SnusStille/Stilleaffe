@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
-import { fmt, fmtMoney, todayISO } from '@/lib/calc';
+import { SalesTrendPro } from '@/components/charts-pro';
+import { DEFAULT_GOALS, fmt, fmtMoney, todayISO } from '@/lib/calc';
+import { buildPeriodSeries, resolvePeriodWindow, defaultPeriodSelection } from '@/lib/period';
 import type { Entry } from '@/lib/types';
 
 const MONTHS = [
@@ -45,6 +47,16 @@ export default function YearOverviewPage() {
   const weakestMonth = activeMonths.length > 1
     ? activeMonths.reduce((a, b) => (b.tb < a.tb ? b : a))
     : null;
+
+  const sellerGoals = data?.team.find((t) => t.role === 'seller')?.goals || DEFAULT_GOALS;
+  const yearWindow = useMemo(
+    () => resolvePeriodWindow({ ...defaultPeriodSelection(todayISO()), mode: 'year', year: Number(year) }, sellerGoals, todayISO()),
+    [year, sellerGoals],
+  );
+  const yearSeries = useMemo(
+    () => buildPeriodSeries(entries, yearWindow, sellerGoals, todayISO()),
+    [entries, yearWindow, sellerGoals],
+  );
 
   return (
     <div className="sa-page">
@@ -135,6 +147,13 @@ export default function YearOverviewPage() {
           })}
         </div>
       </section>
+
+      <SalesTrendPro
+        series={yearSeries}
+        dailyGoalSales={sellerGoals.daily_sales}
+        dailyGoalTb={sellerGoals.daily_tb}
+        windowLabel={yearWindow.label}
+      />
     </div>
   );
 }

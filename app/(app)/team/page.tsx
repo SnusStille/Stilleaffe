@@ -80,7 +80,7 @@ export default function TeamPage() {
           <h1 className="page-title">Team</h1>
           <p className="page-sub">
             {isManager
-              ? 'Hela teamets resultat, mål och uppföljning. Säljsiffror och mål är skrivskyddade för chefer.'
+              ? 'Hela teamets resultat, mål och uppföljning. Registrerade affärer är skrivskyddade för chefer; mål hanteras i Chefspanelen.'
               : 'Teamets resultat i en skrivskyddad jämförelsevy. Du kan aldrig ändra någon annans siffror.'}
           </p>
         </div>
@@ -188,7 +188,7 @@ export default function TeamPage() {
         </div>
         <div className="note" style={{ marginTop: 12 }}>
           <Icon name="info" size={15} />
-          <span>Chefer syns i tabellen men ingår aldrig i säljrankingen. Chefer kan inte ändra säljarnas registrerade siffror eller mål.</span>
+          <span>Chefer syns i tabellen men ingår aldrig i säljrankingen. Chefer kan aldrig ändra säljarnas registrerade affärer, men kan justera mål i Chefspanelen.</span>
         </div>
       </div>
 

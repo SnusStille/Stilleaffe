@@ -25,8 +25,7 @@ create table if not exists public.app_users (
 insert into public.app_users (username, display_name, role) values
   ('stille',   'Stille',   'seller'),
   ('affe',     'Affe',     'manager'),
-  ('fredland', 'Fredland', 'manager'),
-  ('kvist',    'Kvist',    'seller')
+  ('fredland', 'Fredland', 'manager')
 on conflict (username) do nothing;
 
 create table if not exists public.goals (
@@ -52,7 +51,6 @@ create table if not exists public.user_goals (
   updated_at timestamptz not null default now()
 );
 insert into public.user_goals (username) values ('stille') on conflict (username) do nothing;
-insert into public.user_goals (username) values ('kvist') on conflict (username) do nothing;
 
 create table if not exists public.sales_entries (
   id bigint generated always as identity primary key,
@@ -61,6 +59,9 @@ create table if not exists public.sales_entries (
   sales integer not null check (sales >= 0),
   tb_sek numeric(12,2) not null check (tb_sek >= 0),
   hours numeric(4,2) check (hours is null or (hours >= 0 and hours <= 24)),
+  calls integer check (calls is null or calls >= 0),
+  contacts integer check (contacts is null or contacts >= 0),
+  avg_call_minutes numeric(5,2) check (avg_call_minutes is null or (avg_call_minutes >= 0 and avg_call_minutes <= 600)),
   note text,
   rating integer check (rating is null or (rating between 1 and 5)),
   mood text check (mood is null or mood in ('fire','ok','bad','great','tired')),

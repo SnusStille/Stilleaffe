@@ -33,13 +33,16 @@ export async function getUsers(): Promise<AuthUser[]> {
     .from('app_users')
     .select('username,display_name,role')
     .eq('is_active', true)
+    .neq('username', 'kvist')
     .order('username');
   if (error || !data?.length) return FALLBACK_USERS;
-  const users = data.map((r: any) => ({
-    username: String(r.username),
-    display_name: String(r.display_name || r.username),
-    role: normalizeRole(r.role),
-  }));
+  const users = data
+    .filter((r: any) => String(r.username) !== 'kvist')
+    .map((r: any) => ({
+      username: String(r.username),
+      display_name: String(r.display_name || r.username),
+      role: normalizeRole(r.role),
+    }));
   userCache = { at: now, users };
   return users;
 }

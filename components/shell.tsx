@@ -21,17 +21,23 @@ type NavItem = { href: string; label: string; icon: IconName };
 const NAV_COMMON: NavItem[] = [
   { href: '/', label: 'Command Center', icon: 'overview' },
   { href: '/month', label: 'Månadsöversikt', icon: 'month' },
-  { href: '/advent', label: 'Julkalender', icon: 'calendar' },
-  { href: '/playbook', label: 'Playbook', icon: 'guide' },
-  { href: '/ai', label: 'AI Coach', icon: 'ai' },
+  { href: '/stats', label: 'Statistik', icon: 'stats' },
+  { href: '/history', label: 'Historik', icon: 'history' },
+  { href: '/team', label: 'Team & Mål', icon: 'team' },
 ];
 
 const NAV_MANAGER: NavItem[] = [
-  { href: '/admin', label: 'Chefspanel', icon: 'team' },
+  { href: '/admin', label: 'Chefspanel', icon: 'sliders' },
 ];
 
 const MAIN: NavItem[] = NAV_COMMON;
 const TOOLS: NavItem[] = [
+  { href: '/december', label: 'December Takeover', icon: 'flame' },
+  { href: '/missions', label: 'Missions', icon: 'trophy' },
+  { href: '/advent', label: 'Julkalender', icon: 'calendar' },
+  { href: '/playbook', label: 'Playbook', icon: 'guide' },
+  { href: '/ai', label: 'AI Coach', icon: 'ai' },
+  { href: '/comments', label: 'Team Pulse', icon: 'comments' },
   { href: '/settings', label: 'Inställningar', icon: 'settings' },
 ];
 
@@ -324,6 +330,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <Icon name={item.icon} /> <span>{item.label}</span>
                 </Link>
               ))}
+              {!isSeller && NAV_MANAGER.map((item) => (
+                <Link key={item.href} href={item.href} className={`nav-item ${active(item.href) ? 'on' : ''}`}>
+                  <Icon name={item.icon} /> <span>{item.label}</span>
+                </Link>
+              ))}
             </div>
             <div className="nav-label" style={{ paddingLeft: 0, marginTop: 16 }}>Fler verktyg</div>
             <div className="stack" style={{ gap: 2 }}>
@@ -348,6 +359,36 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      <nav className="mobile-dock" aria-label="Snabbmeny mobil">
+        <Link href="/" className={`mobile-dock-item ${active('/') ? 'on' : ''}`}>
+          <Icon name="overview" size={17} />
+          <span>Hem</span>
+        </Link>
+        <Link href="/month" className={`mobile-dock-item ${active('/month') ? 'on' : ''}`}>
+          <Icon name="month" size={17} />
+          <span>Månad</span>
+        </Link>
+        {isSeller ? (
+          <button type="button" className="mobile-dock-item cta" onClick={() => openRegister()}>
+            <Icon name="plus" size={18} />
+            <span>Logga</span>
+          </button>
+        ) : (
+          <Link href="/admin" className={`mobile-dock-item ${active('/admin') ? 'on' : ''}`}>
+            <Icon name="sliders" size={17} />
+            <span>Chef</span>
+          </Link>
+        )}
+        <Link href="/ai" className={`mobile-dock-item ${active('/ai') ? 'on' : ''}`}>
+          <Icon name="ai" size={17} />
+          <span>Coach</span>
+        </Link>
+        <button type="button" className="mobile-dock-item" onClick={() => setMenuOpen(true)}>
+          <Icon name="menu" size={17} />
+          <span>Mer</span>
+        </button>
+      </nav>
     </div>
   );
 }
