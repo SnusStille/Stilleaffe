@@ -202,17 +202,32 @@ export function SalesTrendPro({
             <ComposedChart data={series} margin={{ top: 12, right: 12, left: -6, bottom: 0 }}>
               <defs>
                 <linearGradient id="ccEmeraldGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#34d399" stopOpacity={0.34} />
+                  <stop offset="0%" stopColor="#34d399" stopOpacity={0.36} />
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="ccIceGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.28} />
+                  <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.32} />
                   <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="ccVioletGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.3} />
+                  <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.32} />
                   <stop offset="95%" stopColor="#a78bfa" stopOpacity={0.0} />
                 </linearGradient>
+                <linearGradient id="llBarHit" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#6ee7b7" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity={0.65} />
+                </linearGradient>
+                <linearGradient id="llBarIce" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#7dd3fc" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#0284c7" stopOpacity={0.62} />
+                </linearGradient>
+                <filter id="llLineGlow" x="-8%" y="-25%" width="116%" height="150%">
+                  <feGaussianBlur stdDeviation="2.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.055)" vertical={false} strokeDasharray="3 3" />
               <XAxis
@@ -368,8 +383,9 @@ export function SalesTrendPro({
                     dataKey="tb"
                     name="TB"
                     stroke="#34d399"
-                    strokeWidth={2.2}
+                    strokeWidth={2.3}
                     fill="url(#ccEmeraldGrad)"
+                    filter="url(#llLineGlow)"
                     connectNulls={false}
                     dot={{ r: 3, fill: '#34d399', strokeWidth: 0 }}
                     activeDot={{ r: 5, fill: '#fafafa', stroke: '#10b981', strokeWidth: 2 }}
@@ -407,8 +423,8 @@ export function SalesTrendPro({
                           !entry.isRegistered
                             ? 'rgba(255,255,255,0.04)'
                             : (entry.sales || 0) >= entry.goalSales && entry.goalSales > 0
-                              ? '#34d399'
-                              : '#38bdf8'
+                              ? 'url(#llBarHit)'
+                              : 'url(#llBarIce)'
                         }
                       />
                     ))}
@@ -457,6 +473,7 @@ export function SalesTrendPro({
                     stroke={cumMode === 'sales' ? '#34d399' : '#38bdf8'}
                     strokeWidth={2.4}
                     fill={cumMode === 'sales' ? 'url(#ccEmeraldGrad)' : 'url(#ccIceGrad)'}
+                    filter="url(#llLineGlow)"
                     connectNulls={false}
                     dot={false}
                     activeDot={{ r: 5, fill: '#fafafa', stroke: cumMode === 'sales' ? '#34d399' : '#38bdf8', strokeWidth: 2 }}
@@ -470,8 +487,9 @@ export function SalesTrendPro({
                   dataKey="convPct"
                   name="Konvertering %"
                   stroke="#a78bfa"
-                  strokeWidth={2.2}
+                  strokeWidth={2.3}
                   fill="url(#ccVioletGrad)"
+                  filter="url(#llLineGlow)"
                   connectNulls={false}
                   dot={{ r: 3.5, fill: '#a78bfa', strokeWidth: 0 }}
                   activeDot={{ r: 5, fill: '#fafafa', stroke: '#a78bfa', strokeWidth: 2 }}
@@ -526,7 +544,7 @@ export function ProductMixPro({
         </div>
       ) : (
         <div className="ll-mix-grid">
-          <div style={{ width: 144, height: 144 }}>
+          <div style={{ width: 148, height: 148, position: 'relative' }}>
             {canChart && (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -534,9 +552,9 @@ export function ProductMixPro({
                     data={segments}
                     dataKey="value"
                     nameKey="name"
-                    innerRadius={43}
-                    outerRadius={64}
-                    cornerRadius={4}
+                    innerRadius={45}
+                    outerRadius={66}
+                    cornerRadius={5}
                     paddingAngle={4}
                     stroke="none"
                   >
@@ -566,6 +584,10 @@ export function ProductMixPro({
                 </PieChart>
               </ResponsiveContainer>
             )}
+            <div className="ll-donut-center" aria-hidden="true">
+              <b>{fmt(total)}</b>
+              <span>sälj</span>
+            </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {segments.map((s) => {

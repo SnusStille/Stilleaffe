@@ -139,6 +139,20 @@ export function MonthlyComparisonCard({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rowsChronological} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="llMcHit" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#6ee7b7" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#10b981" stopOpacity={0.62} />
+                  </linearGradient>
+                  <linearGradient id="llMcSel" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#7dd3fc" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#0284c7" stopOpacity={0.62} />
+                  </linearGradient>
+                  <linearGradient id="llMcIdle" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(148, 163, 184, 0.36)" />
+                    <stop offset="100%" stopColor="rgba(100, 116, 139, 0.14)" />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid stroke="rgba(255,255,255,0.055)" vertical={false} strokeDasharray="3 3" />
                 <XAxis
                   dataKey="shortLabel"
@@ -207,10 +221,10 @@ export function MonthlyComparisonCard({
                   {rowsChronological.map((row) => {
                     const isSelected = row.monthKey === selectedMonth;
                     const fill = row.hitGoal
-                      ? '#34d399'
+                      ? 'url(#llMcHit)'
                       : isSelected
-                        ? '#38bdf8'
-                        : 'rgba(148, 163, 184, 0.3)';
+                        ? 'url(#llMcSel)'
+                        : 'url(#llMcIdle)';
                     return <Cell key={row.monthKey} fill={fill} />;
                   })}
                 </Bar>

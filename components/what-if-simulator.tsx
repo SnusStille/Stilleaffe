@@ -105,6 +105,7 @@ export function WhatIfSimulator({
               max={150}
               step={1}
               value={callsPerDay}
+              style={{ '--pct': `${((callsPerDay - 10) / 140) * 100}%` } as React.CSSProperties}
               onChange={(e) => setCallsPerDay(Number(e.target.value))}
             />
           </label>
@@ -120,6 +121,7 @@ export function WhatIfSimulator({
               max={80}
               step={1}
               value={contactRatePct}
+              style={{ '--pct': `${((contactRatePct - 10) / 70) * 100}%` } as React.CSSProperties}
               onChange={(e) => setContactRatePct(Number(e.target.value))}
             />
           </label>
@@ -135,6 +137,7 @@ export function WhatIfSimulator({
               max={80}
               step={1}
               value={conversionPct}
+              style={{ '--pct': `${((conversionPct - 5) / 75) * 100}%` } as React.CSSProperties}
               onChange={(e) => setConversionPct(Number(e.target.value))}
             />
           </label>
@@ -150,6 +153,7 @@ export function WhatIfSimulator({
               max={2500}
               step={25}
               value={avgTb}
+              style={{ '--pct': `${((avgTb - 200) / 2300) * 100}%` } as React.CSSProperties}
               onChange={(e) => setAvgTb(Number(e.target.value))}
             />
           </label>

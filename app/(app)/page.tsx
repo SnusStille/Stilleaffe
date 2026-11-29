@@ -280,12 +280,22 @@ export default function DashboardPage() {
         <div className="ll-actions">
           <div className="ll-ring-wrap" title={`Dagens mål: ${fmt(todaySales)} / ${fmt(dailyTarget)} sälj`}>
             <svg className="ll-ring" viewBox="0 0 44 44" aria-hidden="true">
-              <circle cx="22" cy="22" r="18" stroke="rgba(255,255,255,0.08)" />
+              <defs>
+                <linearGradient id="llDailyRingMint" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#a7f3d0" />
+                  <stop offset="100%" stopColor="#10b981" />
+                </linearGradient>
+                <linearGradient id="llDailyRingIce" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#bae6fd" />
+                  <stop offset="100%" stopColor="#0284c7" />
+                </linearGradient>
+              </defs>
+              <circle cx="22" cy="22" r="18" stroke="rgba(255,255,255,0.085)" />
               <circle
                 cx="22"
                 cy="22"
                 r="18"
-                stroke={todayRingPct >= 100 ? '#34d399' : '#38bdf8'}
+                stroke={todayRingPct >= 100 ? 'url(#llDailyRingMint)' : 'url(#llDailyRingIce)'}
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringDashOffset}
                 style={{ transition: 'stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1)' }}
