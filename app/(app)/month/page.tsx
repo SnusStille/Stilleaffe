@@ -7,6 +7,7 @@ import { Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
+import { MonthlyComparisonCard } from '@/components/monthly-comparison';
 import {
   addDays,
   buildMonthCsv,
@@ -27,7 +28,7 @@ import {
   workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
-import { projectMonthOutcome } from '@/lib/heatmap';
+import { buildMonthlyComparison, computeMonthlyForecast } from '@/lib/analytics';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import { buildShareText, buildWeeklyDigest } from '@/lib/report';
@@ -153,17 +154,47 @@ export default function MonthPage() {
   const teamDailyGoalSales = teamSalesTarget / workdays;
   const teamDailyGoalTb = teamTbTarget / workdays;
   const personalDailyGoalSales = personalTarget.sales_target / workdays;
-  const teamProjection = useMemo(
+  const teamProjection = useMemo(() => {
+    if (selectedMonth !== curMonth) return null;
+    const remaining = Math.max(0, workdays - elapsed + (isWorkday(today) && today <= bounds.end ? 1 : 0));
+    return computeMonthlyForecast({
+      entries: teamMonthEntries,
+      currentSales: teamSales,
+      currentTb: teamTb,
+      targetSales: teamSalesTarget,
+      targetTb: teamTbTarget,
+      elapsedWorkdays: elapsed,
+      totalWorkdays: workdays,
+      remainingWorkdays: remaining,
+    });
+  }, [selectedMonth, curMonth, teamMonthEntries, teamSales, teamTb, teamSalesTarget, teamTbTarget, elapsed, workdays, today, bounds.end]);
+
+  const personalProjection = useMemo(() => {
+    if (selectedMonth !== curMonth) return null;
+    const remaining = Math.max(0, workdays - elapsed + (isWorkday(today) && today <= bounds.end ? 1 : 0));
+    return computeMonthlyForecast({
+      entries: personalEntries,
+      currentSales: mySales,
+      currentTb: myTb,
+      targetSales: personalTarget.sales_target,
+      targetTb: personalTarget.tb_target,
+      elapsedWorkdays: elapsed,
+      totalWorkdays: workdays,
+      remainingWorkdays: remaining,
+    });
+  }, [selectedMonth, curMonth, personalEntries, mySales, myTb, personalTarget, elapsed, workdays, today, bounds.end]);
+
+  const monthlyComparison = useMemo(
     () =>
-      selectedMonth === curMonth
-        ? projectMonthOutcome({
-            currentSales: teamSales,
-            currentTb: teamTb,
-            elapsedWorkdays: elapsed,
-            totalWorkdays: workdays,
-          })
-        : null,
-    [selectedMonth, curMonth, teamSales, teamTb, elapsed, workdays],
+      buildMonthlyComparison({
+        entries: allEntries,
+        monthlyGoals: data?.monthlyGoals || [],
+        team: data?.team || [],
+        baselineByUser,
+        scope: isManager ? 'team' : activeSellerUsername,
+        selectedMonth,
+      }),
+    [allEntries, data?.monthlyGoals, data?.team, baselineByUser, isManager, activeSellerUsername, selectedMonth],
   );
 
   const rhythmDays = useMemo(() => {
@@ -428,10 +459,19 @@ export default function MonthPage() {
                 <div className="ll-card-foot-val">{elapsed} / {workdays}</div>
               </div>
               <div>
-                <div className="ll-card-foot-label">{teamProjection ? 'Prognos (takt)' : 'Återstår'}</div>
-                <div className="ll-card-foot-val" style={teamProjection ? { color: teamProjection.projectedSales >= teamSalesTarget ? 'var(--mint)' : 'var(--amber)' } : undefined}>
+                <div className="ll-card-foot-label">{teamProjection ? 'Månadsprognos' : 'Återstår'}</div>
+                <div
+                  className="ll-card-foot-val"
+                  style={
+                    teamProjection?.reliable && teamProjection.projectedSales != null
+                      ? { color: teamProjection.projectedSales >= teamSalesTarget ? 'var(--mint)' : 'var(--amber)' }
+                      : undefined
+                  }
+                >
                   {teamProjection
-                    ? `~${fmt(teamProjection.projectedSales)} st`
+                    ? teamProjection.reliable && teamProjection.projectedSales != null
+                      ? `~${fmt(teamProjection.projectedSales)} st (${teamProjection.salesForecastPct}%)`
+                      : 'Behöver ≥ 2 dgr'
                     : teamSales >= teamSalesTarget
                       ? 'Uppnått'
                       : `${fmt(teamSalesTarget - teamSales)} st`}
@@ -500,8 +540,23 @@ export default function MonthPage() {
                 <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
               </div>
               <div>
-                <div className="ll-card-foot-label">Arbetad tid</div>
-                <div className="ll-card-foot-val">{myHours > 0 ? `${f1(myHours)} h` : '—'}</div>
+                <div className="ll-card-foot-label">{personalProjection ? 'Prognos (takt)' : 'Arbetad tid'}</div>
+                <div
+                  className="ll-card-foot-val"
+                  style={
+                    personalProjection?.reliable && personalProjection.projectedSales != null
+                      ? { color: personalProjection.projectedSales >= personalTarget.sales_target ? 'var(--ice)' : 'var(--amber)' }
+                      : undefined
+                  }
+                >
+                  {personalProjection
+                    ? personalProjection.reliable && personalProjection.projectedSales != null
+                      ? `~${fmt(personalProjection.projectedSales)} st (${personalProjection.salesForecastPct}%)`
+                      : 'Behöver ≥ 2 dgr'
+                    : myHours > 0
+                      ? `${f1(myHours)} h`
+                      : '—'}
+                </div>
               </div>
               <div>
                 <div className="ll-card-foot-label">Vs {monthLabel(prevMonth, 'short')}</div>
@@ -564,6 +619,13 @@ export default function MonthPage() {
         dailyGoalSales={teamDailyGoalSales}
         dailyGoalTb={teamDailyGoalTb}
         windowLabel={monthLabel(selectedMonth)}
+      />
+
+      {/* Monthly Comparison across all historical months */}
+      <MonthlyComparisonCard
+        comparison={monthlyComparison}
+        selectedMonth={selectedMonth}
+        onSelectMonth={(mk) => setSelectedMonth(mk)}
       />
 
       {/* Registered Days Table */}

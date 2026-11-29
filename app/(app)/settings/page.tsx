@@ -10,7 +10,7 @@ import { addDays, downloadText, todayISO } from '@/lib/calc';
 type Health = {
   ok?: boolean;
   v?: string;
-  db?: string;
+  db?: string | { status: string; detail?: string };
   tables?: Record<string, { status: string; detail?: string }>;
   migration?: Record<string, { status: string; detail?: string }>;
 };
@@ -367,7 +367,10 @@ export default function SettingsPage() {
                   <Skeleton height={80} />
                 ) : (
                   <div className="ll-kv-list">
-                    <div className="ll-kv"><span>Databas</span><b>{health.db}</b></div>
+                    <div className="ll-kv">
+                      <span>Databas</span>
+                      <b>{typeof health.db === 'string' ? health.db : health.db?.status || (health.ok ? 'ok' : 'FEL')}</b>
+                    </div>
                     {health.migration && Object.entries(health.migration).map(([k, v]) => (
                       <div key={k} className="ll-kv">
                         <span>{k}</span>

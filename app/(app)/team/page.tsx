@@ -1,13 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
+import { TeamVsMeCard } from '@/components/team-vs-me';
+import { computeTeamVsMe } from '@/lib/analytics';
+import { weekDuel } from '@/lib/analysis';
 import {
   currentMonthKey,
   dateLabel,
@@ -21,28 +23,16 @@ import {
   todayISO,
   workdaysInMonth,
 } from '@/lib/calc';
-
-const TeamTrophy3D = dynamic(
-  () => import('@/components/three/team-trophy').then((m) => m.TeamTrophy3D),
-  { ssr: false, loading: () => <div className="ll-trophy-canvas" aria-hidden="true" /> },
-);
-
-const JERSEY_NUMBER: Record<string, string> = {
-  stille: '10',
-  fredland: '7',
-  affe: '9',
-};
-import { evaluateAchievements } from '@/lib/achievements';
-import { weekDuel } from '@/lib/analysis';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { computeTeamRecords } from '@/lib/records';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function TeamPage() {
-  const { data, loading, me, reload, toast, reducedMotion, motionMode } = useApp();
+  const { data, loading, me, reload, toast } = useApp();
   const isManager = me.role === 'manager';
   const curMonth = currentMonthKey();
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
+  const [compareSeller, setCompareSeller] = useState<string>('stille');
   const [goalModal, setGoalModal] = useState<{ scope: 'team' | 'personal'; username?: string } | null>(null);
 
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
@@ -104,6 +94,22 @@ export default function TeamPage() {
   const teamSalesPct = pct(teamSales, resolvedGoals.team.sales_target);
   const teamTbPct = pct(teamTb, resolvedGoals.team.tb_target);
 
+  const compareSubject = useMemo(() => {
+    if (!isManager) return me.username;
+    return sellers.some((s) => s.username === compareSeller) ? compareSeller : sellers[0]?.username || me.username;
+  }, [isManager, me.username, sellers, compareSeller]);
+
+  const teamVsMe = useMemo(
+    () =>
+      computeTeamVsMe({
+        subjectUsername: compareSubject,
+        members: data?.team || [],
+        start: bounds.start,
+        end: bounds.end,
+      }),
+    [compareSubject, data?.team, bounds],
+  );
+
   const bestMonthDay = useMemo(() => {
     const inMonth = allEntries.filter(
       (e) => sellers.some((s) => s.username === e.seller_username) && e.entry_date >= bounds.start && e.entry_date <= bounds.end,
@@ -125,22 +131,7 @@ export default function TeamPage() {
   }, [allEntries, sellers, data?.team]);
 
   const today = data?.now?.slice(0, 10) || todayISO();
-  const topSeller = useMemo(
-    () => sellerRows.slice().sort((a, b) => b.sales - a.sales || b.tb - a.tb)[0] || sellerRows[0],
-    [sellerRows],
-  );
-  const teamAchievements = useMemo(() => {
-    const sellerIds = new Set(sellers.map((s) => s.username));
-    const sellerEntries = allEntries.filter((e) => sellerIds.has(e.seller_username));
-    const workdays = Math.max(1, workdaysInMonth(selectedMonth));
-    return evaluateAchievements(
-      sellerEntries,
-      { daily_sales: Math.max(1, Math.round(resolvedGoals.team.sales_target / workdays)) },
-      today,
-    );
-  }, [allEntries, sellers, selectedMonth, resolvedGoals.team.sales_target, today]);
-
-  const duel = useMemo(() => {
+  const weeklyGrid = useMemo(() => {
     if (!data?.team) return null;
     return weekDuel(
       data.team.map((t) => ({ ...t, entries: t.entries as Entry[] })),
@@ -159,7 +150,11 @@ export default function TeamPage() {
   }
 
   if (!data) {
-    return <div className="ll-page"><div className="card"><h3>Kunde inte ladda teamet</h3></div></div>;
+    return (
+      <div className="ll-page">
+        <div className="card"><h3>Kunde inte ladda teamet</h3></div>
+      </div>
+    );
   }
 
   const editingTarget = goalModal
@@ -175,11 +170,23 @@ export default function TeamPage() {
           <span className="ll-kicker mint">Team · {monthLabel(selectedMonth)}</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Team &amp; Säljare</h1>
           <p className="ll-subtitle">
-            Aktiva säljare, personliga mål och lagets gemensamma tempo.
+            Jämförelse mellan personlig prestation, teamsnitt och gemensamma mål.
           </p>
         </div>
 
         <div className="ll-actions">
+          {isManager && sellers.length > 1 && (
+            <select
+              className="select"
+              value={compareSubject}
+              onChange={(e) => setCompareSeller(e.target.value)}
+              aria-label="Välj säljare att jämföra"
+            >
+              {sellers.map((s) => (
+                <option key={s.username} value={s.username}>Jämför: {s.display_name}</option>
+              ))}
+            </select>
+          )}
           <select className="select" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} aria-label="Välj månad">
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
@@ -198,7 +205,9 @@ export default function TeamPage() {
       <section className="ll-strip" aria-label="Lagets totalsummering">
         <div className="ll-strip-item">
           <span className="ll-strip-label">Teamets sälj</span>
-          <span className="ll-strip-val">{fmt(teamSales)} <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)}</small></span>
+          <span className="ll-strip-val">
+            {fmt(teamSales)} <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)}</small>
+          </span>
           <span className="ll-strip-sub" style={{ color: 'var(--mint)' }}>{teamSalesPct}% uppfyllt</span>
         </div>
         <div className="ll-strip-item">
@@ -207,27 +216,33 @@ export default function TeamPage() {
           <span className="ll-strip-sub">{teamTbPct}% av {fmtMoney(resolvedGoals.team.tb_target)}</span>
         </div>
         <div className="ll-strip-item">
-          <span className="ll-strip-label">Bästa säljdag</span>
+          <span className="ll-strip-label">Bästa säljdag i månaden</span>
           <span className="ll-strip-val">{bestMonthDay ? `${fmt(bestMonthDay.sales)} st` : '—'}</span>
-          <span className="ll-strip-sub">{bestMonthDay ? `${dateLabel(bestMonthDay.entry_date)} · ${fmtMoney(bestMonthDay.tb_sek)}` : `${workdaysInMonth(selectedMonth)} arbetsdagar`}</span>
+          <span className="ll-strip-sub">
+            {bestMonthDay ? `${dateLabel(bestMonthDay.entry_date)} · ${fmtMoney(bestMonthDay.tb_sek)}` : `${workdaysInMonth(selectedMonth)} arbetsdagar`}
+          </span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">Ledning</span>
-          <span className="ll-strip-val" style={{ fontSize: 17, marginTop: 4 }}>{managers.map((m) => `#${JERSEY_NUMBER[m.username] || '·'} ${m.display_name}`).join(' · ')}</span>
+          <span className="ll-strip-val" style={{ fontSize: 16, marginTop: 4 }}>{managers.map((m) => m.display_name).join(' · ')}</span>
           <span className="ll-strip-sub">Chefer</span>
         </div>
       </section>
 
+      {/* Team vs Me Comparison */}
+      <TeamVsMeCard
+        summary={teamVsMe}
+        monthLabelText={monthLabel(selectedMonth)}
+        targetSales={resolvedGoals.team.sales_target}
+      />
+
       {/* Active Sellers */}
       <div className="stack">
         {sellerRows.map((row) => (
-          <TiltCard key={row.username} maxTilt={2.8}>
+          <TiltCard key={row.username} maxTilt={2.5}>
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div className="row-between" style={{ flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="ll-jersey-crest" title={`Sverigetröja #${JERSEY_NUMBER[row.username] || '10'}`}>
-                    #{JERSEY_NUMBER[row.username] || '10'}
-                  </span>
                   <Avatar name={row.display_name} role="seller" size="sm" />
                   <div>
                     <div style={{ fontSize: 17, fontWeight: 650 }}>
@@ -285,11 +300,11 @@ export default function TeamPage() {
         ))}
       </div>
 
-      {/* Team Records & Milestones */}
-      <section aria-label="Rekord & Milstolpar">
+      {/* Historical Highs (purely factual, zero achievements) */}
+      <section aria-label="Historiska toppnoteringar">
         <div className="row-between" style={{ marginBottom: 12 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 650 }}>Rekord &amp; Milstolpar</h2>
-          <Badge tone="gold">Hela historiken</Badge>
+          <h2 style={{ fontSize: 16, fontWeight: 650 }}>Historiska toppnoteringar</h2>
+          <Badge>Hela historiken</Badge>
         </div>
         <div className="ll-strip">
           <div className="ll-strip-item">
@@ -311,93 +326,42 @@ export default function TeamPage() {
             </span>
           </div>
           <div className="ll-strip-item">
-            <span className="ll-strip-label">Längsta teamstreak</span>
-            <span className="ll-strip-val">{records.longestStreak} dgr</span>
-            <span className="ll-strip-sub">Arbetsdagar i följd med sälj</span>
-          </div>
-          <div className="ll-strip-item">
             <span className="ll-strip-label">Total historik</span>
             <span className="ll-strip-val">{fmt(records.lifetime.sales)} st</span>
-            <span className="ll-strip-sub">{fmtMoney(records.lifetime.tb)} · {records.lifetime.days} aktiva dagar</span>
+            <span className="ll-strip-sub">{fmtMoney(records.lifetime.tb)}</span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Aktiva loggade dagar</span>
+            <span className="ll-strip-val">{fmt(records.lifetime.days)}</span>
+            <span className="ll-strip-sub">Ackumulerat i databasen</span>
           </div>
         </div>
       </section>
 
-      {/* 3D Championship Trophy & Team Badges Showcase */}
-      <section className="card ll-trophy-grid" aria-label="Månadscup och Utmärkelser">
-        <div className="ll-trophy-stage">
-          <TeamTrophy3D
-            teamPct={teamSalesPct}
-            teamSales={teamSales}
-            leaderName={topSeller?.display_name || 'Team'}
-            reducedMotion={reducedMotion || motionMode === 'quiet'}
-          />
-          <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--mu)', marginTop: 4 }}>
-            Dra för att rotera 3D-pokalen · {monthLabel(selectedMonth)}
-          </div>
-        </div>
-
-        <div className="ll-trophy-badges">
+      {/* Factual Weekly Table when 2+ sellers exist */}
+      {weeklyGrid && (
+        <section className="card" aria-label="Veckans tabell per säljare">
           <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <span className="ll-kicker gold">Troféskåp &amp; Utmärkelser</span>
-              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
-                {teamAchievements.unlockedCount} av {teamAchievements.badges.length} upplåsta
-              </h2>
+              <span className="ll-kicker ice">Arbetsvecka · {weeklyGrid.rangeLabel}</span>
+              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>Daglig översikt per säljare</h2>
             </div>
-            {teamAchievements.currentStreak > 0 && (
-              <Badge tone="gold">🔥 {teamAchievements.currentStreak} dgr aktiv svit</Badge>
-            )}
-          </div>
-          <div className="ll-badges-grid">
-            {teamAchievements.badges.map((b) => (
-              <div key={b.id} className={`ll-ach-card ${b.unlocked ? `unlocked tone-${b.tone}` : 'locked'}`}>
-                <div className="row-between" style={{ marginBottom: 4 }}>
-                  <span style={{ fontSize: 18 }}>{b.emoji}</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 650, color: b.unlocked ? 'var(--mint)' : 'var(--mu)' }}>
-                    {b.unlocked ? 'Upplåst' : b.progressText}
-                  </span>
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 650, color: b.unlocked ? 'var(--tx)' : 'var(--tx-2)' }}>
-                  {b.title}
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, lineHeight: 1.4 }}>
-                  {b.desc}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Head-to-Head Weekly Duel when 2+ sellers exist */}
-      {duel && (
-        <section className="card" aria-label="Veckoduell">
-          <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <div>
-              <span className="ll-kicker ice">Veckoduell · {duel.rangeLabel}</span>
-              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
-                {duel.leader != null
-                  ? `${duel.sellers[duel.leader].display_name} leder veckan med +${fmt(duel.margin)} sälj`
-                  : 'Veckans ställning mellan säljarna'}
-              </h2>
-            </div>
-            <Badge tone="ice">{duel.weekKey}</Badge>
+            <Badge tone="ice">{weeklyGrid.weekKey}</Badge>
           </div>
           <div className="table-wrap">
             <table className="tbl">
               <thead>
                 <tr>
                   <th>Säljare</th>
-                  {duel.days.map((d) => <th key={d.date} className="r">{d.label}</th>)}
+                  {weeklyGrid.days.map((d) => <th key={d.date} className="r">{d.label}</th>)}
                   <th className="r">Totalt</th>
                 </tr>
               </thead>
               <tbody>
-                {duel.sellers.map((s, si) => (
+                {weeklyGrid.sellers.map((s, si) => (
                   <tr key={s.username}>
                     <td><b>{s.display_name}</b></td>
-                    {duel.days.map((d) => (
+                    {weeklyGrid.days.map((d) => (
                       <td key={d.date} className="r num">
                         {d.future ? '·' : d.values[si] == null ? '—' : fmt(d.values[si]!)}
                       </td>

@@ -282,6 +282,12 @@ export function SalesTrendPro({
                                   <b style={{ color: '#34d399' }}>{fmt(pt.cumSales)} st</b>
                                 </div>
                               )}
+                              {pt.forecastCumSales != null && pt.cumSales == null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Prognos:</span>
+                                  <b style={{ color: '#34d399' }}>~{fmt(pt.forecastCumSales)} st</b>
+                                </div>
+                              )}
                               {pt.targetCumSales != null && (
                                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
                                   <span style={{ color: '#a1a1aa' }}>Måltakt:</span>
@@ -304,6 +310,12 @@ export function SalesTrendPro({
                                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
                                   <span style={{ color: '#a1a1aa' }}>Ack. TB:</span>
                                   <b style={{ color: '#38bdf8' }}>{fmtMoney(pt.cumTb)}</b>
+                                </div>
+                              )}
+                              {pt.forecastCumTb != null && pt.cumTb == null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Prognos:</span>
+                                  <b style={{ color: '#38bdf8' }}>~{fmtMoney(pt.forecastCumTb)}</b>
                                 </div>
                               )}
                               {pt.targetCumTb != null && (
@@ -427,6 +439,16 @@ export function SalesTrendPro({
                     strokeDasharray="5 4"
                     dot={false}
                     connectNulls
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey={cumMode === 'sales' ? 'forecastCumSales' : 'forecastCumTb'}
+                    name="Prognos (aktuell takt)"
+                    stroke={cumMode === 'sales' ? 'rgba(52, 211, 153, 0.65)' : 'rgba(56, 189, 248, 0.65)'}
+                    strokeWidth={1.7}
+                    strokeDasharray="3 4"
+                    dot={false}
+                    connectNulls={false}
                   />
                   <Area
                     type="monotone"

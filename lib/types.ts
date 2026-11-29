@@ -8,6 +8,14 @@ export type AuthUser = {
 
 export type Mood = 'fire' | 'great' | 'ok' | 'tired' | 'bad' | null;
 
+export type HourlyBucket = {
+  calls: number;
+  contacts: number;
+  sales: number;
+};
+
+export type HourlyMap = Record<string, HourlyBucket>;
+
 export type Goals = {
   daily_sales: number;
   daily_tb: number;
@@ -58,6 +66,7 @@ export type Entry = {
   pause_minutes?: number | null;
   answered_calls?: number | null;
   unanswered_calls?: number | null;
+  hourly_sales?: HourlyMap | null;
   herobase_synced_at?: string | null;
   note: string | null;
   rating: number | null;
@@ -88,6 +97,7 @@ export type PublicEntry = Pick<
   | 'pause_minutes'
   | 'answered_calls'
   | 'unanswered_calls'
+  | 'hourly_sales'
   | 'herobase_synced_at'
   | 'brandkollen_sales'
   | 'konsumentkollen_sales'
@@ -112,11 +122,19 @@ export type Activity = {
   created_at: string;
 };
 
+export type HeroBaseVerificationStatus = {
+  configured: boolean;
+  verifiedSyncedDays: number;
+  hasHourlyData: boolean;
+  lastSyncedAt: string | null;
+};
+
 export type DataPayload = {
   me: AuthUser;
   team: TeamMember[];
   myEntries: Entry[];
   monthlyGoals: MonthlyGoalRow[];
   activity: Activity[];
+  heroBaseStatus?: HeroBaseVerificationStatus;
   now: string;
 };

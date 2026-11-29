@@ -1,0 +1,950 @@
+import {
+  addDays,
+  monthBounds,
+  monthLabel,
+  monthOf,
+  parseISO,
+  pct,
+  previousMonthKey,
+  todayISO,
+} from './calc';
+import type {
+  Entry,
+  Goals,
+  HeroBaseVerificationStatus,
+  MonthlyGoalRow,
+  PublicEntry,
+  TeamMember,
+} from './types';
+import { resolveMonthGoals } from './monthly-goals';
+
+/* ------------------------------------------------------------------
+ * 1. Monthly Forecast (pace-based, honest minimum sample threshold)
+ * ------------------------------------------------------------------ */
+export type ForecastConfidence = 'insufficient' | 'medium' | 'high';
+export type ForecastStatus = 'insufficient' | 'achieved' | 'ahead' | 'on_pace' | 'behind';
+
+export type MonthlyForecast = {
+  reliable: boolean;
+  confidence: ForecastConfidence;
+  status: ForecastStatus;
+  loggedDays: number;
+  effectiveDays: number;
+  totalWorkdays: number;
+  remainingWorkdays: number;
+  currentSales: number;
+  currentTb: number;
+  targetSales: number;
+  targetTb: number;
+  projectedSales: number | null;
+  projectedTb: number | null;
+  salesForecastPct: number | null;
+  tbForecastPct: number | null;
+  paceSalesPerDay: number | null;
+  paceTbPerDay: number | null;
+  neededSalesPerDay: number | null;
+  neededTbPerDay: number | null;
+  note: string;
+};
+
+export function computeMonthlyForecast(params: {
+  entries: Pick<Entry, 'entry_date' | 'sales' | 'tb_sek'>[];
+  currentSales: number;
+  currentTb: number;
+  targetSales: number;
+  targetTb: number;
+  elapsedWorkdays: number;
+  totalWorkdays: number;
+  remainingWorkdays: number;
+}): MonthlyForecast {
+  const {
+    entries,
+    currentSales,
+    currentTb,
+    targetSales,
+    targetTb,
+    elapsedWorkdays,
+    totalWorkdays,
+    remainingWorkdays,
+  } = params;
+
+  const distinctDays = new Set(entries.map((e) => e.entry_date)).size;
+  const safeTotal = Math.max(1, totalWorkdays);
+  const effectiveDays = Math.max(distinctDays, elapsedWorkdays);
+
+  const remainingSales = Math.max(0, targetSales - currentSales);
+  const remainingTb = Math.max(0, targetTb - currentTb);
+  const neededSalesPerDay =
+    remainingSales <= 0
+      ? 0
+      : remainingWorkdays > 0
+        ? Math.round((remainingSales / remainingWorkdays) * 10) / 10
+        : null;
+  const neededTbPerDay =
+    remainingTb <= 0
+      ? 0
+      : remainingWorkdays > 0
+        ? Math.round(remainingTb / remainingWorkdays)
+        : null;
+
+  if (distinctDays < 2 || effectiveDays <= 0) {
+    return {
+      reliable: false,
+      confidence: 'insufficient',
+      status: targetSales > 0 && currentSales >= targetSales ? 'achieved' : 'insufficient',
+      loggedDays: distinctDays,
+      effectiveDays,
+      totalWorkdays: safeTotal,
+      remainingWorkdays,
+      currentSales,
+      currentTb,
+      targetSales,
+      targetTb,
+      projectedSales: null,
+      projectedTb: null,
+      salesForecastPct: null,
+      tbForecastPct: null,
+      paceSalesPerDay: null,
+      paceTbPerDay: null,
+      neededSalesPerDay,
+      neededTbPerDay,
+      note: 'Prognos aktiveras efter minst 2 loggade dagar i månaden.',
+    };
+  }
+
+  const paceSalesPerDay = currentSales / effectiveDays;
+  const paceTbPerDay = currentTb / effectiveDays;
+  const projectedSales = Math.round(paceSalesPerDay * safeTotal);
+  const projectedTb = Math.round(paceTbPerDay * safeTotal);
+  const salesForecastPct = targetSales > 0 ? Math.round((projectedSales / targetSales) * 100) : null;
+  const tbForecastPct = targetTb > 0 ? Math.round((projectedTb / targetTb) * 100) : null;
+  const confidence: ForecastConfidence = distinctDays >= 6 ? 'high' : 'medium';
+
+  let status: ForecastStatus = 'on_pace';
+  if (targetSales > 0 && currentSales >= targetSales) {
+    status = 'achieved';
+  } else if (salesForecastPct != null) {
+    if (salesForecastPct >= 103) status = 'ahead';
+    else if (salesForecastPct >= 95) status = 'on_pace';
+    else status = 'behind';
+  }
+
+  const note =
+    confidence === 'high'
+      ? `Baserat på ${distinctDays} loggade dagar (${Math.round(paceSalesPerDay * 10) / 10} sälj/dag i snitt).`
+      : `Preliminär prognos från ${distinctDays} loggade dagar — stabiliseras efter 6 dagar.`;
+
+  return {
+    reliable: true,
+    confidence,
+    status,
+    loggedDays: distinctDays,
+    effectiveDays,
+    totalWorkdays: safeTotal,
+    remainingWorkdays,
+    currentSales,
+    currentTb,
+    targetSales,
+    targetTb,
+    projectedSales,
+    projectedTb,
+    salesForecastPct,
+    tbForecastPct,
+    paceSalesPerDay: Math.round(paceSalesPerDay * 10) / 10,
+    paceTbPerDay: Math.round(paceTbPerDay),
+    neededSalesPerDay,
+    neededTbPerDay,
+    note,
+  };
+}
+
+/* ------------------------------------------------------------------
+ * 2. Team vs Me (personal performance vs active sellers' average)
+ * ------------------------------------------------------------------ */
+export type SellerSnapshot = {
+  username: string;
+  displayName: string;
+  sales: number;
+  tb: number;
+  hours: number;
+  loggedDays: number;
+  salesPerHour: number | null;
+  avgTbPerSale: number | null;
+};
+
+export type TeamVsMeSummary = {
+  multiSeller: boolean;
+  activeSellersCount: number;
+  totalTeamSellers: number;
+  myRank: number | null;
+  me: SellerSnapshot;
+  teamTotals: { sales: number; tb: number; hours: number };
+  teamAvg: {
+    sales: number;
+    tb: number;
+    hours: number;
+    salesPerHour: number | null;
+    avgTbPerSale: number | null;
+  };
+  salesDeltaPct: number | null;
+  tbDeltaPct: number | null;
+  salesPerHourDeltaPct: number | null;
+  shareOfTeamSalesPct: number | null;
+  shareOfTeamTbPct: number | null;
+};
+
+function deltaRatioPct(curr: number | null, baseline: number | null): number | null {
+  if (curr == null || baseline == null || baseline <= 0) return null;
+  return Math.round(((curr - baseline) / baseline) * 100);
+}
+
+export function computeTeamVsMe(params: {
+  subjectUsername: string;
+  members: TeamMember[];
+  start: string;
+  end: string;
+}): TeamVsMeSummary {
+  const { subjectUsername, members, start, end } = params;
+  const sellers = members.filter((m) => m.role === 'seller');
+  const pool = sellers.length > 0 ? sellers : members;
+
+  const snapshots: SellerSnapshot[] = pool.map((m) => {
+    const inPeriod = m.entries.filter((e) => e.entry_date >= start && e.entry_date <= end);
+    const sales = inPeriod.reduce((s, e) => s + Number(e.sales || 0), 0);
+    const tb = inPeriod.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+    const hours = inPeriod.reduce((s, e) => s + Number(e.hours || 0), 0);
+    return {
+      username: m.username,
+      displayName: m.display_name,
+      sales,
+      tb,
+      hours,
+      loggedDays: inPeriod.length,
+      salesPerHour: hours > 0 ? Math.round((sales / hours) * 10) / 10 : null,
+      avgTbPerSale: sales > 0 ? Math.round(tb / sales) : null,
+    };
+  });
+
+  const active = snapshots.filter((s) => s.loggedDays > 0 || s.sales > 0 || s.tb > 0);
+  const avgDivisor = Math.max(1, active.length || snapshots.length);
+
+  const meSnap =
+    snapshots.find((s) => s.username === subjectUsername) ||
+    snapshots[0] || {
+      username: subjectUsername,
+      displayName: subjectUsername,
+      sales: 0,
+      tb: 0,
+      hours: 0,
+      loggedDays: 0,
+      salesPerHour: null,
+      avgTbPerSale: null,
+    };
+
+  const totalSales = snapshots.reduce((s, x) => s + x.sales, 0);
+  const totalTb = snapshots.reduce((s, x) => s + x.tb, 0);
+  const totalHours = snapshots.reduce((s, x) => s + x.hours, 0);
+
+  const avgSales = Math.round((totalSales / avgDivisor) * 10) / 10;
+  const avgTb = Math.round(totalTb / avgDivisor);
+  const avgHours = Math.round((totalHours / avgDivisor) * 10) / 10;
+  const avgSalesPerHour = totalHours > 0 ? Math.round((totalSales / totalHours) * 10) / 10 : null;
+  const avgTbPerSale = totalSales > 0 ? Math.round(totalTb / totalSales) : null;
+
+  const multiSeller = active.length >= 2;
+  const ranked = snapshots.slice().sort((a, b) => b.sales - a.sales || b.tb - a.tb);
+  const rankIdx = ranked.findIndex((s) => s.username === meSnap.username);
+
+  return {
+    multiSeller,
+    activeSellersCount: active.length,
+    totalTeamSellers: pool.length,
+    myRank: multiSeller && rankIdx >= 0 ? rankIdx + 1 : null,
+    me: meSnap,
+    teamTotals: { sales: totalSales, tb: totalTb, hours: Math.round(totalHours * 10) / 10 },
+    teamAvg: {
+      sales: avgSales,
+      tb: avgTb,
+      hours: avgHours,
+      salesPerHour: avgSalesPerHour,
+      avgTbPerSale,
+    },
+    salesDeltaPct: multiSeller ? deltaRatioPct(meSnap.sales, avgSales) : null,
+    tbDeltaPct: multiSeller ? deltaRatioPct(meSnap.tb, avgTb) : null,
+    salesPerHourDeltaPct: multiSeller ? deltaRatioPct(meSnap.salesPerHour, avgSalesPerHour) : null,
+    shareOfTeamSalesPct: totalSales > 0 ? Math.round((meSnap.sales / totalSales) * 100) : null,
+    shareOfTeamTbPct: totalTb > 0 ? Math.round((meSnap.tb / totalTb) * 100) : null,
+  };
+}
+
+/* ------------------------------------------------------------------
+ * 3. Sales per Hour + Verified HeroBase Telemetry
+ * ------------------------------------------------------------------ */
+export type TimeSourceMode = 'herobase_verified' | 'manual_hours' | 'missing';
+
+export type SalesPerHourSummary = {
+  sourceMode: TimeSourceMode;
+  heroBaseConfigured: boolean;
+  syncedEntriesCount: number;
+  workedHours: number | null;
+  readyHours: number | null;
+  activeTalkHours: number | null;
+  pauseMinutes: number | null;
+  sales: number;
+  tb: number;
+  salesPerHour: number | null;
+  tbPerHour: number | null;
+  salesPerTalkHour: number | null;
+  callsPerHour: number | null;
+  contactsPerHour: number | null;
+  sourceLabel: string;
+};
+
+export function computeSalesPerHourSummary(params: {
+  entries: Pick<
+    Entry,
+    | 'sales'
+    | 'tb_sek'
+    | 'hours'
+    | 'calls'
+    | 'contacts'
+    | 'logged_in_minutes'
+    | 'active_talk_minutes'
+    | 'pause_minutes'
+    | 'herobase_synced_at'
+  >[];
+  heroBaseStatus?: HeroBaseVerificationStatus;
+}): SalesPerHourSummary {
+  const { entries, heroBaseStatus } = params;
+  const sales = entries.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const tb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+
+  const syncedEntries = entries.filter((e) => Boolean(e.herobase_synced_at));
+  const readyMinutes = entries.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0);
+  const hasReady = entries.some((e) => e.logged_in_minutes != null && Number(e.logged_in_minutes) > 0);
+  const talkMinutes = entries.reduce((s, e) => s + Number(e.active_talk_minutes || 0), 0);
+  const hasTalk = entries.some((e) => e.active_talk_minutes != null && Number(e.active_talk_minutes) > 0);
+  const pauseMinutesSum = entries.reduce((s, e) => s + Number(e.pause_minutes || 0), 0);
+  const hasPause = entries.some((e) => e.pause_minutes != null);
+  const loggedHoursSum = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
+
+  const heroBaseConfigured = Boolean(heroBaseStatus?.configured);
+  const verifiedHeroHours = heroBaseConfigured && syncedEntries.length > 0 && (hasReady || loggedHoursSum > 0);
+
+  const workedHours =
+    hasReady && verifiedHeroHours
+      ? Math.round((readyMinutes / 60) * 10) / 10
+      : loggedHoursSum > 0
+        ? Math.round(loggedHoursSum * 10) / 10
+        : null;
+
+  const callsSum = entries.reduce((s, e) => s + Number(e.calls || 0), 0);
+  const hasCalls = entries.some((e) => e.calls != null && Number(e.calls) > 0);
+  const contactsSum = entries.reduce((s, e) => s + Number(e.contacts || 0), 0);
+  const hasContacts = entries.some((e) => e.contacts != null && Number(e.contacts) > 0);
+
+  const sourceMode: TimeSourceMode = verifiedHeroHours
+    ? 'herobase_verified'
+    : workedHours != null && workedHours > 0
+      ? 'manual_hours'
+      : 'missing';
+
+  const sourceLabel =
+    sourceMode === 'herobase_verified'
+      ? 'Verifierad HeroBase03-tid (Ready-tid)'
+      : sourceMode === 'manual_hours'
+        ? heroBaseConfigured
+          ? 'Manuellt loggad tid (ej HeroBase-synkad i perioden)'
+          : 'Manuellt loggade arbetstimmar'
+        : 'Inga arbetade timmar loggade i perioden';
+
+  return {
+    sourceMode,
+    heroBaseConfigured,
+    syncedEntriesCount: syncedEntries.length,
+    workedHours,
+    readyHours: hasReady ? Math.round((readyMinutes / 60) * 10) / 10 : null,
+    activeTalkHours: hasTalk ? Math.round((talkMinutes / 60) * 10) / 10 : null,
+    pauseMinutes: hasPause ? Math.round(pauseMinutesSum) : null,
+    sales,
+    tb,
+    salesPerHour: workedHours && workedHours > 0 ? Math.round((sales / workedHours) * 100) / 100 : null,
+    tbPerHour: workedHours && workedHours > 0 ? Math.round(tb / workedHours) : null,
+    salesPerTalkHour: hasTalk && talkMinutes > 0 ? Math.round((sales / (talkMinutes / 60)) * 100) / 100 : null,
+    callsPerHour: workedHours && workedHours > 0 && hasCalls ? Math.round((callsSum / workedHours) * 10) / 10 : null,
+    contactsPerHour:
+      workedHours && workedHours > 0 && hasContacts ? Math.round((contactsSum / workedHours) * 10) / 10 : null,
+    sourceLabel,
+  };
+}
+
+/* ------------------------------------------------------------------
+ * 4. Hourly Performance Heatmap (MIT quantile thresholds + honest gaps)
+ *    Patterns adapted from thilakbhat/heatmap-ui (MIT) & rutopio/shadcn-heatmap (MIT)
+ * ------------------------------------------------------------------ */
+export type HourlyMatrixCell = {
+  weekday: number; // 0 = Mån .. 4 = Fre
+  weekdayShort: string;
+  hour: number; // 8 .. 18 (or wider if activity exists)
+  hourLabel: string;
+  sales: number;
+  calls: number;
+  contacts: number;
+  observed: boolean;
+  level: 0 | 1 | 2 | 3 | 4;
+};
+
+export type HourlyWeekdayRow = {
+  weekday: number;
+  short: string;
+  label: string;
+  cells: HourlyMatrixCell[];
+  rowSales: number;
+  rowCalls: number;
+  rowContacts: number;
+  dailyEntryCount: number;
+  dailyAvgSales: number;
+};
+
+export type HourlyPerformanceMatrix = {
+  hasHourlyData: boolean;
+  hours: number[];
+  rows: HourlyWeekdayRow[];
+  hourTotals: { hour: number; hourLabel: string; sales: number; calls: number; observed: boolean }[];
+  peakSlot: {
+    weekdayLabel: string;
+    hourLabel: string;
+    sales: number;
+    calls: number;
+  } | null;
+  bestWeekdayByEntries: {
+    label: string;
+    short: string;
+    avgSales: number;
+    days: number;
+  } | null;
+  observedSlotCount: number;
+};
+
+/** MIT pattern from thilakbhat/heatmap-ui: strictly ascending quantile band ceilings. */
+export function quantileThresholds(values: readonly number[], bands = 4): number[] {
+  const active = values.filter((v) => v > 0).sort((a, b) => a - b);
+  if (active.length === 0) return [];
+  const thresholds: number[] = [];
+  for (let band = 1; band < bands; band += 1) {
+    const rank = Math.ceil((active.length * band) / bands) - 1;
+    const candidate = active[Math.max(0, Math.min(active.length - 1, rank))];
+    if (thresholds.length === 0 || candidate > thresholds[thresholds.length - 1]) {
+      thresholds.push(candidate);
+    }
+  }
+  const maximum = active[active.length - 1];
+  if (thresholds.length === 0 || maximum > thresholds[thresholds.length - 1]) {
+    thresholds.push(maximum);
+  }
+  return thresholds;
+}
+
+export function levelForQuantile(value: number, thresholds: readonly number[], levels = 4): 0 | 1 | 2 | 3 | 4 {
+  if (value <= 0 || thresholds.length === 0) return 0;
+  const idx = thresholds.findIndex((t) => value <= t);
+  const band = idx === -1 ? thresholds.length : idx + 1;
+  return Math.max(1, Math.min(levels, Math.round((band / thresholds.length) * levels))) as 1 | 2 | 3 | 4;
+}
+
+const MON_FRI_META = [
+  { short: 'Mån', label: 'Måndag' },
+  { short: 'Tis', label: 'Tisdag' },
+  { short: 'Ons', label: 'Onsdag' },
+  { short: 'Tor', label: 'Torsdag' },
+  { short: 'Fre', label: 'Fredag' },
+];
+
+export function buildHourlyPerformanceMatrix(params: {
+  entries: Pick<Entry, 'entry_date' | 'sales' | 'tb_sek' | 'hourly_sales'>[];
+  metric?: 'sales' | 'calls';
+}): HourlyPerformanceMatrix {
+  const { entries, metric = 'sales' } = params;
+
+  let minHour = 8;
+  let maxHour = 17;
+  let hasHourlyData = false;
+
+  const slotMap = new Map<string, { sales: number; calls: number; contacts: number; observed: boolean }>();
+  const weekdayDaily = MON_FRI_META.map((meta, idx) => ({
+    weekday: idx,
+    ...meta,
+    days: 0,
+    totalSales: 0,
+  }));
+
+  for (const e of entries) {
+    const wd = (parseISO(e.entry_date).getUTCDay() + 6) % 7; // 0=Mon..6=Sun
+    if (wd >= 0 && wd <= 4) {
+      weekdayDaily[wd].days += 1;
+      weekdayDaily[wd].totalSales += Number(e.sales || 0);
+    }
+
+    if (!e.hourly_sales || wd < 0 || wd > 4) continue;
+    for (const [hrStr, bucket] of Object.entries(e.hourly_sales)) {
+      const hr = Number(hrStr);
+      if (!Number.isInteger(hr) || hr < 0 || hr > 23) continue;
+      if ((bucket.calls || 0) <= 0 && (bucket.contacts || 0) <= 0 && (bucket.sales || 0) <= 0) continue;
+      hasHourlyData = true;
+      if (hr < minHour) minHour = hr;
+      if (hr > maxHour) maxHour = hr;
+      const key = `${wd}::${hr}`;
+      const cur = slotMap.get(key) || { sales: 0, calls: 0, contacts: 0, observed: false };
+      cur.sales += Number(bucket.sales || 0);
+      cur.calls += Number(bucket.calls || 0);
+      cur.contacts += Number(bucket.contacts || 0);
+      cur.observed = true;
+      slotMap.set(key, cur);
+    }
+  }
+
+  const hours: number[] = [];
+  for (let h = minHour; h <= maxHour; h++) hours.push(h);
+
+  const rawValues: number[] = [];
+  for (const val of slotMap.values()) {
+    rawValues.push(metric === 'calls' ? val.calls : val.sales);
+  }
+  const thresholds = quantileThresholds(rawValues, 4);
+
+  let peakSlot: HourlyPerformanceMatrix['peakSlot'] = null;
+  let observedSlotCount = 0;
+
+  const rows: HourlyWeekdayRow[] = MON_FRI_META.map((meta, wd) => {
+    let rowSales = 0;
+    let rowCalls = 0;
+    let rowContacts = 0;
+    const cells: HourlyMatrixCell[] = hours.map((hr) => {
+      const data = slotMap.get(`${wd}::${hr}`);
+      const observed = Boolean(data?.observed);
+      const sales = data?.sales || 0;
+      const calls = data?.calls || 0;
+      const contacts = data?.contacts || 0;
+      if (observed) observedSlotCount += 1;
+      rowSales += sales;
+      rowCalls += calls;
+      rowContacts += contacts;
+      const metricVal = metric === 'calls' ? calls : sales;
+      const level = observed ? levelForQuantile(metricVal, thresholds, 4) : 0;
+
+      if (observed && metricVal > 0) {
+        const peakVal = peakSlot ? (metric === 'calls' ? peakSlot.calls : peakSlot.sales) : -1;
+        if (metricVal > peakVal) {
+          peakSlot = {
+            weekdayLabel: meta.label,
+            hourLabel: `${String(hr).padStart(2, '0')}:00`,
+            sales,
+            calls,
+          };
+        }
+      }
+
+      return {
+        weekday: wd,
+        weekdayShort: meta.short,
+        hour: hr,
+        hourLabel: `${String(hr).padStart(2, '0')}`,
+        sales,
+        calls,
+        contacts,
+        observed,
+        level,
+      };
+    });
+
+    const wdEntry = weekdayDaily[wd];
+    return {
+      weekday: wd,
+      short: meta.short,
+      label: meta.label,
+      cells,
+      rowSales,
+      rowCalls,
+      rowContacts,
+      dailyEntryCount: wdEntry.days,
+      dailyAvgSales: wdEntry.days > 0 ? Math.round((wdEntry.totalSales / wdEntry.days) * 10) / 10 : 0,
+    };
+  });
+
+  const hourTotals = hours.map((hr) => {
+    let sales = 0;
+    let calls = 0;
+    let observed = false;
+    for (let wd = 0; wd < 5; wd++) {
+      const slot = slotMap.get(`${wd}::${hr}`);
+      if (slot?.observed) {
+        observed = true;
+        sales += slot.sales;
+        calls += slot.calls;
+      }
+    }
+    return { hour: hr, hourLabel: `${String(hr).padStart(2, '0')}`, sales, calls, observed };
+  });
+
+  const bestWeekdayByEntries =
+    weekdayDaily
+      .filter((w) => w.days > 0)
+      .map((w) => ({
+        label: w.label,
+        short: w.short,
+        avgSales: Math.round((w.totalSales / w.days) * 10) / 10,
+        days: w.days,
+      }))
+      .sort((a, b) => b.avgSales - a.avgSales)[0] || null;
+
+  return {
+    hasHourlyData,
+    hours,
+    rows,
+    hourTotals,
+    peakSlot,
+    bestWeekdayByEntries,
+    observedSlotCount,
+  };
+}
+
+/* ------------------------------------------------------------------
+ * 5. Monthly Comparison (all historical months preserved)
+ * ------------------------------------------------------------------ */
+export type MonthlyComparisonRow = {
+  monthKey: string;
+  label: string;
+  shortLabel: string;
+  sales: number;
+  tb: number;
+  hours: number;
+  loggedDays: number;
+  salesPerDay: number | null;
+  salesPerHour: number | null;
+  salesTarget: number;
+  tbTarget: number;
+  salesGoalPct: number;
+  hitGoal: boolean;
+  momSalesDeltaPct: number | null;
+  momTbDeltaPct: number | null;
+};
+
+export type MonthlyComparisonSummary = {
+  rowsChronological: MonthlyComparisonRow[];
+  rowsNewestFirst: MonthlyComparisonRow[];
+  selected: MonthlyComparisonRow;
+  previous: MonthlyComparisonRow | null;
+  historicalAvg: {
+    monthsCount: number;
+    avgSales: number;
+    avgTb: number;
+    avgSalesPerDay: number | null;
+  } | null;
+  vsPreviousSalesPct: number | null;
+  vsPreviousTbPct: number | null;
+  vsHistoricalAvgSalesPct: number | null;
+};
+
+export function buildMonthlyComparison(params: {
+  entries: Pick<Entry, 'seller_username' | 'entry_date' | 'sales' | 'tb_sek' | 'hours'>[];
+  monthlyGoals: MonthlyGoalRow[];
+  team: TeamMember[];
+  baselineByUser: Record<string, Goals>;
+  scope: 'team' | string; // 'team' or seller username
+  selectedMonth: string;
+}): MonthlyComparisonSummary {
+  const { entries, monthlyGoals, team, baselineByUser, scope, selectedMonth } = params;
+  const sellerSet = new Set(team.filter((t) => t.role === 'seller').map((t) => t.username));
+
+  const scopedEntries = entries.filter((e) =>
+    scope === 'team' ? (sellerSet.size === 0 || sellerSet.has(e.seller_username)) : e.seller_username === scope,
+  );
+
+  const monthKeysSet = new Set<string>([selectedMonth, previousMonthKey(selectedMonth)]);
+  for (const e of scopedEntries) monthKeysSet.add(monthOf(e.entry_date));
+
+  const monthKeys = [...monthKeysSet].filter((mk) => /^\d{4}-\d{2}$/.test(mk)).sort();
+
+  const grouped = new Map<
+    string,
+    { sales: number; tb: number; hours: number; days: Set<string> }
+  >();
+  for (const e of scopedEntries) {
+    const mk = monthOf(e.entry_date);
+    let g = grouped.get(mk);
+    if (!g) {
+      g = { sales: 0, tb: 0, hours: 0, days: new Set() };
+      grouped.set(mk, g);
+    }
+    g.sales += Number(e.sales || 0);
+    g.tb += Number(e.tb_sek || 0);
+    g.hours += Number(e.hours || 0);
+    g.days.add(e.entry_date);
+  }
+
+  // Only show months that actually have entries OR are selectedMonth/its previous month (avoid ghost empty months)
+  const visibleKeys = monthKeys.filter(
+    (mk) => mk === selectedMonth || (grouped.get(mk)?.days.size || 0) > 0,
+  );
+
+  const chronological: MonthlyComparisonRow[] = visibleKeys.map((mk, idx) => {
+    const agg = grouped.get(mk) || { sales: 0, tb: 0, hours: 0, days: new Set<string>() };
+    const resolved = resolveMonthGoals(monthlyGoals, mk, team, baselineByUser);
+    const target =
+      scope === 'team'
+        ? resolved.team
+        : resolved.personal[scope] || { sales_target: 140, tb_target: 60000 };
+    const loggedDays = agg.days.size;
+    const prevAgg = idx > 0 ? grouped.get(visibleKeys[idx - 1]) : null;
+    const momSalesDeltaPct =
+      prevAgg && prevAgg.sales > 0 ? Math.round(((agg.sales - prevAgg.sales) / prevAgg.sales) * 100) : null;
+    const momTbDeltaPct =
+      prevAgg && prevAgg.tb > 0 ? Math.round(((agg.tb - prevAgg.tb) / prevAgg.tb) * 100) : null;
+
+    return {
+      monthKey: mk,
+      label: monthLabel(mk),
+      shortLabel: monthLabel(mk, 'short'),
+      sales: agg.sales,
+      tb: agg.tb,
+      hours: Math.round(agg.hours * 10) / 10,
+      loggedDays,
+      salesPerDay: loggedDays > 0 ? Math.round((agg.sales / loggedDays) * 10) / 10 : null,
+      salesPerHour: agg.hours > 0 ? Math.round((agg.sales / agg.hours) * 10) / 10 : null,
+      salesTarget: target.sales_target,
+      tbTarget: target.tb_target,
+      salesGoalPct: pct(agg.sales, target.sales_target),
+      hitGoal: target.sales_target > 0 && agg.sales >= target.sales_target,
+      momSalesDeltaPct,
+      momTbDeltaPct,
+    };
+  });
+
+  const selectedIdx = chronological.findIndex((r) => r.monthKey === selectedMonth);
+  const selected = chronological[selectedIdx] || chronological[chronological.length - 1];
+  const prevMonth = previousMonthKey(selectedMonth);
+  const previous = chronological.find((r) => r.monthKey === prevMonth && r.loggedDays > 0) || null;
+
+  const priorLogged = chronological.filter((r) => r.monthKey !== selectedMonth && r.loggedDays > 0);
+  const historicalAvg =
+    priorLogged.length > 0
+      ? {
+          monthsCount: priorLogged.length,
+          avgSales: Math.round(priorLogged.reduce((s, r) => s + r.sales, 0) / priorLogged.length),
+          avgTb: Math.round(priorLogged.reduce((s, r) => s + r.tb, 0) / priorLogged.length),
+          avgSalesPerDay: (() => {
+            const withDays = priorLogged.filter((r) => r.salesPerDay != null);
+            return withDays.length
+              ? Math.round((withDays.reduce((s, r) => s + (r.salesPerDay || 0), 0) / withDays.length) * 10) / 10
+              : null;
+          })(),
+        }
+      : null;
+
+  return {
+    rowsChronological: chronological,
+    rowsNewestFirst: chronological.slice().reverse(),
+    selected,
+    previous,
+    historicalAvg,
+    vsPreviousSalesPct: previous ? deltaRatioPct(selected.sales, previous.sales) : null,
+    vsPreviousTbPct: previous ? deltaRatioPct(selected.tb, previous.tb) : null,
+    vsHistoricalAvgSalesPct: historicalAvg ? deltaRatioPct(selected.sales, historicalAvg.avgSales) : null,
+  };
+}
+
+/* ------------------------------------------------------------------
+ * 6. Adaptive Conversion Funnel (renders only stages with real data)
+ *    Pattern adapted from dashboardcn/funnel-chart (MIT)
+ * ------------------------------------------------------------------ */
+export type FunnelStage = {
+  id: 'calls' | 'contacts' | 'sales';
+  label: string;
+  value: number;
+  widthPct: number;
+  stepConversionPct: number | null;
+  dropOffCount: number | null;
+  subLabel: string;
+  tone: 'slate' | 'ice' | 'mint';
+};
+
+export type AdaptiveFunnel = {
+  mode: 'full' | 'calls_to_sales' | 'contacts_to_sales' | 'sales_only';
+  stages: FunnelStage[];
+  totalSales: number;
+  totalTb: number;
+  avgTbPerSale: number | null;
+  overallCloseRatePct: number | null;
+  contactAnswerRatePct: number | null;
+  contactCloseRatePct: number | null;
+  missingTelemetryReason: string | null;
+};
+
+export function computeAdaptiveFunnel(
+  entries: Pick<Entry, 'sales' | 'tb_sek' | 'calls' | 'contacts' | 'hours'>[],
+): AdaptiveFunnel {
+  const totalSales = entries.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const totalTb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const totalHours = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
+
+  const hasCalls = entries.some((e) => e.calls != null && Number(e.calls) > 0);
+  const hasContacts = entries.some((e) => e.contacts != null && Number(e.contacts) > 0);
+  const totalCalls = hasCalls ? entries.reduce((s, e) => s + Number(e.calls || 0), 0) : 0;
+  const totalContacts = hasContacts ? entries.reduce((s, e) => s + Number(e.contacts || 0), 0) : 0;
+
+  const avgTbPerSale = totalSales > 0 ? Math.round(totalTb / totalSales) : null;
+  const contactAnswerRatePct =
+    hasCalls && hasContacts && totalCalls > 0 ? Math.round((totalContacts / totalCalls) * 1000) / 10 : null;
+  const contactCloseRatePct =
+    hasContacts && totalContacts > 0 ? Math.round((totalSales / totalContacts) * 1000) / 10 : null;
+  const overallCloseRatePct =
+    hasCalls && totalCalls > 0
+      ? Math.round((totalSales / totalCalls) * 1000) / 10
+      : hasContacts && totalContacts > 0
+        ? Math.round((totalSales / totalContacts) * 1000) / 10
+        : null;
+
+  if (!hasCalls && !hasContacts) {
+    return {
+      mode: 'sales_only',
+      stages: [],
+      totalSales,
+      totalTb,
+      avgTbPerSale,
+      overallCloseRatePct: null,
+      contactAnswerRatePct: null,
+      contactCloseRatePct: null,
+      missingTelemetryReason:
+        'Inga samtals- eller kontaktdata loggade i vald period — registrera samtal/kontakter eller synka HeroBase03 för att visa konverteringstratten.',
+    };
+  }
+
+  const stages: FunnelStage[] = [];
+  const topDenominator = hasCalls ? Math.max(1, totalCalls) : Math.max(1, totalContacts);
+
+  if (hasCalls) {
+    stages.push({
+      id: 'calls',
+      label: 'Samtal',
+      value: totalCalls,
+      widthPct: 100,
+      stepConversionPct: null,
+      dropOffCount: null,
+      subLabel: totalHours > 0 ? `${Math.round((totalCalls / totalHours) * 10) / 10} samtal/h` : 'Total volym',
+      tone: 'slate',
+    });
+  }
+
+  if (hasContacts) {
+    stages.push({
+      id: 'contacts',
+      label: 'Kontakter',
+      value: totalContacts,
+      widthPct: Math.max(18, Math.min(100, Math.round((totalContacts / topDenominator) * 100))),
+      stepConversionPct: contactAnswerRatePct,
+      dropOffCount: hasCalls && totalCalls >= totalContacts ? totalCalls - totalContacts : null,
+      subLabel: contactAnswerRatePct != null ? `${contactAnswerRatePct}% svarsfrekvens` : 'Kontaktade leads',
+      tone: 'ice',
+    });
+  }
+
+  const prevVal = hasContacts ? totalContacts : totalCalls;
+  stages.push({
+    id: 'sales',
+    label: 'Avslut (sälj)',
+    value: totalSales,
+    widthPct: Math.max(14, Math.min(100, Math.round((totalSales / topDenominator) * 100))),
+    stepConversionPct: prevVal > 0 ? Math.round((totalSales / prevVal) * 1000) / 10 : null,
+    dropOffCount: prevVal >= totalSales ? prevVal - totalSales : null,
+    subLabel:
+      prevVal > 0
+        ? `${Math.round((totalSales / prevVal) * 1000) / 10}% ${hasContacts ? 'av kontakter' : 'av samtal'}`
+        : 'Avslutade affärer',
+    tone: 'mint',
+  });
+
+  const mode =
+    hasCalls && hasContacts ? 'full' : hasCalls ? 'calls_to_sales' : 'contacts_to_sales';
+
+  return {
+    mode,
+    stages,
+    totalSales,
+    totalTb,
+    avgTbPerSale,
+    overallCloseRatePct,
+    contactAnswerRatePct,
+    contactCloseRatePct,
+    missingTelemetryReason: null,
+  };
+}
+
+/* ------------------------------------------------------------------
+ * 7. Rolling 30-day Benchmarks (migrated without gamification)
+ * ------------------------------------------------------------------ */
+export type WindowBenchmarks = {
+  recentDays: number;
+  prevDays: number;
+  salesPerDay: number | null;
+  salesPerDayDeltaPct: number | null;
+  avgTbPerSale: number | null;
+  avgTbDeltaPct: number | null;
+  salesPerHour: number | null;
+  salesPerHourDeltaPct: number | null;
+  answerRatePct: number | null;
+  answerRateDeltaPts: number | null;
+};
+
+export function buildBenchmarks(
+  entries: Pick<Entry, 'entry_date' | 'sales' | 'tb_sek' | 'hours' | 'calls' | 'contacts'>[],
+  today = todayISO(),
+): WindowBenchmarks {
+  const recentStart = addDays(today, -29);
+  const prevStart = addDays(today, -59);
+  const prevEnd = addDays(today, -30);
+
+  const summarize = (rows: typeof entries) => {
+    if (!rows.length) {
+      return {
+        days: 0,
+        salesPerDay: null as number | null,
+        avgTbPerSale: null as number | null,
+        salesPerHour: null as number | null,
+        answerRatePct: null as number | null,
+      };
+    }
+    const sales = rows.reduce((s, r) => s + Number(r.sales || 0), 0);
+    const tb = rows.reduce((s, r) => s + Number(r.tb_sek || 0), 0);
+    const hours = rows.reduce((s, r) => s + Number(r.hours || 0), 0);
+    const calls = rows.reduce((s, r) => s + Number(r.calls || 0), 0);
+    const contacts = rows.reduce((s, r) => s + Number(r.contacts || 0), 0);
+    const hasActivity = rows.some((r) => r.calls != null && r.contacts != null);
+
+    return {
+      days: rows.length,
+      salesPerDay: sales / rows.length,
+      avgTbPerSale: sales > 0 ? tb / sales : null,
+      salesPerHour: hours > 0 ? sales / hours : null,
+      answerRatePct: hasActivity && calls > 0 ? pct(contacts, calls) : null,
+    };
+  };
+
+  const recent = summarize(entries.filter((e) => e.entry_date >= recentStart && e.entry_date <= today));
+  const prev = summarize(entries.filter((e) => e.entry_date >= prevStart && e.entry_date <= prevEnd));
+
+  return {
+    recentDays: recent.days,
+    prevDays: prev.days,
+    salesPerDay: recent.salesPerDay,
+    salesPerDayDeltaPct: deltaRatioPct(recent.salesPerDay, prev.salesPerDay),
+    avgTbPerSale: recent.avgTbPerSale,
+    avgTbDeltaPct: deltaRatioPct(recent.avgTbPerSale, prev.avgTbPerSale),
+    salesPerHour: recent.salesPerHour,
+    salesPerHourDeltaPct: deltaRatioPct(recent.salesPerHour, prev.salesPerHour),
+    answerRatePct: recent.answerRatePct,
+    answerRateDeltaPts:
+      recent.answerRatePct != null && prev.answerRatePct != null
+        ? Math.round(recent.answerRatePct - prev.answerRatePct)
+        : null,
+  };
+}

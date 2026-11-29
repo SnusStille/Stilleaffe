@@ -123,8 +123,10 @@ export type SeriesPoint = {
   tb: number | null;
   cumSales: number | null;
   targetCumSales: number | null;
+  forecastCumSales?: number | null;
   cumTb: number | null;
   targetCumTb: number | null;
+  forecastCumTb?: number | null;
   ma7Tb: number | null;
   ma7Sales: number | null;
   convPct: number | null;
@@ -617,8 +619,10 @@ export function buildPeriodSeries(
         tb: dayTb,
         cumSales: future ? null : cumSales,
         targetCumSales: targetCumSales ? Math.round(targetCumSales) : null,
+        forecastCumSales: null,
         cumTb: future ? null : cumTb,
         targetCumTb: targetCumTb ? Math.round(targetCumTb) : null,
+        forecastCumTb: null,
         ma7Tb: null,
         ma7Sales: null,
         convPct: null,
@@ -629,6 +633,38 @@ export function buildPeriodSeries(
         isWorkday: wd,
       });
     }
+
+    // Add honest dashed forecast curve from latest observed day when >= 2 days are registered
+    const regCount = out.filter((p) => p.isRegistered).length;
+    if (window.isCurrent && regCount >= 2 && window.elapsedWorkdays > 0) {
+      let lastObsIdx = -1;
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i].cumSales != null) {
+          lastObsIdx = i;
+          break;
+        }
+      }
+      if (lastObsIdx >= 0 && lastObsIdx < out.length - 1) {
+        const currentCumSales = out[lastObsIdx].cumSales || 0;
+        const currentCumTb = out[lastObsIdx].cumTb || 0;
+        const effectivePaceDays = Math.max(regCount, window.elapsedWorkdays);
+        const dailyPaceSales = currentCumSales / effectivePaceDays;
+        const dailyPaceTb = currentCumTb / effectivePaceDays;
+        let projSales = currentCumSales;
+        let projTb = currentCumTb;
+        out[lastObsIdx].forecastCumSales = Math.round(projSales);
+        out[lastObsIdx].forecastCumTb = Math.round(projTb);
+        for (let i = lastObsIdx + 1; i < out.length; i++) {
+          if (out[i].isWorkday) {
+            projSales += dailyPaceSales;
+            projTb += dailyPaceTb;
+          }
+          out[i].forecastCumSales = Math.round(projSales);
+          out[i].forecastCumTb = Math.round(projTb);
+        }
+      }
+    }
+
     return enrichMoving(out);
   }
 

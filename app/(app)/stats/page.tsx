@@ -3,12 +3,15 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Badge, Delta, Skeleton } from '@/components/ui';
-import { ActivityHeatmapPro } from '@/components/activity-heatmap';
-import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { ConversionFunnelCard } from '@/components/conversion-funnel';
+import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { WhatIfSimulator } from '@/components/what-if-simulator';
-import { WinPatternsCard } from '@/components/win-patterns';
-import { buildBenchmarks } from '@/lib/achievements';
-import { analyzeWinPatterns } from '@/lib/patterns';
+import {
+  buildBenchmarks,
+  computeAdaptiveFunnel,
+  computeSalesPerHourSummary,
+} from '@/lib/analytics';
 import {
   currentMonthKey,
   f1,
@@ -20,7 +23,7 @@ import {
   todayISO,
   workdaysInMonth,
 } from '@/lib/calc';
-import { buildPeriodSeries, computeKpis, resolvePeriodWindow, defaultPeriodSelection } from '@/lib/period';
+import { buildPeriodSeries, computeKpis, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import type { Entry } from '@/lib/types';
 
 export default function StatsPage() {
@@ -36,6 +39,14 @@ export default function StatsPage() {
     if (!isManager) return data?.team.find((m) => m.username === me.username);
     return sellers.find((m) => m.username === who) || sellers[0];
   }, [isManager, data?.team, me.username, sellers, who]);
+
+  const allTeamEntries = useMemo<Entry[]>(() => {
+    if (!data) return [];
+    const sellerIds = new Set(sellers.map((s) => s.username));
+    return data.team
+      .flatMap((t) => t.entries as Entry[])
+      .filter((e) => sellerIds.size === 0 || sellerIds.has(e.seller_username));
+  }, [data, sellers]);
 
   const allEntries = useMemo<Entry[]>(() => {
     if (!subject) return [];
@@ -53,29 +64,32 @@ export default function StatsPage() {
     return allEntries.filter((e) => e.entry_date >= start && e.entry_date <= end);
   }, [allEntries, periodFilter, selectedMonth]);
 
+  const heatmapPool = useMemo(() => {
+    const base = isManager ? allTeamEntries : allEntries;
+    if (periodFilter === 'all') return base;
+    const { start, end } = monthBounds(selectedMonth);
+    return base.filter((e) => e.entry_date >= start && e.entry_date <= end);
+  }, [isManager, allTeamEntries, allEntries, periodFilter, selectedMonth]);
+
+  const funnel = useMemo(() => computeAdaptiveFunnel(filteredEntries), [filteredEntries]);
+
+  const salesPerHourSummary = useMemo(
+    () => computeSalesPerHourSummary({ entries: filteredEntries, heroBaseStatus: data?.heroBaseStatus }),
+    [filteredEntries, data?.heroBaseStatus],
+  );
+
   const metrics = useMemo(() => {
     const kpis = computeKpis(filteredEntries);
     const totalSales = filteredEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
     const totalTb = filteredEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-    const totalHours = filteredEntries.reduce((s, e) => s + Number(e.hours || 0), 0);
     const answeredCalls = filteredEntries.reduce((s, e) => s + Number(e.answered_calls || 0), 0);
     const unansweredCalls = filteredEntries.reduce((s, e) => s + Number(e.unanswered_calls || 0), 0);
     const hasHeroCalls = filteredEntries.some((e) => e.answered_calls != null);
-    const readyMinutes = filteredEntries.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0);
-    const hasReady = filteredEntries.some((e) => e.logged_in_minutes != null);
-    const pauseMinutes = filteredEntries.reduce((s, e) => s + Number(e.pause_minutes || 0), 0);
-    const hasPause = filteredEntries.some((e) => e.pause_minutes != null);
-
     const brandSales = filteredEntries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0);
     const konsSales = filteredEntries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0);
     const unsplitSales = Math.max(0, totalSales - brandSales - konsSales);
     const brandTb = filteredEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
     const konsTb = filteredEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
-
-    const salesPerHour = totalHours > 0 ? totalSales / totalHours : null;
-    const tbPerHour = totalHours > 0 ? totalTb / totalHours : null;
-    const callsPerHour = totalHours > 0 && kpis.calls != null ? kpis.calls / totalHours : null;
-    const contactsPerHour = totalHours > 0 && kpis.contacts != null ? kpis.contacts / totalHours : null;
     const answerRate =
       hasHeroCalls && answeredCalls + unansweredCalls > 0
         ? (answeredCalls / (answeredCalls + unansweredCalls)) * 100
@@ -85,19 +99,10 @@ export default function StatsPage() {
 
     return {
       kpis,
-      totalSales,
-      totalTb,
-      totalHours,
-      salesPerHour,
-      tbPerHour,
-      callsPerHour,
-      contactsPerHour,
       answeredCalls,
       unansweredCalls,
       hasHeroCalls,
       answerRate,
-      readyHours: hasReady ? readyMinutes / 60 : null,
-      pauseMinutes: hasPause ? pauseMinutes : null,
       brandSales,
       konsSales,
       unsplitSales,
@@ -114,13 +119,14 @@ export default function StatsPage() {
     return buildPeriodSeries(allEntries, win, subject.goals, today);
   }, [subject, data?.now, selectedMonth, allEntries]);
 
-  const winPatterns = useMemo(() => analyzeWinPatterns(allEntries), [allEntries]);
+  const today = data?.now?.slice(0, 10) || todayISO();
+  const benchmarks = useMemo(() => buildBenchmarks(allEntries, today), [allEntries, today]);
 
   if (loading) {
     return (
       <div className="ll-page">
         <Skeleton height={64} />
-        <Skeleton height={106} />
+        <Skeleton height={160} />
         <div className="grid g-2">
           <Skeleton height={210} />
           <Skeleton height={210} />
@@ -131,12 +137,16 @@ export default function StatsPage() {
   }
 
   if (!data || !subject) {
-    return <div className="ll-page"><div className="card"><h3>Ingen statistik tillgänglig</h3></div></div>;
+    return (
+      <div className="ll-page">
+        <div className="card">
+          <h3>Ingen statistik tillgänglig</h3>
+        </div>
+      </div>
+    );
   }
 
   const workdays = Math.max(1, workdaysInMonth(selectedMonth));
-  const today = data?.now?.slice(0, 10) || todayISO();
-  const benchmarks = buildBenchmarks(allEntries, today);
 
   return (
     <div className="ll-page">
@@ -144,181 +154,139 @@ export default function StatsPage() {
       <header className="ll-header">
         <div>
           <span className="ll-kicker mint">Statistik · {subject.display_name}</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Effektivitet &amp; Tratt</h1>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Effektivitet, Timmar &amp; Tratt</h1>
           <p className="ll-subtitle">
-            Ärliga nyckeltal per arbetad timme och konvertering. Fält utan data visas alltid som &ldquo;—&rdquo;.
+            Endast verifierad data visas. Fält utan loggade siffror eller timstämplar förblir ärligt tomma (&ldquo;—&rdquo;).
           </p>
         </div>
 
         <div className="ll-actions">
           {isManager && sellers.length > 1 && (
             <select className="select" value={subject.username} onChange={(e) => setWho(e.target.value)} aria-label="Välj säljare">
-              {sellers.map((m) => <option key={m.username} value={m.username}>{m.display_name}</option>)}
+              {sellers.map((m) => (
+                <option key={m.username} value={m.username}>{m.display_name}</option>
+              ))}
             </select>
           )}
           <div className="segmented">
-            <button type="button" className={periodFilter === 'month' ? 'on' : ''} onClick={() => setPeriodFilter('month')}>Månad</button>
-            <button type="button" className={periodFilter === 'all' ? 'on' : ''} onClick={() => setPeriodFilter('all')}>Totalt</button>
+            <button type="button" className={periodFilter === 'month' ? 'on' : ''} onClick={() => setPeriodFilter('month')}>
+              Månad
+            </button>
+            <button type="button" className={periodFilter === 'all' ? 'on' : ''} onClick={() => setPeriodFilter('all')}>
+              Totalt
+            </button>
           </div>
           {periodFilter === 'month' && (
             <select className="select" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} aria-label="Välj månad">
-              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              {months.map((m) => (
+                <option key={m} value={m}>{monthLabel(m)}</option>
+              ))}
             </select>
           )}
         </div>
       </header>
 
-      {/* Clean 4-Step Funnel */}
-      <section className="ll-funnel" aria-label="Säljtratt">
-        <div className="ll-funnel-step">
-          <span className="ll-kicker">1 · Samtal</span>
-          <span className="f-val">{metrics.kpis.calls != null ? fmt(metrics.kpis.calls) : '—'}</span>
-          <span className="f-sub">{metrics.callsPerHour != null ? `${f1(metrics.callsPerHour)} samtal/h` : 'Ej loggat eller synkat'}</span>
-        </div>
-        <div className="ll-funnel-step">
-          <span className="ll-kicker">2 · Kontakter</span>
-          <span className="f-val">{metrics.kpis.contacts != null ? fmt(metrics.kpis.contacts) : '—'}</span>
-          <span className="f-sub">{metrics.answerRate != null ? `Svarsfrekvens ${f1(metrics.answerRate)}%` : '—'}</span>
-        </div>
-        <div className="ll-funnel-step">
-          <span className="ll-kicker mint">3 · Affärer</span>
-          <span className="f-val" style={{ color: 'var(--mint)' }}>{fmt(metrics.totalSales)}</span>
-          <span className="f-sub">{metrics.kpis.conversionPct != null ? `Konvertering ${f1(metrics.kpis.conversionPct)}%` : '—'}</span>
-        </div>
-        <div className="ll-funnel-step">
-          <span className="ll-kicker ice">4 · Total TB</span>
-          <span className="f-val">{fmtMoney(metrics.totalTb)}</span>
-          <span className="f-sub">{metrics.kpis.avgTbPerSale != null ? `Snitt ${fmtMoney(metrics.kpis.avgTbPerSale)} / affär` : '—'}</span>
-        </div>
-      </section>
+      {/* 1. Adaptive Conversion Funnel */}
+      <ConversionFunnelCard funnel={funnel} />
 
-      {/* Rolling 30-Day Benchmarks vs Preceding 30 Days */}
-      <section aria-label="Rullande 30-dagars jämförelse">
-        <div className="row-between" style={{ marginBottom: 10 }}>
-          <span className="ll-kicker">Rullande 30 dagar · vs föregående 30 dagar</span>
-          <Badge>{benchmarks.recentDays} loggade dagar</Badge>
-        </div>
-        <div className="ll-strip">
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Sälj / loggad dag</span>
-            <span className="ll-strip-val">
-              {benchmarks.salesPerDay != null ? f1(benchmarks.salesPerDay) : '—'}
-            </span>
-            <span className="ll-strip-sub">
-              <Delta value={benchmarks.salesPerDayDeltaPct} /> mot föreg. 30d
-            </span>
-          </div>
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Snitt-TB / affär</span>
-            <span className="ll-strip-val">
-              {benchmarks.avgTbPerSale != null ? fmtMoney(benchmarks.avgTbPerSale) : '—'}
-            </span>
-            <span className="ll-strip-sub">
-              <Delta value={benchmarks.avgTbDeltaPct} /> mot föreg. 30d
-            </span>
-          </div>
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Sälj / arbetstimme</span>
-            <span className="ll-strip-val">
-              {benchmarks.salesPerHour != null ? f1(benchmarks.salesPerHour) : '—'}
-            </span>
-            <span className="ll-strip-sub">
-              <Delta value={benchmarks.salesPerHourDeltaPct} /> mot föreg. 30d
-            </span>
-          </div>
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Svarsfrekvens</span>
-            <span className="ll-strip-val">
-              {benchmarks.answerRatePct != null ? `${benchmarks.answerRatePct}%` : '—'}
-            </span>
-            <span className="ll-strip-sub">
-              <Delta value={benchmarks.answerRateDeltaPts} suffix=" enh." /> mot föreg. 30d
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Two Clean Key-Value Cards */}
+      {/* 2. Sales per Hour + Verified HeroBase Telemetry */}
       <div className="grid g-2">
-        <section className="card" aria-label="Effektivitet per arbetad timme">
-          <div className="card-head">
+        <section className="card" aria-label="Försäljning och TB per timme">
+          <div className="card-head" style={{ alignItems: 'flex-start' }}>
             <div>
-              <span className="ll-kicker">Produktivitet</span>
-              <h3>Per arbetad timme</h3>
+              <span className="ll-kicker mint">Sales per Hour</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>Per faktiskt arbetad timme</h2>
+            </div>
+            <Badge tone={salesPerHourSummary.sourceMode === 'herobase_verified' ? 'mint' : 'default'}>
+              {salesPerHourSummary.sourceMode === 'herobase_verified'
+                ? 'HeroBase03 verifierad'
+                : salesPerHourSummary.sourceMode === 'manual_hours'
+                  ? 'Manuell tid'
+                  : 'Ingen tid loggad'}
+            </Badge>
+          </div>
+
+          <div className="ll-dual-grid" style={{ marginTop: 12 }}>
+            <div className="ll-dual-col">
+              <div className="ll-dual-big">
+                {salesPerHourSummary.salesPerHour != null ? f1(salesPerHourSummary.salesPerHour) : '—'}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 2 }}>Sälj / arbetad timme</div>
+              <div style={{ fontSize: 11.5, color: 'var(--tx-2)', marginTop: 8 }}>
+                30d snitt: <Delta value={benchmarks.salesPerHourDeltaPct} />
+              </div>
+            </div>
+            <div className="ll-dual-col ll-dual-divider">
+              <div className="ll-dual-big" style={{ color: 'var(--mint)' }}>
+                {salesPerHourSummary.tbPerHour != null ? fmtMoney(salesPerHourSummary.tbPerHour) : '—'}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 2 }}>TB / arbetad timme</div>
+              <div style={{ fontSize: 11.5, color: 'var(--tx-2)', marginTop: 8 }}>
+                Snitt / affär: <b style={{ color: 'var(--tx)' }}>{benchmarks.avgTbPerSale != null ? fmtMoney(benchmarks.avgTbPerSale) : '—'}</b>
+              </div>
             </div>
           </div>
-          <div className="ll-kv-list">
-            <div className="ll-kv">
-              <span>Försäljning / timme</span>
-              <b>{metrics.salesPerHour != null ? f1(metrics.salesPerHour) : '—'}</b>
-            </div>
-            <div className="ll-kv">
-              <span>TB / timme</span>
-              <b>{metrics.tbPerHour != null ? fmtMoney(metrics.tbPerHour) : '—'}</b>
-            </div>
-            <div className="ll-kv">
-              <span>Samtal / timme</span>
-              <b>{metrics.callsPerHour != null ? f1(metrics.callsPerHour) : '—'}</b>
-            </div>
-            <div className="ll-kv">
-              <span>Kontakter / timme</span>
-              <b>{metrics.contactsPerHour != null ? f1(metrics.contactsPerHour) : '—'}</b>
-            </div>
-          </div>
+
+          <p style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 12 }}>
+            Källa: {salesPerHourSummary.sourceLabel}
+          </p>
         </section>
 
         <section className="card" aria-label="Arbetstid och HeroBase-telemetri">
           <div className="card-head">
             <div>
-              <span className="ll-kicker">Tid &amp; Telemetri</span>
-              <h3>Arbetstid &amp; HeroBase03</h3>
+              <span className="ll-kicker ice">Arbetstid &amp; HeroBase03</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>Telemetri i urvalet</h2>
             </div>
+            <Badge tone={salesPerHourSummary.heroBaseConfigured ? 'ice' : 'default'}>
+              {salesPerHourSummary.heroBaseConfigured ? 'API konfigurerad' : 'Ej ansluten'}
+            </Badge>
           </div>
-          <div className="ll-kv-list">
+
+          <div className="ll-kv-list" style={{ marginTop: 10 }}>
             <div className="ll-kv">
-              <span>Arbetade timmar (loggade)</span>
-              <b>{metrics.totalHours > 0 ? `${f1(metrics.totalHours)} h` : '—'}</b>
+              <span>Faktiskt arbetade timmar</span>
+              <b>{salesPerHourSummary.workedHours != null ? `${f1(salesPerHourSummary.workedHours)} h` : '—'}</b>
             </div>
             <div className="ll-kv">
               <span>Ready-tid (HeroBase)</span>
-              <b>{metrics.readyHours != null ? `${f1(metrics.readyHours)} h` : '—'}</b>
+              <b>{salesPerHourSummary.readyHours != null ? `${f1(salesPerHourSummary.readyHours)} h` : '—'}</b>
+            </div>
+            <div className="ll-kv">
+              <span>Aktiv samtalstid (HeroBase)</span>
+              <b>{salesPerHourSummary.activeTalkHours != null ? `${f1(salesPerHourSummary.activeTalkHours)} h` : '—'}</b>
             </div>
             <div className="ll-kv">
               <span>Paustid (HeroBase)</span>
-              <b>{metrics.pauseMinutes != null ? `${fmt(metrics.pauseMinutes)} min` : '—'}</b>
+              <b>{salesPerHourSummary.pauseMinutes != null ? `${fmt(salesPerHourSummary.pauseMinutes)} min` : '—'}</b>
             </div>
             <div className="ll-kv">
               <span>Besvarade / obesvarade samtal</span>
               <b>{metrics.hasHeroCalls ? `${fmt(metrics.answeredCalls)} / ${fmt(metrics.unansweredCalls)}` : '—'}</b>
             </div>
-            <div className="ll-kv">
-              <span>Snitt samtalstid</span>
-              <b>{metrics.kpis.avgCallMinutes != null ? `${f1(metrics.kpis.avgCallMinutes)} min` : '—'}</b>
-            </div>
           </div>
         </section>
       </div>
 
-      {/* Main Trend Chart */}
-      <SalesTrendPro
-        series={series}
-        dailyGoalSales={subject.goals.monthly_sales / workdays}
-        dailyGoalTb={subject.goals.monthly_tb / workdays}
-        windowLabel={monthLabel(selectedMonth)}
-      />
-
-      {/* 20-Week Activity Heatmap & Weekday DNA */}
-      <ActivityHeatmapPro
-        entries={allEntries}
+      {/* 3. Unified Hourly & 20-Week Performance Heatmap */}
+      <HourlyPerformanceCard
+        teamEntries={heatmapPool}
+        sellers={isManager ? sellers.map((s) => ({ username: s.username, display_name: s.display_name })) : [{ username: subject.username, display_name: subject.display_name }]}
         today={today}
         dailyGoalSales={subject.goals.monthly_sales / workdays}
         canEdit={!isManager}
+        defaultFilter={isManager ? 'team' : subject.username}
         onSelectDate={(iso) => openRegister({ date: iso })}
       />
 
-      {/* Funnel & Product Split */}
+      {/* 4. Trend & Product Split */}
       <div className="grid g-2">
-        <EfficiencyChartPro series={series} onOpenRegister={!isManager ? () => openRegister() : undefined} />
+        <SalesTrendPro
+          series={series}
+          dailyGoalSales={subject.goals.monthly_sales / workdays}
+          dailyGoalTb={subject.goals.monthly_tb / workdays}
+          windowLabel={monthLabel(selectedMonth)}
+        />
         <ProductMixPro
           brandSales={metrics.brandSales}
           konsSales={metrics.konsSales}
@@ -328,13 +296,7 @@ export default function StatsPage() {
         />
       </div>
 
-      {/* Win Patterns & Shift DNA (tags, mood, rating, unit TB, shift notes) */}
-      <WinPatternsCard
-        patterns={winPatterns}
-        onSelectNoteDate={!isManager ? (iso) => openRegister({ date: iso, entry: allEntries.find((e) => e.entry_date === iso) || null }) : undefined}
-      />
-
-      {/* What-If Simulator */}
+      {/* 5. What-If Simulator */}
       <WhatIfSimulator
         defaultCallsPerDay={
           metrics.kpis.calls != null && filteredEntries.length > 0

@@ -60,10 +60,11 @@ export async function GET(req: Request) {
   if (config.url) {
     try {
       const sb = admin();
-      const [sales, activityCols, heroCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns] = await Promise.all([
+      const [sales, activityCols, heroCols, hourlyCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns] = await Promise.all([
         probe(() => sb.from('sales_entries').select('id,seller_username,entry_date,sales,brandkollen_sales,konsumentkollen_sales', { head: true })),
         probe(() => sb.from('sales_entries').select('calls,contacts,avg_call_minutes', { head: true })),
         probe(() => sb.from('sales_entries').select('logged_in_minutes,active_talk_minutes,pause_minutes,answered_calls,unanswered_calls,herobase_synced_at', { head: true })),
+        probe(() => sb.from('sales_entries').select('hourly_sales', { head: true })),
         probe(() => sb.from('goals').select('id', { head: true }).eq('id', 1)),
         probe(() => sb.from('user_goals').select('username', { head: true })),
         probe(() => sb.from('monthly_goals').select('month_key', { head: true })),
@@ -90,6 +91,7 @@ export async function GET(req: Request) {
         app_users: users,
         monthly_goals: monthlyGoals,
         herobase_telemetry: heroCols,
+        herobase_hourly_sales: hourlyCols,
         herobase_sync_runs: heroRuns,
         command_center_metrics: activityCols,
         advent_progress: advent,

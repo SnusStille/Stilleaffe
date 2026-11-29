@@ -4,6 +4,7 @@ import { sessionFromRequest } from '@/lib/auth';
 import { addDays, todayISO } from '@/lib/calc';
 import {
   aggregateHeroBaseDailyStats,
+  aggregateHeroBaseHourlyMap,
   fetchHeroBaseCalls,
   fetchHeroBasePauses,
   fetchHeroBaseReadyPeriods,
@@ -150,6 +151,7 @@ export async function POST(req: Request) {
     ]);
 
     const buckets = aggregateHeroBaseDailyStats({ calls, readyPeriods, pauses, leads, userMap });
+    const hourlyByBucket = aggregateHeroBaseHourlyMap({ calls, userMap });
     let daysUpdated = 0;
 
     for (const day of buckets) {
@@ -164,8 +166,9 @@ export async function POST(req: Request) {
       const salesVal = existing.data?.sales ?? (syncSalesCounts ? Math.max(day.salesFromLeads, day.salesFromCalls) : 0);
       const tbVal = existing.data?.tb_sek ?? (syncSalesCounts && day.tbFromLeads != null ? day.tbFromLeads : 0);
       const hoursVal = existing.data?.hours ?? day.hours;
+      const hourlyMap = hourlyByBucket[`${day.labelUsername}::${day.entryDate}`];
 
-      const row = {
+      const row: Record<string, unknown> = {
         seller_username: day.labelUsername,
         entry_date: day.entryDate,
         sales: syncSalesCounts ? Math.max(Number(salesVal), day.salesFromLeads || day.salesFromCalls) : Number(salesVal),
@@ -182,8 +185,15 @@ export async function POST(req: Request) {
         herobase_synced_at: nowIso,
         updated_at: nowIso,
       };
+      if (hourlyMap && Object.keys(hourlyMap).length > 0) {
+        row.hourly_sales = hourlyMap;
+      }
 
-      const up = await sb.from('sales_entries').upsert(row, { onConflict: 'seller_username,entry_date' });
+      let up = await sb.from('sales_entries').upsert(row, { onConflict: 'seller_username,entry_date' });
+      if (up.error && /hourly_sales/i.test(up.error.message)) {
+        const { hourly_sales: _ignored, ...fallbackRow } = row;
+        up = await sb.from('sales_entries').upsert(fallbackRow, { onConflict: 'seller_username,entry_date' });
+      }
       if (!up.error) daysUpdated++;
     }
 
