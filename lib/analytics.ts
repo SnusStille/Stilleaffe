@@ -661,6 +661,155 @@ export function buildHourlyPerformanceMatrix(params: {
 }
 
 /* ------------------------------------------------------------------
+ * 4b. Daily Sales Rhythm (Chronum-inspired intraday timeline)
+ *     Strictly uses real observed hourly_sales timestamps — never invents data.
+ * ------------------------------------------------------------------ */
+export type DailyRhythmSlot = {
+  hour: number;
+  hourLabel: string;
+  rangeLabel: string;
+  sales: number;
+  calls: number;
+  contacts: number;
+  observed: boolean;
+  sharePct: number;
+  heightPct: number;
+  isPeak: boolean;
+};
+
+export type DailySalesRhythm = {
+  slots: DailyRhythmSlot[];
+  hasHourlyData: boolean;
+  totalSalesInTimeline: number;
+  totalCallsInTimeline: number;
+  totalLoggedSales: number;
+  untrackedSales: number;
+  peakSlot: DailyRhythmSlot | null;
+  morningSales: number;
+  afternoonSales: number;
+  morningPct: number | null;
+  afternoonPct: number | null;
+  strongerHalf: 'morning' | 'afternoon' | 'even' | null;
+};
+
+export function buildDailySalesRhythm(params: {
+  entries: Pick<Entry, 'entry_date' | 'sales' | 'hourly_sales'>[];
+}): DailySalesRhythm {
+  const { entries } = params;
+  const totalLoggedSales = entries.reduce((s, e) => s + Math.max(0, Number(e.sales || 0)), 0);
+
+  let minHour = 8;
+  let maxHour = 17;
+  let hasHourlyData = false;
+  const buckets = new Map<number, { sales: number; calls: number; contacts: number; observed: boolean }>();
+
+  for (const e of entries) {
+    if (!e.hourly_sales) continue;
+    for (const [hrStr, bucket] of Object.entries(e.hourly_sales)) {
+      const hr = Number(hrStr);
+      if (!Number.isInteger(hr) || hr < 0 || hr > 23) continue;
+      const s = Math.max(0, Number(bucket?.sales || 0));
+      const c = Math.max(0, Number(bucket?.calls || 0));
+      const ct = Math.max(0, Number(bucket?.contacts || 0));
+      if (s <= 0 && c <= 0 && ct <= 0) continue;
+      hasHourlyData = true;
+      if (hr < minHour) minHour = hr;
+      if (hr > maxHour) maxHour = hr;
+      const cur = buckets.get(hr) || { sales: 0, calls: 0, contacts: 0, observed: false };
+      cur.sales += s;
+      cur.calls += c;
+      cur.contacts += ct;
+      cur.observed = true;
+      buckets.set(hr, cur);
+    }
+  }
+
+  let totalSalesInTimeline = 0;
+  let totalCallsInTimeline = 0;
+  let morningSales = 0;
+  let afternoonSales = 0;
+  let maxSalesInHour = 0;
+
+  for (const [hr, b] of buckets.entries()) {
+    totalSalesInTimeline += b.sales;
+    totalCallsInTimeline += b.calls;
+    if (b.sales > maxSalesInHour) maxSalesInHour = b.sales;
+    if (hr < 12) morningSales += b.sales;
+    else afternoonSales += b.sales;
+  }
+
+  const slots: DailyRhythmSlot[] = [];
+  for (let hr = minHour; hr <= maxHour; hr++) {
+    const b = buckets.get(hr);
+    const sales = b?.sales || 0;
+    const calls = b?.calls || 0;
+    const contacts = b?.contacts || 0;
+    const observed = Boolean(b?.observed);
+    const h2 = String(hr).padStart(2, '0');
+    const hNext = String((hr + 1) % 24).padStart(2, '0');
+    const sharePct = totalSalesInTimeline > 0 && sales > 0 ? Math.round((sales / totalSalesInTimeline) * 100) : 0;
+    const heightPct =
+      sales > 0 && maxSalesInHour > 0
+        ? Math.max(18, Math.round((sales / maxSalesInHour) * 100))
+        : observed && calls > 0
+          ? 10
+          : 0;
+
+    slots.push({
+      hour: hr,
+      hourLabel: h2,
+      rangeLabel: `${h2}:00–${hNext}:00`,
+      sales,
+      calls,
+      contacts,
+      observed,
+      sharePct,
+      heightPct,
+      isPeak: maxSalesInHour > 0 && sales === maxSalesInHour,
+    });
+  }
+
+  // Pick single clearest peak (highest sales, tie-break earliest peak)
+  let peakSlot: DailyRhythmSlot | null = null;
+  for (const slot of slots) {
+    if (slot.sales > 0 && (!peakSlot || slot.sales > peakSlot.sales)) {
+      peakSlot = slot;
+    }
+  }
+  const normalizedSlots = slots.map((s) => ({
+    ...s,
+    isPeak: Boolean(peakSlot && s.hour === peakSlot.hour && s.sales > 0),
+  }));
+
+  const untrackedSales = Math.max(0, totalLoggedSales - totalSalesInTimeline);
+  const morningPct = totalSalesInTimeline > 0 ? Math.round((morningSales / totalSalesInTimeline) * 100) : null;
+  const afternoonPct = totalSalesInTimeline > 0 ? 100 - (morningPct ?? 0) : null;
+  const strongerHalf =
+    totalSalesInTimeline <= 0
+      ? null
+      : morningSales > afternoonSales
+        ? 'morning'
+        : afternoonSales > morningSales
+          ? 'afternoon'
+          : 'even';
+
+  return {
+    slots: normalizedSlots,
+    hasHourlyData,
+    totalSalesInTimeline,
+    totalCallsInTimeline,
+    totalLoggedSales,
+    untrackedSales,
+    peakSlot,
+    morningSales,
+    afternoonSales,
+    morningPct,
+    afternoonPct,
+    strongerHalf,
+  };
+}
+
+/* ------------------------------------------------------------------
  * 5. Monthly Comparison (all historical months preserved)
  * ------------------------------------------------------------------ */
 export type MonthlyComparisonRow = {

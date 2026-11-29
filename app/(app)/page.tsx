@@ -7,6 +7,8 @@ import { Icon } from '@/components/icons';
 import { Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { SprintCompassCard } from '@/components/sprint-compass';
+import { MonthlyForecastCard } from '@/components/monthly-forecast';
+import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import { computeMonthlyForecast, computeSalesPerHourSummary, computeTeamVsMe } from '@/lib/analytics';
@@ -72,6 +74,10 @@ export default function DashboardPage() {
   const todayTb = todayEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
   const todayHours = todayEntries.reduce((s, e) => s + Number(e.hours || 0), 0);
   const todayCalls = todayEntries.reduce((s, e) => s + Number(e.calls || 0), 0);
+  const teamTodayEntries = useMemo(
+    () => allEntries.filter((e) => sellers.some((s) => s.username === e.seller_username) && e.entry_date === today),
+    [allEntries, sellers, today],
+  );
   const myTodayRow = !isManager ? data?.myEntries.find((e) => e.entry_date === today) || null : null;
 
   // Team month totals
@@ -91,6 +97,10 @@ export default function DashboardPage() {
   const mySubjectUsername = isManager ? primarySeller?.username || 'stille' : me.username;
   const mySubjectName = isManager ? primarySeller?.display_name || 'Stille' : me.display_name;
   const mySourceEntries = (isManager ? primarySeller?.entries || [] : data?.myEntries || []) as Entry[];
+  const myTodayEntries = useMemo(
+    () => mySourceEntries.filter((e) => e.entry_date === today),
+    [mySourceEntries, today],
+  );
   const myMonthEntries = useMemo(
     () => mySourceEntries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end),
     [mySourceEntries, bounds],
@@ -367,7 +377,7 @@ export default function DashboardPage() {
             <div className="row-between">
               <div>
                 <span className="ll-kicker mint">Team · {monthLabel(curMonth)}</span>
-                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Lagets månad &amp; prognos</h2>
+                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Lagets månad</h2>
               </div>
               <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}% av mål</Badge>
             </div>
@@ -473,6 +483,26 @@ export default function DashboardPage() {
             </div>
           </Link>
         </TiltCard>
+      </div>
+
+      {/* Monthly Forecast (#7) & Daily Sales Rhythm (#8) */}
+      <div className="grid g-2">
+        <MonthlyForecastCard
+          teamForecast={teamForecast}
+          personalForecast={myForecast}
+          personalLabel={isManager ? mySubjectName : 'Min'}
+          monthLabelText={monthLabel(curMonth)}
+          defaultScope={isManager ? 'team' : 'personal'}
+        />
+        <DailySalesRhythmCard
+          todayEntries={myTodayEntries}
+          periodEntries={isManager ? teamMonthEntries : myMonthEntries}
+          teamTodayEntries={teamTodayEntries}
+          teamPeriodEntries={teamMonthEntries}
+          periodLabel={monthLabel(curMonth, 'short')}
+          subjectLabel={isManager ? mySubjectName : 'Jag'}
+          isManager={isManager}
+        />
       </div>
 
       {/* Weekly Sprint (Mon-Fri) & Actionable Shift Compass */}
