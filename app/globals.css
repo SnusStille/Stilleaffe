@@ -1205,11 +1205,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 }
 
 .sa-card {
-  background: var(--sa-surface);
+  background: rgba(17, 17, 20, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--sa-border);
   border-radius: var(--sa-radius);
   padding: 20px 22px;
-  transition: border-color 0.2s var(--eio), background-color 0.2s var(--eio);
+  transition: border-color 0.2s var(--eio), background-color 0.2s var(--eio), transform 0.2s var(--eio);
 }
 
 .sa-card-hover:hover {
