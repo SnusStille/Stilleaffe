@@ -1,21 +1,7 @@
 'use client';
 
-import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-
-class TrophyErrorBoundary extends Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
 
 function createPlaqueTexture(teamPct: number, teamSales: number, leaderName: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -54,112 +40,6 @@ function createPlaqueTexture(teamPct: number, teamSales: number, leaderName: str
   return tex;
 }
 
-function TrophyMesh({
-  teamPct,
-  teamSales,
-  leaderName,
-  reducedMotion,
-  dragSpinRef,
-}: {
-  teamPct: number;
-  teamSales: number;
-  leaderName: string;
-  reducedMotion: boolean;
-  dragSpinRef: React.MutableRefObject<number>;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const plaqueTex = useMemo(
-    () => createPlaqueTexture(teamPct, teamSales, leaderName),
-    [teamPct, teamSales, leaderName],
-  );
-
-  useEffect(() => () => plaqueTex.dispose(), [plaqueTex]);
-
-  useFrame(({ clock, pointer }, delta) => {
-    const g = groupRef.current;
-    if (!g) return;
-    const t = clock.getElapsedTime();
-    const spin = reducedMotion ? 0 : t * 0.42;
-    const targetY = spin + dragSpinRef.current + (reducedMotion ? 0 : pointer.x * 0.25);
-    const targetX = reducedMotion ? 0 : -pointer.y * 0.09;
-    g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, targetY, Math.min(1, delta * 5));
-    g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, targetX, Math.min(1, delta * 5));
-    g.position.y = reducedMotion ? 0 : Math.sin(t * 1.4) * 0.04;
-  });
-
-  const goldMat = {
-    color: '#fbbf24',
-    metalness: 0.82,
-    roughness: 0.22,
-  };
-
-  return (
-    <group ref={groupRef} scale={1.08}>
-      {/* Obsidian tiered pedestal */}
-      <mesh position={[0, -0.82, 0]}>
-        <cylinderGeometry args={[0.56, 0.64, 0.22, 32]} />
-        <meshStandardMaterial color="#0b0f17" roughness={0.35} metalness={0.45} />
-      </mesh>
-      <mesh position={[0, -0.62, 0]}>
-        <boxGeometry args={[0.88, 0.24, 0.56]} />
-        <meshStandardMaterial color="#111724" roughness={0.4} metalness={0.38} />
-      </mesh>
-      {/* Front & Back Engraved Plaques */}
-      <mesh position={[0, -0.62, 0.285]}>
-        <planeGeometry args={[0.74, 0.2]} />
-        <meshBasicMaterial map={plaqueTex} />
-      </mesh>
-      <mesh position={[0, -0.62, -0.285]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[0.74, 0.2]} />
-        <meshBasicMaterial map={plaqueTex} />
-      </mesh>
-
-      {/* Gold Collar & Stem */}
-      <mesh position={[0, -0.44, 0]}>
-        <cylinderGeometry args={[0.26, 0.34, 0.12, 28]} />
-        <meshStandardMaterial {...goldMat} />
-      </mesh>
-      <mesh position={[0, -0.22, 0]}>
-        <cylinderGeometry args={[0.1, 0.16, 0.38, 24]} />
-        <meshStandardMaterial {...goldMat} />
-      </mesh>
-
-      {/* Glowing Emerald Core Crystal inside stem ring */}
-      <mesh position={[0, 0.02, 0]} rotation={[0, Math.PI / 4, 0]}>
-        <octahedronGeometry args={[0.16, 0]} />
-        <meshStandardMaterial
-          color="#34d399"
-          emissive="#10b981"
-          emissiveIntensity={0.85}
-          metalness={0.3}
-          roughness={0.15}
-        />
-      </mesh>
-
-      {/* Gold Cup Bowl */}
-      <mesh position={[0, 0.42, 0]}>
-        <cylinderGeometry args={[0.56, 0.2, 0.68, 36, 1, false]} />
-        <meshStandardMaterial {...goldMat} />
-      </mesh>
-      {/* Rim Ring */}
-      <mesh position={[0, 0.76, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.56, 0.04, 16, 48]} />
-        <meshStandardMaterial color="#fde68a" metalness={0.88} roughness={0.18} />
-      </mesh>
-
-      {/* Left & Right Handles */}
-      <mesh position={[-0.56, 0.44, 0]} rotation={[0, 0, Math.PI * 0.55]}>
-        <torusGeometry args={[0.26, 0.036, 14, 32, Math.PI * 1.15]} />
-        <meshStandardMaterial {...goldMat} />
-      </mesh>
-      <mesh position={[0.56, 0.44, 0]} rotation={[0, 0, -Math.PI * 0.55]}>
-        <torusGeometry args={[0.26, 0.036, 14, 32, Math.PI * 1.15]} />
-        <meshStandardMaterial {...goldMat} />
-      </mesh>
-    </group>
-  );
-}
-
 function TrophySvgFallback({ teamPct, leaderName }: { teamPct: number; leaderName: string }) {
   return (
     <div style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 12 }}>
@@ -194,66 +74,275 @@ export function TeamTrophy3D({
   leaderName: string;
   reducedMotion?: boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [webglOk, setWebglOk] = useState(true);
-  const isDraggingRef = useRef(false);
-  const dragSpinRef = useRef(0);
-  const lastXRef = useRef(0);
+  const plaqueMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const stateRef = useRef({ reducedMotion });
+  stateRef.current = { reducedMotion };
+
+  // Update engraved plaque texture dynamically when team metrics change
+  useEffect(() => {
+    const mat = plaqueMatRef.current;
+    if (!mat) return;
+    const prev = mat.map;
+    mat.map = createPlaqueTexture(teamPct, teamSales, leaderName);
+    mat.needsUpdate = true;
+    prev?.dispose();
+  }, [teamPct, teamSales, leaderName]);
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let renderer: THREE.WebGLRenderer;
     try {
-      const c = document.createElement('canvas');
-      const gl = c.getContext('webgl2') || c.getContext('webgl');
-      if (!gl) setWebglOk(false);
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (!gl) {
+        setWebglOk(false);
+        return;
+      }
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
     } catch {
       setWebglOk(false);
+      return;
     }
+
+    const disposables: { dispose: () => void }[] = [];
+    const track = <T extends { dispose: () => void }>(item: T): T => {
+      disposables.push(item);
+      return item;
+    };
+
+    try {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.setClearColor(0x000000, 0);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      const width = Math.max(180, container.clientWidth || 240);
+      const height = Math.max(180, container.clientHeight || 220);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 30);
+      camera.position.set(0, 0.1, 3.3);
+      renderer.setSize(width, height, false);
+
+      scene.add(new THREE.AmbientLight('#fffbeb', 0.8));
+      const keyLight = new THREE.DirectionalLight('#ffffff', 2.2);
+      keyLight.position.set(2.2, 4, 3.5);
+      scene.add(keyLight);
+
+      const emeraldLight = new THREE.PointLight('#34d399', 4.0, 8);
+      emeraldLight.position.set(-2.5, 1.2, -1.5);
+      scene.add(emeraldLight);
+
+      const goldLight = new THREE.PointLight('#fbbf24', 3.5, 8);
+      goldLight.position.set(2.5, 1.2, -1.5);
+      scene.add(goldLight);
+
+      const group = new THREE.Group();
+      group.scale.setScalar(1.08);
+      scene.add(group);
+
+      const goldMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#fbbf24',
+          metalness: 0.82,
+          roughness: 0.22,
+        }),
+      );
+      const rimMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#fde68a',
+          metalness: 0.88,
+          roughness: 0.18,
+        }),
+      );
+      const baseLowerMat = track(
+        new THREE.MeshStandardMaterial({ color: '#0b0f17', roughness: 0.35, metalness: 0.45 }),
+      );
+      const baseUpperMat = track(
+        new THREE.MeshStandardMaterial({ color: '#111724', roughness: 0.4, metalness: 0.38 }),
+      );
+      const crystalMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#34d399',
+          emissive: '#10b981',
+          emissiveIntensity: 0.85,
+          metalness: 0.3,
+          roughness: 0.15,
+        }),
+      );
+
+      const plaqueTex = createPlaqueTexture(teamPct, teamSales, leaderName);
+      const plaqueMat = track(new THREE.MeshBasicMaterial({ map: plaqueTex }));
+      plaqueMatRef.current = plaqueMat;
+
+      const baseLower = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.64, 0.22, 32)), baseLowerMat);
+      baseLower.position.set(0, -0.82, 0);
+
+      const baseUpper = new THREE.Mesh(track(new THREE.BoxGeometry(0.88, 0.24, 0.56)), baseUpperMat);
+      baseUpper.position.set(0, -0.62, 0);
+
+      const plaqueGeo = track(new THREE.PlaneGeometry(0.74, 0.2));
+      const frontPlaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+      frontPlaque.position.set(0, -0.62, 0.285);
+      const backPlaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+      backPlaque.position.set(0, -0.62, -0.285);
+      backPlaque.rotation.y = Math.PI;
+
+      const collar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.26, 0.34, 0.12, 28)), goldMat);
+      collar.position.set(0, -0.44, 0);
+
+      const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.16, 0.38, 24)), goldMat);
+      stem.position.set(0, -0.22, 0);
+
+      const crystal = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.16, 0)), crystalMat);
+      crystal.position.set(0, 0.02, 0);
+      crystal.rotation.y = Math.PI / 4;
+
+      const bowl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.2, 0.68, 36, 1, false)), goldMat);
+      bowl.position.set(0, 0.42, 0);
+
+      const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.56, 0.04, 16, 48)), rimMat);
+      rim.position.set(0, 0.76, 0);
+      rim.rotation.x = Math.PI / 2;
+
+      const handleGeo = track(new THREE.TorusGeometry(0.26, 0.036, 14, 32, Math.PI * 1.15));
+      const handleL = new THREE.Mesh(handleGeo, goldMat);
+      handleL.position.set(-0.56, 0.44, 0);
+      handleL.rotation.z = Math.PI * 0.55;
+
+      const handleR = new THREE.Mesh(handleGeo, goldMat);
+      handleR.position.set(0.56, 0.44, 0);
+      handleR.rotation.z = -Math.PI * 0.55;
+
+      group.add(
+        baseLower,
+        baseUpper,
+        frontPlaque,
+        backPlaque,
+        collar,
+        stem,
+        crystal,
+        bowl,
+        rim,
+        handleL,
+        handleR,
+      );
+
+      let isDragging = false;
+      let lastX = 0;
+      let dragSpin = 0;
+      const pointerNdc = new THREE.Vector2(0, 0);
+
+      const dom = renderer.domElement;
+      dom.style.cursor = 'grab';
+
+      const onPointerDown = (e: PointerEvent) => {
+        isDragging = true;
+        lastX = e.clientX;
+        dom.style.cursor = 'grabbing';
+      };
+
+      const onPointerMove = (e: PointerEvent) => {
+        const rect = dom.getBoundingClientRect();
+        if (rect.width && rect.height) {
+          pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        }
+        if (!isDragging) return;
+        const dx = e.clientX - lastX;
+        lastX = e.clientX;
+        dragSpin += dx * 0.014;
+      };
+
+      const onPointerUp = () => {
+        isDragging = false;
+        dom.style.cursor = 'grab';
+      };
+
+      const onContextLost = (ev: Event) => {
+        ev.preventDefault();
+        setWebglOk(false);
+      };
+
+      dom.addEventListener('pointerdown', onPointerDown);
+      dom.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      dom.addEventListener('pointerleave', onPointerUp);
+      dom.addEventListener('webglcontextlost', onContextLost);
+
+      const ro =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver((entries) => {
+              const rect = entries[0]?.contentRect;
+              if (!rect || rect.width <= 0 || rect.height <= 0) return;
+              camera.aspect = rect.width / rect.height;
+              camera.updateProjectionMatrix();
+              renderer.setSize(rect.width, rect.height, false);
+            })
+          : null;
+      ro?.observe(container);
+
+      let rafId = 0;
+      let prevTime = performance.now();
+      const startTime = prevTime;
+
+      const tick = (now: number) => {
+        rafId = window.requestAnimationFrame(tick);
+        const delta = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+        const t = (now - startTime) / 1000;
+        const rm = stateRef.current.reducedMotion;
+        const spin = rm ? 0 : t * 0.42;
+        const targetY = spin + dragSpin + (rm ? 0 : pointerNdc.x * 0.25);
+        const targetX = rm ? 0 : -pointerNdc.y * 0.09;
+        group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetY, Math.min(1, delta * 5));
+        group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, targetX, Math.min(1, delta * 5));
+        group.position.y = rm ? 0 : Math.sin(t * 1.4) * 0.04;
+        renderer.render(scene, camera);
+      };
+
+      rafId = window.requestAnimationFrame(tick);
+
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        ro?.disconnect();
+        dom.removeEventListener('pointerdown', onPointerDown);
+        dom.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        dom.removeEventListener('pointerleave', onPointerUp);
+        dom.removeEventListener('webglcontextlost', onContextLost);
+        plaqueMat.map?.dispose();
+        plaqueMatRef.current = null;
+        for (const d of disposables) d.dispose();
+        renderer.dispose();
+        if (dom.parentNode === container) container.removeChild(dom);
+      };
+    } catch {
+      for (const d of disposables) d.dispose();
+      renderer.dispose();
+      setWebglOk(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fallback = <TrophySvgFallback teamPct={teamPct} leaderName={leaderName} />;
-
   return (
-    <div
-      className="ll-trophy-canvas"
-      aria-label={`3D-pokal för teamets månadsmål (${teamPct}%)`}
-      onPointerDown={(e) => {
-        isDraggingRef.current = true;
-        lastXRef.current = e.clientX;
-      }}
-      onPointerMove={(e) => {
-        if (!isDraggingRef.current) return;
-        const dx = e.clientX - lastXRef.current;
-        lastXRef.current = e.clientX;
-        dragSpinRef.current += dx * 0.014;
-      }}
-      onPointerUp={() => { isDraggingRef.current = false; }}
-      onPointerCancel={() => { isDraggingRef.current = false; }}
-      onPointerLeave={() => { isDraggingRef.current = false; }}
-    >
+    <div className="ll-trophy-canvas" aria-label={`3D-pokal för teamets månadsmål (${teamPct}%)`}>
       {webglOk ? (
-        <TrophyErrorBoundary fallback={fallback}>
-          <Suspense fallback={fallback}>
-            <Canvas
-              dpr={[1, 1.75]}
-              camera={{ position: [0, 0.1, 3.3], fov: 36 }}
-              gl={{ alpha: true, antialias: true }}
-              style={{ background: 'transparent' }}
-            >
-              <ambientLight intensity={0.8} color="#fffbeb" />
-              <directionalLight position={[2.2, 4, 3.5]} intensity={2.2} color="#ffffff" />
-              <pointLight position={[-2.5, 1.2, -1.5]} intensity={4.0} color="#34d399" distance={8} />
-              <pointLight position={[2.5, 1.2, -1.5]} intensity={3.5} color="#fbbf24" distance={8} />
-              <TrophyMesh
-                teamPct={teamPct}
-                teamSales={teamSales}
-                leaderName={leaderName}
-                reducedMotion={reducedMotion}
-                dragSpinRef={dragSpinRef}
-              />
-            </Canvas>
-          </Suspense>
-        </TrophyErrorBoundary>
+        <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
       ) : (
-        fallback
+        <TrophySvgFallback teamPct={teamPct} leaderName={leaderName} />
       )}
     </div>
   );

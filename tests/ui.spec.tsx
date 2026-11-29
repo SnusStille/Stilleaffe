@@ -5,6 +5,8 @@ import { AppProvider } from '@/components/app-provider';
 import { EntryForm } from '@/components/entry-form';
 import { TrendChart } from '@/components/charts';
 import { CommandPalette } from '@/components/command-palette';
+import { SwedenJerseysStage } from '@/components/three/sweden-jerseys';
+import { TeamTrophy3D } from '@/components/three/team-trophy';
 import { buildCommands, commandsFor } from '@/lib/command';
 import { todayISO, type Entry, type Goals } from '@/lib/calc';
 
@@ -140,3 +142,27 @@ describe('<CommandPalette/>', () => {
     expect(screen.getByText(/Inget matchar/)).toBeTruthy();
   });
 });
+
+describe('<SwedenJerseysStage/> & <TeamTrophy3D/>', () => {
+  it('renders jerseys cleanly with SVG fallback when WebGL is absent and allows player selection + flip', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const onSelectUser = vi.fn();
+    render(<SwedenJerseysStage selectedUser="stille" onSelectUser={onSelectUser} />);
+    expect(screen.getByLabelText('Välj FREDLAND')).toBeTruthy();
+    expect(screen.getByLabelText('Välj STILLE')).toBeTruthy();
+    expect(screen.getByLabelText('Välj AFFE')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Välj AFFE'));
+    expect(onSelectUser).toHaveBeenCalledWith('affe');
+    fireEvent.click(screen.getByText('Vänd fram'));
+    expect(screen.getByText('Visa rygg')).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it('renders team trophy cleanly with SVG fallback when WebGL is absent', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    render(<TeamTrophy3D teamPct={84} teamSales={142} leaderName="Stille" />);
+    expect(screen.getByLabelText('Teamtrofé 84%')).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+});
+
