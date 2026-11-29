@@ -114,10 +114,17 @@ export default function StatsPage() {
   const series = useMemo(() => {
     if (!subject) return [];
     const today = data?.now?.slice(0, 10) || todayISO();
-    const sel = { ...defaultPeriodSelection(today), mode: 'month' as const, month: selectedMonth };
+    const earliest = allEntries.reduce(
+      (min, e) => (e.entry_date < min ? e.entry_date : min),
+      today,
+    );
+    const sel =
+      periodFilter === 'all'
+        ? { ...defaultPeriodSelection(today), mode: 'custom' as const, customStart: earliest, customEnd: today }
+        : { ...defaultPeriodSelection(today), mode: 'month' as const, month: selectedMonth };
     const win = resolvePeriodWindow(sel, subject.goals, today);
     return buildPeriodSeries(allEntries, win, subject.goals, today);
-  }, [subject, data?.now, selectedMonth, allEntries]);
+  }, [subject, data?.now, periodFilter, selectedMonth, allEntries]);
 
   const today = data?.now?.slice(0, 10) || todayISO();
   const benchmarks = useMemo(() => buildBenchmarks(allEntries, today), [allEntries, today]);
@@ -213,7 +220,14 @@ export default function StatsPage() {
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 2 }}>Sälj / arbetad timme</div>
               <div style={{ fontSize: 11.5, color: 'var(--tx-2)', marginTop: 8 }}>
-                30d snitt: <Delta value={benchmarks.salesPerHourDeltaPct} />
+                30d snitt: <Delta value={benchmarks.salesPerHourDeltaPct} /> ·{' '}
+                {benchmarks.salesPerDay != null ? (
+                  <>
+                    <b style={{ color: 'var(--tx)' }}>{f1(benchmarks.salesPerDay)}</b> sälj/dag <Delta value={benchmarks.salesPerDayDeltaPct} />
+                  </>
+                ) : (
+                  '—'
+                )}
               </div>
             </div>
             <div className="ll-dual-col ll-dual-divider">
@@ -223,6 +237,11 @@ export default function StatsPage() {
               <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 2 }}>TB / arbetad timme</div>
               <div style={{ fontSize: 11.5, color: 'var(--tx-2)', marginTop: 8 }}>
                 Snitt / affär: <b style={{ color: 'var(--tx)' }}>{benchmarks.avgTbPerSale != null ? fmtMoney(benchmarks.avgTbPerSale) : '—'}</b>
+                {benchmarks.answerRatePct != null && (
+                  <>
+                    {' · '}Svar 30d: <b style={{ color: 'var(--ice)' }}>{f1(benchmarks.answerRatePct)}%</b>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -270,6 +289,10 @@ export default function StatsPage() {
               <span>Besvarade / obesvarade samtal</span>
               <b>{metrics.hasHeroCalls ? `${fmt(metrics.answeredCalls)} / ${fmt(metrics.unansweredCalls)}` : '—'}</b>
             </div>
+            <div className="ll-kv">
+              <span>Snitt samtalstid</span>
+              <b>{metrics.kpis.avgCallMinutes != null ? `${f1(metrics.kpis.avgCallMinutes)} min` : '—'}</b>
+            </div>
           </div>
         </section>
       </div>
@@ -291,7 +314,7 @@ export default function StatsPage() {
           series={series}
           dailyGoalSales={subject.goals.monthly_sales / workdays}
           dailyGoalTb={subject.goals.monthly_tb / workdays}
-          windowLabel={monthLabel(selectedMonth)}
+          windowLabel={periodFilter === 'all' ? 'All historik' : monthLabel(selectedMonth)}
         />
         <ProductMixPro
           brandSales={metrics.brandSales}

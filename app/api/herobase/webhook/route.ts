@@ -126,9 +126,8 @@ export async function POST(req: Request) {
     }
   }
 
-  await sb
-    .from('herobase_sync_runs')
-    .insert({
+  try {
+    await sb.from('herobase_sync_runs').insert({
       started_at: new Date().toISOString(),
       finished_at: new Date().toISOString(),
       source: 'webhook',
@@ -138,9 +137,18 @@ export async function POST(req: Request) {
       leads_fetched: 1,
       days_updated: updatedEntry ? 1 : 0,
       message: `Webhook mottagen${labelUsername ? ` för @${labelUsername}` : ''}${hour ? ` kl ${hour}:00` : ''}${profit != null ? ` · TB ${profit} kr` : ''}.`,
-    })
-    .then(() => {})
-    .catch(() => {});
+    });
+  } catch {}
+
+  if (updatedEntry && labelUsername) {
+    try {
+      await sb.from('activity_log').insert({
+        actor_username: labelUsername,
+        event: 'herobase_webhook',
+        payload: { entry_date: day, hour, profit },
+      });
+    } catch {}
+  }
 
   return NextResponse.json({ ok: true, mappedUser: labelUsername, day, hour, profit, updatedEntry });
 }

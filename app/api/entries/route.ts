@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
 import { todayISO } from '@/lib/calc';
+import { mergeHourlyBucket, stockholmHourFromIso } from '@/lib/herobase';
 
 export const dynamic = 'force-dynamic';
 const privateHeaders = {
@@ -139,6 +140,16 @@ async function handle(req: Request) {
     if (avgCallMinutes !== undefined) values.avg_call_minutes = avgCallMinutes;
     else if (existed.data && 'avg_call_minutes' in existed.data) values.avg_call_minutes = existed.data.avg_call_minutes;
 
+    // Record real-time Stockholm hour bucket when seller uses "+1 sälj" for today
+    if (b.record_hour === true && entry_date === todayISO()) {
+      const deltaSales = Math.max(0, sales - Number(existed.data?.sales || 0));
+      if (deltaSales > 0) {
+        const hour = stockholmHourFromIso(new Date().toISOString());
+        const merged = mergeHourlyBucket(existed.data?.hourly_sales || null, hour, { sales: deltaSales });
+        if (merged) values.hourly_sales = merged;
+      }
+    }
+
     // If one product is split, the other is an explicit zero rather than "unknown".
     if (values.brandkollen_sales != null || values.konsumentkollen_sales != null) {
       values.brandkollen_sales = values.brandkollen_sales ?? 0;
@@ -150,8 +161,12 @@ async function handle(req: Request) {
     }
 
     let { error } = await sb.from('sales_entries').upsert(values, { onConflict: 'seller_username,entry_date' });
+    if (error && /hourly_sales|PGRST204|42703/i.test(error.message)) {
+      const { hourly_sales: _h, ...withoutHourly } = values;
+      ({ error } = await sb.from('sales_entries').upsert(withoutHourly, { onConflict: 'seller_username,entry_date' }));
+    }
     if (error && /calls|contacts|avg_call_minutes|PGRST204|42703/i.test(error.message)) {
-      const { calls: _c, contacts: _ct, avg_call_minutes: _acm, ...legacyValues } = values;
+      const { calls: _c, contacts: _ct, avg_call_minutes: _acm, hourly_sales: _h2, ...legacyValues } = values;
       ({ error } = await sb.from('sales_entries').upsert(legacyValues, { onConflict: 'seller_username,entry_date' }));
     }
     if (error) {

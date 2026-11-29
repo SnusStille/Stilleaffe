@@ -101,6 +101,11 @@ export function ConversionFunnelCard({ funnel }: { funnel: AdaptiveFunnel }) {
                 <b style={{ color: 'var(--mint)' }}>{f1(funnel.contactCloseRatePct)}%</b>
               </span>
             )}
+            {funnel.overallCloseRatePct != null && funnel.mode === 'full' && (
+              <span>
+                Total close: <b style={{ color: 'var(--tx-2)' }}>{f1(funnel.overallCloseRatePct)}%</b>
+              </span>
+            )}
           </div>
         </div>
       )}
