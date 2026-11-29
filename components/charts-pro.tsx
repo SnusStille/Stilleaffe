@@ -43,6 +43,7 @@ export function SalesTrendPro({
 }) {
   const canChart = useCanChart();
   const [metric, setMetric] = useState<TrendMetric>('tb');
+  const [cumMode, setCumMode] = useState<'sales' | 'tb'>('sales');
   const [showMa, setShowMa] = useState(true);
 
   const regPoints = useMemo(() => series.filter((s) => s.isRegistered), [series]);
@@ -53,14 +54,25 @@ export function SalesTrendPro({
     const sumTb = regPoints.reduce((s, p) => s + (p.tb || 0), 0);
     const sumSales = regPoints.reduce((s, p) => s + (p.sales || 0), 0);
     const peakTb = regPoints.reduce((best, p) => ((p.tb || 0) > (best.tb || 0) ? p : best), regPoints[0]);
+    const latestElapsed = [...series].reverse().find((p) => p.cumSales != null || p.cumTb != null);
+    const cumSalesDiff =
+      latestElapsed && latestElapsed.cumSales != null && latestElapsed.targetCumSales != null
+        ? latestElapsed.cumSales - latestElapsed.targetCumSales
+        : null;
+    const cumTbDiff =
+      latestElapsed && latestElapsed.cumTb != null && latestElapsed.targetCumTb != null
+        ? latestElapsed.cumTb - latestElapsed.targetCumTb
+        : null;
     return {
       avgTb: Math.round(sumTb / regPoints.length),
       avgSales: (sumSales / regPoints.length).toFixed(1).replace('.', ','),
       peakLabel: peakTb.subLabel,
       peakTb: peakTb.tb || 0,
       peakSales: peakTb.sales || 0,
+      cumSalesDiff,
+      cumTbDiff,
     };
-  }, [regPoints]);
+  }, [regPoints, series]);
 
   return (
     <div className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -73,7 +85,7 @@ export function SalesTrendPro({
               : metric === 'sales'
                 ? 'Antal affärer'
                 : metric === 'cum'
-                  ? 'Ackumulerad TB vs Måltakt'
+                  ? `Månadsloppet (${cumMode === 'sales' ? 'Sälj' : 'TB'}) vs Måltakt`
                   : 'Konverteringsgrad över tid (%)'}
           </div>
         </div>
@@ -88,6 +100,16 @@ export function SalesTrendPro({
               7p snitt
             </button>
           )}
+          {metric === 'cum' && (
+            <button
+              type="button"
+              className="cc-preset-btn on"
+              onClick={() => setCumMode((m) => (m === 'sales' ? 'tb' : 'sales'))}
+              title="Växla mellan ackumulerat antal sälj och ackumulerat TB"
+            >
+              Visa: {cumMode === 'sales' ? 'Sälj' : 'TB (kr)'}
+            </button>
+          )}
           <div className="sa-segmented" role="tablist" aria-label="Diagrammått">
             <button type="button" data-active={metric === 'tb'} onClick={() => setMetric('tb')}>
               TB (kr)
@@ -96,7 +118,7 @@ export function SalesTrendPro({
               Sälj
             </button>
             <button type="button" data-active={metric === 'cum'} onClick={() => setMetric('cum')}>
-              Ack. TB
+              Månadsloppet
             </button>
             <button type="button" data-active={metric === 'conv'} onClick={() => setMetric('conv')}>
               Konv.%
@@ -106,14 +128,23 @@ export function SalesTrendPro({
       </div>
 
       {summary && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: 'var(--sa-text-2)' }}>
-          <span>
-            Snitt/reg: <strong style={{ color: '#fafafa' }}>{fmtMoney(summary.avgTb)}</strong> ·{' '}
-            <strong style={{ color: '#34d399' }}>{summary.avgSales} sälj</strong>
-          </span>
-          <span>
-            Topp: <strong style={{ color: '#f5c26b' }}>{summary.peakLabel}</strong> ({fmtMoney(summary.peakTb)} · {fmt(summary.peakSales)} st)
-          </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14, fontSize: 12, color: 'var(--sa-text-2)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+            <span>
+              Snitt/reg: <strong style={{ color: '#fafafa' }}>{fmtMoney(summary.avgTb)}</strong> ·{' '}
+              <strong style={{ color: '#34d399' }}>{summary.avgSales} sälj</strong>
+            </span>
+            <span>
+              Topp: <strong style={{ color: '#f5c26b' }}>{summary.peakLabel}</strong> ({fmtMoney(summary.peakTb)} · {fmt(summary.peakSales)} st)
+            </span>
+          </div>
+          {metric === 'cum' && ((cumMode === 'sales' && summary.cumSalesDiff != null) || (cumMode === 'tb' && summary.cumTbDiff != null)) && (
+            <span style={{ fontWeight: 650, color: (cumMode === 'sales' ? summary.cumSalesDiff! : summary.cumTbDiff!) >= 0 ? '#34d399' : '#f5c26b' }}>
+              {cumMode === 'sales'
+                ? `${summary.cumSalesDiff! >= 0 ? `+${fmt(summary.cumSalesDiff!)} sälj före` : `${fmt(Math.abs(summary.cumSalesDiff!))} sälj efter`} idealtakt`
+                : `${summary.cumTbDiff! >= 0 ? `+${fmtMoney(summary.cumTbDiff!)} före` : `${fmtMoney(Math.abs(summary.cumTbDiff!))} efter`} idealtakt`}
+            </span>
+          )}
         </div>
       )}
 
@@ -199,7 +230,7 @@ export function SalesTrendPro({
                 tickFormatter={(v: number) =>
                   metric === 'conv'
                     ? `${v}%`
-                    : metric === 'sales'
+                    : metric === 'sales' || (metric === 'cum' && cumMode === 'sales')
                       ? fmt(v)
                       : v >= 1000
                         ? `${Math.round(v / 1000)}k`
@@ -210,21 +241,27 @@ export function SalesTrendPro({
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as SeriesPoint;
+                  const cumGapSales = pt.cumSales != null && pt.targetCumSales != null ? pt.cumSales - pt.targetCumSales : null;
+                  const cumGapTb = pt.cumTb != null && pt.targetCumTb != null ? pt.cumTb - pt.targetCumTb : null;
                   return (
                     <div className="cc-tooltip">
                       <div style={{ fontWeight: 600, marginBottom: 6, color: '#fafafa' }}>{pt.subLabel}</div>
-                      {!pt.isRegistered ? (
+                      {!pt.isRegistered && metric !== 'cum' ? (
                         <div style={{ color: '#8c98a8' }}>Ej registrerat (räknas ej som 0)</div>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
-                            <span style={{ color: '#a1a1aa' }}>TB:</span>
-                            <b style={{ color: '#34d399' }}>{fmtMoney(pt.tb || 0)}</b>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
-                            <span style={{ color: '#a1a1aa' }}>Sälj:</span>
-                            <b>{fmt(pt.sales || 0)} st</b>
-                          </div>
+                          {pt.isRegistered && (
+                            <>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                <span style={{ color: '#a1a1aa' }}>TB:</span>
+                                <b style={{ color: '#34d399' }}>{fmtMoney(pt.tb || 0)}</b>
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                <span style={{ color: '#a1a1aa' }}>Sälj:</span>
+                                <b>{fmt(pt.sales || 0)} st</b>
+                              </div>
+                            </>
+                          )}
                           {showMa && metric === 'tb' && pt.ma7Tb != null && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
                               <span style={{ color: '#a1a1aa' }}>7p snitt:</span>
@@ -237,10 +274,52 @@ export function SalesTrendPro({
                               <b style={{ color: '#f5c26b' }}>{String(pt.ma7Sales).replace('.', ',')} st</b>
                             </div>
                           )}
-                          {metric === 'cum' && pt.cumTb != null && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 4, marginTop: 2 }}>
-                              <span style={{ color: '#a1a1aa' }}>Ack. TB:</span>
-                              <b style={{ color: '#38bdf8' }}>{fmtMoney(pt.cumTb)}</b>
+                          {metric === 'cum' && cumMode === 'sales' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, borderTop: pt.isRegistered ? '1px solid rgba(255,255,255,0.08)' : undefined, paddingTop: pt.isRegistered ? 4 : 0, marginTop: pt.isRegistered ? 2 : 0 }}>
+                              {pt.cumSales != null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Ack. sälj:</span>
+                                  <b style={{ color: '#34d399' }}>{fmt(pt.cumSales)} st</b>
+                                </div>
+                              )}
+                              {pt.targetCumSales != null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Måltakt:</span>
+                                  <b style={{ color: '#f5c26b' }}>{fmt(pt.targetCumSales)} st</b>
+                                </div>
+                              )}
+                              {cumGapSales != null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Gap:</span>
+                                  <b style={{ color: cumGapSales >= 0 ? '#34d399' : '#f5c26b' }}>
+                                    {cumGapSales >= 0 ? `+${fmt(cumGapSales)} st` : `−${fmt(Math.abs(cumGapSales))} st`}
+                                  </b>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {metric === 'cum' && cumMode === 'tb' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, borderTop: pt.isRegistered ? '1px solid rgba(255,255,255,0.08)' : undefined, paddingTop: pt.isRegistered ? 4 : 0, marginTop: pt.isRegistered ? 2 : 0 }}>
+                              {pt.cumTb != null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Ack. TB:</span>
+                                  <b style={{ color: '#38bdf8' }}>{fmtMoney(pt.cumTb)}</b>
+                                </div>
+                              )}
+                              {pt.targetCumTb != null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Måltakt:</span>
+                                  <b style={{ color: '#f5c26b' }}>{fmtMoney(pt.targetCumTb)}</b>
+                                </div>
+                              )}
+                              {cumGapTb != null && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14 }}>
+                                  <span style={{ color: '#a1a1aa' }}>Gap:</span>
+                                  <b style={{ color: cumGapTb >= 0 ? '#34d399' : '#f5c26b' }}>
+                                    {cumGapTb >= 0 ? `+${fmtMoney(cumGapTb)}` : `−${fmtMoney(Math.abs(cumGapTb))}`}
+                                  </b>
+                                </div>
+                              )}
                             </div>
                           )}
                           {pt.calls != null && (
@@ -341,9 +420,9 @@ export function SalesTrendPro({
                 <>
                   <Line
                     type="monotone"
-                    dataKey="targetCumTb"
+                    dataKey={cumMode === 'sales' ? 'targetCumSales' : 'targetCumTb'}
                     name="Måltakt"
-                    stroke="rgba(245, 194, 107, 0.65)"
+                    stroke="rgba(245, 194, 107, 0.7)"
                     strokeWidth={1.8}
                     strokeDasharray="5 4"
                     dot={false}
@@ -351,14 +430,14 @@ export function SalesTrendPro({
                   />
                   <Area
                     type="monotone"
-                    dataKey="cumTb"
-                    name="Ackumulerat TB"
-                    stroke="#38bdf8"
+                    dataKey={cumMode === 'sales' ? 'cumSales' : 'cumTb'}
+                    name={cumMode === 'sales' ? 'Ackumulerat sälj' : 'Ackumulerat TB'}
+                    stroke={cumMode === 'sales' ? '#34d399' : '#38bdf8'}
                     strokeWidth={2.4}
-                    fill="url(#ccIceGrad)"
+                    fill={cumMode === 'sales' ? 'url(#ccEmeraldGrad)' : 'url(#ccIceGrad)'}
                     connectNulls={false}
                     dot={false}
-                    activeDot={{ r: 5, fill: '#fafafa', stroke: '#38bdf8', strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: '#fafafa', stroke: cumMode === 'sales' ? '#34d399' : '#38bdf8', strokeWidth: 2 }}
                   />
                 </>
               )}

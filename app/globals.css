@@ -1227,6 +1227,104 @@ button.ll-rhythm-day:hover:not(:disabled) {
 .ll-ach-card.unlocked.tone-violet { border-color: rgba(167, 139, 250, 0.35); background: rgba(167, 139, 250, 0.06); }
 .ll-ach-card.locked { opacity: 0.56; }
 
+/* ---------- Weekly Sprint & Shift Compass (Dashboard) ---------- */
+.ll-compass-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 1.55fr);
+  gap: 24px;
+  align-items: center;
+}
+.ll-sprint-col { min-width: 0; }
+.ll-sprint-days {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.ll-sprint-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--tx-2);
+  transition: transform 0.14s var(--eio), border-color 0.14s var(--eio);
+}
+.ll-sprint-day.clickable { cursor: pointer; }
+.ll-sprint-day.clickable:hover { transform: translateY(-1px); border-color: var(--bd-2); }
+.ll-sprint-day .sd-lbl { font-size: 10.5px; font-weight: 600; color: var(--mu); text-transform: capitalize; }
+.ll-sprint-day .sd-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ll-sprint-day.status-hit { border-color: rgba(52, 211, 153, 0.38); background: rgba(16, 185, 129, 0.09); color: var(--mint); }
+.ll-sprint-day.status-partial { border-color: rgba(56, 189, 248, 0.34); background: rgba(56, 189, 248, 0.07); color: var(--ice); }
+.ll-sprint-day.status-today { border-color: rgba(245, 194, 107, 0.45); background: rgba(245, 194, 107, 0.06); }
+.ll-sprint-day.status-miss { border-color: rgba(245, 158, 11, 0.28); }
+.ll-sprint-day.status-future, .ll-sprint-day.status-holiday { opacity: 0.48; }
+
+.ll-compass-col {
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--bd);
+}
+.ll-compass-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ll-compass-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ll-compass-val {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Win Patterns & Tags (Stats & Tables) ---------- */
+.ll-patterns-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.ll-pattern-col { min-width: 0; }
+.ll-pattern-divider { padding-left: 22px; border-left: 1px solid var(--bd); }
+.ll-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx-2);
+}
+.ll-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ll-note-row {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.02);
+  color: inherit;
+}
+.ll-note-row.clickable { cursor: pointer; }
+.ll-note-row.clickable:hover { border-color: var(--bd-2); background: rgba(255, 255, 255, 0.035); }
+
 /* ---------- Mobile Drawer & Dock ---------- */
 .drawer { width: min(320px, 85vw); height: 100%; background: #0b0e14; border-right: 1px solid var(--bd); padding: 20px; overflow-y: auto; animation: drawerIn 0.2s var(--eio); }
 .mobile-dock { display: none; }
@@ -1253,8 +1351,8 @@ button.ll-rhythm-day:hover:not(:disabled) {
   :root { --nav-w: 0px; }
   .login-stage { grid-template-columns: 1fr; gap: 18px; max-width: 440px; }
   .login-jerseys-canvas { height: 220px; }
-  .ll-heatmap-layout, .ll-sim-grid, .ll-coach-grid, .ll-trophy-grid { grid-template-columns: 1fr; }
-  .ll-weekday-dna, .ll-sim-result, .ll-trophy-badges { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
+  .ll-heatmap-layout, .ll-sim-grid, .ll-coach-grid, .ll-trophy-grid, .ll-compass-split, .ll-patterns-grid { grid-template-columns: 1fr; }
+  .ll-weekday-dna, .ll-sim-result, .ll-trophy-badges, .ll-compass-col, .ll-pattern-divider { padding-left: 0; border-left: 0; border-top: 1px solid var(--bd); padding-top: 16px; }
   .app-shell { display: block; }
   .sidebar { display: none !important; }
   .mobile-only { display: grid !important; }
@@ -1301,7 +1399,7 @@ button.ll-rhythm-day:hover:not(:disabled) {
 
 @media (max-width: 680px) {
   .g-2, .g-3, .g-4 { grid-template-columns: 1fr; }
-  .ll-card-foot { grid-template-columns: 1fr; gap: 10px; }
+  .ll-card-foot, .ll-compass-metrics { grid-template-columns: 1fr; gap: 10px; }
   .card, .sa-card { padding: 18px; }
 }
 

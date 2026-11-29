@@ -128,6 +128,51 @@ export function buildWeeklyDigest(members: Member[], me: AuthUser, today = today
   return lines.join('\n');
 }
 
+/**
+ * Compact 1-click end-of-day standup message for WhatsApp / Slack / team chat.
+ */
+export function buildDayStandupText(
+  args: {
+    displayName: string;
+    today: string;
+    todaySales: number;
+    todayTb: number;
+    todayCalls: number;
+    todayHours: number;
+    dailyTarget: number;
+    weekSales: number;
+    weekTarget: number;
+    monthSales: number;
+    monthTarget: number;
+    note?: string | null;
+  },
+): string {
+  const stamp = parseISO(args.today).toLocaleDateString('sv-SE', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+  const dayPct = args.dailyTarget > 0 ? Math.round((args.todaySales / args.dailyTarget) * 100) : 0;
+  const weekPct = args.weekTarget > 0 ? Math.round((args.weekSales / args.weekTarget) * 100) : 0;
+  const monthPct = args.monthTarget > 0 ? Math.round((args.monthSales / args.monthTarget) * 100) : 0;
+
+  const lines: string[] = [
+    `⚡ Dagens avstämning — ${args.displayName} (${stamp})`,
+    RULE,
+    `Idag: ${fmt(args.todaySales)} / ${fmt(args.dailyTarget)} sälj (${dayPct} %) · ${fmtMoney(args.todayTb)} TB`,
+  ];
+  const extras: string[] = [];
+  if (args.todayCalls > 0) extras.push(`${fmt(args.todayCalls)} samtal`);
+  if (args.todayHours > 0) extras.push(`${args.todayHours.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} h`);
+  if (extras.length) lines.push(`Aktivitet: ${extras.join(' · ')}`);
+  lines.push(`Vecka: ${fmt(args.weekSales)} / ${fmt(args.weekTarget)} sälj (${weekPct} %)`);
+  lines.push(`Månad: ${fmt(args.monthSales)} / ${fmt(args.monthTarget)} sälj (${monthPct} %)`);
+  if (args.note && args.note.trim()) lines.push(`Notering: ${args.note.trim()}`);
+  lines.push(RULE, 'Skickad från Label Lab');
+  return lines.join('\n');
+}
+
 function isoWeek(iso: string): string {
   const d = parseISO(iso);
   const tmp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));

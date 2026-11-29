@@ -20,6 +20,7 @@ import {
   monthBounds,
   monthLabel,
   monthOptions,
+  MOOD_EMOJI,
   pct,
   previousMonthKey,
   todayISO,
@@ -601,9 +602,22 @@ export default function MonthPage() {
                 {tableRows.map((e) => {
                   const sph = e.hours && Number(e.hours) > 0 ? f1(Number(e.sales) / Number(e.hours)) : '—';
                   const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+                  const moodIcon = e.mood ? MOOD_EMOJI[e.mood] : '';
+                  const tagText = Array.isArray(e.tags) && e.tags.length > 0 ? `#${e.tags[0]}` : '';
                   return (
                     <tr key={e.id}>
-                      <td className="nowrap">{dateLabel(e.entry_date)}</td>
+                      <td>
+                        <div className="nowrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {moodIcon && <span title={`Humör: ${e.mood}`}>{moodIcon}</span>}
+                          <span>{dateLabel(e.entry_date)}</span>
+                          {tagText && <span className="ll-tag-chip">{tagText}</span>}
+                        </div>
+                        {e.note && (
+                          <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.note}>
+                            {e.note}
+                          </div>
+                        )}
+                      </td>
                       {isManager && <td>{sellerName}</td>}
                       <td className="r num"><b>{fmt(e.sales)}</b></td>
                       <td className="r num">{fmtMoney(e.tb_sek)}</td>

@@ -12,8 +12,8 @@ import { CommandPalette } from './command-palette';
 import { ShortcutsModal } from './shortcuts';
 import { useQuickPlus } from './use-quick-plus';
 import { buildCommands, commandsFor, type Command } from '@/lib/command';
-import { buildShareText, buildWeeklyDigest } from '@/lib/report';
-import { dateLabel, todayISO } from '@/lib/calc';
+import { buildDayStandupText, buildShareText, buildWeeklyDigest } from '@/lib/report';
+import { addDays, dateLabel, monthBounds, todayISO, weekMonday, workdaysInMonth } from '@/lib/calc';
 import type { Entry } from '@/lib/types';
 
 type NavItem = { href: string; label: string; icon: IconName };
@@ -102,12 +102,51 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  async function copyDayStandup() {
+    if (!data) return toast('Ingen data att kopiera ännu.', 'err');
+    const today = data.now?.slice(0, 10) || todayISO();
+    const sellers = (data.team || []).filter((t) => t.role === 'seller');
+    const subject = me.role === 'seller' ? sellers.find((s) => s.username === me.username) : sellers[0];
+    const src = (me.role === 'seller' ? data.myEntries : sellers.flatMap((s) => s.entries)) as Entry[];
+    const todayRows = src.filter((e) => e.entry_date === today);
+    const mon = weekMonday(today);
+    const sun = addDays(mon, 6);
+    const weekSales = src.filter((e) => e.entry_date >= mon && e.entry_date <= sun).reduce((s, e) => s + Number(e.sales || 0), 0);
+    const { start, end } = monthBounds(today.slice(0, 7));
+    const monthSales = src.filter((e) => e.entry_date >= start && e.entry_date <= end).reduce((s, e) => s + Number(e.sales || 0), 0);
+    const monthTarget = me.role === 'seller' ? Number(subject?.goals.monthly_sales || 140) : sellers.reduce((s, m) => s + Number(m.goals.monthly_sales || 0), 0);
+    const weekTarget = me.role === 'seller' ? Number(subject?.goals.weekly_sales || 35) : sellers.reduce((s, m) => s + Number(m.goals.weekly_sales || 0), 0);
+    const workdays = Math.max(1, workdaysInMonth(today.slice(0, 7)));
+    const dailyTarget = Math.max(1, Math.round(monthTarget / workdays));
+    const text = buildDayStandupText({
+      displayName: me.role === 'seller' ? me.display_name : 'Teamet',
+      today,
+      todaySales: todayRows.reduce((s, e) => s + Number(e.sales || 0), 0),
+      todayTb: todayRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0),
+      todayCalls: todayRows.reduce((s, e) => s + Number(e.calls || 0), 0),
+      todayHours: todayRows.reduce((s, e) => s + Number(e.hours || 0), 0),
+      dailyTarget,
+      weekSales,
+      weekTarget,
+      monthSales,
+      monthTarget,
+      note: me.role === 'seller' ? todayRows[0]?.note : null,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Dagens avstämning är kopierad.');
+    } catch {
+      toast('Kunde inte kopiera automatiskt.', 'err');
+    }
+  }
+
   async function runCommand(c: Command) {
     switch (c.action.type) {
       case 'navigate': return router.push(c.action.href);
       case 'register': return openRegister({ date: c.action.date });
       case 'quick-plus': return void plus();
       case 'refresh': return void refresh();
+      case 'copy-day': return void copyDayStandup();
       case 'copy-report': return void copyReport();
       case 'copy-weekly': return void copyWeekly();
       case 'toggle-sound': setSound(!sound); return toast(sound ? 'Ljudet är avstängt.' : 'Ljudet är påslaget.', 'info');
