@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { TrendChart, dailyPoints } from '@/components/charts';
 import { WeeklyRecap } from '@/components/weekly-recap';
+import { TeamPulse } from '@/components/team-pulse';
 import {
   buildMonthStats,
   DEFAULT_GOALS,
@@ -237,8 +238,9 @@ export default function CommandCenterPage() {
         </Link>
       </section>
 
-      {/* Weekly Recap */}
+      {/* Weekly Recap & Team Pulse */}
       <WeeklyRecap entries={activeEntries} />
+      <TeamPulse />
 
       {/* Sales Chart & Compact Activity */}
       <section className="sa-grid-2">
