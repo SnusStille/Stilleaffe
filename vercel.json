@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/herobase/sync",
-      "schedule": "0 7,9,11,13,15,17 * * 1-5"
+      "schedule": "0 17 * * *"
     }
   ]
 }
