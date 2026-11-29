@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, Progress, Skeleton } from '@/components/ui';
+import { TiltCard } from '@/components/tilt-card';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import {
@@ -25,8 +26,10 @@ import {
   workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
+import { projectMonthOutcome } from '@/lib/heatmap';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import { buildShareText, buildWeeklyDigest } from '@/lib/report';
 import type { Entry, Goals } from '@/lib/types';
 
 function nextMonthKey(monthKey: string): string {
@@ -149,6 +152,18 @@ export default function MonthPage() {
   const teamDailyGoalSales = teamSalesTarget / workdays;
   const teamDailyGoalTb = teamTbTarget / workdays;
   const personalDailyGoalSales = personalTarget.sales_target / workdays;
+  const teamProjection = useMemo(
+    () =>
+      selectedMonth === curMonth
+        ? projectMonthOutcome({
+            currentSales: teamSales,
+            currentTb: teamTb,
+            elapsedWorkdays: elapsed,
+            totalWorkdays: workdays,
+          })
+        : null,
+    [selectedMonth, curMonth, teamSales, teamTb, elapsed, workdays],
+  );
 
   const rhythmDays = useMemo(() => {
     const byDate = new Map<string, { sales: number; tb: number; entry?: Entry }>();
@@ -225,6 +240,32 @@ export default function MonthPage() {
     const csv = buildMonthCsv(selectedMonth, membersForCsv);
     downloadText(`label-lab-${selectedMonth}.csv`, csv, 'text/csv;charset=utf-8');
     toast(`Exporterade ${monthLabel(selectedMonth)} som CSV.`);
+  }
+
+  async function copyShareReport() {
+    if (!data) return;
+    const membersForReport = data.team.map((t) => ({ ...t, entries: t.entries as Entry[] }));
+    const text = buildShareText(selectedMonth, membersForReport, me, today);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`Kopierade månadsrapport för ${monthLabel(selectedMonth)} till urklipp.`);
+    } catch {
+      downloadText(`label-lab-${selectedMonth}-rapport.txt`, text, 'text/plain;charset=utf-8');
+      toast('Sparade månadsrapporten som textfil.');
+    }
+  }
+
+  async function copyWeeklyDigest() {
+    if (!data) return;
+    const membersForReport = data.team.map((t) => ({ ...t, entries: t.entries as Entry[] }));
+    const text = buildWeeklyDigest(membersForReport, me, today);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Kopierade veckobrevet till urklipp.');
+    } catch {
+      downloadText(`label-lab-veckobrev-${today}.txt`, text, 'text/plain;charset=utf-8');
+      toast('Sparade veckobrevet som textfil.');
+    }
   }
 
   if (loading) {
@@ -312,6 +353,12 @@ export default function MonthPage() {
           ))}
         </div>
         <div className="ll-actions">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copyWeeklyDigest} title="Kopiera veckobrev med veckans fokus">
+            <Icon name="mail" size={14} /> Veckobrev
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copyShareReport} title="Kopiera månadsrapport till urklipp (Slack/WhatsApp)">
+            <Icon name="share" size={14} /> Dela rapport
+          </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
             <Icon name="download" size={14} /> CSV
           </button>
@@ -328,139 +375,149 @@ export default function MonthPage() {
         </div>
       </div>
 
-      {/* Main Two Blocks: TEAM & MIN PRESTATION (No nested boxes) */}
+      {/* Main Two Blocks: TEAM & MIN PRESTATION (No nested boxes, subtle 3D tilt) */}
       <div className="grid g-2">
-        <section className="card" aria-label="Teamets månadsöversikt" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="row-between" style={{ alignItems: 'flex-start' }}>
-            <div>
-              <span className="ll-kicker mint">Team</span>
-              <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
-                Lagets resultat · {monthLabel(selectedMonth)}
-              </h2>
-            </div>
-            {isManager && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGoalModal({ scope: 'team' })}>
-                <Icon name="target" size={14} /> Sätt teammål
-              </button>
-            )}
-          </div>
-
-          <div className="stack" style={{ gap: 16 }}>
-            <div>
-              <div className="row-between" style={{ marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
-                <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
+        <TiltCard>
+          <section className="card" aria-label="Teamets månadsöversikt" style={{ display: 'flex', flexDirection: 'column', gap: 20, height: '100%' }}>
+            <div className="row-between" style={{ alignItems: 'flex-start' }}>
+              <div>
+                <span className="ll-kicker mint">Team</span>
+                <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
+                  Lagets resultat · {monthLabel(selectedMonth)}
+                </h2>
               </div>
-              <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                {fmt(teamSales)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
-              </div>
-              <Progress value={teamSalesPct} />
-            </div>
-
-            <div>
-              <div className="row-between" style={{ marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Total TB</span>
-                <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                {fmtMoney(teamTb)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
-              </div>
-              <Progress value={teamTbPct} />
-            </div>
-          </div>
-
-          <div className="ll-card-foot">
-            <div>
-              <div className="ll-card-foot-label">Dagsmål (takt)</div>
-              <div className="ll-card-foot-val">{f1(teamDailyGoalSales)} sälj/dag</div>
-            </div>
-            <div>
-              <div className="ll-card-foot-label">Arbetsdagar</div>
-              <div className="ll-card-foot-val">{elapsed} / {workdays}</div>
-            </div>
-            <div>
-              <div className="ll-card-foot-label">Återstår</div>
-              <div className="ll-card-foot-val">{teamSales >= teamSalesTarget ? 'Uppnått' : `${fmt(teamSalesTarget - teamSales)} st`}</div>
-            </div>
-          </div>
-
-          {resolvedGoals.team.goal_note && (
-            <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
-              <span style={{ color: 'var(--mint)', fontWeight: 600, marginRight: 6 }}>Fokus:</span>
-              {resolvedGoals.team.goal_note}
-            </div>
-          )}
-        </section>
-
-        <section className="card" aria-label="Personlig prestation" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <div>
-              <span className="ll-kicker ice">{isManager ? 'Säljarprestation' : 'Min prestation'}</span>
-              <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
-                {activeSeller?.display_name || me.display_name} · {monthLabel(selectedMonth)}
-              </h2>
-            </div>
-
-            <div className="row" style={{ gap: 8 }}>
-              {isManager && sellers.length > 1 && (
-                <select className="select" value={activeSellerUsername} onChange={(e) => setSelectedSeller(e.target.value)} aria-label="Välj säljare">
-                  {sellers.map((s) => <option key={s.username} value={s.username}>{s.display_name}</option>)}
-                </select>
+              {isManager && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGoalModal({ scope: 'team' })}>
+                  <Icon name="target" size={14} /> Sätt teammål
+                </button>
               )}
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGoalModal({ scope: 'personal', username: activeSellerUsername })}>
-                <Icon name="edit" size={14} /> {isManager ? 'Ändra mål' : 'Mitt mål'}
-              </button>
-            </div>
-          </div>
-
-          <div className="stack" style={{ gap: 16 }}>
-            <div>
-              <div className="row-between" style={{ marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Mina försäljningar</span>
-                <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
-              </div>
-              <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                {fmt(mySales)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
-              </div>
-              <Progress value={mySalesPct} tone="ice" />
             </div>
 
-            <div>
-              <div className="row-between" style={{ marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Mitt TB</span>
-                <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
+            <div className="stack" style={{ gap: 16 }}>
+              <div>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
+                </div>
+                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
+                  {fmt(teamSales)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+                </div>
+                <Progress value={teamSalesPct} />
               </div>
-              <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                {fmtMoney(myTb)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
-              </div>
-              <Progress value={myTbPct} tone="ice" />
-            </div>
-          </div>
 
-          <div className="ll-card-foot">
-            <div>
-              <div className="ll-card-foot-label">Sälj / timme</div>
-              <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
-            </div>
-            <div>
-              <div className="ll-card-foot-label">Arbetad tid</div>
-              <div className="ll-card-foot-val">{myHours > 0 ? `${f1(myHours)} h` : '—'}</div>
-            </div>
-            <div>
-              <div className="ll-card-foot-label">Vs {monthLabel(prevMonth, 'short')}</div>
-              <div className="ll-card-foot-val" style={{ color: vsPrevSales == null ? 'var(--mu)' : vsPrevSales >= 0 ? 'var(--mint)' : 'var(--red)' }}>
-                {vsPrevSales == null ? '—' : `${vsPrevSales >= 0 ? '+' : ''}${vsPrevSales}% sälj`}
+              <div>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Total TB</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
+                </div>
+                <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
+                  {fmtMoney(teamTb)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
+                </div>
+                <Progress value={teamTbPct} />
               </div>
             </div>
-          </div>
 
-          {personalTarget.goal_note && (
-            <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
-              <span style={{ color: 'var(--ice)', fontWeight: 600, marginRight: 6 }}>Målnotis:</span>
-              {personalTarget.goal_note}
+            <div className="ll-card-foot">
+              <div>
+                <div className="ll-card-foot-label">Dagsmål (takt)</div>
+                <div className="ll-card-foot-val">{f1(teamDailyGoalSales)} sälj/dag</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Arbetsdagar</div>
+                <div className="ll-card-foot-val">{elapsed} / {workdays}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">{teamProjection ? 'Prognos (takt)' : 'Återstår'}</div>
+                <div className="ll-card-foot-val" style={teamProjection ? { color: teamProjection.projectedSales >= teamSalesTarget ? 'var(--mint)' : 'var(--amber)' } : undefined}>
+                  {teamProjection
+                    ? `~${fmt(teamProjection.projectedSales)} st`
+                    : teamSales >= teamSalesTarget
+                      ? 'Uppnått'
+                      : `${fmt(teamSalesTarget - teamSales)} st`}
+                </div>
+              </div>
             </div>
-          )}
-        </section>
+
+            {resolvedGoals.team.goal_note && (
+              <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
+                <span style={{ color: 'var(--mint)', fontWeight: 600, marginRight: 6 }}>Fokus:</span>
+                {resolvedGoals.team.goal_note}
+              </div>
+            )}
+          </section>
+        </TiltCard>
+
+        <TiltCard>
+          <section className="card" aria-label="Personlig prestation" style={{ display: 'flex', flexDirection: 'column', gap: 20, height: '100%' }}>
+            <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <div>
+                <span className="ll-kicker ice">{isManager ? 'Säljarprestation' : 'Min prestation'}</span>
+                <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
+                  {activeSeller?.display_name || me.display_name} · {monthLabel(selectedMonth)}
+                </h2>
+              </div>
+
+              <div className="row" style={{ gap: 8 }}>
+                {isManager && sellers.length > 1 && (
+                  <select className="select" value={activeSellerUsername} onChange={(e) => setSelectedSeller(e.target.value)} aria-label="Välj säljare">
+                    {sellers.map((s) => <option key={s.username} value={s.username}>{s.display_name}</option>)}
+                  </select>
+                )}
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGoalModal({ scope: 'personal', username: activeSellerUsername })}>
+                  <Icon name="edit" size={14} /> {isManager ? 'Ändra mål' : 'Mitt mål'}
+                </button>
+              </div>
+            </div>
+
+            <div className="stack" style={{ gap: 16 }}>
+              <div>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Mina försäljningar</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
+                </div>
+                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
+                  {fmt(mySales)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+                </div>
+                <Progress value={mySalesPct} tone="ice" />
+              </div>
+
+              <div>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Mitt TB</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
+                </div>
+                <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
+                  {fmtMoney(myTb)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
+                </div>
+                <Progress value={myTbPct} tone="ice" />
+              </div>
+            </div>
+
+            <div className="ll-card-foot">
+              <div>
+                <div className="ll-card-foot-label">Sälj / timme</div>
+                <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Arbetad tid</div>
+                <div className="ll-card-foot-val">{myHours > 0 ? `${f1(myHours)} h` : '—'}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Vs {monthLabel(prevMonth, 'short')}</div>
+                <div className="ll-card-foot-val" style={{ color: vsPrevSales == null ? 'var(--mu)' : vsPrevSales >= 0 ? 'var(--mint)' : 'var(--red)' }}>
+                  {vsPrevSales == null ? '—' : `${vsPrevSales >= 0 ? '+' : ''}${vsPrevSales}% sälj`}
+                </div>
+              </div>
+            </div>
+
+            {personalTarget.goal_note && (
+              <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
+                <span style={{ color: 'var(--ice)', fontWeight: 600, marginRight: 6 }}>Målnotis:</span>
+                {personalTarget.goal_note}
+              </div>
+            )}
+          </section>
+        </TiltCard>
       </div>
 
       {/* Month Rhythm Strip (1–31) */}

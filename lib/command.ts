@@ -7,6 +7,7 @@ export type CommandAction =
   | { type: 'quick-plus' }
   | { type: 'refresh' }
   | { type: 'copy-report' }
+  | { type: 'copy-weekly' }
   | { type: 'toggle-sound' }
   | { type: 'toggle-motion' }
   | { type: 'shortcuts' }
@@ -26,10 +27,10 @@ export type Command = {
 };
 
 export const NAV_ITEMS: { href: string; label: string; icon: IconName; keywords: string }[] = [
-  { href: '/', label: 'Dashboard', icon: 'overview', keywords: 'hem översikt start idag' },
-  { href: '/month', label: 'Månad', icon: 'month', keywords: 'månadsöversikt mål historik resultat team' },
-  { href: '/stats', label: 'Statistik', icon: 'stats', keywords: 'grafer timme samtal konvertering trender' },
-  { href: '/team', label: 'Team', icon: 'team', keywords: 'säljare kollegor chef prestation' },
+  { href: '/', label: 'Dashboard', icon: 'overview', keywords: 'hem översikt start idag ring behov' },
+  { href: '/month', label: 'Månad', icon: 'month', keywords: 'månadsöversikt mål historik resultat team prognos csv' },
+  { href: '/stats', label: 'Statistik', icon: 'stats', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if prognos veckodag' },
+  { href: '/team', label: 'Team', icon: 'team', keywords: 'säljare kollegor chef prestation rekord milstolpar tröja streak' },
   { href: '/advent', label: 'Julkalendern', icon: 'calendar', keywords: 'julkalender luckor december' },
   { href: '/settings', label: 'Inställningar', icon: 'settings', keywords: 'konto preferenser herobase synk' },
 ];
@@ -48,6 +49,7 @@ export function buildCommands(): Command[] {
     { id: 'act:quick-plus', label: '+1 sälj idag', group: 'Åtgärder', icon: 'zap', action: { type: 'quick-plus' }, keywords: 'snabb plus lägg till', role: 'seller' },
     { id: 'act:refresh', label: 'Uppdatera siffrorna', group: 'Åtgärder', icon: 'refresh', action: { type: 'refresh' }, keywords: 'ladda om refresh hämta', hint: 'R' },
     { id: 'act:copy-report', label: 'Kopiera månadsrapport', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-report' }, keywords: 'dela whatsapp sammanfattning text rapport' },
+    { id: 'act:copy-weekly', label: 'Kopiera veckobrev', group: 'Åtgärder', icon: 'mail', action: { type: 'copy-weekly' }, keywords: 'veckobrev fokus sammanfattning veckorapport' },
     { id: 'act:shortcuts', label: 'Visa kortkommandon', group: 'Åtgärder', icon: 'keyboard', action: { type: 'shortcuts' }, keywords: 'hjälp tangentbord shortcuts', hint: '?' },
     { id: 'set:sound', label: 'Slå av/på ljud', group: 'Inställningar', icon: 'volume', action: { type: 'toggle-sound' }, keywords: 'ljud effekt ping notis tyst' },
     { id: 'set:motion', label: 'Växla rörelse (Studio/Tyst)', group: 'Inställningar', icon: 'sparkles', action: { type: 'toggle-motion' }, keywords: 'animation 3d effekt tyst' },

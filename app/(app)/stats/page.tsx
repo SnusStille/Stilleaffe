@@ -2,8 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
-import { Skeleton } from '@/components/ui';
+import { Badge, Delta, Skeleton } from '@/components/ui';
+import { ActivityHeatmapPro } from '@/components/activity-heatmap';
 import { EfficiencyChartPro, ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { WhatIfSimulator } from '@/components/what-if-simulator';
+import { buildBenchmarks } from '@/lib/achievements';
 import {
   currentMonthKey,
   f1,
@@ -128,6 +131,8 @@ export default function StatsPage() {
   }
 
   const workdays = Math.max(1, workdaysInMonth(selectedMonth));
+  const today = data?.now?.slice(0, 10) || todayISO();
+  const benchmarks = buildBenchmarks(allEntries, today);
 
   return (
     <div className="ll-page">
@@ -180,6 +185,52 @@ export default function StatsPage() {
           <span className="ll-kicker ice">4 · Total TB</span>
           <span className="f-val">{fmtMoney(metrics.totalTb)}</span>
           <span className="f-sub">{metrics.kpis.avgTbPerSale != null ? `Snitt ${fmtMoney(metrics.kpis.avgTbPerSale)} / affär` : '—'}</span>
+        </div>
+      </section>
+
+      {/* Rolling 30-Day Benchmarks vs Preceding 30 Days */}
+      <section aria-label="Rullande 30-dagars jämförelse">
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <span className="ll-kicker">Rullande 30 dagar · vs föregående 30 dagar</span>
+          <Badge>{benchmarks.recentDays} loggade dagar</Badge>
+        </div>
+        <div className="ll-strip">
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Sälj / loggad dag</span>
+            <span className="ll-strip-val">
+              {benchmarks.salesPerDay != null ? f1(benchmarks.salesPerDay) : '—'}
+            </span>
+            <span className="ll-strip-sub">
+              <Delta value={benchmarks.salesPerDayDeltaPct} /> mot föreg. 30d
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Snitt-TB / affär</span>
+            <span className="ll-strip-val">
+              {benchmarks.avgTbPerSale != null ? fmtMoney(benchmarks.avgTbPerSale) : '—'}
+            </span>
+            <span className="ll-strip-sub">
+              <Delta value={benchmarks.avgTbDeltaPct} /> mot föreg. 30d
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Sälj / arbetstimme</span>
+            <span className="ll-strip-val">
+              {benchmarks.salesPerHour != null ? f1(benchmarks.salesPerHour) : '—'}
+            </span>
+            <span className="ll-strip-sub">
+              <Delta value={benchmarks.salesPerHourDeltaPct} /> mot föreg. 30d
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Svarsfrekvens</span>
+            <span className="ll-strip-val">
+              {benchmarks.answerRatePct != null ? `${benchmarks.answerRatePct}%` : '—'}
+            </span>
+            <span className="ll-strip-sub">
+              <Delta value={benchmarks.answerRateDeltaPts} suffix=" enh." /> mot föreg. 30d
+            </span>
+          </div>
         </div>
       </section>
 
@@ -252,6 +303,15 @@ export default function StatsPage() {
         windowLabel={monthLabel(selectedMonth)}
       />
 
+      {/* 20-Week Activity Heatmap & Weekday DNA */}
+      <ActivityHeatmapPro
+        entries={allEntries}
+        today={today}
+        dailyGoalSales={subject.goals.monthly_sales / workdays}
+        canEdit={!isManager}
+        onSelectDate={(iso) => openRegister({ date: iso })}
+      />
+
       {/* Funnel & Product Split */}
       <div className="grid g-2">
         <EfficiencyChartPro series={series} onOpenRegister={!isManager ? () => openRegister() : undefined} />
@@ -263,6 +323,21 @@ export default function StatsPage() {
           konsTb={metrics.konsTb}
         />
       </div>
+
+      {/* What-If Simulator */}
+      <WhatIfSimulator
+        defaultCallsPerDay={
+          metrics.kpis.calls != null && filteredEntries.length > 0
+            ? metrics.kpis.calls / Math.max(1, filteredEntries.length)
+            : 45
+        }
+        defaultContactRatePct={metrics.answerRate != null ? metrics.answerRate : 35}
+        defaultConversionPct={metrics.kpis.conversionPct != null ? metrics.kpis.conversionPct : 35}
+        defaultAvgTb={metrics.kpis.avgTbPerSale != null ? metrics.kpis.avgTbPerSale : 450}
+        workdays={workdays}
+        salesTarget={subject.goals.monthly_sales}
+        tbTarget={subject.goals.monthly_tb}
+      />
     </div>
   );
 }

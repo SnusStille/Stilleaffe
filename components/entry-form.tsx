@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import type { Entry, Mood } from '@/lib/types';
 import { MOOD_EMOJI, MOOD_LABEL, todayISO, pct } from '@/lib/calc';
+import { beep, chime, confetti, haptic } from '@/lib/audio';
 import { useApp } from './app-provider';
 import { Icon } from './icons';
 import { Ring } from './ui';
@@ -10,7 +11,7 @@ import { Ring } from './ui';
 const COMMON_TAGS = ['ny kund', 'befintlig kund', 'företag', 'ringer tillbaka', 'kampanj', 'mässa', 'telefon', 'besök'];
 
 export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compact = false }: { initial?: Entry | null; date?: string; onSaved?: () => void; onCancel?: () => void; compact?: boolean }) {
-  const { me, data, reload, toast } = useApp();
+  const { me, data, reload, toast, sound, haptics, reducedMotion, motionMode } = useApp();
   const goals = data?.team.find((t) => t.username === me.username)?.goals;
   const [date, setDate] = useState(initial?.entry_date || initialDate || todayISO());
   const [sales, setSales] = useState(String(initial?.sales ?? ''));
@@ -154,6 +155,14 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
       if (!res.ok) throw new Error(json?.error || 'Kunde inte spara.');
       await reload();
       const reached = goals && goals.daily_sales > 0 && salesN >= goals.daily_sales && (initial ? Number(initial.sales) < goals.daily_sales : true);
+      if (reached) {
+        if (sound) chime();
+        if (haptics) haptic([20, 40, 30]);
+        if (!reducedMotion && motionMode !== 'quiet') confetti(salesN >= goals.daily_sales * 1.5);
+      } else {
+        if (sound) beep(660, 0.08, 'triangle', 0.04);
+        if (haptics) haptic(12);
+      }
       toast(reached ? `Målet är nått för ${date === todayISO() ? 'idag' : 'dagen'} — ${salesN} sälj 🎯` : initial ? 'Registreringen är uppdaterad.' : 'Dagens siffror är sparade.');
       onSaved?.();
     } catch (err: any) {

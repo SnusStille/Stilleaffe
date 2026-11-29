@@ -262,6 +262,14 @@ export default function SettingsPage() {
                       </div>
                     </div>
 
+                    {!hero.configured && (
+                      <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--bd)', fontSize: 12, color: 'var(--tx-2)', lineHeight: 1.55 }}>
+                        <b>Så aktiverar du:</b> Skapa ett Webservice-konto (API-konto) i HeroBase03 med <code>GET</code> på{' '}
+                        <code>Account</code>, <code>Calls</code>, <code>Organization</code> &amp; <code>SimpleLeads</code>, och lägg in{' '}
+                        <code>HEROBASE_USERNAME</code> + <code>HEROBASE_PASSWORD</code> i Vercel.
+                      </div>
+                    )}
+
                     {hero.liveError && (
                       <div className="auth-alert" role="alert">
                         <Icon name="alert-circle" size={15} />
