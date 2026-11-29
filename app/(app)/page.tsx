@@ -229,8 +229,8 @@ export default function DashboardPage() {
       {/* Open Header */}
       <header className="ll-header">
         <div>
-          <div className="ll-kicker mint">
-            <span className="live-dot" />
+          <div className="ll-kicker aqua">
+            <span className="live-dot aqua" />
             {dateLabel(today)}
           </div>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Hej {me.display_name}</h1>
@@ -248,12 +248,12 @@ export default function DashboardPage() {
             <svg className="ll-ring" viewBox="0 0 44 44" aria-hidden="true">
               <defs>
                 <linearGradient id="llDailyRingMint" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#a7f3d0" />
+                  <stop offset="0%" stopColor="#6ee7b7" />
                   <stop offset="100%" stopColor="#10b981" />
                 </linearGradient>
                 <linearGradient id="llDailyRingIce" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#bae6fd" />
-                  <stop offset="100%" stopColor="#0284c7" />
+                  <stop offset="0%" stopColor="#a5f3fc" />
+                  <stop offset="100%" stopColor="#0891b2" />
                 </linearGradient>
               </defs>
               <circle cx="22" cy="22" r="18" stroke="rgba(255,255,255,0.085)" />

@@ -168,7 +168,7 @@ export default function HistoryPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker ice">Historik &amp; Jämförelser</span>
+          <span className="ll-kicker aqua">Historik &amp; Jämförelser</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Tidigare Månader &amp; Utfall</h1>
           <p className="ll-subtitle">
             All historik över tidigare månader, gamla mål, TB-utfall och sparade dagliga fokusmål — samlad på ett ställe.

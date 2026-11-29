@@ -103,7 +103,7 @@ export function SprintCompassCard({
         <div className="ll-compass-col">
           <div className="row-between" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
             <div>
-              <span className="ll-kicker mint">Dagens Säljkompass</span>
+              <span className="ll-kicker aqua">Dagens Säljkompass</span>
               <div style={{ fontSize: 15, fontWeight: 650, marginTop: 2 }}>
                 {compass.neededSalesToday === 0
                   ? 'Månadsmålet är redan nått'

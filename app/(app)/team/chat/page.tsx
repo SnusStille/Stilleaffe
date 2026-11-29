@@ -239,7 +239,7 @@ export default function TeamChatPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">TEAM · REALTIDSCHATT</span>
+          <span className="ll-kicker aqua">TEAM · REALTIDSCHATT</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>#team-label-lab</h1>
           <p className="ll-subtitle">
             Privat gruppchatt i realtid enbart för teamets inloggade medlemmar.
@@ -268,7 +268,7 @@ export default function TeamChatPage() {
       <section className="card chat-shell" aria-label="Teamchatt">
         <div className="chat-channel-bar">
           <div className="row" style={{ gap: 8 }}>
-            <Icon name="lock" size={14} style={{ color: 'var(--mint)' }} />
+            <Icon name="lock" size={14} style={{ color: 'var(--aqua)' }} />
             <span style={{ fontSize: 13, fontWeight: 650 }}>Endast teamet · {onlineMembers.length} aktiva</span>
           </div>
           <Badge tone="mint">Realtid aktiv</Badge>
@@ -277,7 +277,7 @@ export default function TeamChatPage() {
         <div className="chat-feed">
           {messages.length === 0 ? (
             <div className="chat-empty">
-              <Icon name="comments" size={26} style={{ color: 'var(--mint)' }} />
+              <Icon name="comments" size={26} style={{ color: 'var(--aqua)' }} />
               <h3>Starta samtalet</h3>
               <p className="muted" style={{ fontSize: 13 }}>
                 Skriv dagens pepp, fråga om ett upplägg eller fira en stark affär med hela laget.

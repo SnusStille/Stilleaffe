@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
+import { useCookieConsent } from '@/components/cookie-consent';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Skeleton } from '@/components/ui';
 import { addDays, downloadText, todayISO } from '@/lib/calc';
+import { PRIVACY_POLICY_URL } from '@/lib/cookie-consent';
 import { evaluatePasswordStrength } from '@/lib/password-strength';
 
 type Health = {
@@ -45,6 +47,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 export default function SettingsPage() {
   const { me, data, reload, sound, haptics, setSound, setHaptics, motionMode, setMotionMode, reducedMotion, toast } = useApp();
+  const { consent, openSettings: openCookieSettings } = useCookieConsent();
   const [health, setHealth] = useState<Health | null>(null);
   const [hero, setHero] = useState<HeroBaseStatus | null>(null);
   const [probing, setProbing] = useState(false);
@@ -230,7 +233,7 @@ export default function SettingsPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">KONTO &amp; SÄKERHET</span>
+          <span className="ll-kicker aqua">KONTO &amp; SÄKERHET</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Inställningar</h1>
           <p className="ll-subtitle">
             Konto, lösenordsbyte via Supabase Auth, upplevelse och för chefer — HeroBase03-synk och systemstatus.
@@ -426,11 +429,29 @@ export default function SettingsPage() {
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Rörelse</div>
-                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio (WebGL-aurora & animationer) eller Tyst läge.'}</div>
+                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio (subtil ljusdesign & animationer) eller Tyst läge.'}</div>
               </div>
               <div className="segmented">
                 <button className={motionMode === 'studio' ? 'on' : ''} onClick={() => setMotionMode('studio')}>Studio</button>
                 <button className={motionMode === 'quiet' ? 'on' : ''} onClick={() => setMotionMode('quiet')}>Tyst</button>
+              </div>
+            </div>
+            <div className="setting-row">
+              <div style={{ flex: 1 }}>
+                <div className="s-title">Cookies &amp; integritet</div>
+                <div className="s-desc">
+                  {consent.preferences || consent.analytics || consent.marketing
+                    ? 'Anpassat samtycke sparat.'
+                    : 'Bara nödvändiga cookies aktiva.'}
+                </div>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn btn-sm" onClick={openCookieSettings}>
+                  Hantera
+                </button>
+                <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+                  Policy
+                </a>
               </div>
             </div>
           </section>
@@ -601,11 +622,29 @@ export default function SettingsPage() {
             </>
           ) : (
             <section className="card">
-              <span className="ll-kicker">Integritet &amp; Data</span>
-              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; behörighet</h2>
+              <span className="ll-kicker aqua">Integritet &amp; Data</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; cookie-samtycke</h2>
               <p style={{ fontSize: 13, color: 'var(--tx-2)', marginTop: 8, lineHeight: 1.6 }}>
                 Alla siffror, dagliga fokusmål och chattmeddelanden skyddas av rollbaserad behörighet och Row Level Security i Supabase. Endast du kan logga och redigera dina egna säljdagar.
               </p>
+              <div className="ll-kv-list" style={{ marginTop: 14 }}>
+                <div className="ll-kv">
+                  <span>Sparade preferenser</span>
+                  <b>{consent.preferences ? 'Aktiverat' : 'Bara nödvändiga'}</b>
+                </div>
+                <div className="ll-kv">
+                  <span>Analys &amp; tredjepart</span>
+                  <b>{consent.analytics || consent.marketing ? 'Anpassad' : 'Blockerat'}</b>
+                </div>
+              </div>
+              <div className="row" style={{ gap: 8, marginTop: 14 }}>
+                <button type="button" className="btn btn-sm" onClick={openCookieSettings}>
+                  <Icon name="shield" size={14} /> Cookie-inställningar
+                </button>
+                <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+                  Integritetspolicy
+                </a>
+              </div>
             </section>
           )}
         </div>

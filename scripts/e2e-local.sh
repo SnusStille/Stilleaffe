@@ -27,6 +27,7 @@ C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/herobase/status"); check "
 C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/month"); check "/month anonymous → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 R=$(curl -s -X POST "$BASE/api/login" -H 'content-type: application/json' --data '{"username":"affe","password":"nope","role":"manager"}'); echo "$R" | grep -q '"error"'; check "login with role in body cannot authenticate" $(echo "$R" | grep -q '"user"' && echo 1 || echo 0) "$R"
 L=$(curl -s "$BASE/login"); echo "$L" | grep -q 'Label Lab'; check "login page renders Label Lab" $?
+echo "$L" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$L" | grep -q 'Cookie-inställningar' && echo "$L" | grep -q 'https://stilledev.se/'; check "login footer renders policy, cookie settings & Stilledev attribution" $?
 
 echo "== deactivated kvist blocked =="
 R=$(curl -s -X POST "$BASE/api/login" -H 'content-type: application/json' --data '{"username":"kvist","password":"KvistTest2026!"}'); echo "$R" | grep -q '"error"'; check "kvist login rejected" $(echo "$R" | grep -q '"user"' && echo 1 || echo 0) "$R"
@@ -53,6 +54,7 @@ for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent
 C=$(code "$STILLE" /goals); check "GET /goals → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
 echo "$HTML" | grep -q 'PERSONLIGT' && echo "$HTML" | grep -q 'TEAM'; check "shell renders PERSONLIGT and TEAM sections" $?
+echo "$HTML" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$HTML" | grep -q 'Cookie-inställningar' && echo "$HTML" | grep -q 'https://stilledev.se/'; check "app footer renders policy, cookie settings & Stilledev attribution" $?
 
 echo "== Daily Focus, Team Chat, AI Coach & Password Change (Supabase Auth) =="
 R=$(api "$STILLE" POST /api/daily-focus '{"sales_target":8,"tb_target":3600,"goal_text":"Nå 8 starka avslut","focus_area":"Avslutsfrekvens"}')

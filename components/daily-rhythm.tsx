@@ -79,8 +79,8 @@ export function DailySalesRhythmCard({
     <section className="card ll-rhythm-card" aria-label="Daily Sales Rhythm">
       <div className="row-between" style={{ gap: 10, flexWrap: 'wrap' }}>
         <div>
-          <span className="ll-kicker ice">
-            <span className="live-dot" style={{ background: 'var(--ice)', boxShadow: '0 0 10px rgba(56, 189, 248, 0.7)' }} />
+          <span className="ll-kicker aqua">
+            <span className="live-dot aqua" />
             Daily Sales Rhythm
           </span>
           <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>

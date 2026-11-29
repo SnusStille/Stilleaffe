@@ -182,7 +182,7 @@ export default function TeamPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">TEAM · {monthLabel(selectedMonth)}</span>
+          <span className="ll-kicker aqua">TEAM · {monthLabel(selectedMonth)}</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Team Dashboard &amp; Ranking</h1>
           <p className="ll-subtitle">
             Gemensamma mål, säljranking och lagets toppnoteringar i realtid.
@@ -263,7 +263,7 @@ export default function TeamPage() {
       <section aria-label="Säljranking">
         <div className="row-between" style={{ marginBottom: 12 }}>
           <div>
-            <span className="ll-kicker mint">Säljranking</span>
+            <span className="ll-kicker aqua">Säljranking</span>
             <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 2 }}>Topplista · {monthLabel(selectedMonth)}</h2>
           </div>
           <Badge tone="mint">{sellerRows.length} aktiva säljare</Badge>

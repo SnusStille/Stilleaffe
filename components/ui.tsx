@@ -35,7 +35,7 @@ export function Kpi({ label, value, sub, tone, className = '', trend, suffix }: 
   );
 }
 
-export function Progress({ value, tone, className = '' }: { value: number; tone?: 'ice' | 'gold' | 'red'; className?: string }) {
+export function Progress({ value, tone, className = '' }: { value: number; tone?: 'aqua' | 'ice' | 'gold' | 'red'; className?: string }) {
   return (
     <div className={`progress ${tone || ''} ${className}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}>
       <i style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
@@ -43,12 +43,17 @@ export function Progress({ value, tone, className = '' }: { value: number; tone?
   );
 }
 
-export function Ring({ value, size = 120, stroke = 10, label, sub, tone = 'mint' }: { value: number; size?: number; stroke?: number; label?: React.ReactNode; sub?: string; tone?: 'mint' | 'ice' | 'gold' }) {
+export function Ring({ value, size = 120, stroke = 10, label, sub, tone = 'aqua' }: { value: number; size?: number; stroke?: number; label?: React.ReactNode; sub?: string; tone?: 'aqua' | 'mint' | 'ice' | 'gold' }) {
   const id = useId().replace(/:/g, '');
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, value));
-  const colors = { mint: ['#2dd4bf', '#8ff7dc'], ice: ['#38bdf8', '#7dd3fc'], gold: ['#d97706', '#f5c26b'] }[tone];
+  const colors = {
+    aqua: ['#0891b2', '#67e8f9'],
+    mint: ['#10b981', '#6ee7b7'],
+    ice: ['#0284c7', '#7dd3fc'],
+    gold: ['#d97706', '#f5c26b'],
+  }[tone];
   return (
     <div className="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
@@ -69,7 +74,7 @@ export function Ring({ value, size = 120, stroke = 10, label, sub, tone = 'mint'
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - v / 100)}
-          style={{ transition: 'stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)', filter: 'drop-shadow(0 0 8px rgba(94,234,212,.25))' }}
+          style={{ transition: 'stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)', filter: 'drop-shadow(0 0 8px rgba(34,211,238,.25))' }}
         />
       </svg>
       <div className="ring-label">
@@ -80,7 +85,7 @@ export function Ring({ value, size = 120, stroke = 10, label, sub, tone = 'mint'
   );
 }
 
-export function Badge({ children, tone = 'default', className = '' }: { children: React.ReactNode; tone?: 'mint' | 'ice' | 'gold' | 'violet' | 'red' | 'green' | 'solid' | 'default'; className?: string }) {
+export function Badge({ children, tone = 'default', className = '' }: { children: React.ReactNode; tone?: 'aqua' | 'mint' | 'ice' | 'gold' | 'violet' | 'red' | 'green' | 'solid' | 'default'; className?: string }) {
   return <span className={`badge ${tone} ${className}`}>{children}</span>;
 }
 

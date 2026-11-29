@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './icons';
+import { readStoredCookieConsent } from '@/lib/cookie-consent';
 import type { DataPayload, Entry } from '@/lib/types';
 import type { AuthUser } from '@/lib/types';
 
@@ -130,29 +131,55 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
   }, [user.username, toast]);
 
   useEffect(() => {
+    const canPersistPrefs = () => {
+      const c = readStoredCookieConsent();
+      return c === null || c.preferences;
+    };
     try {
-      setSoundState(localStorage.getItem('ll_sound') !== '0');
-      setHapticsState(localStorage.getItem('ll_haptics') !== '0');
-      setMotionModeState(localStorage.getItem('ll_motion') === 'quiet' ? 'quiet' : 'studio');
+      if (canPersistPrefs()) {
+        setSoundState(localStorage.getItem('ll_sound') !== '0');
+        setHapticsState(localStorage.getItem('ll_haptics') !== '0');
+        setMotionModeState(localStorage.getItem('ll_motion') === 'quiet' ? 'quiet' : 'studio');
+      }
     } catch {}
+    const onConsentChange = () => {
+      if (!canPersistPrefs()) {
+        setSoundState(true);
+        setHapticsState(true);
+        setMotionModeState('studio');
+      }
+    };
+    window.addEventListener('ll-cookie-consent-changed', onConsentChange);
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const update = () => setReducedMotion(!!mq?.matches);
     update();
     mq?.addEventListener?.('change', update);
-    return () => mq?.removeEventListener?.('change', update);
+    return () => {
+      window.removeEventListener('ll-cookie-consent-changed', onConsentChange);
+      mq?.removeEventListener?.('change', update);
+    };
   }, []);
 
   const setSound = useCallback((v: boolean) => {
     setSoundState(v);
-    try { localStorage.setItem('ll_sound', v ? '1' : '0'); } catch {}
+    try {
+      const c = readStoredCookieConsent();
+      if (c === null || c.preferences) localStorage.setItem('ll_sound', v ? '1' : '0');
+    } catch {}
   }, []);
   const setHaptics = useCallback((v: boolean) => {
     setHapticsState(v);
-    try { localStorage.setItem('ll_haptics', v ? '1' : '0'); } catch {}
+    try {
+      const c = readStoredCookieConsent();
+      if (c === null || c.preferences) localStorage.setItem('ll_haptics', v ? '1' : '0');
+    } catch {}
   }, []);
   const setMotionMode = useCallback((v: 'studio' | 'quiet') => {
     setMotionModeState(v);
-    try { localStorage.setItem('ll_motion', v); } catch {}
+    try {
+      const c = readStoredCookieConsent();
+      if (c === null || c.preferences) localStorage.setItem('ll_motion', v);
+    } catch {}
   }, []);
 
   const openRegister = useCallback((req?: { date?: string; entry?: Entry | null }) => {

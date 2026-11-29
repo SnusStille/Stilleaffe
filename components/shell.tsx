@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from './app-provider';
 import { BrandMark } from './brand';
+import { SiteFooter } from './cookie-consent';
 import { Icon } from './icons';
 import { EntryForm } from './entry-form';
 import { Modal } from './ui';
@@ -235,7 +236,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </span>
         )}
         {item.badge === 'ai' && (
-          <span className="nav-badge-pill">Snart</span>
+          <span className="nav-badge-pill">AI</span>
         )}
       </Link>
     );
@@ -247,10 +248,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="shell-lantern" aria-hidden="true" />
       <aside className="sidebar" aria-label="Huvudnavigation">
         <div className="sidebar_brand">
-          <BrandMark size={36} />
+          <BrandMark size={34} />
           <div>
             <div className="brand-name">LABEL <span className="lab">LAB</span></div>
-            <div className="brand-sub">PLATINUM EDITION</div>
+            <div className="brand-sub">SALES PERFORMANCE</div>
           </div>
         </div>
 
@@ -328,6 +329,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="page page-enter" key={pathname} id="main">{children}</main>
+        <SiteFooter />
       </div>
 
       {register && (

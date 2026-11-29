@@ -160,7 +160,7 @@ export function WhatIfSimulator({
         </div>
 
         <div className="ll-sim-result">
-          <span className="ll-kicker mint">Beräknat månadsresultat</span>
+          <span className="ll-kicker aqua">Beräknat månadsresultat</span>
           <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 6 }}>
             {fmt(out.monthlySales)}{' '}
             <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>

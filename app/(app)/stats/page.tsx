@@ -160,7 +160,7 @@ export default function StatsPage() {
       {/* Open Header */}
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">Statistik · {subject.display_name}</span>
+          <span className="ll-kicker aqua">Statistik · {subject.display_name}</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Effektivitet, Timmar &amp; Tratt</h1>
           <p className="ll-subtitle">
             Endast verifierad data visas. Fält utan loggade siffror eller timstämplar förblir ärligt tomma (&ldquo;—&rdquo;).
@@ -201,7 +201,7 @@ export default function StatsPage() {
         <section className="card" aria-label="Försäljning och TB per timme">
           <div className="card-head" style={{ alignItems: 'flex-start' }}>
             <div>
-              <span className="ll-kicker mint">Sales per Hour</span>
+              <span className="ll-kicker aqua">Sales per Hour</span>
               <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>Per faktiskt arbetad timme</h2>
             </div>
             <Badge tone={salesPerHourSummary.sourceMode === 'herobase_verified' ? 'mint' : 'default'}>
