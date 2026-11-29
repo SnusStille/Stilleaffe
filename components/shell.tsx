@@ -20,8 +20,7 @@ type NavItem = { href: string; label: string; icon: IconName };
 
 const NAV_COMMON: NavItem[] = [
   { href: '/', label: 'Command Center', icon: 'overview' },
-  { href: '/year', label: 'Årsöversikt', icon: 'stats' },
-  { href: '/december', label: 'December 2026', icon: 'month' },
+  { href: '/month', label: 'Månadsöversikt', icon: 'month' },
   { href: '/advent', label: 'Julkalender', icon: 'calendar' },
   { href: '/missions', label: 'Missions & Arena', icon: 'goals' },
   { href: '/playbook', label: 'Playbook', icon: 'guide' },
