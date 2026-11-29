@@ -6,6 +6,7 @@ const OPEN_PATHS = new Set([
   '/api/login',
   '/api/logout',
   '/api/health',
+  '/api/herobase/webhook',
   '/favicon.ico',
   '/icon.svg',
   '/manifest.webmanifest',

@@ -1,578 +1,566 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
-import { Avatar, Badge, Card, Delta, Empty, Kpi, Progress, Ring, Skeleton, Sparkline, StackedBar } from '@/components/ui';
-import { TrendChart, dailyPoints } from '@/components/charts';
+import { Progress, Skeleton } from '@/components/ui';
 import { SalesTrendPro } from '@/components/charts-pro';
-import { buildPeriodSeries, resolvePeriodWindow } from '@/lib/period';
-import { buildShareText } from '@/lib/report';
-import { PlannerCard } from '@/components/planner-card';
-import type { PlannerRow } from '@/lib/analysis';
+import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import {
-  bestWeek,
-  buildLeaderboard,
   buildMonthCsv,
-  buildMonthStats,
-  compareMonths,
   currentMonthKey,
   dateLabel,
   downloadText,
   f1,
   fmt,
   fmtMoney,
+  monthBounds,
   monthLabel,
   monthOptions,
-  monthOf,
   pct,
-  personalRecord,
   previousMonthKey,
-  productSplit,
-  registeredStreak,
-  teamStats,
   todayISO,
-  trend,
-  weeklySeries,
-  weekToDate,
-  weekdayShort,
   workdaysInMonth,
-  type Entry,
-  type MonthStats,
-  type TeamMember,
 } from '@/lib/calc';
-import { paceText } from '@/lib/coach';
+import { resolveMonthGoals } from '@/lib/monthly-goals';
+import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import type { Entry, Goals } from '@/lib/types';
 
-type CalcMember = { username: string; display_name: string; role: string; goals: TeamMember['goals']; entries: Entry[] };
-
-function toCalcMember(t: TeamMember): CalcMember {
-  return {
-    username: t.username,
-    display_name: t.display_name,
-    role: t.role,
-    goals: t.goals,
-    entries: t.entries.map((e) => ({
-      ...e,
-      note: null,
-      rating: null,
-      mood: null,
-      tags: [],
-    })) as Entry[],
-  };
+function nextMonthKey(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
 }
 
-function LeaderCard({ row, rank }: { row: MonthStats | null; rank: number }) {
-  if (!row) {
-    return (
-      <div className="leader-card second">
-        <span className="leader-rank">PLACERING {rank}</span>
-        <div className="leader-name">Ingen registrering</div>
-        <div className="leader-sales">–</div>
-        <div className="card-note">Ingen säljare har registrerat den här månaden.</div>
-      </div>
-    );
-  }
-  return (
-    <div className={`leader-card ${rank === 1 ? '' : 'second'}`}>
-      {rank === 1 && <span className="crown" aria-hidden="true">♛</span>}
-      <span className="leader-rank">PLACERING {rank}</span>
-      <div className="leader-name">
-        <Avatar name={row.display_name} size="sm" /> {row.display_name}
-        {row.isCurrent && row.paceReliable && row.aheadOfPlan != null && row.aheadOfPlan > 0 && <Badge tone="green">Före plan</Badge>}
-      </div>
-      <div className="leader-sales">{fmt(row.sales)}<small> sälj</small></div>
-      <div className="leader-meta">
-        <div><span>TB</span><b>{fmtMoney(row.tb)}</b></div>
-        <div><span>TB/sälj</span><b>{row.avgTbPerSale == null ? '–' : fmtMoney(row.avgTbPerSale)}</b></div>
-        <div><span>Dagar</span><b>{row.days}</b></div>
-        <div><span>Snitt/arbetsdag</span><b>{row.avgPerWorkday == null ? '–' : f1(row.avgPerWorkday)}</b></div>
-      </div>
-      <div style={{ marginTop: 14 }}>
-        <div className="row-between" style={{ marginBottom: 5 }}>
-          <span className="card-note">Måluppfyllelse</span>
-          <b style={{ fontSize: 12 }}>{row.goalPct}%</b>
-        </div>
-        <Progress value={row.goalPct} />
-      </div>
-      <div className="row" style={{ marginTop: 12, gap: 8 }}>
-        <Badge tone="mint">Prognos {row.projection != null ? fmt(row.projection) : '–'}</Badge>
-        <Badge>{paceText(row)}</Badge>
-      </div>
-    </div>
-  );
-}
-
-function PaceCard({ row }: { row: MonthStats }) {
-  const lines = [
-    row.days ? `Du har sålt ${fmt(row.sales)} produkter hittills.` : 'Inga registreringar den här månaden ännu.',
-    row.avgPerWorkday != null ? `Du ligger på ${f1(row.avgPerWorkday)} sälj per arbetsdag.` : 'Takten kan inte beräknas än.',
-    row.projection != null ? `Din beräknade månadsslutsprognos är ${fmt(row.projection)}.` : row.projectionReason || 'Prognosen kan inte beräknas än.',
-    row.requiredPerRemaining != null
-      ? `Du behöver ${f1(row.requiredPerRemaining)} sälj per återstående arbetsdag för att nå ditt mål.`
-      : row.goalGap === 0 && row.isFinal
-        ? 'Månadsmålet är nått.'
-        : row.goalGap === 0
-          ? 'Månadsmålet är nått.'
-          : 'Den nödvändiga takten kan inte beräknas än.',
-  ];
-  return (
-    <div className="card">
-      <div className="card-head">
-        <div>
-          <div className="card-kicker">TAKT &amp; PROGNOS</div>
-          <h3>{row.display_name}</h3>
-        </div>
-        <Badge tone={row.paceReliable ? 'mint' : 'gold'}>{row.paceReliable ? 'Tillförlitligt underlag' : 'Tunt underlag'}</Badge>
-      </div>
-      <div className="insight-list" style={{ marginTop: 4 }}>
-        {lines.map((l, i) => <li key={i}>{l}</li>)}
-      </div>
-      <div className="grid g-2" style={{ marginTop: 14 }}>
-        <div>
-          <div className="card-kicker">Täckning</div>
-          <b style={{ fontSize: 18 }}>{row.registeredWorkdays}/{row.elapsedWorkdays}</b>
-          <div className="card-note">registrerade av passerade arbetsdagar</div>
-        </div>
-        <div>
-          <div className="card-kicker">Mål</div>
-          <b style={{ fontSize: 18 }}>{fmt(row.sales)} / {fmt(row.goals.monthly_sales)}</b>
-          <div className="card-note">{row.goalPct}% uppfyllt</div>
-        </div>
-      </div>
-      <Progress value={row.goalPct} className="lg" />
-      <div className="note" style={{ marginTop: 14 }}>
-        <Icon name="info" size={15} />
-        <span>
-          {row.projection != null
-            ? `Prognosen bygger på ${row.registeredWorkdays} registrerade arbetsdagar och ${row.totalWorkdays} arbetsdagar i månaden.`
-            : 'En dag utan registrering räknas aldrig som noll. Komplettera saknade dagar för en säkrare prognos.'}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ProductPanel({ members, monthKey }: { members: CalcMember[]; monthKey: string }) {
-  const sellers = members.filter((m) => m.role === 'seller');
-  const rows = sellers.map((m) => {
-    const stats = buildMonthStats(m.username, m.display_name, m.entries, m.goals, monthKey);
-    return { ...m, stats };
-  });
-  const total = rows.reduce(
-    (acc, r) => {
-      const s = productSplit(r.stats.entries);
-      acc.brandSales += s.brandSales;
-      acc.konsSales += s.konsSales;
-      acc.brandTb += s.brandTb;
-      acc.konsTb += s.konsTb;
-      acc.unsplitSales += s.unsplitSales;
-      acc.splitEntries += s.splitEntries;
-      acc.totalEntries += s.totalEntries;
-      return acc;
-    },
-    { brandSales: 0, konsSales: 0, brandTb: 0, konsTb: 0, unsplitSales: 0, splitEntries: 0, totalEntries: 0 },
-  );
-  const splitTotal = total.brandSales + total.konsSales;
-  const ranking = [
-    { key: 'brandkollen', label: 'Brandkollen', sales: total.brandSales, tb: total.brandTb },
-    { key: 'konsumentkollen', label: 'Konsumentkollen', sales: total.konsSales, tb: total.konsTb },
-  ].sort((a, b) => b.sales - a.sales);
-  return (
-    <div className="stack">
-      <div className="card">
-        <div className="card-head">
-          <div><div className="card-kicker">FÖRDELNING · {monthLabel(monthKey)}</div><h3>Brandkollen vs Konsumentkollen</h3></div>
-          <Badge tone="ice">Produktsplit</Badge>
-        </div>
-        <StackedBar
-          segments={[
-            { value: total.brandSales, className: 'brand', label: 'Brandkollen' },
-            { value: total.konsSales, className: 'kons', label: 'Konsumentkollen' },
-            { value: total.unsplitSales, className: 'unsplit', label: 'Ej uppdelat' },
-          ]}
-        />
-        <div className="legend" style={{ marginTop: 10 }}>
-          <span><i style={{ background: '#7dd3fc' }} />Brandkollen {fmt(total.brandSales)} sälj</span>
-          <span><i style={{ background: '#5eead4' }} />Konsumentkollen {fmt(total.konsSales)} sälj</span>
-          <span><i style={{ background: 'rgba(255,255,255,.35)' }} />Ej uppdelat {fmt(total.unsplitSales)} sälj</span>
-        </div>
-        <div className="card-note" style={{ marginTop: 8 }}>
-          {total.totalEntries} registreringar · {total.splitEntries} har produktuppdelning · {total.totalEntries - total.splitEntries} visas som Ej uppdelat.
-        </div>
-      </div>
-
-      <div className="grid g-2">
-        {ranking.map((p, i) => (
-          <div className="product-card" key={p.key}>
-            <div className="pc-top">
-              <span className={`dot ${p.key === 'brandkollen' ? 'brand' : 'kons'}`} />
-              <span className="pc-name">{p.label}</span>
-              <span className="badge" style={{ marginLeft: 'auto' }}>#{i + 1}</span>
-            </div>
-            <div className="pc-val">{fmt(p.sales)}<small style={{ fontSize: 12, color: 'var(--mu)' }}> sälj</small></div>
-            <div className="pc-sub">{fmtMoney(p.tb)} TB · {splitTotal ? Math.round((p.sales / splitTotal) * 100) : 0}% av uppdelat</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="card">
-        <div className="card-head">
-          <div><div className="card-kicker">PER SÄLJARE</div><h3>Vilken produkt presterar varje säljare bäst på?</h3></div>
-        </div>
-        <div className="table-wrap">
-          <table className="tbl">
-            <thead><tr><th>Säljare</th><th className="r">Brandkollen</th><th className="r">Konsumentkollen</th><th className="r">Ej uppdelat</th><th>Bäst på</th></tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const s = productSplit(r.stats.entries);
-                const best = s.brandSales === s.konsSales ? 'Jämnt' : s.brandSales > s.konsSales ? 'Brandkollen' : 'Konsumentkollen';
-                return (
-                  <tr key={r.username}>
-                    <td className="strong">{r.display_name}</td>
-                    <td className="r">{fmt(s.brandSales)}</td>
-                    <td className="r">{fmt(s.konsSales)}</td>
-                    <td className="r">{fmt(s.unsplitSales)}</td>
-                    <td>{s.brandSales || s.konsSales ? <Badge tone={best === 'Brandkollen' ? 'ice' : best === 'Konsumentkollen' ? 'mint' : 'default'}>{best}</Badge> : <span className="muted">Ingen uppdelning</span>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="card-note" style={{ marginTop: 10 }}>Gamla registreringar utan produktuppdelning räknas som Ej uppdelat — aldrig som noll.</div>
-      </div>
-    </div>
-  );
-}
-
-function TrendsPanel({ members, monthKey }: { members: CalcMember[]; monthKey: string }) {
-  const sellers = members.filter((m) => m.role === 'seller');
-  return (
-    <div className="stack">
-      <div className="grid g-2">
-        {sellers.map((m) => {
-          const stats = buildMonthStats(m.username, m.display_name, m.entries, m.goals, monthKey);
-          const bestW = bestWeek(m.entries);
-          const bestD = personalRecord(m.entries);
-          const t7 = trend(m.entries, 7);
-          const t30 = trend(m.entries, 30);
-          const weeks = weeklySeries(m.entries, 8);
-          const streak = registeredStreak(m.entries);
-          const wow = weekToDate(m.entries);
-          const hours = stats.hours;
-          return (
-            <div className="card" key={m.username}>
-              <div className="card-head">
-                <div><div className="card-kicker">UTVECKLING</div><h3>{m.display_name}</h3></div>
-                <Badge tone={t7.pct != null && t7.pct >= 0 ? 'green' : t7.pct != null ? 'red' : 'default'}>{t7.pct != null ? `${t7.pct >= 0 ? '+' : ''}${t7.pct}% 7 d` : '7 d: underlag saknas'}</Badge>
-              </div>
-              <div className="grid g-3" style={{ gap: 8 }}>
-                <div className="trend-box"><span>Bästa vecka</span><b>{bestW ? fmt(bestW.sales) : '–'}</b><small>{bestW ? bestW.key : 'Ingen data'}</small></div>
-                <div className="trend-box"><span>Bästa dag</span><b>{bestD ? fmt(bestD.sales) : '–'}</b><small>{bestD ? bestD.entry_date : 'Ingen data'}</small></div>
-                <div className="trend-box"><span>Personligt rekord</span><b>{bestD ? fmt(bestD.sales) : '–'}</b><small>sälj under en dag</small></div>
-                <div className="trend-box"><span>Sälj/timme</span><b>{hours > 0 ? f1(stats.sales / hours) : '–'}</b><small>{hours ? `${f1(hours)} h registrerade` : 'Inga timmar'}</small></div>
-                <div className="trend-box"><span>Snitt-TB</span><b>{stats.avgTbPerSale == null ? '–' : fmtMoney(stats.avgTbPerSale)}</b><small>per sälj</small></div>
-                <div className="trend-box"><span>Aktivitetsrad</span><b>{streak} dagar</b><small>med registrering</small></div>
-              </div>
-              <div className="row" style={{ marginTop: 12, gap: 10, flexWrap: 'wrap' }}>
-                <span className="card-note">Vecka mot vecka</span><Delta value={wow.pct} />
-                <span className="card-note" style={{ fontSize: 10.5 }}>{wow.days} dagar denna vecka · {wow.previousDays} förra veckan (samma veckodag)</span>
-              </div>
-              <div className="row" style={{ marginTop: 12, gap: 10 }}>
-                <span className="card-note">7-dagars­trend</span><Delta value={t7.pct} />
-                <span className="card-note" style={{ marginLeft: 8 }}>30-dagars­trend</span><Delta value={t30.pct} />
-              </div>
-              <div style={{ marginTop: 14 }}>
-                <div className="row-between" style={{ marginBottom: 4 }}>
-                  <div className="card-kicker">{monthLabel(monthKey)} · sälj &amp; TB per dag</div>
-                  <span className="card-note">streckad linje = dagsmål {m.goals.daily_sales}</span>
-                </div>
-                <SalesTrendPro
-                  series={buildPeriodSeries(
-                    m.entries,
-                    resolvePeriodWindow({ mode: 'month', month: monthKey, date: todayISO(), year: Number(monthKey.slice(0, 4)), quarter: 1, customStart: todayISO(), customEnd: todayISO() }, m.goals, todayISO()),
-                    m.goals,
-                    todayISO(),
-                  )}
-                  dailyGoalSales={Number(m.goals.daily_sales || 0)}
-                  dailyGoalTb={Number(m.goals.daily_tb || 0)}
-                  windowLabel={monthLabel(monthKey)}
-                />
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <div className="card-kicker" style={{ marginBottom: 6 }}>Senaste 30 dagarna · trendlinje</div>
-                <TrendChart points={dailyPoints(m.entries, 30, weekdayShort, todayISO())} goal={m.goals.daily_sales} height={150} unit=" sälj" ariaLabel={`${m.display_name}, sälj per dag de senaste 30 dagarna`} />
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <div className="card-kicker" style={{ marginBottom: 6 }}>8 veckor · sälj</div>
-                <Sparkline values={weeks.map((w) => w.sales)} height={64} goal={m.goals.weekly_sales} />
-                <div className="row" style={{ justifyContent: 'space-between', marginTop: 6 }}>
-                  {weeks.map((w) => <span key={w.key} className="dim" style={{ fontSize: 9 }} title={`${w.key}: ${w.sales} sälj`}>{w.label.slice(3)}</span>)}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="card">
-        <div className="card-head"><div><div className="card-kicker">TOPPRESULTAT</div><h3>Månadens toppresultat</h3></div></div>
-        <div className="grid g-3">
-          {sellers.map((m) => {
-            const stats = buildMonthStats(m.username, m.display_name, m.entries, m.goals, monthKey);
-            return (
-              <div key={m.username}>
-                <div className="card-kicker">{m.display_name}</div>
-                <div className="big-number">{fmt(stats.sales)}<small> sälj</small></div>
-                <div className="card-note">{fmtMoney(stats.tb)} TB · {stats.days} registrerade dagar</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HistoryPanel({ members, monthKey, onPick }: { members: CalcMember[]; monthKey: string; onPick: (m: string) => void }) {
-  const allEntries = members.flatMap((m) => m.entries);
-  const months = monthOptions(allEntries).slice(-12).reverse();
-  const cmp = compareMonths(members.flatMap((m) => m.entries.map((e) => ({ ...e, seller_username: m.username }))) as Entry[], monthKey);
-  return (
-    <div className="grid g-2">
-      <div className="card">
-        <div className="card-head"><div><div className="card-kicker">HISTORIK</div><h3>Vann tidigare månader?</h3></div></div>
-        <div className="table-wrap">
-          <table className="tbl">
-            <thead><tr><th>Månad</th><th>Vinnare</th><th className="r">Sälj</th><th className="r">Arbetsdagar</th><th /></tr></thead>
-            <tbody>
-              {months.map((mk) => {
-                const rows = buildLeaderboard(members, mk);
-                const top = rows[0];
-                return (
-                  <tr key={mk}>
-                    <td>{monthLabel(mk, 'short')}</td>
-                    <td className="strong">{top && top.sales > 0 ? top.display_name : <span className="muted">Ingen data</span>}</td>
-                    <td className="r">{top ? fmt(top.sales) : '–'}</td>
-                    <td className="r">{workdaysInMonth(mk)}</td>
-                    <td className="r"><button className="btn btn-sm btn-ghost" onClick={() => onPick(mk)}>Visa</button></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div className="card">
-        <div className="card-head"><div><div className="card-kicker">JÄMFÖRELSE</div><h3>{monthLabel(monthKey)} mot {monthLabel(previousMonthKey(monthKey))}</h3></div></div>
-        {cmp ? (
-          <>
-            <div className="grid g-2">
-              <div><div className="card-kicker">Föregående period</div><div className="big-number" style={{ fontSize: 30 }}>{fmt(cmp.previous.sales)}<small> sälj</small></div><div className="card-note">{cmp.previous.days} registrerade dagar · {fmtMoney(cmp.previous.tb)} TB</div></div>
-              <div><div className="card-kicker">Vald period</div><div className="big-number" style={{ fontSize: 30 }}>{fmt(cmp.current.sales)}<small> sälj</small></div><div className="card-note">{cmp.current.days} registrerade dagar · {fmtMoney(cmp.current.tb)} TB</div></div>
-            </div>
-            <div className="row" style={{ marginTop: 14, gap: 10 }}>
-              <span className="card-note">Sälj</span><Delta value={cmp.salesPct} />
-              <span className="card-note">TB</span><Delta value={cmp.tbPct} />
-            </div>
-            <div className="note mint" style={{ marginTop: 12 }}>
-              <Icon name="check-circle" size={15} />
-              <span>{cmp.samePeriod ? 'Jämförelsen använder samma förflutna kalenderperiod — inte en hel månad mot en ofullständig.' : 'Båda månaderna är slutförda och jämförs i sin helhet.'}</span>
-            </div>
-          </>
-        ) : (
-          <Empty title="Ingen jämförbar period" icon="calendar">Det finns inga registreringar för den föregående perioden.</Empty>
-        )}
-      </div>
-    </div>
-  );
+function deltaPct(curr: number, prev: number): number | null {
+  if (prev <= 0) return null;
+  return Math.round(((curr - prev) / prev) * 100);
 }
 
 export default function MonthPage() {
-  const { data, loading, error, toast } = useApp();
-  const [monthKey, setMonthKey] = useState(currentMonthKey());
-  const [view, setView] = useState<'overview' | 'trends' | 'product' | 'history'>('overview');
+  const { data, loading, me, openRegister, reload, toast } = useApp();
+  const isManager = me.role === 'manager';
+  const curMonth = currentMonthKey();
+  const upcomingMonth = nextMonthKey(curMonth);
+  const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
+  const [selectedSeller, setSelectedSeller] = useState<string>('stille');
+  const [goalModal, setGoalModal] = useState<{ scope: 'team' | 'personal'; username?: string } | null>(null);
 
-  const members = useMemo<CalcMember[]>(() => (data?.team || []).map(toCalcMember), [data]);
-  const allEntries = useMemo(() => members.flatMap((m) => m.entries), [members]);
-  const months = useMemo(() => monthOptions(allEntries), [allEntries]);
-  const leader = useMemo(() => buildLeaderboard(members, monthKey), [members, monthKey]);
-  const team = useMemo(() => teamStats(members, monthKey), [members, monthKey]);
-  const current = monthKey === currentMonthKey();
+  const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
+
+  const activeSellerUsername = useMemo(() => {
+    if (!isManager) return me.username;
+    if (sellers.some((s) => s.username === selectedSeller)) return selectedSeller;
+    return sellers[0]?.username || me.username;
+  }, [isManager, me.username, sellers, selectedSeller]);
+
+  const activeSeller = useMemo(
+    () => (data?.team || []).find((t) => t.username === activeSellerUsername) || sellers[0],
+    [data?.team, activeSellerUsername, sellers],
+  );
+
+  const allEntries = useMemo<Entry[]>(() => {
+    if (!data) return [];
+    return data.team.flatMap((t) => t.entries as Entry[]);
+  }, [data]);
+
+  const availableMonths = useMemo(() => {
+    const opts = new Set<string>(monthOptions(allEntries, curMonth));
+    opts.add(curMonth);
+    opts.add(upcomingMonth);
+    for (const mg of data?.monthlyGoals || []) opts.add(mg.month_key);
+    return [...opts].sort().reverse();
+  }, [allEntries, curMonth, upcomingMonth, data?.monthlyGoals]);
+
+  const availableYears = useMemo(() => {
+    const ys = new Set<string>(availableMonths.map((m) => m.slice(0, 4)));
+    return [...ys].sort().reverse();
+  }, [availableMonths]);
+
+  const baselineByUser = useMemo(() => {
+    const map: Record<string, Goals> = {};
+    for (const m of data?.team || []) map[m.username] = m.goals;
+    return map;
+  }, [data?.team]);
+
+  const resolvedGoals = useMemo(
+    () => resolveMonthGoals(data?.monthlyGoals || [], selectedMonth, data?.team || [], baselineByUser),
+    [data?.monthlyGoals, selectedMonth, data?.team, baselineByUser],
+  );
+
+  const bounds = useMemo(() => monthBounds(selectedMonth), [selectedMonth]);
+  const prevMonth = useMemo(() => previousMonthKey(selectedMonth), [selectedMonth]);
+  const prevBounds = useMemo(() => monthBounds(prevMonth), [prevMonth]);
+
+  // Team metrics for selectedMonth (sellers only)
+  const teamMonthEntries = useMemo(
+    () =>
+      allEntries
+        .filter((e) => {
+          const isSellerRow = sellers.some((s) => s.username === e.seller_username);
+          return isSellerRow && e.entry_date >= bounds.start && e.entry_date <= bounds.end;
+        })
+        .sort((a, b) => a.entry_date.localeCompare(b.entry_date)),
+    [allEntries, sellers, bounds],
+  );
+
+  const teamSales = useMemo(() => teamMonthEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [teamMonthEntries]);
+  const teamTb = useMemo(() => teamMonthEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [teamMonthEntries]);
+  const teamSalesTarget = resolvedGoals.team.sales_target;
+  const teamTbTarget = resolvedGoals.team.tb_target;
+  const teamSalesPct = pct(teamSales, teamSalesTarget);
+  const teamTbPct = pct(teamTb, teamTbTarget);
+  const teamSalesLeft = Math.max(0, teamSalesTarget - teamSales);
+  const teamTbLeft = Math.max(0, teamTbTarget - teamTb);
+
+  // Personal metrics for selectedMonth
+  const personalEntries = useMemo(() => {
+    const src = isManager ? activeSeller?.entries || [] : data?.myEntries || [];
+    return src
+      .filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end)
+      .sort((a, b) => b.entry_date.localeCompare(a.entry_date)) as Entry[];
+  }, [isManager, activeSeller?.entries, data?.myEntries, bounds]);
+
+  const personalPrevEntries = useMemo(() => {
+    const src = isManager ? activeSeller?.entries || [] : data?.myEntries || [];
+    return src.filter((e) => e.entry_date >= prevBounds.start && e.entry_date <= prevBounds.end);
+  }, [isManager, activeSeller?.entries, data?.myEntries, prevBounds]);
+
+  const mySales = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [personalEntries]);
+  const myTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [personalEntries]);
+  const myHours = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.hours || 0), 0), [personalEntries]);
+  const mySalesPerHour = myHours > 0 ? mySales / myHours : null;
+
+  const prevSales = useMemo(() => personalPrevEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [personalPrevEntries]);
+  const prevTb = useMemo(() => personalPrevEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [personalPrevEntries]);
+  const vsPrevSales = deltaPct(mySales, prevSales);
+  const vsPrevTb = deltaPct(myTb, prevTb);
+
+  const personalTarget = resolvedGoals.personal[activeSellerUsername] || {
+    sales_target: activeSeller?.goals.monthly_sales || 140,
+    tb_target: activeSeller?.goals.monthly_tb || 60000,
+    goal_note: '',
+    isExplicit: false,
+    updated_by: null,
+    updated_at: null,
+  };
+  const mySalesPct = pct(mySales, personalTarget.sales_target);
+  const myTbPct = pct(myTb, personalTarget.tb_target);
+  const mySalesLeft = Math.max(0, personalTarget.sales_target - mySales);
+
+  // Team trajectory series for the selected month
+  const workdays = useMemo(() => Math.max(1, workdaysInMonth(selectedMonth)), [selectedMonth]);
+  const teamDailyGoalSales = teamSalesTarget / workdays;
+  const teamDailyGoalTb = teamTbTarget / workdays;
+  const monthSeries = useMemo(() => {
+    const today = data?.now?.slice(0, 10) || todayISO();
+    const fakeGoals: Goals = {
+      daily_sales: teamDailyGoalSales,
+      daily_tb: teamDailyGoalTb,
+      weekly_sales: teamDailyGoalSales * 5,
+      weekly_tb: teamDailyGoalTb * 5,
+      monthly_sales: teamSalesTarget,
+      monthly_tb: teamTbTarget,
+    };
+    const w = resolvePeriodWindow({ ...defaultPeriodSelection(today), mode: 'month', month: selectedMonth }, fakeGoals, today);
+    return buildPeriodSeries(teamMonthEntries, w, fakeGoals, today);
+  }, [data?.now, selectedMonth, teamDailyGoalSales, teamDailyGoalTb, teamSalesTarget, teamTbTarget, teamMonthEntries]);
+
+  function exportCsv() {
+    const rows = isManager ? teamMonthEntries : personalEntries;
+    if (!rows.length) {
+      toast('Inga registreringar att exportera för den här månaden.', 'info');
+      return;
+    }
+    const membersForCsv = (data?.team || [])
+      .filter((t) => isManager || t.username === me.username)
+      .map((t) => ({ ...t, entries: t.entries as Entry[] }));
+    const csv = buildMonthCsv(selectedMonth, membersForCsv);
+    downloadText(`label-lab-${selectedMonth}.csv`, csv, 'text/csv;charset=utf-8');
+    toast(`Exporterade ${monthLabel(selectedMonth)} som CSV.`);
+  }
 
   if (loading) {
     return (
-      <div>
-        <Skeleton height={64} />
-        <div className="grid g-3" style={{ marginTop: 16 }}><Skeleton height={110} /><Skeleton height={110} /><Skeleton height={110} /></div>
-        <div className="grid g-2" style={{ marginTop: 14 }}><Skeleton height={260} /><Skeleton height={260} /></div>
+      <div className="sa-page">
+        <Skeleton height={68} />
+        <div className="grid g-2">
+          <Skeleton height={240} />
+          <Skeleton height={240} />
+        </div>
+        <Skeleton height={280} />
       </div>
     );
   }
-  if (error || !data) {
-    return <div className="card"><div className="card-kicker">DATAKÄLLA</div><h3>Kunde inte ladda månadsdata</h3><p className="card-note">{error}</p></div>;
+
+  if (!data) {
+    return (
+      <div className="card">
+        <h3>Kunde inte ladda månadsöversikten</h3>
+      </div>
+    );
   }
 
-  function exportCsv() {
-    const csv = buildMonthCsv(monthKey, members);
-    downloadText(`label-lab-${monthKey}.csv`, csv);
-    toast(`CSV för ${monthLabel(monthKey)} är nedladdad.`);
-  }
-
-  async function shareReport() {
-    const text = buildShareText(monthKey, members, data!.me);
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`Rapport för ${monthLabel(monthKey)} är kopierad — klistra in i WhatsApp eller Slack.`);
-    } catch {
-      toast('Kunde inte kopiera automatiskt.', 'err');
-    }
-  }
+  const selectedYear = selectedMonth.slice(0, 4);
+  const monthsInYear = availableMonths.filter((m) => m.startsWith(selectedYear));
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow mint" style={{ marginBottom: 6 }}>MÅNADSÖVERSIKT · {monthLabel(monthKey).toUpperCase()}</div>
-          <h1 className="page-title">Månadsresultat</h1>
-          <p className="page-sub">
-            Teamets försäljning, TB, takt och prognoser — beräknat från verkliga registreringar med Europe/Stockholm som datumgräns.
-          </p>
+    <div className="sa-page">
+      {/* Header & Month / Year Selector */}
+      <div className="sa-hero" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+          <div>
+            <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6 }}>
+              MÅNADSÖVERSIKT · {monthLabel(selectedMonth).toUpperCase()}
+            </div>
+            <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, letterSpacing: '-0.03em' }}>
+              {monthLabel(selectedMonth)}
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--sa-text-2)', marginTop: 4 }}>
+              Samlad överblick för teamet och din personliga prestation. Varje månads mål och resultat sparas permanent.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setSelectedMonth(prevMonth)}
+              aria-label="Föregående månad"
+            >
+              <Icon name="chevron-left" size={15} /> {monthLabel(prevMonth, 'short')}
+            </button>
+            <select
+              className="select"
+              value={selectedYear}
+              onChange={(e) => {
+                const yr = e.target.value;
+                const match = availableMonths.find((m) => m.startsWith(yr));
+                setSelectedMonth(match || `${yr}-${selectedMonth.slice(5, 7)}`);
+              }}
+              aria-label="Välj år"
+            >
+              {availableYears.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+            <select
+              className="select"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="Välj månad"
+            >
+              {monthsInYear.map((m) => (
+                <option key={m} value={m}>{monthLabel(m)}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setSelectedMonth(nextMonthKey(selectedMonth))}
+              disabled={selectedMonth >= upcomingMonth}
+              aria-label="Nästa månad"
+            >
+              {monthLabel(nextMonthKey(selectedMonth), 'short')} <Icon name="chevron-right" size={15} />
+            </button>
+          </div>
         </div>
-        <div className="page-head-actions">
-          <select className="select month-select" value={monthKey} onChange={(e) => setMonthKey(e.target.value)} aria-label="Välj månad">
-            {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-          </select>
-          <button className="btn" onClick={shareReport} title="Kopiera en textsammanfattning att dela"><Icon name="share" size={15} /> Kopiera rapport</button>
-          <button className="btn" onClick={exportCsv}><Icon name="download" size={15} /> CSV</button>
+
+        {/* Quick month pills */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="cc-preset-row">
+            {availableMonths.slice(0, 6).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`cc-preset-btn ${selectedMonth === m ? 'on' : ''}`}
+                onClick={() => setSelectedMonth(m)}
+              >
+                {monthLabel(m, 'short')}
+                {m === upcomingMonth ? ' (Nästa)' : m === curMonth ? ' · Nu' : ''}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
+              <Icon name="download" size={14} /> CSV
+            </button>
+            {!isManager && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => openRegister({ date: selectedMonth === curMonth ? todayISO() : `${selectedMonth}-01` })}
+                disabled={selectedMonth > curMonth}
+              >
+                <Icon name="plus" size={14} /> Registrera dag
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="kpi-grid" style={{ marginBottom: 14 }}>
-        <Kpi label="Total försäljning" value={fmt(team.sales)} sub={`${team.rows.filter((r) => r.sales > 0).length} säljare med registrering`} tone="mint" />
-        <Kpi label="Totalt TB" value={`${fmt(team.tb / 1000)}k`} sub={`kr · ${fmtMoney(team.tb)}`} tone="ice" />
-        <Kpi label="Månadsledare" value={team.leader ? team.leader.display_name : '–'} sub={team.leader ? `${fmt(team.leader.sales)} sälj · ${fmt(team.leader.tb)} kr TB` : 'Ingen registrering'} tone="gold" />
-        <Kpi label="Teamets måluppfyllelse" value={`${team.goalPct}%`} sub={`${fmt(team.sales)} av ${fmt(team.goal)} sälj`} />
-        <Kpi label="Förväntat slutresultat" value={team.projection != null ? fmt(team.projection) : '–'} sub={team.projectionReliable ? 'Baserat på registrerade arbetsdagar' : 'Underlag saknas'} tone="violet" />
-        <Kpi label="Återstående arbetsdagar" value={String(team.remainingWorkdays)} sub={`${team.elapsedWorkdays} passerade · ${workdaysInMonth(monthKey)} totalt`} />
-      </div>
-
-      <div className="tabs" style={{ marginBottom: 14 }}>
-        {[
-          ['overview', 'Översikt'],
-          ['trends', 'Utveckling'],
-          ['product', 'Produkter'],
-          ['history', 'Historik'],
-        ].map(([id, label]) => (
-          <button key={id} className={`tab ${view === id ? 'on' : ''}`} onClick={() => setView(id as any)}>{label}</button>
-        ))}
-      </div>
-
-      {view === 'overview' && (
-        <>
-          <div className="month-hero" style={{ marginBottom: 14 }}>
-            <LeaderCard row={leader[0] || null} rank={1} />
-            <LeaderCard row={leader[1] || null} rank={2} />
+      {/* Main Two Blocks: TEAM & MIN PRESTATION */}
+      <div className="grid g-2">
+        {/* BLOCK 1: TEAM */}
+        <section className="sa-card" aria-label="Teamets månadsöversikt" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+            <div>
+              <div className="sa-label" style={{ color: 'var(--sa-accent)' }}>TEAM</div>
+              <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 3, letterSpacing: '-0.02em' }}>
+                Lagets resultat · {monthLabel(selectedMonth)}
+              </h2>
+            </div>
+            {isManager && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setGoalModal({ scope: 'team' })}
+              >
+                <Icon name="target" size={14} /> Sätt teammål
+              </button>
+            )}
           </div>
 
-          <div className="card" style={{ marginBottom: 14 }}>
-            <div className="card-head">
-              <div><div className="card-kicker">INDIVIDUELL JÄMFÖRELSE</div><h3>Sida vid sida</h3></div>
-              <Badge tone="mint">Bara säljare rankas</Badge>
+          <div className="grid g-2" style={{ gap: 14 }}>
+            <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div className="sa-label">Försäljningar</div>
+              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
+                {fmt(teamSales)} <span style={{ fontSize: 14, color: 'var(--sa-muted)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <div className="row-between" style={{ fontSize: 12, marginBottom: 5 }}>
+                  <span style={{ color: 'var(--sa-text-2)' }}>Uppnått</span>
+                  <b style={{ color: teamSalesPct >= 100 ? '#34d399' : '#fafafa' }}>{teamSalesPct}%</b>
+                </div>
+                <Progress value={teamSalesPct} />
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 8 }}>
+                {teamSalesLeft === 0 ? 'Säljmålet är uppnått' : `${fmt(teamSalesLeft)} sälj återstår`}
+              </div>
             </div>
-            <div className="table-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>#</th><th>Säljare</th>
-                    <th className="r">Sälj</th><th className="r">TB</th><th className="r">TB/sälj</th>
-                    <th className="r">Dagar</th><th className="r">Snitt/arbetsdag</th><th className="r">Bästa dag</th>
-                    <th className="r">Måluppfyllelse</th><th className="r">Månadstakt</th><th className="r">Prognos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leader.map((r) => (
-                    <tr key={r.username} className={r.username === data.me.username ? 'me' : ''}>
-                      <td><span className={`badge ${r.rank === 1 ? 'gold' : ''}`}>{r.rank}</span></td>
-                      <td className="strong">{r.display_name}{r.username === data.me.username && <span className="dim" style={{ fontSize: 10, marginLeft: 5 }}>du</span>}</td>
-                      <td className="r strong">{fmt(r.sales)}</td>
-                      <td className="r">{fmtMoney(r.tb)}</td>
-                      <td className="r">{r.avgTbPerSale == null ? '–' : fmtMoney(r.avgTbPerSale)}</td>
-                      <td className="r">{r.days}</td>
-                      <td className="r">{r.avgPerWorkday == null ? '–' : f1(r.avgPerWorkday)}</td>
-                      <td className="r">{r.bestDay ? `${fmt(r.bestDay.sales)}` : '–'}</td>
-                      <td className="r">{r.goalPct}%</td>
-                      <td className="r">{paceText(r)}</td>
-                      <td className="r">{r.projection != null ? fmt(r.projection) : '–'}</td>
-                    </tr>
-                  ))}
-                  {!leader.length && (
-                    <tr><td colSpan={11}><Empty title="Inga säljare" icon="team">Lägg till säljarkonton i Supabase (app_users).</Empty></td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="card-note" style={{ marginTop: 10 }}>
-              Måluppfyllelse = registrerade sälj / individuell månadsmål. Månadstakt = sälj per registrerad arbetsdag. Prognos visas bara när underlaget är tillräckligt.
+
+            <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div className="sa-label">Total TB</div>
+              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
+                {fmtMoney(teamTb)}
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <div className="row-between" style={{ fontSize: 12, marginBottom: 5 }}>
+                  <span style={{ color: 'var(--sa-text-2)' }}>Mål {fmtMoney(teamTbTarget)}</span>
+                  <b style={{ color: teamTbPct >= 100 ? '#34d399' : '#fafafa' }}>{teamTbPct}%</b>
+                </div>
+                <Progress value={teamTbPct} />
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 8 }}>
+                {teamTbLeft === 0 ? 'TB-målet är uppnått' : `${fmtMoney(teamTbLeft)} kvar till mål`}
+              </div>
             </div>
           </div>
 
-          <div className="grid g-2" style={{ marginBottom: 14 }}>
-            {leader.map((r) => <PaceCard key={r.username} row={r} />)}
-          </div>
-
-          {current && leader.length > 0 && (
-            <div style={{ marginBottom: 14 }}>
-              <PlannerCard
-                rows={leader.map((r) => ({ key: r.username, label: r.display_name, sales: r.sales, tb: r.tb, avgTbPerSale: r.avgTbPerSale, openWorkdays: r.openWorkdays, days: r.registeredWorkdays })) as PlannerRow[]}
-                goalSales={team.goal}
-                goalTb={team.tbGoal}
-                dailySales={leader.reduce((s, r) => s + Number(r.goals.daily_sales || 0), 0) / leader.length}
-                dailyTb={leader.reduce((s, r) => s + Number(r.goals.daily_tb || 0), 0) / leader.length}
-                subject={data.me.role === 'seller' ? 'du' : 'teamet'}
-              />
+          {resolvedGoals.team.goal_note ? (
+            <div style={{ fontSize: 13, color: 'var(--sa-text-2)', padding: '10px 12px', borderRadius: 10, background: 'rgba(52, 211, 153, 0.06)', border: '1px solid rgba(52, 211, 153, 0.16)' }}>
+              <span style={{ color: '#34d399', fontWeight: 600, marginRight: 6 }}>Månadens fokus:</span>
+              {resolvedGoals.team.goal_note}
+            </div>
+          ) : (
+            <div style={{ fontSize: 12.5, color: 'var(--sa-muted)' }}>
+              {resolvedGoals.team.isExplicit
+                ? 'Teammålet är sparat specifikt för denna månad.'
+                : 'Visar summan av säljarmål (inget separat teammål sparat för denna månad ännu).'}
             </div>
           )}
+        </section>
 
-          <div className="card">
-            <div className="card-head">
-              <div><div className="card-kicker">8 VECKOR · TEAMET</div><h3>Veckoförsäljning</h3></div>
+        {/* BLOCK 2: MIN PRESTATION */}
+        <section className="sa-card" aria-label="Personlig prestation" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <div className="sa-label" style={{ color: '#38bdf8' }}>
+                {isManager ? 'SÄLJARPRESTATION' : 'MIN PRESTATION'}
+              </div>
+              <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 3, letterSpacing: '-0.02em' }}>
+                {activeSeller?.display_name || me.display_name} · {monthLabel(selectedMonth)}
+              </h2>
             </div>
-            <div className="grid g-2">
-              {leader.map((r) => {
-                const member = members.find((m) => m.username === r.username)!;
-                const weeks = weeklySeries(member.entries, 8);
-                return (
-                  <div key={r.username}>
-                    <div className="row-between" style={{ marginBottom: 8 }}><b style={{ fontSize: 12 }}>{r.display_name}</b><span className="card-note">{fmt(r.sales)} sälj denna månad</span></div>
-                    <div className="bars" style={{ height: 130 }}>
-                      {weeks.map((w) => (
-                        <div className="bar-col" key={w.key} title={`${w.key}: ${w.sales} sälj`}>
-                          <span className="bar-val">{w.sales}</span>
-                          <div className="bar-track"><div className={`bar ${w.sales === 0 ? 'zero' : ''}`} style={{ height: `${Math.max(3, (w.sales / Math.max(1, ...weeks.map((x) => x.sales))) * 100)}%` }} /></div>
-                          <span className="bar-lab">{w.label.slice(3)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {isManager && sellers.length > 1 && (
+                <select
+                  className="select"
+                  value={activeSellerUsername}
+                  onChange={(e) => setSelectedSeller(e.target.value)}
+                  aria-label="Välj säljare"
+                >
+                  {sellers.map((s) => (
+                    <option key={s.username} value={s.username}>{s.display_name}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setGoalModal({ scope: 'personal', username: activeSellerUsername })}
+              >
+                <Icon name="edit" size={14} /> {isManager ? 'Ändra mål' : 'Mitt mål'}
+              </button>
             </div>
           </div>
-        </>
-      )}
 
-      {view === 'trends' && <TrendsPanel members={members} monthKey={monthKey} />}
-      {view === 'product' && <ProductPanel members={members} monthKey={monthKey} />}
-      {view === 'history' && <HistoryPanel members={members} monthKey={monthKey} onPick={setMonthKey} />}
+          <div className="grid g-2" style={{ gap: 14 }}>
+            <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div className="sa-label">Mina försäljningar</div>
+              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
+                {fmt(mySales)} <span style={{ fontSize: 14, color: 'var(--sa-muted)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <div className="row-between" style={{ fontSize: 12, marginBottom: 5 }}>
+                  <span style={{ color: 'var(--sa-text-2)' }}>Måluppfyllelse</span>
+                  <b style={{ color: mySalesPct >= 100 ? '#34d399' : '#fafafa' }}>{mySalesPct}%</b>
+                </div>
+                <Progress value={mySalesPct} />
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 8 }}>
+                {mySalesLeft === 0 ? 'Personligt säljmål uppnått' : `${fmt(mySalesLeft)} sälj kvar`}
+              </div>
+            </div>
 
-      <div className="note" style={{ marginTop: 16 }}>
-        <Icon name="info" size={15} />
-        <span>
-          Chefer ser hela teamets resultat i den här vyn, men bara säljare ingår i säljrankingen. Alla beräkningar
-          använder registrerade dagar — en dag utan registrering räknas aldrig som noll.
-        </span>
+            <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div className="sa-label">Mitt TB</div>
+              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>
+                {fmtMoney(myTb)}
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <div className="row-between" style={{ fontSize: 12, marginBottom: 5 }}>
+                  <span style={{ color: 'var(--sa-text-2)' }}>Mål {fmtMoney(personalTarget.tb_target)}</span>
+                  <b style={{ color: myTbPct >= 100 ? '#34d399' : '#fafafa' }}>{myTbPct}%</b>
+                </div>
+                <Progress value={myTbPct} />
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 8 }}>
+                {personalTarget.tb_target > myTb ? `${fmtMoney(personalTarget.tb_target - myTb)} kvar` : 'TB-mål uppnått'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, paddingTop: 4 }}>
+            <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ fontSize: 11, color: 'var(--sa-muted)' }}>Sälj / arbetad timme</div>
+              <div style={{ fontSize: 16, fontWeight: 650, marginTop: 2 }}>
+                {mySalesPerHour != null ? f1(mySalesPerHour) : '—'}
+              </div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ fontSize: 11, color: 'var(--sa-muted)' }}>Arbetade timmar</div>
+              <div style={{ fontSize: 16, fontWeight: 650, marginTop: 2 }}>
+                {myHours > 0 ? `${f1(myHours)} h` : '—'}
+              </div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div style={{ fontSize: 11, color: 'var(--sa-muted)' }}>Vs {monthLabel(prevMonth, 'short')}</div>
+              <div style={{ fontSize: 15, fontWeight: 650, marginTop: 2, color: vsPrevSales == null ? 'var(--sa-muted)' : vsPrevSales >= 0 ? '#34d399' : '#f87171' }}>
+                {vsPrevSales == null ? 'Ingen jämf.' : `${vsPrevSales >= 0 ? '+' : ''}${vsPrevSales}% sälj`}
+                {vsPrevTb != null && <span style={{ fontSize: 11, color: 'var(--sa-muted)', fontWeight: 500 }}> ({vsPrevTb >= 0 ? '+' : ''}{vsPrevTb}% TB)</span>}
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
+
+      {/* Team Development Chart */}
+      <SalesTrendPro
+        series={monthSeries}
+        dailyGoalSales={teamDailyGoalSales}
+        dailyGoalTb={teamDailyGoalTb}
+        windowLabel={monthLabel(selectedMonth)}
+      />
+
+      {/* Registered Days History Table */}
+      <section className="sa-card" aria-label="Månadens registrerade dagar">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+          <div>
+            <div className="sa-label">HISTORIK &amp; DAGAR</div>
+            <h3 style={{ fontSize: 16, fontWeight: 650, marginTop: 2 }}>
+              Registreringar i {monthLabel(selectedMonth)} ({(isManager ? teamMonthEntries : personalEntries).length})
+            </h3>
+          </div>
+        </div>
+
+        {(isManager ? teamMonthEntries : personalEntries).length === 0 ? (
+          <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--sa-muted)', fontSize: 13.5 }}>
+            Inga registrerade dagar i {monthLabel(selectedMonth)} ännu.
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  {isManager && <th>Säljare</th>}
+                  <th className="text-right">Sälj</th>
+                  <th className="text-right">TB</th>
+                  <th className="text-right">Timmar</th>
+                  <th className="text-right">Sälj/h</th>
+                  <th className="text-right">Samtal</th>
+                  <th className="text-right">Kontakter</th>
+                  {!isManager && <th className="text-right">Åtgärd</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {(isManager ? teamMonthEntries.slice().reverse() : personalEntries).map((e) => {
+                  const sph = e.hours && Number(e.hours) > 0 ? f1(Number(e.sales) / Number(e.hours)) : '—';
+                  const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+                  return (
+                    <tr key={e.id}>
+                      <td className="nowrap">{dateLabel(e.entry_date)}</td>
+                      {isManager && <td>{sellerName}</td>}
+                      <td className="text-right num"><b>{fmt(e.sales)}</b></td>
+                      <td className="text-right num">{fmtMoney(e.tb_sek)}</td>
+                      <td className="text-right num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
+                      <td className="text-right num">{sph}</td>
+                      <td className="text-right num">{e.calls != null ? fmt(e.calls) : '—'}</td>
+                      <td className="text-right num">{e.contacts != null ? fmt(e.contacts) : '—'}</td>
+                      {!isManager && (
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            onClick={() => openRegister({ date: e.entry_date, entry: e })}
+                          >
+                            Redigera
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {goalModal && (
+        <MonthlyGoalModal
+          open
+          onClose={() => setGoalModal(null)}
+          monthKey={selectedMonth}
+          scope={goalModal.scope}
+          username={goalModal.username}
+          displayName={goalModal.scope === 'personal' ? activeSeller?.display_name || me.display_name : undefined}
+          initialSales={
+            goalModal.scope === 'team' ? resolvedGoals.team.sales_target : personalTarget.sales_target
+          }
+          initialTb={
+            goalModal.scope === 'team' ? resolvedGoals.team.tb_target : personalTarget.tb_target
+          }
+          initialNote={
+            goalModal.scope === 'team' ? resolvedGoals.team.goal_note : personalTarget.goal_note
+          }
+          onSaved={async () => {
+            await reload();
+            toast('Månadsmålet är sparat.');
+          }}
+        />
+      )}
     </div>
   );
 }

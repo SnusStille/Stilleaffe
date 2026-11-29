@@ -6,7 +6,6 @@ import dynamic from 'next/dynamic';
 import { BrandLockup } from '@/components/brand';
 import { Icon } from '@/components/icons';
 import { SceneBoundary, webglAvailable } from '@/components/three/scene-boundary';
-import { SwedenJerseysBackdrop } from '@/components/sweden-jerseys';
 
 const LoginScene = dynamic(() => import('@/components/three/login-scene'), {
   ssr: false,
@@ -167,45 +166,41 @@ export default function LoginPage() {
         <div className="login-header">
           <div className="login-badge">
             <span className="login-badge-dot" aria-hidden="true" />
-            Label Lab · Sales Command Center
+            Label Lab · Sales Performance
           </div>
           <BrandLockup markSize={40} />
-          <p style={{ color: '#a1a1aa', fontSize: 13.5, margin: 0, maxWidth: 460 }}>
-            Realtidsöversikt, måltakt och säljanalys för Vipo-teamet — byggd för fokus.
+          <p style={{ color: '#a1a1aa', fontSize: 13.5, margin: 0, maxWidth: 420 }}>
+            Minimalistisk månadsöversikt, tydliga mål och uppföljning för säljteamet.
           </p>
         </div>
 
         <div className="login-grid">
-          {/* Left: Team Showcase Panel */}
+          {/* Left: Clean Info Panel */}
           <section className="login-showcase" aria-label="Team Label Lab">
             <div style={{ position: 'relative', zIndex: 1 }}>
               <div className="sa-label" style={{ color: '#34d399', marginBottom: 6 }}>
-                ACTIVE ROSTER · ONE TARGET
+                LABEL LAB · TEAM
               </div>
               <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', color: '#fafafa' }}>
                 Affe · Fredland · Stille
               </h1>
-              <p style={{ fontSize: 13, color: '#a1a1aa', marginTop: 4 }}>
-                Brandkollen &amp; Konsumentkollen · Road to 100K TB
+              <p style={{ fontSize: 13, color: '#a1a1aa', marginTop: 6 }}>
+                Tydliga månadsmål, ärlig statistik och historik som sparas per månad.
               </p>
-            </div>
-
-            <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center', padding: '6px 0' }}>
-              <SwedenJerseysBackdrop />
             </div>
 
             <div className="login-pillars" style={{ position: 'relative', zIndex: 1 }}>
               <div className="login-pillar">
-                <b>Dag till År</b>
-                <span>6 tidsperioder</span>
+                <b>Månadsöversikt</b>
+                <span>Team &amp; min prestation</span>
               </div>
               <div className="login-pillar">
-                <b>Ärliga KPI:er</b>
-                <span>Aldrig fejkade nollor</span>
+                <b>Ärliga siffror</b>
+                <span>Per arbetad timme</span>
               </div>
               <div className="login-pillar">
-                <b>AI &amp; Takt</b>
-                <span>Live coach-stöd</span>
+                <b>Julkalendern</b>
+                <span>24 luckor för teamet</span>
               </div>
             </div>
           </section>

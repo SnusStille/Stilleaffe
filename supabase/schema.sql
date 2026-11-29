@@ -62,6 +62,12 @@ create table if not exists public.sales_entries (
   calls integer check (calls is null or calls >= 0),
   contacts integer check (contacts is null or contacts >= 0),
   avg_call_minutes numeric(5,2) check (avg_call_minutes is null or (avg_call_minutes >= 0 and avg_call_minutes <= 600)),
+  logged_in_minutes integer check (logged_in_minutes is null or logged_in_minutes >= 0),
+  active_talk_minutes numeric(8,2) check (active_talk_minutes is null or active_talk_minutes >= 0),
+  pause_minutes integer check (pause_minutes is null or pause_minutes >= 0),
+  answered_calls integer check (answered_calls is null or answered_calls >= 0),
+  unanswered_calls integer check (unanswered_calls is null or unanswered_calls >= 0),
+  herobase_synced_at timestamptz,
   note text,
   rating integer check (rating is null or (rating between 1 and 5)),
   mood text check (mood is null or mood in ('fire','ok','bad','great','tired')),
@@ -115,40 +121,88 @@ create table if not exists public.sales_audit (
 create index if not exists sales_audit_created_idx on public.sales_audit (created_at desc);
 create index if not exists sales_audit_seller_idx on public.sales_audit (seller_username);
 
-create table if not exists public.achievements (
-  username text not null references public.app_users(username) on delete cascade,
-  key text not null,
-  unlocked_at timestamptz not null default now(),
-  primary key (username, key)
+create table if not exists public.monthly_goals (
+  month_key text not null check (month_key ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  scope text not null check (scope in ('team', 'personal')),
+  username text not null default '',
+  sales_target integer not null default 0 check (sales_target >= 0),
+  tb_target numeric(12,2) not null default 0 check (tb_target >= 0),
+  goal_note text not null default '',
+  updated_by text references public.app_users(username) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (month_key, scope, username)
+);
+create index if not exists monthly_goals_month_idx on public.monthly_goals (month_key desc);
+
+create table if not exists public.herobase_user_map (
+  herobase_org_code text primary key,
+  herobase_username text not null default '',
+  herobase_name text not null default '',
+  label_username text not null references public.app_users(username) on delete cascade,
+  updated_at timestamptz not null default now()
 );
 
-create table if not exists public.guide_overrides (
-  id text primary key,
-  body jsonb not null,
+create table if not exists public.herobase_sync_runs (
+  id bigserial primary key,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  triggered_by text references public.app_users(username) on delete set null,
+  source text not null default 'manual' check (source in ('manual', 'cron', 'webhook')),
+  period_start date,
+  period_end date,
+  status text not null default 'running' check (status in ('running', 'ok', 'error')),
+  calls_fetched integer not null default 0,
+  leads_fetched integer not null default 0,
+  days_updated integer not null default 0,
+  message text
+);
+create index if not exists herobase_sync_runs_started_idx on public.herobase_sync_runs (started_at desc);
+
+create table if not exists public.advent_progress (
+  id bigserial primary key,
+  username text not null references public.app_users(username) on delete cascade,
+  day int not null check (day >= 1 and day <= 24),
+  opened_at timestamptz not null default now(),
+  completed_at timestamptz,
+  points int not null default 0,
+  answer text,
+  unique (username, day)
+);
+
+create table if not exists public.advent_overrides (
+  day int primary key check (day >= 1 and day <= 24),
+  title text,
+  prompt text,
+  points int,
+  reward_text text,
   updated_by text references public.app_users(username) on delete set null,
   updated_at timestamptz not null default now()
 );
 
 -- RLS: inga policies för anon/authenticated – servern använder service_role
 -- och gör sin egen behörighetskontroll per förfrågan.
-alter table public.app_settings     enable row level security;
-alter table public.app_users        enable row level security;
-alter table public.goals            enable row level security;
-alter table public.user_goals       enable row level security;
-alter table public.sales_entries    enable row level security;
-alter table public.comments         enable row level security;
-alter table public.activity_log     enable row level security;
-alter table public.sales_audit      enable row level security;
-alter table public.achievements     enable row level security;
-alter table public.guide_overrides  enable row level security;
+alter table public.app_settings       enable row level security;
+alter table public.app_users          enable row level security;
+alter table public.goals              enable row level security;
+alter table public.user_goals         enable row level security;
+alter table public.monthly_goals      enable row level security;
+alter table public.sales_entries      enable row level security;
+alter table public.activity_log       enable row level security;
+alter table public.sales_audit        enable row level security;
+alter table public.herobase_user_map  enable row level security;
+alter table public.herobase_sync_runs enable row level security;
+alter table public.advent_progress    enable row level security;
+alter table public.advent_overrides   enable row level security;
 
-revoke all on public.app_settings, public.app_users, public.goals, public.user_goals, public.sales_entries,
-              public.comments, public.activity_log, public.sales_audit, public.achievements, public.guide_overrides
+revoke all on public.app_settings, public.app_users, public.goals, public.user_goals, public.monthly_goals,
+              public.sales_entries, public.activity_log, public.sales_audit, public.herobase_user_map,
+              public.herobase_sync_runs, public.advent_progress, public.advent_overrides
 from anon, authenticated;
 
 grant usage on schema public to service_role;
-grant all privileges on table public.app_settings, public.app_users, public.goals, public.user_goals, public.sales_entries,
-                              public.comments, public.activity_log, public.sales_audit, public.achievements, public.guide_overrides
+grant all privileges on table public.app_settings, public.app_users, public.goals, public.user_goals, public.monthly_goals,
+                              public.sales_entries, public.activity_log, public.sales_audit, public.herobase_user_map,
+                              public.herobase_sync_runs, public.advent_progress, public.advent_overrides
 to service_role;
 grant usage, select on all sequences in schema public to service_role;
 alter default privileges in schema public grant all privileges on tables to service_role;
@@ -166,5 +220,5 @@ drop trigger if exists trg_settings_set_updated on public.app_settings;
 create trigger trg_settings_set_updated before update on public.app_settings for each row execute function public.set_updated_at();
 drop trigger if exists trg_goals_set_updated on public.user_goals;
 create trigger trg_goals_set_updated before update on public.user_goals for each row execute function public.set_updated_at();
-drop trigger if exists trg_guide_set_updated on public.guide_overrides;
-create trigger trg_guide_set_updated before update on public.guide_overrides for each row execute function public.set_updated_at();
+drop trigger if exists trg_monthly_goals_set_updated on public.monthly_goals;
+create trigger trg_monthly_goals_set_updated before update on public.monthly_goals for each row execute function public.set_updated_at();

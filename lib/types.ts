@@ -17,6 +17,32 @@ export type Goals = {
   monthly_tb: number;
 };
 
+export type MonthlyGoalRow = {
+  month_key: string;
+  scope: 'team' | 'personal';
+  username: string;
+  sales_target: number;
+  tb_target: number;
+  goal_note: string;
+  updated_by?: string | null;
+  updated_at?: string | null;
+};
+
+export type ResolvedMonthlyTarget = {
+  sales_target: number;
+  tb_target: number;
+  goal_note: string;
+  isExplicit: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
+};
+
+export type ResolvedMonthGoals = {
+  month_key: string;
+  team: ResolvedMonthlyTarget;
+  personal: Record<string, ResolvedMonthlyTarget>;
+};
+
 export type Entry = {
   id: number;
   seller_username: string;
@@ -27,6 +53,12 @@ export type Entry = {
   calls?: number | null;
   contacts?: number | null;
   avg_call_minutes?: number | null;
+  logged_in_minutes?: number | null;
+  active_talk_minutes?: number | null;
+  pause_minutes?: number | null;
+  answered_calls?: number | null;
+  unanswered_calls?: number | null;
+  herobase_synced_at?: string | null;
   note: string | null;
   rating: number | null;
   mood: Mood;
@@ -39,7 +71,7 @@ export type Entry = {
   updated_at?: string;
 };
 
-/** What another team member may see: no notes, mood, rating or tags. */
+/** What another team member may see: no personal notes, mood, rating or tags. */
 export type PublicEntry = Pick<
   Entry,
   | 'id'
@@ -51,6 +83,12 @@ export type PublicEntry = Pick<
   | 'calls'
   | 'contacts'
   | 'avg_call_minutes'
+  | 'logged_in_minutes'
+  | 'active_talk_minutes'
+  | 'pause_minutes'
+  | 'answered_calls'
+  | 'unanswered_calls'
+  | 'herobase_synced_at'
   | 'brandkollen_sales'
   | 'konsumentkollen_sales'
   | 'brandkollen_tb'
@@ -74,22 +112,11 @@ export type Activity = {
   created_at: string;
 };
 
-export type CommentItem = {
-  id: number;
-  author_username: string;
-  author_name: string;
-  author_role: Role;
-  body: string;
-  entry_date: string | null;
-  reaction: string | null;
-  pinned: boolean;
-  created_at: string;
-};
-
 export type DataPayload = {
   me: AuthUser;
   team: TeamMember[];
   myEntries: Entry[];
+  monthlyGoals: MonthlyGoalRow[];
   activity: Activity[];
   now: string;
 };

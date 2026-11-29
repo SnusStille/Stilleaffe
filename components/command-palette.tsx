@@ -79,8 +79,8 @@ export function CommandPalette({ open, onClose, commands, onRun }: { open: boole
         </div>
         <div className="palette-list" role="listbox" aria-label="Kommandon">
           {results.length === 0 && <div className="palette-empty">Inget matchar “{q}”. Prova “månad”, “mål” eller “invändning”.</div>}
-          {groups.map((g) => (
-            <div key={g.name} className="palette-group">
+          {groups.map((g, gi) => (
+            <div key={`${g.name}-${gi}`} className="palette-group">
               <div className="palette-group-name">{g.name}</div>
               {g.items.map(({ c, i }) => (
                 <button

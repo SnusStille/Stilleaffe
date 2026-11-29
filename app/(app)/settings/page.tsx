@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
-import { Avatar, Badge, Card, Skeleton } from '@/components/ui';
-import { initials, downloadText, todayISO } from '@/lib/calc';
+import { Avatar, Badge, Skeleton } from '@/components/ui';
+import { addDays, downloadText, todayISO } from '@/lib/calc';
 
 type Health = {
   ok?: boolean;
@@ -13,6 +13,26 @@ type Health = {
   db?: string;
   env?: Record<string, boolean | string>;
   tables?: Record<string, { status: string; detail?: string }>;
+  migration?: Record<string, { status: string; detail?: string }>;
+};
+
+type HeroBaseStatus = {
+  configured: boolean;
+  baseUrl: string;
+  usernameMasked: string | null;
+  webhookConfigured: boolean;
+  tablesReady: boolean;
+  liveAccount?: {
+    username: string | null;
+    projectRights: string[];
+    resourceRights: { resource?: string; rights?: string[] }[];
+    leadDefinitionEntryAccess: string | null;
+  } | null;
+  liveUsers?: { orgCode: string; username: string; name: string; roles: string[] }[];
+  liveError?: string | null;
+  userMap: { herobase_org_code: string; herobase_username: string; herobase_name: string; label_username: string }[];
+  syncRuns: { id: number; started_at: string; source: string; status: string; period_start: string; period_end: string; calls_fetched: number; leads_fetched: number; days_updated: number; message: string }[];
+  sellers: { username: string; display_name: string }[];
 };
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -24,103 +44,155 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 export default function SettingsPage() {
-  const { me, data, sound, haptics, setSound, setHaptics, motionMode, setMotionMode, reducedMotion, toast } = useApp();
+  const { me, data, reload, sound, haptics, setSound, setHaptics, motionMode, setMotionMode, reducedMotion, toast } = useApp();
   const [health, setHealth] = useState<Health | null>(null);
-  const [ai, setAi] = useState<{ configured: boolean; source: string | null } | null>(null);
-  const [users, setUsers] = useState<{ username: string; display_name: string; role: string; is_active?: boolean }[] | null>(null);
+  const [hero, setHero] = useState<HeroBaseStatus | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [fromDate, setFromDate] = useState(() => addDays(todayISO(), -2));
+  const [toDate, setToDate] = useState(() => todayISO());
+  const [syncSales, setSyncSales] = useState(false);
+  const [mapOrgCode, setMapOrgCode] = useState('');
+  const [mapLabelUser, setMapLabelUser] = useState('stille');
+
   const isManager = me.role === 'manager';
 
-  /** GDPR-style export: everything the server holds about the signed-in account, as a file. */
-  function exportMyData() {
-    if (!data) return;
-    const payload = {
-      exported_at: new Date().toISOString(),
-      account: data.me,
-      goals: data.team.find((t) => t.username === me.username)?.goals ?? null,
-      entries: data.myEntries,
-      activity_about_me: data.activity.filter((a) => a.actor_username === me.username),
-    };
-    downloadText(`label-lab-${me.username}-${todayISO()}.json`, JSON.stringify(payload, null, 2), 'application/json');
-    toast('Dina data är nedladdade som JSON.');
-  }
+  const loadHero = useCallback(async (probe = false) => {
+    if (!isManager) return;
+    if (probe) setProbing(true);
+    try {
+      const res = await fetch(`/api/herobase/status${probe ? '?probe=1' : ''}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const j = await res.json();
+        setHero(j);
+        if (j.sellers?.length && !mapLabelUser) setMapLabelUser(j.sellers[0].username);
+      }
+    } catch {}
+    finally {
+      if (probe) setProbing(false);
+    }
+  }, [isManager, mapLabelUser]);
 
   useEffect(() => {
     fetch('/api/health', { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => setHealth({ ok: false, db: 'FEL' }));
-    fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' })
-      .then((r) => r.json())
-      .then((j) => {
-        setAi(j.ai || null);
-        if (Array.isArray(j.users)) setUsers(j.users);
-      })
-      .catch(() => {});
-  }, []);
+    if (isManager) loadHero(false);
+  }, [isManager, loadHero]);
+
+  function exportMyData() {
+    if (!data) return;
+    const payload = {
+      exported_at: new Date().toISOString(),
+      account: data.me,
+      entries: data.myEntries,
+    };
+    downloadText(`label-lab-${me.username}-${todayISO()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+    toast('Dina data är nedladdade som JSON.');
+  }
 
   async function logout() {
     await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
     window.location.href = '/login';
   }
 
-  function testSound() {
+  async function saveUserMap(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mapOrgCode.trim()) return toast('Ange HeroBase OrgCode.', 'err');
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
-      o.start();
-      o.stop(ctx.currentTime + 0.2);
-    } catch {}
+      const matched = hero?.liveUsers?.find((u) => u.orgCode.toLowerCase() === mapOrgCode.trim().toLowerCase());
+      const res = await fetch('/api/herobase/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'save-map',
+          herobase_org_code: mapOrgCode.trim(),
+          herobase_username: matched?.username || '',
+          herobase_name: matched?.name || '',
+          label_username: mapLabelUser,
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Kunde inte spara');
+      setMapOrgCode('');
+      toast('HeroBase-användare mappad.');
+      await loadHero(false);
+    } catch (err: any) {
+      toast(err?.message || 'Fel', 'err');
+    }
   }
 
-  const roleLabel = isManager ? 'Chef' : 'Säljare';
-  const myGoals = data?.team.find((t) => t.username === me.username)?.goals;
+  async function runHeroSync() {
+    setSyncing(true);
+    try {
+      const res = await fetch('/api/herobase/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'sync', fromDate, toDate, syncSales }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Synk misslyckades');
+      toast(j.message || 'HeroBase03-synk klar.');
+      await Promise.all([loadHero(false), reload()]);
+    } catch (err: any) {
+      toast(err?.message || 'Synk misslyckades', 'err');
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow mint" style={{ marginBottom: 6 }}>KONTO · PREFERENSER · SYSTEM</div>
-          <h1 className="page-title">Inställningar</h1>
-          <p className="page-sub">Ditt konto, hur Label Lab känns och hur systemet mår. Inga lösenord eller nycklar visas någonsin här.</p>
-        </div>
+    <div className="sa-page">
+      <div className="sa-hero">
+        <div className="sa-label" style={{ color: 'var(--sa-accent)', marginBottom: 6 }}>KONTO · SYSTEM · INTEGRATION</div>
+        <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, letterSpacing: '-0.03em' }}>Inställningar</h1>
+        <p style={{ fontSize: 13.5, color: 'var(--sa-text-2)', marginTop: 4 }}>
+          Konto, upplevelse och för chefer — säker HeroBase03-integration och systemstatus.
+        </p>
       </div>
 
-      <div className="settings-grid">
-        <div className="stack">
-          <div className="card">
-            <div className="card-head">
-              <div><div className="card-kicker">PROFIL</div><h3>Konto</h3></div>
-              <Badge tone={isManager ? 'violet' : 'mint'}>{roleLabel}</Badge>
+      <div className="grid g-2">
+        {/* Left column: Account + Preferences */}
+        <div className="stack" style={{ gap: 14 }}>
+          <section className="sa-card">
+            <div className="row-between" style={{ marginBottom: 14 }}>
+              <div>
+                <div className="sa-label">KONTO</div>
+                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 2 }}>{me.display_name}</h2>
+              </div>
+              <Badge tone={isManager ? 'violet' : 'mint'}>{isManager ? 'Chef' : 'Säljare'}</Badge>
             </div>
-            <div className="row" style={{ gap: 14, alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
               <Avatar name={me.display_name} role={me.role} size="lg" />
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 17, fontWeight: 720, letterSpacing: '-0.02em' }}>{me.display_name}</div>
-                <div className="card-note">@{me.username} · inloggad med säker session (HttpOnly, 12 h)</div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>@{me.username}</div>
+                <div style={{ fontSize: 12, color: 'var(--sa-muted)' }}>Inloggad med säker HttpOnly-session</div>
               </div>
-              <button className="btn btn-sm" onClick={exportMyData} title="Ladda ner allt som sparas om ditt konto som JSON"><Icon name="download" size={14} /> Mina data</button>
-              <button className="btn btn-danger btn-sm" onClick={logout}><Icon name="logout" size={14} /> Logga ut</button>
+              <button className="btn btn-sm btn-ghost" onClick={exportMyData}>
+                <Icon name="download" size={14} /> Mina data
+              </button>
+              <button className="btn btn-danger btn-sm" onClick={logout}>
+                <Icon name="logout" size={14} /> Logga ut
+              </button>
             </div>
-            <div className="metric-row" style={{ marginTop: 10 }}><span>Roll</span><b>{isManager ? 'Chef — ser hela teamet, skrivskyddad säljdata' : 'Säljare — egna registreringar och mål'}</b></div>
-            <div className="metric-row"><span>Serverdatum</span><b>{data?.now ? new Date(data.now).toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'medium', timeStyle: 'short' }) : '–'} · Europe/Stockholm</b></div>
-            <div className="metric-row"><span>Lösenord</span><b>Hanteras i Vercel Secrets — kontakta administratören för byte</b></div>
-          </div>
+            <div style={{ fontSize: 12.5, color: 'var(--sa-muted)' }}>
+              Mål per månad hanteras under <Link href="/month" style={{ color: '#34d399', textDecoration: 'underline' }}>Månadsöversikt</Link>.
+            </div>
+          </section>
 
-          <div className="card">
-            <div className="card-head"><div><div className="card-kicker">UPPLEVELSE</div><h3>Preferenser</h3></div></div>
+          <section className="sa-card">
+            <div className="sa-label" style={{ marginBottom: 10 }}>UPPLEVELSE</div>
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Ljud</div>
-                <div className="s-desc">Diskreta ljud vid sparad registrering och bemärkelser.</div>
+                <div className="s-desc">Diskret ljud vid sparad registrering.</div>
               </div>
-              <button className="btn btn-sm btn-ghost" onClick={testSound}>Testa</button>
               <Switch on={sound} onChange={setSound} label="Ljud" />
             </div>
             <div className="setting-row">
@@ -133,118 +205,183 @@ export default function SettingsPage() {
             <div className="setting-row">
               <div style={{ flex: 1 }}>
                 <div className="s-title">Rörelse</div>
-                <div className="s-desc">3D-scener och animationer. Stängs av automatiskt när systemet begär reducerad rörelse{reducedMotion ? ' (aktivt just nu)' : ''}.</div>
+                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i systemet.' : 'Studio eller Tyst läge.'}</div>
               </div>
               <div className="segmented">
                 <button className={motionMode === 'studio' ? 'on' : ''} onClick={() => setMotionMode('studio')}>Studio</button>
                 <button className={motionMode === 'quiet' ? 'on' : ''} onClick={() => setMotionMode('quiet')}>Tyst</button>
               </div>
             </div>
-            <div className="card-note" style={{ marginTop: 8 }}>Preferenser sparas lokalt i den här webbläsaren.</div>
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <div><div className="card-kicker">MÅL</div><h3>{isManager ? 'Teamets mål' : 'Mina mål'}</h3></div>
-              <Link href="/goals" className="btn btn-sm btn-ghost">{isManager ? 'Visa mål' : 'Ändra mål'}</Link>
-            </div>
-            {myGoals ? (
-              <div className="grid g-3" style={{ gap: 8 }}>
-                <div className="stat-tile"><span>Dag</span><b>{myGoals.daily_sales}</b><small>{myGoals.daily_tb.toLocaleString('sv-SE')} kr TB</small></div>
-                <div className="stat-tile"><span>Vecka</span><b>{myGoals.weekly_sales}</b><small>{myGoals.weekly_tb.toLocaleString('sv-SE')} kr TB</small></div>
-                <div className="stat-tile"><span>Månad</span><b>{myGoals.monthly_sales}</b><small>{myGoals.monthly_tb.toLocaleString('sv-SE')} kr TB</small></div>
-              </div>
-            ) : (
-              <p className="card-note">{isManager ? 'Chefer har inga egna säljmål. Varje säljares mål visas under Team.' : 'Inga mål hittades för ditt konto.'}</p>
-            )}
-            {isManager && <div className="note" style={{ marginTop: 12 }}><Icon name="lock" size={15} /><span>Chefer kan inte ändra säljares mål eller registreringar — inte heller via AI.</span></div>}
-          </div>
-
-          {isManager && users && (
-            <div className="card">
-              <div className="card-head"><div><div className="card-kicker">KONTON</div><h3>Teamets konton</h3></div><Badge tone="violet">Chef</Badge></div>
-              <div className="user-list">
-                {users.map((u) => (
-                  <div className="user-row" key={u.username}>
-                    <Avatar name={u.display_name} role={u.role} size="sm" />
-                    <div style={{ flex: 1 }}>
-                      <div className="n">{u.display_name}</div>
-                      <div className="u">@{u.username}</div>
-                    </div>
-                    <Badge tone={u.role === 'manager' ? 'violet' : 'mint'}>{u.role === 'manager' ? 'Chef' : 'Säljare'}</Badge>
-                    {u.is_active === false && <Badge tone="red">Inaktiv</Badge>}
-                  </div>
-                ))}
-              </div>
-              <div className="card-note" style={{ marginTop: 10 }}>Konton och lösenord hanteras i Supabase (app_users) och Vercel Secrets — aldrig i klienten.</div>
-            </div>
-          )}
+          </section>
         </div>
 
-        <div className="stack">
-          <div className="card">
-            <div className="card-head"><div><div className="card-kicker">AI-COACH</div><h3>Anthropic</h3></div><Badge tone={ai?.configured ? 'green' : 'gold'}>{ai?.configured ? 'Aktiverad' : 'Ej konfigurerad'}</Badge></div>
-            <div className="metric-row"><span>Modell</span><b>claude-sonnet-5-5</b></div>
-            <div className="metric-row"><span>Nyckel</span><b>{ai?.source === 'env' ? 'Vercel Secrets (ANTHROPIC_API_KEY)' : ai?.source === 'db' ? 'Äldre nyckel i databasen — flytta till Vercel' : 'Saknas'}</b></div>
-            <div className="metric-row"><span>Skydd</span><b>Endast förslag · aldrig automatiska ändringar</b></div>
-            <Link href="/ai" className="btn btn-primary btn-sm" style={{ marginTop: 10 }}><Icon name="sparkles" size={14} /> Öppna AI-coach</Link>
-          </div>
+        {/* Right column: HeroBase03 & System Status (Managers only for admin diagnostics) */}
+        <div className="stack" style={{ gap: 14 }}>
+          {isManager ? (
+            <>
+              <section className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <div className="sa-label" style={{ color: '#38bdf8' }}>HEROBASE03 · OUTBOUND API</div>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 2 }}>Automatisk synk &amp; telemetri</h2>
+                  </div>
+                  <Badge tone={hero?.configured ? 'green' : 'gold'}>
+                    {hero?.configured ? 'Ansluten (Vercel)' : 'Väntar på Webservice-konto'}
+                  </Badge>
+                </div>
 
-          <div className="card">
-            <div className="card-head"><div><div className="card-kicker">PRODUKTFAKTA &amp; KÄLLOR</div><h3>ViPo Säkerhetstjänster</h3></div></div>
-            <div className="fact-row">
-              <span className="ic"><Icon name="shield" size={14} /></span>
-              <div><b>Brandkollen</b> — Uppkopplad rök- och CO-varnare. SMS + samtal från ViPos larmcentral, eskalering till anhöriga enligt larmplan. Självtest varje timme. Mobilnät — ingen app eller WiFi krävs.<br /><span className="dim">Källa: vipo.se/brandkollen · Verifierad produktinformation</span></div>
-            </div>
-            <div className="fact-row">
-              <span className="ic"><Icon name="user" size={14} /></span>
-              <div><b>Konsumentkollen</b> — Personnummerbevakning, aviseringar, kreditinformation, spärrservice och bedrägeriassistans.<br /><span className="dim">Källa: vipo.se/konsumentkollen · Verifierad produktinformation</span></div>
-            </div>
-            <div className="fact-row">
-              <span className="ic"><Icon name="wallet" size={14} /></span>
-              <div><b>Kampanjpriser</b> — 129 / 189 / 219 / 249 / 289 kr per månad. 12 månaders bindningstid, 3 månaders uppsägningstid.<br /><span className="dim">Källa: vipo.se (2026-01-28) · Kampanjpris — kontrollera med ledning innan löfte</span></div>
-            </div>
-            <div className="fact-row">
-              <span className="ic"><Icon name="building" size={14} /></span>
-              <div><b>Label Lab</b> — Partner och återförsäljare till ViPo Säkerhetstjänster. Jämförelser mot UC, Mysafety m.fl. och löften om polis/myndighet eller garanterat skydd får aldrig framställas som fakta.<br /><span className="dim">Huvudavtal: vipo.se/wp-content/uploads/huvudavtal_brandkollen_20230601.pdf</span></div>
-            </div>
-            <div className="note" style={{ marginTop: 8 }}><Icon name="alert" size={15} /><span>Priser och erbjudanden redigeras i Spelguiden av chefer, med källa eller senast godkända datum. Obekräftade påståenden markeras <b>Kontrollera med ledning</b>.</span></div>
-            <Link href="/guide" className="btn btn-sm btn-ghost" style={{ marginTop: 10 }}><Icon name="guide" size={14} /> Öppna Spelguide</Link>
-          </div>
+                {!hero ? (
+                  <Skeleton height={110} />
+                ) : (
+                  <>
+                    <div style={{ fontSize: 12.5, color: 'var(--sa-text-2)', lineHeight: 1.5 }}>
+                      Ansluter enbart via server-side HTTP Basic Auth mot <code>{hero.baseUrl}</code>. Lösenord lagras endast i Vercel Secrets, aldrig i webbläsaren.
+                    </div>
 
-          <div className="card">
-            <div className="card-head"><div><div className="card-kicker">SYSTEM</div><h3>Status</h3></div><Badge tone={health?.ok ? 'green' : 'red'}>{health?.ok ? 'Drift' : 'Problem'}</Badge></div>
-            {!health ? <Skeleton height={120} /> : (
-              <>
-                <div className="metric-row"><span>Version</span><b>{health.v || '–'}</b></div>
-                <div className="metric-row"><span>Databas</span><b><span className={`status-dot ${health.db === 'ok' ? 'ok' : 'err'}`} />{health.db === 'ok' ? 'Ansluten' : health.db === 'FEL' ? 'Fel — kontrollera migrering och nycklar' : 'Saknas'}</b></div>
-                <div className="metric-row"><span>Session</span><b><span className="status-dot ok" />Säker (HttpOnly · SameSite · 12 h)</b></div>
-                {isManager && health.tables && (
-                  <div style={{ marginTop: 10 }}>
-                    <div className="card-kicker" style={{ marginBottom: 6 }}>MIGRERING · TABELLER</div>
-                    {Object.entries(health.tables).map(([k, v]) => (
-                      <div key={k} className="row-between" style={{ fontSize: 12, padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div className="grid g-2" style={{ gap: 8 }}>
+                      <div className="stat-tile">
+                        <span>API-konto</span>
+                        <b style={{ fontSize: 14 }}>{hero.usernameMasked || 'Saknas'}</b>
+                        <small>{hero.configured ? 'HEROBASE_USERNAME satt' : 'Lägg till i Vercel'}</small>
+                      </div>
+                      <div className="stat-tile">
+                        <span>Realtids-webhook</span>
+                        <b style={{ fontSize: 14 }}>{hero.webhookConfigured ? 'Aktiv' : 'Ej konfigurerad'}</b>
+                        <small>POST /api/herobase/webhook</small>
+                      </div>
+                    </div>
+
+                    {hero.liveError && (
+                      <div className="auth-alert" role="alert">
+                        <Icon name="alert-circle" size={15} />
+                        <span>{hero.liveError}</span>
+                      </div>
+                    )}
+
+                    {hero.liveAccount && (
+                      <div style={{ padding: 10, borderRadius: 10, background: 'rgba(52, 211, 153, 0.06)', border: '1px solid rgba(52, 211, 153, 0.18)', fontSize: 12 }}>
+                        <div><b>Kontorättigheter:</b> Lead-data: {hero.liveAccount.leadDefinitionEntryAccess || 'Okänd'} · Projekt: {(hero.liveAccount.projectRights || []).join(', ') || '—'}</div>
+                        {hero.liveUsers && hero.liveUsers.length > 0 && (
+                          <div style={{ marginTop: 4, color: 'var(--sa-muted)' }}>
+                            HeroBase-agenter hittade: {hero.liveUsers.map((u) => `${u.name || u.username} (${u.orgCode})`).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => loadHero(true)}
+                        disabled={!hero.configured || probing}
+                      >
+                        <Icon name="refresh" size={14} /> {probing ? 'Kontrollerar…' : 'Kontrollera API & rättigheter'}
+                      </button>
+                    </div>
+
+                    {/* Manual Sync Window */}
+                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12 }}>
+                      <div className="sa-label" style={{ marginBottom: 8 }}>SYNKRONISERA DATA</div>
+                      <div className="grid g-2" style={{ gap: 8, marginBottom: 8 }}>
+                        <div>
+                          <label className="label" htmlFor="hb-from">Från</label>
+                          <input id="hb-from" type="date" className="input" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+                        </div>
+                        <div>
+                          <label className="label" htmlFor="hb-to">Till</label>
+                          <input id="hb-to" type="date" className="input" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+                        </div>
+                      </div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--sa-text-2)', marginBottom: 10, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={syncSales} onChange={(e) => setSyncSales(e.target.checked)} />
+                        Uppdatera även antal sälj/TB från HeroBase Success-leads (annars bara samtal, svarstid &amp; ready-tid)
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={runHeroSync}
+                        disabled={!hero.configured || !hero.tablesReady || syncing}
+                      >
+                        <Icon name="refresh" size={14} /> {syncing ? 'Synkar…' : 'Synka från HeroBase03'}
+                      </button>
+                    </div>
+
+                    {/* OrgCode -> Label Lab seller mapping */}
+                    <form onSubmit={saveUserMap} style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12 }}>
+                      <div className="sa-label" style={{ marginBottom: 8 }}>ANVÄNDARMAPPNING (ORGCODE → SÄLJARE)</div>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <input
+                          type="text"
+                          className="input"
+                          style={{ flex: 1, minWidth: 140 }}
+                          placeholder="HeroBase OrgCode"
+                          value={mapOrgCode}
+                          onChange={(e) => setMapOrgCode(e.target.value)}
+                        />
+                        <select className="select" value={mapLabelUser} onChange={(e) => setMapLabelUser(e.target.value)}>
+                          {hero.sellers.map((s) => (
+                            <option key={s.username} value={s.username}>{s.display_name}</option>
+                          ))}
+                        </select>
+                        <button type="submit" className="btn btn-sm" disabled={!hero.tablesReady}>Mappa</button>
+                      </div>
+                      {hero.userMap.length > 0 && (
+                        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--sa-muted)' }}>
+                          Aktiva mappningar: {hero.userMap.map((m) => `${m.herobase_org_code} → @${m.label_username}`).join(' · ')}
+                        </div>
+                      )}
+                    </form>
+
+                    {hero.syncRuns.length > 0 && (
+                      <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 10 }}>
+                        <div className="sa-label" style={{ marginBottom: 6 }}>SENASTE KÖRNINGAR</div>
+                        <div className="stack" style={{ gap: 6 }}>
+                          {hero.syncRuns.slice(0, 4).map((r) => (
+                            <div key={r.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 8, color: 'var(--sa-text-2)' }}>
+                              <span>{r.source} · {r.message || `${r.period_start}–${r.period_end}`}</span>
+                              <Badge tone={r.status === 'ok' ? 'green' : r.status === 'error' ? 'red' : 'gold'}>{r.status}</Badge>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+
+              <section className="sa-card">
+                <div className="row-between" style={{ marginBottom: 10 }}>
+                  <div>
+                    <div className="sa-label">SYSTEM</div>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 2 }}>Databas &amp; Miljö</h2>
+                  </div>
+                  <Badge tone={health?.ok ? 'green' : 'red'}>{health?.ok ? 'Drift' : 'Kontrollera'}</Badge>
+                </div>
+                {!health ? (
+                  <Skeleton height={80} />
+                ) : (
+                  <div style={{ fontSize: 12.5, color: 'var(--sa-text-2)' }}>
+                    <div className="metric-row"><span>Databas</span><b>{health.db}</b></div>
+                    {health.migration && Object.entries(health.migration).map(([k, v]: [string, any]) => (
+                      <div key={k} className="metric-row">
                         <span>{k}</span>
-                        <span className={`badge ${v.status === 'ok' ? 'green' : 'red'}`}>{v.status}</span>
+                        <Badge tone={v.status === 'ok' ? 'green' : 'red'}>{v.status}</Badge>
                       </div>
                     ))}
-                    {health.env && (
-                      <>
-                        <div className="card-kicker" style={{ margin: '12px 0 6px' }}>MILJÖVARIABLER</div>
-                        {Object.entries(health.env).map(([k, v]) => (
-                          <div key={k} className="row-between" style={{ fontSize: 12, padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                            <span>{k}</span>
-                            {typeof v === 'boolean' ? <span className={`badge ${v ? 'green' : 'gold'}`}>{v ? 'Satt' : 'Saknas'}</span> : <span className="dim">{v}</span>}
-                          </div>
-                        ))}
-                      </>
-                    )}
                   </div>
                 )}
-                <div className="card-note" style={{ marginTop: 10 }}>Health-endpoint: <code>/api/health</code> · Detaljer visas bara för chefer.</div>
-              </>
-            )}
-          </div>
+              </section>
+            </>
+          ) : (
+            <section className="sa-card">
+              <div className="sa-label" style={{ marginBottom: 6 }}>SYSTEM</div>
+              <h2 style={{ fontSize: 17, fontWeight: 650 }}>Säkerhet &amp; Status</h2>
+              <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 6 }}>
+                Dina siffror lagras säkert i Supabase. Endast du kan lägga in eller redigera dina egna säljdagar. Systeminställningar och integrationer hanteras av chefer.
+              </p>
+            </section>
+          )}
         </div>
       </div>
     </div>
