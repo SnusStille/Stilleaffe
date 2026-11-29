@@ -100,7 +100,7 @@ export default function AdventCalendarPage() {
         <div>
           <div className="sa-pill sa-pill-amber" style={{ marginBottom: 10 }}>DECEMBER 1–24, 2026 · SVENSK TID</div>
           <h1 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 600, letterSpacing: '-0.03em' }}>
-            StilleAffe Julkalender
+            Label Lab Julkalender
           </h1>
           <p style={{ color: 'var(--sa-text-2)', fontSize: 14, marginTop: 4 }}>
             24 luckor av säljutmaningar, quiz, skraplotter och gemensamma team-bonusar.

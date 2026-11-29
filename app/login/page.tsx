@@ -9,6 +9,11 @@ import { SceneBoundary, webglAvailable } from '@/components/three/scene-boundary
 
 import { SwedenJerseysBackdrop } from '@/components/sweden-jerseys';
 
+const LoginScene = dynamic(() => import('@/components/three/login-scene'), {
+  ssr: false,
+  loading: () => null,
+});
+
 const MSG: Record<string, { text: string; kind?: 'warn' | 'ok' }> = {
   session: { text: 'Sessionen har gått ut. Logga in igen.' },
   logged_out: { text: 'Du är nu utloggad.', kind: 'ok' },
@@ -101,42 +106,99 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth">
-      <section className="auth-visual" aria-hidden="true">
+    <main
+      style={{
+        minHeight: '100vh',
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '32px 20px',
+        background: '#09090b',
+        overflow: 'hidden',
+      }}
+    >
+      {/* 3D Background */}
+      <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.7 }}>
         {scene ? (
           <SceneBoundary fallback={<Orb />}>
-      <SwedenJerseysBackdrop />
+            <LoginScene />
           </SceneBoundary>
         ) : (
           <Orb />
         )}
-        <div className="auth-overlay">
-          <BrandLockup markSize={54} />
-          <div className="auth-tagline">
-            <div className="eyebrow mint" style={{ marginBottom: 10 }}>LABEL LAB · SALES PERFORMANCE</div>
-            <h1>
-              Prestanda,<br />
-              i siffror du<br />
-              kan <em>lita på.</em>
-            </h1>
-            <p>
-              Månadsresultat, takt, prognoser och teamjämförelse — samlade i en dashboard byggd för
-              säljledning och säljare.
-            </p>
-          </div>
-          <div className="auth-meta">
-            <div><span>Team</span><b>4 konton</b></div>
-            <div><span>Tidszon</span><b>Europe/Stockholm</b></div>
-            <div><span>Partner</span><b>ViPo Säkerhetstjänster</b></div>
-          </div>
-        </div>
-      </section>
+      </div>
 
-      <section className="auth-panel">
-        <div className={`auth-card ${shake ? 'shake' : ''}`}>
-          <div className="eyebrow">SÄKER INLOGGNING</div>
-          <h2>Välkommen tillbaka</h2>
-          <p className="sub">Logga in med dina personliga uppgifter. Rollen styrs automatiskt av servern.</p>
+      {/* Centered Content */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          width: '100%',
+          maxWidth: 920,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 28,
+        }}
+      >
+        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+          <BrandLockup markSize={42} />
+          <p style={{ color: 'var(--sa-text-2)', fontSize: 13.5, margin: 0, letterSpacing: '0.02em' }}>
+            Sales Intelligence &amp; Command Center
+          </p>
+        </div>
+
+        <div
+          style={{
+            width: '100%',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gap: 20,
+            alignItems: 'stretch',
+          }}
+        >
+          {/* Left: Sweden Jerseys Showcase */}
+          <div
+            style={{
+              background: 'rgba(17, 17, 20, 0.58)',
+              backdropFilter: 'blur(18px)',
+              WebkitBackdropFilter: 'blur(18px)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: 20,
+              padding: '28px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 16,
+            }}
+          >
+            <SwedenJerseysBackdrop />
+            <div style={{ fontSize: 12, color: 'var(--sa-muted)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+              One Team · One Target
+            </div>
+          </div>
+
+          {/* Right: Glass Login Card */}
+          <div
+            className={`auth-card ${shake ? 'shake' : ''}`}
+            style={{
+              width: '100%',
+              maxWidth: '100%',
+              background: 'rgba(17, 17, 20, 0.78)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: 20,
+              padding: '32px 28px',
+              margin: 0,
+            }}
+          >
+            <div className="eyebrow">SÄKER INLOGGNING</div>
+            <h2 style={{ marginTop: 6 }}>Välkommen tillbaka</h2>
+            <p className="sub">Logga in med dina personliga uppgifter.</p>
 
           {error && (
             <div className={`auth-alert ${error.kind === 'ok' ? 'ok' : ''}`} role="alert">
@@ -214,10 +276,11 @@ export default function LoginPage() {
             Label Lab · partner till ViPo Säkerhetstjänster · {new Date().getFullYear()}
           </div>
         </div>
-      </section>
+        </div>
+      </div>
       <style jsx global>{`
         @keyframes spin { to { transform: rotate(360deg); } }
       `}</style>
-    </div>
+    </main>
   );
 }

@@ -29,7 +29,13 @@ export default function CommandCenterPage() {
   const { me, data, openRegister } = useApp();
   const [period, setPeriod] = useState<Period>('month');
   const today = todayISO();
-  const ym = monthOf(today);
+  const currentYm = monthOf(today);
+  const [selectedYm, setSelectedYm] = useState(currentYm);
+  const ym = selectedYm;
+  const prevYm = useMemo(() => {
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  }, [ym]);
   const weekStart = useMemo(() => {
     const d = new Date(today + 'T00:00:00Z');
     const day = d.getUTCDay() || 7;
@@ -66,6 +72,13 @@ export default function CommandCenterPage() {
     period === 'today' ? goals.daily_tb : period === 'week' ? goals.weekly_tb : goals.monthly_tb || 100000;
   const targetPct = targetTbForPeriod > 0 ? Math.min(100, Math.round((totalTb / targetTbForPeriod) * 100)) : 0;
 
+  const prevMonthEntries = useMemo(
+    () => activeEntries.filter((e) => e.entry_date.startsWith(prevYm)),
+    [activeEntries, prevYm],
+  );
+  const prevMonthTb = prevMonthEntries.reduce((s, e) => s + e.tb_sek, 0);
+  const tbDiffPct = prevMonthTb > 0 ? Math.round(((totalTb - prevMonthTb) / prevMonthTb) * 100) : null;
+
   // Road to 100K (always team monthly TB)
   const engine = useMemo(() => smartGoalEngine(allEntries, 100000, today), [allEntries, today]);
   const missions = useMemo(() => evaluateAllMissions(DEFAULT_MISSIONS, allEntries), [allEntries]);
@@ -86,7 +99,7 @@ export default function CommandCenterPage() {
       {/* Header & Daily Briefing */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div>
-          <div className="sa-label" style={{ marginBottom: 6 }}>StilleAffe Command Center · {today}</div>
+          <div className="sa-label" style={{ marginBottom: 6 }}>Label Lab Command Center · {ym}</div>
           <h1 style={{ fontSize: 'clamp(24px, 3vw, 30px)', fontWeight: 600, letterSpacing: '-0.025em' }}>
             {greeting}, {me.display_name}.
           </h1>
@@ -98,6 +111,22 @@ export default function CommandCenterPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <input
+            type="month"
+            value={selectedYm}
+            onChange={(e) => {
+              if (e.target.value) setSelectedYm(e.target.value);
+            }}
+            aria-label="Välj månad och år"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 9,
+              background: 'var(--sa-surface)',
+              border: '1px solid var(--sa-border)',
+              color: 'var(--sa-text)',
+              fontSize: 13,
+            }}
+          />
           <div className="sa-segmented" role="tablist" aria-label="Tidsperiod">
             <button type="button" data-active={period === 'today'} onClick={() => setPeriod('today')}>Idag</button>
             <button type="button" data-active={period === 'week'} onClick={() => setPeriod('week')}>Denna vecka</button>
@@ -108,6 +137,9 @@ export default function CommandCenterPage() {
               + Registrera
             </button>
           )}
+          <button type="button" className="sa-btn" onClick={() => window.print()} title="Skriv ut eller spara som PDF">
+            Exportera PDF
+          </button>
         </div>
       </div>
 
@@ -177,6 +209,11 @@ export default function CommandCenterPage() {
             <div className="sa-value-lg" style={{ marginTop: 6 }}>{fmtMoney(totalTb)}</div>
             <div style={{ fontSize: 12, color: 'var(--sa-muted)', marginTop: 2 }}>
               Mål {fmtMoney(targetTbForPeriod)}
+              {period === 'month' && tbDiffPct != null && (
+                <span style={{ marginLeft: 6, color: tbDiffPct >= 0 ? 'var(--sa-accent)' : 'var(--sa-amber)' }}>
+                  ({tbDiffPct >= 0 ? `+${tbDiffPct}%` : `${tbDiffPct}%`} vs {prevYm})
+                </span>
+              )}
             </div>
           </div>
           <div>
@@ -194,48 +231,6 @@ export default function CommandCenterPage() {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* 3-Column Focused Row: Active Mission | Team Momentum | AI Insight */}
-      <section className="sa-grid-3">
-        <Link href="/missions" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div className="sa-label">Active Mission</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 8 }}>{activeMission?.title}</div>
-            <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>{activeMission?.description}</p>
-          </div>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}>
-              <span style={{ color: 'var(--sa-text-2)' }}>{activeMission?.pct}% klart</span>
-              <span style={{ color: 'var(--sa-accent)' }}>{activeMission?.reward}</span>
-            </div>
-            <div className="sa-progress-track">
-              <div className="sa-progress-fill" style={{ width: `${activeMission?.pct || 0}%` }} />
-            </div>
-          </div>
-        </Link>
-
-        <Link href="/december" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div className="sa-label">Team Momentum</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 8 }}>
-              {engine.momentum === 'accelerating' ? 'Stark acceleration' : engine.momentum === 'on-track' ? 'Stabil takt' : 'Öka takten'}
-            </div>
-            <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>
-              Prognos för månaden: {fmtMoney(engine.projectedTb)} TB med nuvarande snitt ({fmtMoney(engine.avgDailyTb)}/dag).
-            </p>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-accent)' }}>Öppna December Takeover →</div>
-        </Link>
-
-        <Link href="/ai" className="sa-card sa-card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div className="sa-label">AI Insight</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 8 }}>{headline.title}</div>
-            <p style={{ fontSize: 13, color: 'var(--sa-text-2)', marginTop: 4 }}>{headline.copy}</p>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--sa-accent)' }}>Fråga AI Sales Coach →</div>
-        </Link>
       </section>
 
       {/* Weekly Recap & Team Pulse */}
