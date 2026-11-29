@@ -1571,6 +1571,7 @@ button.ll-rhythm-day:hover:not(:disabled) {
   .g-2, .g-3, .g-4 { grid-template-columns: 1fr; }
   .ll-card-foot, .ll-compass-metrics { grid-template-columns: 1fr; gap: 10px; }
   .card, .sa-card { padding: 18px; }
+  .hide-mobile { display: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

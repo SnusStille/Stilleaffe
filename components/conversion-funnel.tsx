@@ -7,7 +7,9 @@ import type { AdaptiveFunnel } from '@/lib/analytics';
 export function ConversionFunnelCard({ funnel }: { funnel: AdaptiveFunnel }) {
   const modeLabel =
     funnel.mode === 'full'
-      ? 'Samtal → Kontakter → Avslut'
+      ? funnel.usesAnsweredCallsFallback
+        ? 'Samtal → Besvarade → Avslut'
+        : 'Samtal → Kontakter → Avslut'
       : funnel.mode === 'calls_to_sales'
         ? 'Samtal → Avslut'
         : funnel.mode === 'contacts_to_sales'
@@ -82,14 +84,21 @@ export function ConversionFunnelCard({ funnel }: { funnel: AdaptiveFunnel }) {
                 Snitt / affär: <b style={{ color: 'var(--mint)' }}>{fmtMoney(funnel.avgTbPerSale)}</b>
               </span>
             )}
-            {funnel.contactAnswerRatePct != null && (
+            {funnel.tbPerCall != null && (
               <span>
-                Svarsfrekvens: <b style={{ color: 'var(--ice)' }}>{f1(funnel.contactAnswerRatePct)}%</b>
+                TB / samtal: <b style={{ color: 'var(--tx-2)' }}>{fmtMoney(funnel.tbPerCall)}</b>
+              </span>
+            )}
+            {funnel.tbPerContact != null && (
+              <span>
+                {funnel.usesAnsweredCallsFallback ? 'TB / svar:' : 'TB / kontakt:'}{' '}
+                <b style={{ color: 'var(--ice)' }}>{fmtMoney(funnel.tbPerContact)}</b>
               </span>
             )}
             {funnel.contactCloseRatePct != null && (
               <span>
-                Avslut per kontakt: <b style={{ color: 'var(--mint)' }}>{f1(funnel.contactCloseRatePct)}%</b>
+                {funnel.usesAnsweredCallsFallback ? 'Avslut / svar:' : 'Avslut / kontakt:'}{' '}
+                <b style={{ color: 'var(--mint)' }}>{f1(funnel.contactCloseRatePct)}%</b>
               </span>
             )}
           </div>

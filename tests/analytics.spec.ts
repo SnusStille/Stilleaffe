@@ -211,6 +211,27 @@ describe('4. buildHourlyPerformanceMatrix & quantile scale', () => {
     const hour12 = monRow.cells.find((c) => c.hour === 12);
     expect(hour12?.observed).toBe(false);
     expect(hour12?.level).toBe(0);
+    // Mon–Fri only by default when no weekend hourly_sales exist
+    expect(withHours.rows).toHaveLength(5);
+    expect(withHours.morningVsAfternoon).toEqual({
+      morningSales: 7,
+      morningCalls: 42,
+      afternoonSales: 0,
+      afternoonCalls: 0,
+      strongerHalf: 'morning',
+    });
+
+    // Weekend row automatically joins when Saturday hourly_sales are present
+    const withWeekend = buildHourlyPerformanceMatrix({
+      entries: [
+        makeEntry('2026-11-28', 2, {
+          hourly_sales: { '13': { calls: 6, contacts: 3, sales: 2 } },
+        }),
+      ],
+      metric: 'conversion',
+    });
+    expect(withWeekend.rows.map((r) => r.short)).toContain('Lör');
+    expect(withWeekend.morningVsAfternoon.strongerHalf).toBe('afternoon');
 
     const thresholds = quantileThresholds([1, 2, 4, 8], 4);
     expect(thresholds).toEqual([1, 2, 4, 8]);
@@ -247,6 +268,7 @@ describe('5. buildMonthlyComparison', () => {
     expect(cmp.vsPreviousSalesPct).toBe(50);
     expect(cmp.historicalAvg?.avgSales).toBe(30); // avg(20, 40)
     expect(cmp.vsHistoricalAvgSalesPct).toBe(100);
+    expect(cmp.selected.avgTbPerSale).toBe(450);
   });
 });
 
@@ -262,9 +284,20 @@ describe('6. computeAdaptiveFunnel & buildBenchmarks', () => {
 
     const full = computeAdaptiveFunnel([makeEntry('2026-11-10', 5, { calls: 50, contacts: 20 })]);
     expect(full.mode).toBe('full');
+    expect(full.usesAnsweredCallsFallback).toBe(false);
     expect(full.stages.map((s) => s.id)).toEqual(['calls', 'contacts', 'sales']);
     expect(full.contactAnswerRatePct).toBe(40);
     expect(full.contactCloseRatePct).toBe(25);
+    expect(full.tbPerCall).toBe(45);
+    expect(full.tbPerContact).toBe(113);
+
+    const answeredFallback = computeAdaptiveFunnel([
+      makeEntry('2026-11-10', 5, { calls: 50, answered_calls: 25 }),
+    ]);
+    expect(answeredFallback.mode).toBe('full');
+    expect(answeredFallback.usesAnsweredCallsFallback).toBe(true);
+    expect(answeredFallback.stages[1]?.label).toBe('Besvarade samtal');
+    expect(answeredFallback.contactCloseRatePct).toBe(20);
   });
 
   it('builds rolling 30d benchmarks cleanly without gamification dependencies', () => {

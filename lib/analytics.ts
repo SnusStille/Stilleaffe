@@ -452,26 +452,39 @@ export function levelForQuantile(value: number, thresholds: readonly number[], l
   return Math.max(1, Math.min(levels, Math.round((band / thresholds.length) * levels))) as 1 | 2 | 3 | 4;
 }
 
-const MON_FRI_META = [
+const WEEKDAY_META = [
   { short: 'Mån', label: 'Måndag' },
   { short: 'Tis', label: 'Tisdag' },
   { short: 'Ons', label: 'Onsdag' },
   { short: 'Tor', label: 'Torsdag' },
   { short: 'Fre', label: 'Fredag' },
+  { short: 'Lör', label: 'Lördag' },
+  { short: 'Sön', label: 'Söndag' },
 ];
+
+export type HourlyPerformanceMatrixWithSplit = HourlyPerformanceMatrix & {
+  morningVsAfternoon: {
+    morningSales: number;
+    afternoonSales: number;
+    morningCalls: number;
+    afternoonCalls: number;
+    strongerHalf: 'morning' | 'afternoon' | 'even' | null;
+  };
+};
 
 export function buildHourlyPerformanceMatrix(params: {
   entries: Pick<Entry, 'entry_date' | 'sales' | 'tb_sek' | 'hourly_sales'>[];
-  metric?: 'sales' | 'calls';
-}): HourlyPerformanceMatrix {
+  metric?: 'sales' | 'calls' | 'conversion';
+}): HourlyPerformanceMatrixWithSplit {
   const { entries, metric = 'sales' } = params;
 
   let minHour = 8;
   let maxHour = 17;
   let hasHourlyData = false;
+  let hasWeekendHourly = false;
 
   const slotMap = new Map<string, { sales: number; calls: number; contacts: number; observed: boolean }>();
-  const weekdayDaily = MON_FRI_META.map((meta, idx) => ({
+  const weekdayDaily = WEEKDAY_META.map((meta, idx) => ({
     weekday: idx,
     ...meta,
     days: 0,
@@ -480,17 +493,18 @@ export function buildHourlyPerformanceMatrix(params: {
 
   for (const e of entries) {
     const wd = (parseISO(e.entry_date).getUTCDay() + 6) % 7; // 0=Mon..6=Sun
-    if (wd >= 0 && wd <= 4) {
+    if (wd >= 0 && wd <= 6) {
       weekdayDaily[wd].days += 1;
       weekdayDaily[wd].totalSales += Number(e.sales || 0);
     }
 
-    if (!e.hourly_sales || wd < 0 || wd > 4) continue;
+    if (!e.hourly_sales || wd < 0 || wd > 6) continue;
     for (const [hrStr, bucket] of Object.entries(e.hourly_sales)) {
       const hr = Number(hrStr);
       if (!Number.isInteger(hr) || hr < 0 || hr > 23) continue;
       if ((bucket.calls || 0) <= 0 && (bucket.contacts || 0) <= 0 && (bucket.sales || 0) <= 0) continue;
       hasHourlyData = true;
+      if (wd >= 5) hasWeekendHourly = true;
       if (hr < minHour) minHour = hr;
       if (hr > maxHour) maxHour = hr;
       const key = `${wd}::${hr}`;
@@ -503,19 +517,34 @@ export function buildHourlyPerformanceMatrix(params: {
     }
   }
 
+  const activeWeekdayCount = hasWeekendHourly ? 7 : 5;
   const hours: number[] = [];
   for (let h = minHour; h <= maxHour; h++) hours.push(h);
 
+  const metricValueOf = (val: { sales: number; calls: number }) =>
+    metric === 'calls'
+      ? val.calls
+      : metric === 'conversion'
+        ? val.calls > 0
+          ? (val.sales / val.calls) * 100
+          : 0
+        : val.sales;
+
   const rawValues: number[] = [];
   for (const val of slotMap.values()) {
-    rawValues.push(metric === 'calls' ? val.calls : val.sales);
+    rawValues.push(metricValueOf(val));
   }
   const thresholds = quantileThresholds(rawValues, 4);
 
   let peakSlot: HourlyPerformanceMatrix['peakSlot'] = null;
+  let peakMetricScore = -1;
   let observedSlotCount = 0;
+  let morningSales = 0;
+  let afternoonSales = 0;
+  let morningCalls = 0;
+  let afternoonCalls = 0;
 
-  const rows: HourlyWeekdayRow[] = MON_FRI_META.map((meta, wd) => {
+  const rows: HourlyWeekdayRow[] = WEEKDAY_META.slice(0, activeWeekdayCount).map((meta, wd) => {
     let rowSales = 0;
     let rowCalls = 0;
     let rowContacts = 0;
@@ -525,23 +554,30 @@ export function buildHourlyPerformanceMatrix(params: {
       const sales = data?.sales || 0;
       const calls = data?.calls || 0;
       const contacts = data?.contacts || 0;
-      if (observed) observedSlotCount += 1;
+      if (observed) {
+        observedSlotCount += 1;
+        if (hr < 12) {
+          morningSales += sales;
+          morningCalls += calls;
+        } else {
+          afternoonSales += sales;
+          afternoonCalls += calls;
+        }
+      }
       rowSales += sales;
       rowCalls += calls;
       rowContacts += contacts;
-      const metricVal = metric === 'calls' ? calls : sales;
+      const metricVal = metricValueOf({ sales, calls });
       const level = observed ? levelForQuantile(metricVal, thresholds, 4) : 0;
 
-      if (observed && metricVal > 0) {
-        const peakVal = peakSlot ? (metric === 'calls' ? peakSlot.calls : peakSlot.sales) : -1;
-        if (metricVal > peakVal) {
-          peakSlot = {
-            weekdayLabel: meta.label,
-            hourLabel: `${String(hr).padStart(2, '0')}:00`,
-            sales,
-            calls,
-          };
-        }
+      if (observed && metricVal > 0 && metricVal > peakMetricScore) {
+        peakMetricScore = metricVal;
+        peakSlot = {
+          weekdayLabel: meta.label,
+          hourLabel: `${String(hr).padStart(2, '0')}:00`,
+          sales,
+          calls,
+        };
       }
 
       return {
@@ -575,7 +611,7 @@ export function buildHourlyPerformanceMatrix(params: {
     let sales = 0;
     let calls = 0;
     let observed = false;
-    for (let wd = 0; wd < 5; wd++) {
+    for (let wd = 0; wd < activeWeekdayCount; wd++) {
       const slot = slotMap.get(`${wd}::${hr}`);
       if (slot?.observed) {
         observed = true;
@@ -588,6 +624,7 @@ export function buildHourlyPerformanceMatrix(params: {
 
   const bestWeekdayByEntries =
     weekdayDaily
+      .slice(0, 5)
       .filter((w) => w.days > 0)
       .map((w) => ({
         label: w.label,
@@ -597,6 +634,14 @@ export function buildHourlyPerformanceMatrix(params: {
       }))
       .sort((a, b) => b.avgSales - a.avgSales)[0] || null;
 
+  const strongerHalf = !hasHourlyData
+    ? null
+    : morningSales > afternoonSales
+      ? 'morning'
+      : afternoonSales > morningSales
+        ? 'afternoon'
+        : 'even';
+
   return {
     hasHourlyData,
     hours,
@@ -605,6 +650,13 @@ export function buildHourlyPerformanceMatrix(params: {
     peakSlot,
     bestWeekdayByEntries,
     observedSlotCount,
+    morningVsAfternoon: {
+      morningSales,
+      afternoonSales,
+      morningCalls,
+      afternoonCalls,
+      strongerHalf,
+    },
   };
 }
 
@@ -621,6 +673,7 @@ export type MonthlyComparisonRow = {
   loggedDays: number;
   salesPerDay: number | null;
   salesPerHour: number | null;
+  avgTbPerSale: number | null;
   salesTarget: number;
   tbTarget: number;
   salesGoalPct: number;
@@ -711,6 +764,7 @@ export function buildMonthlyComparison(params: {
       loggedDays,
       salesPerDay: loggedDays > 0 ? Math.round((agg.sales / loggedDays) * 10) / 10 : null,
       salesPerHour: agg.hours > 0 ? Math.round((agg.sales / agg.hours) * 10) / 10 : null,
+      avgTbPerSale: agg.sales > 0 ? Math.round(agg.tb / agg.sales) : null,
       salesTarget: target.sales_target,
       tbTarget: target.tb_target,
       salesGoalPct: pct(agg.sales, target.sales_target),
@@ -774,6 +828,9 @@ export type AdaptiveFunnel = {
   totalSales: number;
   totalTb: number;
   avgTbPerSale: number | null;
+  tbPerCall: number | null;
+  tbPerContact: number | null;
+  usesAnsweredCallsFallback: boolean;
   overallCloseRatePct: number | null;
   contactAnswerRatePct: number | null;
   contactCloseRatePct: number | null;
@@ -781,18 +838,28 @@ export type AdaptiveFunnel = {
 };
 
 export function computeAdaptiveFunnel(
-  entries: Pick<Entry, 'sales' | 'tb_sek' | 'calls' | 'contacts' | 'hours'>[],
+  entries: Pick<Entry, 'sales' | 'tb_sek' | 'calls' | 'contacts' | 'answered_calls' | 'hours'>[],
 ): AdaptiveFunnel {
   const totalSales = entries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const totalTb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
   const totalHours = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
 
   const hasCalls = entries.some((e) => e.calls != null && Number(e.calls) > 0);
-  const hasContacts = entries.some((e) => e.contacts != null && Number(e.contacts) > 0);
+  const hasExplicitContacts = entries.some((e) => e.contacts != null && Number(e.contacts) > 0);
+  const hasAnswered = entries.some((e) => e.answered_calls != null && Number(e.answered_calls) > 0);
+  const usesAnsweredCallsFallback = !hasExplicitContacts && hasAnswered;
+  const hasContacts = hasExplicitContacts || usesAnsweredCallsFallback;
+
   const totalCalls = hasCalls ? entries.reduce((s, e) => s + Number(e.calls || 0), 0) : 0;
-  const totalContacts = hasContacts ? entries.reduce((s, e) => s + Number(e.contacts || 0), 0) : 0;
+  const totalContacts = hasExplicitContacts
+    ? entries.reduce((s, e) => s + Number(e.contacts || 0), 0)
+    : usesAnsweredCallsFallback
+      ? entries.reduce((s, e) => s + Number(e.answered_calls || 0), 0)
+      : 0;
 
   const avgTbPerSale = totalSales > 0 ? Math.round(totalTb / totalSales) : null;
+  const tbPerCall = hasCalls && totalCalls > 0 ? Math.round(totalTb / totalCalls) : null;
+  const tbPerContact = hasContacts && totalContacts > 0 ? Math.round(totalTb / totalContacts) : null;
   const contactAnswerRatePct =
     hasCalls && hasContacts && totalCalls > 0 ? Math.round((totalContacts / totalCalls) * 1000) / 10 : null;
   const contactCloseRatePct =
@@ -811,6 +878,9 @@ export function computeAdaptiveFunnel(
       totalSales,
       totalTb,
       avgTbPerSale,
+      tbPerCall: null,
+      tbPerContact: null,
+      usesAnsweredCallsFallback: false,
       overallCloseRatePct: null,
       contactAnswerRatePct: null,
       contactCloseRatePct: null,
@@ -838,7 +908,7 @@ export function computeAdaptiveFunnel(
   if (hasContacts) {
     stages.push({
       id: 'contacts',
-      label: 'Kontakter',
+      label: usesAnsweredCallsFallback ? 'Besvarade samtal' : 'Kontakter',
       value: totalContacts,
       widthPct: Math.max(18, Math.min(100, Math.round((totalContacts / topDenominator) * 100))),
       stepConversionPct: contactAnswerRatePct,
@@ -858,7 +928,7 @@ export function computeAdaptiveFunnel(
     dropOffCount: prevVal >= totalSales ? prevVal - totalSales : null,
     subLabel:
       prevVal > 0
-        ? `${Math.round((totalSales / prevVal) * 1000) / 10}% ${hasContacts ? 'av kontakter' : 'av samtal'}`
+        ? `${Math.round((totalSales / prevVal) * 1000) / 10}% ${hasContacts ? (usesAnsweredCallsFallback ? 'av besvarade' : 'av kontakter') : 'av samtal'}`
         : 'Avslutade affärer',
     tone: 'mint',
   });
@@ -872,6 +942,9 @@ export function computeAdaptiveFunnel(
     totalSales,
     totalTb,
     avgTbPerSale,
+    tbPerCall,
+    tbPerContact,
+    usesAnsweredCallsFallback,
     overallCloseRatePct,
     contactAnswerRatePct,
     contactCloseRatePct,
