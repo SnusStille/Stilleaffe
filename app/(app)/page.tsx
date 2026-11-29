@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { TrendChart, dailyPoints } from '@/components/charts';
+import { WeeklyRecap } from '@/components/weekly-recap';
 import {
   buildMonthStats,
   DEFAULT_GOALS,
@@ -205,6 +206,9 @@ export default function CommandCenterPage() {
           <div style={{ fontSize: 12.5, color: 'var(--sa-accent)' }}>Fråga AI Sales Coach →</div>
         </Link>
       </section>
+
+      {/* Weekly Recap */}
+      <WeeklyRecap entries={activeEntries} />
 
       {/* Sales Chart & Compact Activity */}
       <section className="sa-grid-2">
