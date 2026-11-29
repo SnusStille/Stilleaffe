@@ -60,7 +60,7 @@ export async function GET(req: Request) {
   if (config.url) {
     try {
       const sb = admin();
-      const [sales, activityCols, heroCols, hourlyCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns] = await Promise.all([
+      const [sales, activityCols, heroCols, hourlyCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns, dailyFocusProbe, teamChatProbe] = await Promise.all([
         probe(() => sb.from('sales_entries').select('id,seller_username,entry_date,sales,brandkollen_sales,konsumentkollen_sales', { head: true })),
         probe(() => sb.from('sales_entries').select('calls,contacts,avg_call_minutes', { head: true })),
         probe(() => sb.from('sales_entries').select('logged_in_minutes,active_talk_minutes,pause_minutes,answered_calls,unanswered_calls,herobase_synced_at', { head: true })),
@@ -73,6 +73,8 @@ export async function GET(req: Request) {
         probe(() => sb.from('sales_audit').select('id,actor_username', { head: true })),
         probe(() => sb.from('advent_progress').select('username', { head: true })),
         probe(() => sb.from('herobase_sync_runs').select('id', { head: true })),
+        probe(() => sb.from('daily_focus').select('id', { head: true })),
+        probe(() => sb.from('team_chat_messages').select('id', { head: true })),
       ]);
       tables.sales_entries = sales;
       tables.goals = goals;
@@ -83,6 +85,8 @@ export async function GET(req: Request) {
       tables.sales_audit = audit;
       tables.advent_progress = advent;
       tables.herobase_sync_runs = heroRuns;
+      tables.daily_focus = dailyFocusProbe;
+      tables.team_chat_messages = teamChatProbe;
 
       const failed = Object.values(tables).filter((t) => t.status === 'FEL');
       db = failed.length ? { status: 'FEL', detail: failed.map((t) => t.detail).join('; ') } : { status: 'ok' };
@@ -96,6 +100,8 @@ export async function GET(req: Request) {
         command_center_metrics: activityCols,
         advent_progress: advent,
         sales_audit: audit,
+        daily_focus: dailyFocusProbe,
+        team_chat_messages: teamChatProbe,
       };
     } catch (e: any) {
       db = { status: 'FEL', detail: e?.message || String(e) };

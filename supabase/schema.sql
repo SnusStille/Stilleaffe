@@ -180,6 +180,43 @@ create table if not exists public.advent_overrides (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.daily_focus (
+  id bigserial primary key,
+  username text not null references public.app_users(username) on delete cascade,
+  focus_date date not null,
+  sales_target integer not null check (sales_target >= 0 and sales_target <= 999),
+  tb_target numeric(12,2) not null default 0 check (tb_target >= 0),
+  goal_text text not null default '',
+  focus_area text not null default '',
+  reminders_muted boolean not null default false,
+  reminder_dismissed_date date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (username, focus_date)
+);
+create index if not exists daily_focus_user_date_idx on public.daily_focus (username, focus_date desc);
+
+create table if not exists public.team_chat_messages (
+  id bigserial primary key,
+  sender_username text not null references public.app_users(username) on delete cascade,
+  body text not null check (char_length(body) between 1 and 2000),
+  reply_to_id bigint references public.team_chat_messages(id) on delete set null,
+  reactions jsonb not null default '{}'::jsonb,
+  edited_at timestamptz,
+  deleted_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists team_chat_created_idx on public.team_chat_messages (created_at desc);
+
+create table if not exists public.team_chat_reads (
+  username text primary key references public.app_users(username) on delete cascade,
+  last_read_id bigint not null default 0,
+  last_seen_at timestamptz not null default now(),
+  typing_at timestamptz,
+  muted boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
 -- RLS: inga policies för anon/authenticated – servern använder service_role
 -- och gör sin egen behörighetskontroll per förfrågan.
 alter table public.app_settings       enable row level security;
@@ -194,16 +231,21 @@ alter table public.herobase_user_map  enable row level security;
 alter table public.herobase_sync_runs enable row level security;
 alter table public.advent_progress    enable row level security;
 alter table public.advent_overrides   enable row level security;
+alter table public.daily_focus        enable row level security;
+alter table public.team_chat_messages enable row level security;
+alter table public.team_chat_reads    enable row level security;
 
 revoke all on public.app_settings, public.app_users, public.goals, public.user_goals, public.monthly_goals,
               public.sales_entries, public.activity_log, public.sales_audit, public.herobase_user_map,
-              public.herobase_sync_runs, public.advent_progress, public.advent_overrides
+              public.herobase_sync_runs, public.advent_progress, public.advent_overrides,
+              public.daily_focus, public.team_chat_messages, public.team_chat_reads
 from anon, authenticated;
 
 grant usage on schema public to service_role;
 grant all privileges on table public.app_settings, public.app_users, public.goals, public.user_goals, public.monthly_goals,
                               public.sales_entries, public.activity_log, public.sales_audit, public.herobase_user_map,
-                              public.herobase_sync_runs, public.advent_progress, public.advent_overrides
+                              public.herobase_sync_runs, public.advent_progress, public.advent_overrides,
+                              public.daily_focus, public.team_chat_messages, public.team_chat_reads
 to service_role;
 grant usage, select on all sequences in schema public to service_role;
 alter default privileges in schema public grant all privileges on tables to service_role;

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
+import { todayISO } from '@/lib/calc';
 import { getHeroBaseConfig } from '@/lib/herobase';
 import { normalizeMonthlyGoalRow } from '@/lib/monthly-goals';
+import { listDailyFocus } from '@/lib/daily-focus';
+import { listTeamChatSnapshot } from '@/lib/chat-store';
 import { getAllGoals, getUsers, normalizeGoals } from '@/lib/users';
-import type { DataPayload, Entry, HourlyMap, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
+import type { DataPayload, DailyFocus, Entry, HourlyMap, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -150,6 +153,19 @@ export async function GET(req: Request) {
       .sort()
       .pop() || null;
 
+    const today = todayISO();
+    let dailyFocusHistory: DailyFocus[] = [];
+    let chatUnreadCount = 0;
+    try {
+      const [focusRows, chatSnap] = await Promise.all([
+        listDailyFocus(me.username, 90),
+        listTeamChatSnapshot(me.username, 60),
+      ]);
+      dailyFocusHistory = focusRows;
+      chatUnreadCount = chatSnap.unreadCount;
+    } catch {}
+    const dailyFocusToday = dailyFocusHistory.find((f) => f.focus_date === today) || null;
+
     const payload: DataPayload = {
       me: { username: me.username, display_name: me.display_name, role: me.role },
       team,
@@ -171,6 +187,9 @@ export async function GET(req: Request) {
         hasHourlyData: allEntries.some((e) => e.hourly_sales != null && Object.keys(e.hourly_sales).length > 0),
         lastSyncedAt: latestSync,
       },
+      dailyFocusToday,
+      dailyFocusHistory,
+      chatUnreadCount,
       now: new Date().toISOString(),
     };
 

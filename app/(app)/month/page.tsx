@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
+import { AnimatedNumber } from '@/components/animated-number';
 import { Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
-import { MonthlyComparisonCard } from '@/components/monthly-comparison';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import {
   addDays,
@@ -21,15 +22,13 @@ import {
   isWorkday,
   monthBounds,
   monthLabel,
-  monthOptions,
   MOOD_EMOJI,
   pct,
-  previousMonthKey,
   todayISO,
   workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
-import { buildMonthlyComparison, computeMonthlyForecast } from '@/lib/analytics';
+import { computeMonthlyForecast } from '@/lib/analytics';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import { buildShareText, buildWeeklyDigest } from '@/lib/report';
@@ -40,11 +39,6 @@ function nextMonthKey(monthKey: string): string {
   return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
 }
 
-function deltaPct(curr: number, prev: number): number | null {
-  if (prev <= 0) return null;
-  return Math.round(((curr - prev) / prev) * 100);
-}
-
 export default function MonthPage() {
   const { data, loading, me, openRegister, reload, toast } = useApp();
   const isManager = me.role === 'manager';
@@ -52,7 +46,6 @@ export default function MonthPage() {
   const upcomingMonth = nextMonthKey(curMonth);
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
   const [selectedSeller, setSelectedSeller] = useState<string>('stille');
-  const [comparisonScope, setComparisonScope] = useState<string>('team');
   const [goalModal, setGoalModal] = useState<{ scope: 'team' | 'personal'; username?: string } | null>(null);
 
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
@@ -73,18 +66,7 @@ export default function MonthPage() {
     return data.team.flatMap((t) => t.entries as Entry[]);
   }, [data]);
 
-  const availableMonths = useMemo(() => {
-    const opts = new Set<string>(monthOptions(allEntries, curMonth));
-    opts.add(curMonth);
-    opts.add(upcomingMonth);
-    for (const mg of data?.monthlyGoals || []) opts.add(mg.month_key);
-    return [...opts].sort().reverse();
-  }, [allEntries, curMonth, upcomingMonth, data?.monthlyGoals]);
-
-  const availableYears = useMemo(() => {
-    const ys = new Set<string>(availableMonths.map((m) => m.slice(0, 4)));
-    return [...ys].sort().reverse();
-  }, [availableMonths]);
+  const activeMonths = [curMonth, upcomingMonth];
 
   const baselineByUser = useMemo(() => {
     const map: Record<string, Goals> = {};
@@ -98,8 +80,6 @@ export default function MonthPage() {
   );
 
   const bounds = useMemo(() => monthBounds(selectedMonth), [selectedMonth]);
-  const prevMonth = useMemo(() => previousMonthKey(selectedMonth), [selectedMonth]);
-  const prevBounds = useMemo(() => monthBounds(prevMonth), [prevMonth]);
 
   const teamMonthEntries = useMemo(
     () =>
@@ -123,18 +103,11 @@ export default function MonthPage() {
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date)) as Entry[];
   }, [isManager, activeSeller?.entries, data?.myEntries, bounds]);
 
-  const personalPrevEntries = useMemo(() => {
-    const src = isManager ? activeSeller?.entries || [] : data?.myEntries || [];
-    return src.filter((e) => e.entry_date >= prevBounds.start && e.entry_date <= prevBounds.end);
-  }, [isManager, activeSeller?.entries, data?.myEntries, prevBounds]);
-
   const mySales = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [personalEntries]);
   const myTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [personalEntries]);
   const myHours = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.hours || 0), 0), [personalEntries]);
-  const mySalesPerHour = myHours > 0 ? mySales / myHours : null;
-
-  const prevSales = useMemo(() => personalPrevEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [personalPrevEntries]);
-  const vsPrevSales = deltaPct(mySales, prevSales);
+  const myBrandTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0), [personalEntries]);
+  const myKonsTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0), [personalEntries]);
 
   const personalTarget = resolvedGoals.personal[activeSellerUsername] || {
     sales_target: activeSeller?.goals.monthly_sales || 140,
@@ -156,6 +129,7 @@ export default function MonthPage() {
   const teamDailyGoalSales = teamSalesTarget / workdays;
   const teamDailyGoalTb = teamTbTarget / workdays;
   const personalDailyGoalSales = personalTarget.sales_target / workdays;
+
   const teamProjection = useMemo(() => {
     if (selectedMonth !== curMonth) return null;
     const remaining = Math.max(0, workdays - elapsed + (isWorkday(today) && today <= bounds.end ? 1 : 0));
@@ -185,27 +159,6 @@ export default function MonthPage() {
       remainingWorkdays: remaining,
     });
   }, [selectedMonth, curMonth, personalEntries, mySales, myTb, personalTarget, elapsed, workdays, today, bounds.end]);
-
-  const monthlyComparison = useMemo(
-    () =>
-      buildMonthlyComparison({
-        entries: allEntries,
-        monthlyGoals: data?.monthlyGoals || [],
-        team: data?.team || [],
-        baselineByUser,
-        scope: isManager ? comparisonScope : activeSellerUsername,
-        selectedMonth,
-      }),
-    [allEntries, data?.monthlyGoals, data?.team, baselineByUser, isManager, comparisonScope, activeSellerUsername, selectedMonth],
-  );
-
-  const comparisonScopeOptions = useMemo(() => {
-    if (!isManager) return undefined;
-    return [
-      { value: 'team', label: 'Hela laget' },
-      ...sellers.map((s) => ({ value: s.username, label: s.display_name })),
-    ];
-  }, [isManager, sellers]);
 
   const rhythmDays = useMemo(() => {
     const byDate = new Map<string, { sales: number; tb: number; entry?: Entry }>();
@@ -267,8 +220,8 @@ export default function MonthPage() {
       monthly_tb: teamTbTarget,
     };
     const w = resolvePeriodWindow({ ...defaultPeriodSelection(today), mode: 'month', month: selectedMonth }, fakeGoals, today);
-    return buildPeriodSeries(teamMonthEntries, w, fakeGoals, today);
-  }, [today, selectedMonth, teamDailyGoalSales, teamDailyGoalTb, teamSalesTarget, teamTbTarget, teamMonthEntries]);
+    return buildPeriodSeries(isManager ? teamMonthEntries : personalEntries, w, fakeGoals, today);
+  }, [today, selectedMonth, teamDailyGoalSales, teamDailyGoalTb, teamSalesTarget, teamTbTarget, isManager, teamMonthEntries, personalEntries]);
 
   function exportCsv() {
     const rows = isManager ? teamMonthEntries : personalEntries;
@@ -314,10 +267,7 @@ export default function MonthPage() {
     return (
       <div className="ll-page">
         <Skeleton height={64} />
-        <div className="grid g-2">
-          <Skeleton height={240} />
-          <Skeleton height={240} />
-        </div>
+        <Skeleton height={240} />
         <Skeleton height={280} />
       </div>
     );
@@ -327,8 +277,6 @@ export default function MonthPage() {
     return <div className="ll-page"><div className="card"><h3>Kunde inte ladda månadsöversikten</h3></div></div>;
   }
 
-  const selectedYear = selectedMonth.slice(0, 4);
-  const monthsInYear = availableMonths.filter((m) => m.startsWith(selectedYear));
   const tableRows = isManager ? teamMonthEntries.slice().reverse() : personalEntries;
 
   return (
@@ -336,69 +284,46 @@ export default function MonthPage() {
       {/* Open Header */}
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">Månadsöversikt · {workdays} arbetsdagar</span>
+          <span className="ll-kicker mint">Aktuell Månadsöversikt &amp; TB · {workdays} arbetsdagar</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>{monthLabel(selectedMonth)}</h1>
           <p className="ll-subtitle">
-            Mål och resultat sparas separat per månad — redigera utan att påverka andra månader.
+            Här bor månadens fullständiga försäljning, detaljerade TB-ekonomi, måluppfyllelse och månadskalkyl.
           </p>
         </div>
 
         <div className="ll-actions">
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelectedMonth(prevMonth)} aria-label="Föregående månad">
-            <Icon name="chevron-left" size={14} /> {monthLabel(prevMonth, 'short')}
-          </button>
-          <select
-            className="select"
-            value={selectedYear}
-            onChange={(e) => {
-              const yr = e.target.value;
-              const match = availableMonths.find((m) => m.startsWith(yr));
-              setSelectedMonth(match || `${yr}-${selectedMonth.slice(5, 7)}`);
-            }}
-            aria-label="Välj år"
-          >
-            {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <select
-            className="select"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            aria-label="Välj månad"
-          >
-            {monthsInYear.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-          </select>
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={() => setSelectedMonth(nextMonthKey(selectedMonth))}
-            disabled={selectedMonth >= upcomingMonth}
-            aria-label="Nästa månad"
-          >
-            {monthLabel(nextMonthKey(selectedMonth), 'short')} <Icon name="chevron-right" size={14} />
-          </button>
+          <div className="segmented">
+            {activeMonths.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={selectedMonth === m ? 'on' : ''}
+                onClick={() => setSelectedMonth(m)}
+              >
+                {m === curMonth ? `${monthLabel(m, 'short')} · Nu` : `${monthLabel(m, 'short')} (Plan)`}
+              </button>
+            ))}
+          </div>
+          <Link href="/history" className="btn btn-sm btn-ghost">
+            <Icon name="history" size={14} /> Tidigare månader
+          </Link>
         </div>
       </header>
 
-      {/* Quick Month Chips + Actions */}
+      {/* Actions Bar */}
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <div className="cc-preset-row">
-          {availableMonths.slice(0, 6).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`cc-preset-btn ${selectedMonth === m ? 'on' : ''}`}
-              onClick={() => setSelectedMonth(m)}
-            >
-              {monthLabel(m, 'short')}
-              {m === upcomingMonth ? ' (Nästa)' : m === curMonth ? ' · Nu' : ''}
-            </button>
-          ))}
+        <div className="row" style={{ gap: 8 }}>
+          {isManager && sellers.length > 1 && (
+            <select className="select" value={activeSellerUsername} onChange={(e) => setSelectedSeller(e.target.value)} aria-label="Välj säljare">
+              {sellers.map((s) => <option key={s.username} value={s.username}>{s.display_name}</option>)}
+            </select>
+          )}
         </div>
         <div className="ll-actions">
-          <button type="button" className="btn btn-sm btn-ghost" onClick={copyWeeklyDigest} title="Kopiera veckobrev med veckans fokus">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copyWeeklyDigest}>
             <Icon name="mail" size={14} /> Veckobrev
           </button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={copyShareReport} title="Kopiera månadsrapport till urklipp (Slack/WhatsApp)">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copyShareReport}>
             <Icon name="share" size={14} /> Dela rapport
           </button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
@@ -417,15 +342,81 @@ export default function MonthPage() {
         </div>
       </div>
 
-      {/* Main Two Blocks: TEAM & MIN PRESTATION (No nested boxes, subtle 3D tilt) */}
+      {/* Detaljerad Personlig TB & Mål (och Team-block vid chef / översikt) */}
       <div className="grid g-2">
         <TiltCard>
-          <section className="card" aria-label="Teamets månadsöversikt" style={{ display: 'flex', flexDirection: 'column', gap: 20, height: '100%' }}>
+          <section className="card" aria-label="Personlig månadsöversikt & TB" style={{ display: 'flex', flexDirection: 'column', gap: 20, height: '100%' }}>
+            <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <div>
+                <span className="ll-kicker ice">{isManager ? 'Säljarprestation & TB' : 'Min månad & TB-ekonomi'}</span>
+                <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
+                  {activeSeller?.display_name || me.display_name} · {monthLabel(selectedMonth)}
+                </h2>
+              </div>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGoalModal({ scope: 'personal', username: activeSellerUsername })}>
+                <Icon name="edit" size={14} /> {isManager ? 'Ändra mål' : 'Mitt månadsmål'}
+              </button>
+            </div>
+
+            <div className="stack" style={{ gap: 16 }}>
+              <div>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
+                </div>
+                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
+                  <AnimatedNumber value={mySales} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+                </div>
+                <Progress value={mySalesPct} tone="ice" />
+              </div>
+
+              <div>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Detaljerat TB (Täckningsbidrag)</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
+                </div>
+                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8, color: 'var(--mint)' }}>
+                  <AnimatedNumber value={myTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
+                </div>
+                <Progress value={myTbPct} />
+              </div>
+            </div>
+
+            <div className="ll-card-foot cols-4">
+              <div>
+                <div className="ll-card-foot-label">Snitt-TB / affär</div>
+                <div className="ll-card-foot-val">{mySales > 0 ? fmtMoney(myTb / mySales) : '—'}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">TB / arbetad h</div>
+                <div className="ll-card-foot-val">{myHours > 0 ? fmtMoney(myTb / myHours) : '—'}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Brandkollen TB</div>
+                <div className="ll-card-foot-val">{myBrandTb > 0 ? fmtMoney(myBrandTb) : '—'}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Konsumentkollen TB</div>
+                <div className="ll-card-foot-val">{myKonsTb > 0 ? fmtMoney(myKonsTb) : '—'}</div>
+              </div>
+            </div>
+
+            {personalTarget.goal_note && (
+              <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
+                <span style={{ color: 'var(--ice)', fontWeight: 600, marginRight: 6 }}>Målnotis:</span>
+                {personalTarget.goal_note}
+              </div>
+            )}
+          </section>
+        </TiltCard>
+
+        <TiltCard>
+          <section className="card" aria-label="Teamets månadssummering" style={{ display: 'flex', flexDirection: 'column', gap: 20, height: '100%' }}>
             <div className="row-between" style={{ alignItems: 'flex-start' }}>
               <div>
-                <span className="ll-kicker mint">Team</span>
+                <span className="ll-kicker mint">Team · Gemensamt mål</span>
                 <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
-                  Lagets resultat · {monthLabel(selectedMonth)}
+                  Lagets månad · {monthLabel(selectedMonth)}
                 </h2>
               </div>
               {isManager && (
@@ -438,22 +429,22 @@ export default function MonthPage() {
             <div className="stack" style={{ gap: 16 }}>
               <div>
                 <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets försäljningar</span>
                   <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
                 </div>
                 <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  {fmt(teamSales)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+                  <AnimatedNumber value={teamSales} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
                 </div>
                 <Progress value={teamSalesPct} />
               </div>
 
               <div>
                 <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Total TB</span>
+                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets TB</span>
                   <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
                 </div>
-                <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  {fmtMoney(teamTb)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
+                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
+                  <AnimatedNumber value={teamTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
                 </div>
                 <Progress value={teamTbPct} />
               </div>
@@ -461,106 +452,25 @@ export default function MonthPage() {
 
             <div className="ll-card-foot">
               <div>
-                <div className="ll-card-foot-label">Snitt / affär</div>
-                <div className="ll-card-foot-val">
-                  {teamSales > 0 ? fmtMoney(teamTb / teamSales) : '—'}
-                </div>
+                <div className="ll-card-foot-label">Lagets snitt / affär</div>
+                <div className="ll-card-foot-val">{teamSales > 0 ? fmtMoney(teamTb / teamSales) : '—'}</div>
               </div>
               <div>
                 <div className="ll-card-foot-label">Arbetsdagar</div>
                 <div className="ll-card-foot-val">{elapsed} / {workdays}</div>
               </div>
               <div>
-                <div className="ll-card-foot-label">Återstår</div>
-                <div
-                  className="ll-card-foot-val"
-                  style={teamSales >= teamSalesTarget ? { color: 'var(--mint)' } : undefined}
-                >
-                  {teamSales >= teamSalesTarget
-                    ? 'Uppnått'
-                    : `${fmt(teamSalesTarget - teamSales)} st`}
+                <div className="ll-card-foot-label">Kvar till teammål</div>
+                <div className="ll-card-foot-val" style={teamSales >= teamSalesTarget ? { color: 'var(--mint)' } : undefined}>
+                  {teamSales >= teamSalesTarget ? 'Uppnått!' : `${fmt(teamSalesTarget - teamSales)} st`}
                 </div>
               </div>
             </div>
 
             {resolvedGoals.team.goal_note && (
               <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
-                <span style={{ color: 'var(--mint)', fontWeight: 600, marginRight: 6 }}>Fokus:</span>
+                <span style={{ color: 'var(--mint)', fontWeight: 600, marginRight: 6 }}>Teamfokus:</span>
                 {resolvedGoals.team.goal_note}
-              </div>
-            )}
-          </section>
-        </TiltCard>
-
-        <TiltCard>
-          <section className="card" aria-label="Personlig prestation" style={{ display: 'flex', flexDirection: 'column', gap: 20, height: '100%' }}>
-            <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              <div>
-                <span className="ll-kicker ice">{isManager ? 'Säljarprestation' : 'Min prestation'}</span>
-                <h2 style={{ fontSize: 19, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>
-                  {activeSeller?.display_name || me.display_name} · {monthLabel(selectedMonth)}
-                </h2>
-              </div>
-
-              <div className="row" style={{ gap: 8 }}>
-                {isManager && sellers.length > 1 && (
-                  <select className="select" value={activeSellerUsername} onChange={(e) => setSelectedSeller(e.target.value)} aria-label="Välj säljare">
-                    {sellers.map((s) => <option key={s.username} value={s.username}>{s.display_name}</option>)}
-                  </select>
-                )}
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGoalModal({ scope: 'personal', username: activeSellerUsername })}>
-                  <Icon name="edit" size={14} /> {isManager ? 'Ändra mål' : 'Mitt mål'}
-                </button>
-              </div>
-            </div>
-
-            <div className="stack" style={{ gap: 16 }}>
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Mina försäljningar</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
-                </div>
-                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  {fmt(mySales)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
-                </div>
-                <Progress value={mySalesPct} tone="ice" />
-              </div>
-
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Mitt TB</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
-                </div>
-                <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  {fmtMoney(myTb)} <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
-                </div>
-                <Progress value={myTbPct} tone="ice" />
-              </div>
-            </div>
-
-            <div className="ll-card-foot">
-              <div>
-                <div className="ll-card-foot-label">Sälj / timme</div>
-                <div className="ll-card-foot-val">{mySalesPerHour != null ? f1(mySalesPerHour) : '—'}</div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Arbetad tid</div>
-                <div className="ll-card-foot-val">
-                  {myHours > 0 ? `${f1(myHours)} h` : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Vs {monthLabel(prevMonth, 'short')}</div>
-                <div className="ll-card-foot-val" style={{ color: vsPrevSales == null ? 'var(--mu)' : vsPrevSales >= 0 ? 'var(--mint)' : 'var(--red)' }}>
-                  {vsPrevSales == null ? '—' : `${vsPrevSales >= 0 ? '+' : ''}${vsPrevSales}% sälj`}
-                </div>
-              </div>
-            </div>
-
-            {personalTarget.goal_note && (
-              <div style={{ fontSize: 12.5, color: 'var(--tx-2)', paddingTop: 4 }}>
-                <span style={{ color: 'var(--ice)', fontWeight: 600, marginRight: 6 }}>Målnotis:</span>
-                {personalTarget.goal_note}
               </div>
             )}
           </section>
@@ -604,7 +514,7 @@ export default function MonthPage() {
         </div>
       </section>
 
-      {/* Monthly Forecast (active month only — honest pace projection) */}
+      {/* Monthly Forecast (active month only) */}
       {selectedMonth === curMonth && teamProjection && (
         <MonthlyForecastCard
           teamForecast={teamProjection}
@@ -615,34 +525,29 @@ export default function MonthPage() {
         />
       )}
 
-      {/* Team Trajectory Chart */}
+      {/* Monthly Trend Chart */}
       <SalesTrendPro
         series={monthSeries}
-        dailyGoalSales={teamDailyGoalSales}
+        dailyGoalSales={isManager ? teamDailyGoalSales : personalDailyGoalSales}
         dailyGoalTb={teamDailyGoalTb}
         windowLabel={monthLabel(selectedMonth)}
-      />
-
-      {/* Monthly Comparison across all historical months */}
-      <MonthlyComparisonCard
-        comparison={monthlyComparison}
-        selectedMonth={selectedMonth}
-        onSelectMonth={(mk) => setSelectedMonth(mk)}
-        scopeOptions={comparisonScopeOptions}
-        scopeValue={comparisonScope}
-        onScopeChange={setComparisonScope}
       />
 
       {/* Registered Days Table */}
       <section className="card" aria-label="Månadens registrerade dagar">
         <div className="row-between" style={{ marginBottom: 14 }}>
           <div>
-            <span className="ll-kicker">Historik</span>
+            <span className="ll-kicker">Månadens dagar</span>
             <h3 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
               Registrerade dagar i {monthLabel(selectedMonth)}
             </h3>
           </div>
-          <Badge>{tableRows.length} dagar</Badge>
+          <div className="row" style={{ gap: 8 }}>
+            <Badge>{tableRows.length} dagar</Badge>
+            <Link href="/history" className="btn btn-sm btn-ghost">
+              Tidigare månader →
+            </Link>
+          </div>
         </div>
 
         {tableRows.length === 0 ? (

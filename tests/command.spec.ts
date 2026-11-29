@@ -38,10 +38,21 @@ describe('command palette search', () => {
     expect(searchCommands('kopiera månad', list).map((x) => x.id)).toEqual(['a']);
   });
 
-  it('built-in commands cover the streamlined 6-item navigation and respect roles', () => {
+  it('built-in commands cover the Platinum PERSONLIGT & TEAM navigation and respect roles', () => {
     const all = buildCommands();
     const hrefs = all.filter((x) => x.action.type === 'navigate').map((x) => (x.action as { href: string }).href);
-    expect(hrefs.sort()).toEqual(['/', '/advent', '/month', '/settings', '/stats', '/team']);
+    expect(hrefs.sort()).toEqual([
+      '/',
+      '/advent',
+      '/ai-coach',
+      '/history',
+      '/month',
+      '/settings',
+      '/stats',
+      '/team',
+      '/team/chat',
+      '/team/stats',
+    ]);
     expect(new Set(all.map((x) => x.id)).size).toBe(all.length);
     const seller = commandsFor(all, 'seller');
     const manager = commandsFor(all, 'manager');
@@ -50,11 +61,14 @@ describe('command palette search', () => {
     expect(manager.some((x) => x.action.type === 'quick-plus')).toBe(false);
   });
 
-  it('search finds register, month goals, calendar, heatmap, simulator, records, and settings by synonym', () => {
+  it('search finds register, month goals, history, ai coach, chat, calendar, heatmap, simulator, records, and settings by synonym', () => {
     const all = commandsFor(buildCommands(), 'seller');
     expect(searchCommands('spara', all).some((x) => x.action.type === 'register')).toBe(true);
     expect(searchCommands('ljud', all).some((x) => x.action.type === 'toggle-sound')).toBe(true);
     expect(searchCommands('mål', all).some((x) => x.id === 'nav:/month')).toBe(true);
+    expect(searchCommands('historik', all).some((x) => x.id === 'nav:/history')).toBe(true);
+    expect(searchCommands('ai coach', all).some((x) => x.id === 'nav:/ai-coach')).toBe(true);
+    expect(searchCommands('chat', all).some((x) => x.id === 'nav:/team/chat')).toBe(true);
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/stats')).toBe(true);
     expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/stats')).toBe(true);

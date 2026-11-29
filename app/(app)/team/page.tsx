@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
+import { AnimatedNumber } from '@/components/animated-number';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
@@ -63,7 +64,7 @@ export default function TeamPage() {
   const bounds = useMemo(() => monthBounds(selectedMonth), [selectedMonth]);
 
   const sellerRows = useMemo(() => {
-    return sellers.map((s) => {
+    const rows = sellers.map((s) => {
       const monthEntries = s.entries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
       const sales = monthEntries.reduce((sum, e) => sum + Number(e.sales || 0), 0);
       const tb = monthEntries.reduce((sum, e) => sum + Number(e.tb_sek || 0), 0);
@@ -88,6 +89,7 @@ export default function TeamPage() {
         tbPct: pct(tb, target.tb_target),
       };
     });
+    return rows.sort((a, b) => b.sales - a.sales || b.tb - a.tb);
   }, [sellers, bounds, resolvedGoals.personal]);
 
   const teamSales = sellerRows.reduce((s, r) => s + r.sales, 0);
@@ -180,10 +182,10 @@ export default function TeamPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker mint">Team · {monthLabel(selectedMonth)}</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Team &amp; Säljare</h1>
+          <span className="ll-kicker mint">TEAM · {monthLabel(selectedMonth)}</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Team Dashboard &amp; Ranking</h1>
           <p className="ll-subtitle">
-            Jämförelse mellan personlig prestation, teamsnitt och gemensamma mål.
+            Gemensamma mål, säljranking och lagets toppnoteringar i realtid.
           </p>
         </div>
 
@@ -213,8 +215,11 @@ export default function TeamPage() {
               </button>
             </>
           )}
-          <Link href="/month" className="btn btn-sm btn-ghost">
-            Månadsöversikt
+          <Link href="/team/stats" className="btn btn-sm btn-ghost">
+            Teamets Statistik →
+          </Link>
+          <Link href="/team/chat" className="btn btn-sm btn-ghost">
+            Team Chat →
           </Link>
         </div>
       </header>
@@ -224,13 +229,13 @@ export default function TeamPage() {
         <div className="ll-strip-item">
           <span className="ll-strip-label">Teamets sälj</span>
           <span className="ll-strip-val">
-            {fmt(teamSales)} <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)}</small>
+            <AnimatedNumber value={teamSales} /> <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)}</small>
           </span>
           <span className="ll-strip-sub" style={{ color: 'var(--mint)' }}>{teamSalesPct}% uppfyllt</span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">Teamets TB</span>
-          <span className="ll-strip-val">{fmtMoney(teamTb)}</span>
+          <span className="ll-strip-val"><AnimatedNumber value={teamTb} format={(n) => fmtMoney(n)} /></span>
           <span className="ll-strip-sub">{teamTbPct}% av {fmtMoney(resolvedGoals.team.tb_target)}</span>
         </div>
         <div className="ll-strip-item">
@@ -254,74 +259,86 @@ export default function TeamPage() {
         targetSales={resolvedGoals.team.sales_target}
       />
 
-      {/* Active Sellers */}
-      <div className="stack">
-        {sellerRows.map((row) => (
-          <TiltCard key={row.username} maxTilt={2.5}>
-            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div className="row-between" style={{ flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <Avatar name={row.display_name} role="seller" size="sm" />
+      {/* Säljranking / Active Sellers */}
+      <section aria-label="Säljranking">
+        <div className="row-between" style={{ marginBottom: 12 }}>
+          <div>
+            <span className="ll-kicker mint">Säljranking</span>
+            <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 2 }}>Topplista · {monthLabel(selectedMonth)}</h2>
+          </div>
+          <Badge tone="mint">{sellerRows.length} aktiva säljare</Badge>
+        </div>
+
+        <div className="stack">
+          {sellerRows.map((row, idx) => (
+            <TiltCard key={row.username} maxTilt={2.5}>
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <div className="row-between" style={{ flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className={`rank-pill rank-${idx + 1}`}>#{idx + 1}</span>
+                    <Avatar name={row.display_name} role="seller" size="sm" />
+                    <div>
+                      <div style={{ fontSize: 17, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span>{row.display_name}</span>
+                        {idx === 0 && row.sales > 0 && <Icon name="crown" size={14} style={{ color: '#fbbf24' }} />}
+                        {row.username === me.username && <span style={{ fontSize: 12, color: 'var(--mu)' }}>(du)</span>}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--mu)' }}>
+                        {row.days} loggade dagar · {row.hours > 0 ? `${f1(row.hours)} h arbetad tid` : 'inga timmar loggade'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="row" style={{ gap: 8 }}>
+                    <Badge tone={row.salesPct >= 100 ? 'mint' : 'ice'}>{row.salesPct}% säljmål</Badge>
+                    {(isManager || row.username === me.username) && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => setGoalModal({ scope: 'personal', username: row.username })}
+                      >
+                        <Icon name="edit" size={14} /> Ändra mål
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <Progress value={row.salesPct} />
+
+                <div className="ll-card-foot cols-4">
                   <div>
-                    <div style={{ fontSize: 17, fontWeight: 650 }}>
-                      {row.display_name}
-                      {row.username === me.username && <span style={{ fontSize: 12, color: 'var(--mu)', marginLeft: 6 }}>(du)</span>}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--mu)' }}>
-                      {row.days} loggade dagar · {row.hours > 0 ? `${f1(row.hours)} h arbetad tid` : 'inga timmar loggade'}
+                    <div className="ll-card-foot-label">Försäljningar</div>
+                    <div className="ll-card-foot-val">
+                      {fmt(row.sales)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(row.salesTarget)}</span>
                     </div>
                   </div>
-                </div>
-
-                <div className="row" style={{ gap: 8 }}>
-                  <Badge tone={row.salesPct >= 100 ? 'mint' : 'ice'}>{row.salesPct}% säljmål</Badge>
-                  {(isManager || row.username === me.username) && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost"
-                      onClick={() => setGoalModal({ scope: 'personal', username: row.username })}
-                    >
-                      <Icon name="edit" size={14} /> Ändra mål
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <Progress value={row.salesPct} />
-
-              <div className="ll-card-foot cols-4">
-                <div>
-                  <div className="ll-card-foot-label">Försäljningar</div>
-                  <div className="ll-card-foot-val">
-                    {fmt(row.sales)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(row.salesTarget)}</span>
+                  <div>
+                    <div className="ll-card-foot-label">Total TB</div>
+                    <div className="ll-card-foot-val">
+                      {fmtMoney(row.tb)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>({row.tbPct}%)</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="ll-card-foot-label">Sälj / timme</div>
+                    <div className="ll-card-foot-val">{row.salesPerHour != null ? f1(row.salesPerHour) : '—'}</div>
+                  </div>
+                  <div>
+                    <div className="ll-card-foot-label">Återstår</div>
+                    <div className="ll-card-foot-val">
+                      {row.sales >= row.salesTarget ? 'Uppnått' : `${fmt(row.salesTarget - row.sales)} st`}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="ll-card-foot-label">Total TB</div>
-                  <div className="ll-card-foot-val">
-                    {fmtMoney(row.tb)} <span style={{ fontSize: 12, color: 'var(--mu)', fontWeight: 500 }}>({row.tbPct}%)</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="ll-card-foot-label">Sälj / timme</div>
-                  <div className="ll-card-foot-val">{row.salesPerHour != null ? f1(row.salesPerHour) : '—'}</div>
-                </div>
-                <div>
-                  <div className="ll-card-foot-label">Återstår</div>
-                  <div className="ll-card-foot-val">
-                    {row.sales >= row.salesTarget ? 'Uppnått' : `${fmt(row.salesTarget - row.sales)} st`}
-                  </div>
-                </div>
-              </div>
-            </section>
-          </TiltCard>
-        ))}
-      </div>
+              </section>
+            </TiltCard>
+          ))}
+        </div>
+      </section>
 
-      {/* Historical Highs (purely factual, zero achievements) */}
+      {/* Historical Highs */}
       <section aria-label="Historiska toppnoteringar">
         <div className="row-between" style={{ marginBottom: 12 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 650 }}>Historiska toppnoteringar</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 650 }}>Lagets historiska toppnoteringar</h2>
           <Badge>Hela historiken</Badge>
         </div>
         <div className="ll-strip">
@@ -344,7 +361,7 @@ export default function TeamPage() {
             </span>
           </div>
           <div className="ll-strip-item">
-            <span className="ll-strip-label">Total historik</span>
+            <span className="ll-strip-label">Total laghistorik</span>
             <span className="ll-strip-val">{fmt(records.lifetime.sales)} st</span>
             <span className="ll-strip-sub">{fmtMoney(records.lifetime.tb)}</span>
           </div>
@@ -356,7 +373,7 @@ export default function TeamPage() {
         </div>
       </section>
 
-      {/* Factual Weekly Table when 2+ sellers exist */}
+      {/* Factual Weekly Table */}
       {weeklyGrid && (
         <section className="card" aria-label="Veckans tabell per säljare">
           <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>

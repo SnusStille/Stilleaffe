@@ -32,6 +32,8 @@ type Ctx = {
   setPaletteOpen: (v: boolean) => void;
   helpOpen: boolean;
   setHelpOpen: (v: boolean) => void;
+  unreadChatCount: number;
+  setUnreadChatCount: (n: number) => void;
 };
 
 const AppContext = createContext<Ctx | null>(null);
@@ -50,6 +52,8 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
   const [register, setRegister] = useState<RegisterRequest | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const lastNotifiedMsgId = useRef<number>(0);
   const idRef = useRef(0);
   const alive = useRef(true);
 
@@ -66,6 +70,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       if (!res.ok) throw new Error(json?.error || `Serverfel (${res.status})`);
       if (!alive.current) return;
       setData(json);
+      if (typeof json?.chatUnreadCount === 'number') setUnreadChatCount(json.chatUnreadCount);
       setError(null);
     } catch (e: any) {
       if (alive.current) setError(e?.message || 'Kunde inte hämta data.');
@@ -88,6 +93,41 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [reload]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+    let closed = false;
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource('/api/chat/stream');
+      es.addEventListener('snapshot', (ev) => {
+        if (closed) return;
+        try {
+          const snap = JSON.parse((ev as MessageEvent).data);
+          if (typeof snap?.unreadCount === 'number') setUnreadChatCount(snap.unreadCount);
+          const msgs = Array.isArray(snap?.messages) ? snap.messages : [];
+          const newest = msgs[msgs.length - 1];
+          if (newest && newest.id > lastNotifiedMsgId.current) {
+            const firstRun = lastNotifiedMsgId.current === 0;
+            lastNotifiedMsgId.current = newest.id;
+            if (
+              !firstRun &&
+              !snap?.muted &&
+              newest.sender_username !== user.username &&
+              !newest.deleted_at &&
+              window.location?.pathname !== '/team/chat'
+            ) {
+              toast(`Nytt meddelande från ${newest.sender_name}`, 'info');
+            }
+          }
+        } catch {}
+      });
+    } catch {}
+    return () => {
+      closed = true;
+      es?.close();
+    };
+  }, [user.username, toast]);
 
   useEffect(() => {
     try {
@@ -143,8 +183,10 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setPaletteOpen,
       helpOpen,
       setHelpOpen,
+      unreadChatCount,
+      setUnreadChatCount,
     }),
-    [user, data, loading, error, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, register, openRegister, closeRegister, paletteOpen, helpOpen],
+    [user, data, loading, error, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, register, openRegister, closeRegister, paletteOpen, helpOpen, unreadChatCount],
   );
 
   return (

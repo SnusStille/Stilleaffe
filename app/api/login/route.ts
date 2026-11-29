@@ -10,6 +10,7 @@ import {
   SESSION_COOKIE,
   sessionCookieOptions,
 } from '@/lib/auth';
+import { verifyUserCredentials } from '@/lib/supabase-auth';
 import { getUser } from '@/lib/users';
 
 export const runtime = 'nodejs';
@@ -59,7 +60,8 @@ export async function POST(req: Request) {
     const user = await getUser(username);
     const stored = passwordFor(username);
     // Run the hash comparison even for unknown users to keep timing uniform.
-    const ok = verifyPassword(password, stored) && !!user;
+    const fallbackMatch = verifyPassword(password, stored);
+    const ok = user ? await verifyUserCredentials(username, password) : fallbackMatch && false;
     if (!ok) {
       recordLoginFailure(ip, username);
       return NextResponse.json({ error: MSG.pw }, { status: 401 });

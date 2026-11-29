@@ -1,0 +1,133 @@
+import { NextResponse } from 'next/server';
+import { sessionFromRequest } from '@/lib/auth';
+import {
+  deleteChatMessage,
+  listTeamChatSnapshot,
+  sendChatMessage,
+  toggleChatReaction,
+  updateChatReadCursor,
+} from '@/lib/chat-store';
+import { getUser } from '@/lib/users';
+
+export const dynamic = 'force-dynamic';
+const noStore = {
+  'Cache-Control': 'private, no-store, no-cache, max-age=0, must-revalidate',
+  Pragma: 'no-cache',
+};
+
+const fail = (error: string, status = 400) => NextResponse.json({ error }, { status, headers: noStore });
+
+async function requireActiveTeamSession(req: Request) {
+  const session = sessionFromRequest(req);
+  if (!session) return { error: fail('Inte inloggad', 401) };
+  if (session.username === 'kvist') return { error: fail('Åtkomst nekad.', 403) };
+  try {
+    const user = await getUser(session.username);
+    if (!user) return { error: fail('Endast aktiva teammedlemmar har åtkomst till Team Chat.', 403) };
+    return { session, user };
+  } catch (e: any) {
+    return { error: fail('Databasen är inte konfigurerad: ' + (e?.message || 'okänt fel'), 503) };
+  }
+}
+
+export async function GET(req: Request) {
+  const session = sessionFromRequest(req);
+  if (!session) return fail('Inte inloggad', 401);
+  if (session.username === 'kvist') return fail('Åtkomst nekad.', 403);
+
+  try {
+    const auth = await requireActiveTeamSession(req);
+    if ('error' in auth && auth.error) return auth.error;
+    const snapshot = await listTeamChatSnapshot(session.username, 100);
+    return NextResponse.json(snapshot, { headers: noStore });
+  } catch (e: any) {
+    const msg = e?.message || 'okänt fel';
+    return fail('Kunde inte hämta Team Chat: ' + msg, /NEXT_PUBLIC_SUPABASE_URL|SUPABASE/i.test(msg) ? 503 : 500);
+  }
+}
+
+export async function POST(req: Request) {
+  const session = sessionFromRequest(req);
+  if (!session) return fail('Inte inloggad', 401);
+  if (session.username === 'kvist') return fail('Åtkomst nekad.', 403);
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return fail('Ogiltig förfrågan');
+  }
+
+  const action = String(body?.action || 'send');
+  if (action === 'send') {
+    const text = String(body?.body || '').trim();
+    if (!text) return fail('Meddelandet kan inte vara tomt.');
+    if (text.length > 2000) return fail('Meddelandet får vara högst 2000 tecken.');
+    if (body?.reply_to_id != null && (!Number.isSafeInteger(Number(body.reply_to_id)) || Number(body.reply_to_id) < 1)) {
+      return fail('Ogiltigt svars-id.');
+    }
+  } else if (action === 'react') {
+    if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
+    if (!body?.emoji || typeof body.emoji !== 'string') return fail('Ogiltig reaktion.');
+  } else if (action === 'delete') {
+    if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
+  } else if (action !== 'read' && action !== 'typing' && action !== 'mute') {
+    return fail('Okänd chattåtgärd.');
+  }
+
+  const auth = await requireActiveTeamSession(req);
+  if ('error' in auth && auth.error) return auth.error;
+
+  try {
+    if (action === 'send') {
+      const message = await sendChatMessage({
+        sender_username: session.username,
+        body: String(body.body),
+        reply_to_id: body?.reply_to_id ? Number(body.reply_to_id) : null,
+      });
+      return NextResponse.json({ ok: true, message }, { headers: noStore });
+    }
+    if (action === 'react') {
+      const reactions = await toggleChatReaction({
+        message_id: Number(body.message_id),
+        emoji: String(body.emoji),
+        username: session.username,
+      });
+      return NextResponse.json({ ok: true, reactions }, { headers: noStore });
+    }
+    if (action === 'delete') {
+      await deleteChatMessage({
+        message_id: Number(body.message_id),
+        username: session.username,
+      });
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (action === 'read') {
+      await updateChatReadCursor({
+        username: session.username,
+        last_read_id: Number(body?.last_read_id || 0),
+        typing: false,
+      });
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (action === 'typing') {
+      await updateChatReadCursor({
+        username: session.username,
+        typing: Boolean(body?.typing),
+      });
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (action === 'mute') {
+      await updateChatReadCursor({
+        username: session.username,
+        muted: Boolean(body?.muted),
+      });
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    return fail('Okänd chattåtgärd.');
+  } catch (e: any) {
+    const msg = e?.message || 'okänt fel';
+    const status = /bara ta bort dina egna/i.test(msg) ? 403 : /hittades inte/i.test(msg) ? 404 : /NEXT_PUBLIC_SUPABASE_URL|SUPABASE/i.test(msg) ? 503 : 400;
+    return fail(msg, status);
+  }
+}
