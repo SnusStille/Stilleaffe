@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from './app-provider';
@@ -55,11 +55,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
   } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const rafMoveRef = useRef<number>(0);
   const { plus } = useQuickPlus();
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    return () => {
+      if (rafMoveRef.current) window.cancelAnimationFrame(rafMoveRef.current);
+    };
+  }, []);
+
+  function onShellPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (motionMode === 'quiet' || e.pointerType !== 'mouse' || !shellRef.current) return;
+    const x = Math.round(e.clientX);
+    const y = Math.round(e.clientY);
+    if (rafMoveRef.current) window.cancelAnimationFrame(rafMoveRef.current);
+    rafMoveRef.current = window.requestAnimationFrame(() => {
+      shellRef.current?.style.setProperty('--sx', `${x}px`);
+      shellRef.current?.style.setProperty('--sy', `${y}px`);
+    });
+  }
 
   const isSeller = me.role === 'seller';
   const active = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
@@ -197,7 +216,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen]);
 
   return (
-    <div className="app-shell" data-motion={motionMode}>
+    <div ref={shellRef} className="app-shell" data-motion={motionMode} onPointerMove={onShellPointerMove}>
+      <div className="shell-lantern" aria-hidden="true" />
       <aside className="sidebar" aria-label="Huvudnavigation">
         <div className="sidebar_brand">
           <BrandMark size={36} />
@@ -253,7 +273,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <span className="topbar-title">{TITLES[pathname] || 'Label Lab'}</span>
             <span className="topbar-sep">·</span>
-            <span className="topbar-date">{dateLabel(todayISO())}</span>
+            <span className="topbar-date">
+              <span className="topbar-live-dot" aria-hidden="true" />
+              {dateLabel(todayISO())}
+            </span>
           </div>
           <div className="topbar-right">
             <button className="icon-btn" onClick={() => setHelpOpen(true)} aria-label="Kortkommandon (?)" title="Kortkommandon (?)">

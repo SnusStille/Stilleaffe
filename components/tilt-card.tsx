@@ -22,6 +22,7 @@ export function TiltCard({
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (e.pointerType === 'touch') return;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'quiet') return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -41,6 +42,8 @@ export function TiltCard({
     if (!el) return;
     el.style.setProperty('--rx', '0deg');
     el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--gx', '50%');
+    el.style.setProperty('--gy', '0%');
   }
 
   return (

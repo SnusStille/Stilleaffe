@@ -123,6 +123,9 @@ export default function LoginPage() {
           <BrandLockup markSize={40} />
 
           <section className={`login-card ${shake ? 'shake' : ''}`} aria-label="Inloggning">
+            <span className="ll-kicker mint" style={{ marginBottom: 10 }}>
+              <span className="live-dot" /> Label Lab OS
+            </span>
             <h1>Logga in</h1>
             <p className="sub">Välj tröja eller ange dina uppgifter för Label Lab.</p>
 
