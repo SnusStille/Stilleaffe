@@ -151,6 +151,8 @@ export type ChatReactions = Record<string, string[]>;
 
 export type ChatMessage = {
   id: number;
+  channel?: import('./chat-constants').ChatChannelId;
+  bot_name?: string | null;
   sender_username: string;
   sender_name: string;
   sender_role: Role;
@@ -174,6 +176,8 @@ export type ChatMemberPresence = {
   role: Role;
   online: boolean;
   typing: boolean;
+  status?: import('./chat-constants').MemberAvailabilityStatus;
+  status_text?: string;
   last_seen_at: string | null;
   last_read_id: number;
 };

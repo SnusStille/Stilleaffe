@@ -35,10 +35,8 @@ import {
   computeMomentumProfile,
 } from '@/lib/ascension';
 import {
-  buildMonthCsv,
   currentMonthKey,
   dateLabel,
-  downloadText,
   f1,
   fmt,
   fmtMoney,
@@ -81,7 +79,7 @@ function useCanChart() {
 }
 
 export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: MonthViewTab }) {
-  const { data, loading, me, openRegister, toast } = useApp();
+  const { data, loading, me, openRegister } = useApp();
   const isManager = me.role === 'manager';
   const curMonth = currentMonthKey();
   const canChart = useCanChart();
@@ -377,15 +375,6 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
   const konsTb = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
   const hasProductSplit = brandSales > 0 || konsSales > 0;
 
-  function exportCsv() {
-    if (!activeEntries.length) return toast('Inga rader att exportera i vald månad.', 'info');
-    const members = (data?.team || [])
-      .filter((t) => t.username === activeSellerUsername)
-      .map((t) => ({ ...t, entries: (!isManager && t.username === me.username ? data?.myEntries || [] : t.entries) as Entry[] }));
-    downloadText(`label-lab-${selectedMonth}.csv`, buildMonthCsv(selectedMonth, members), 'text/csv;charset=utf-8');
-    toast(`Exporterade ${monthLabel(selectedMonth)} som CSV.`);
-  }
-
   if (loading) {
     return (
       <div className="ll-page">
@@ -455,20 +444,11 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               </select>
             )}
 
-            <Link href="/history" className="btn btn-sm btn-ghost">
-              <Icon name="history" size={14} /> Historik
-            </Link>
-            <Link href="/goals" className="btn btn-sm btn-ghost">
-              <Icon name="goals" size={14} /> Mina mål
-            </Link>
             {isManager && (
               <Link href="/team" className="btn btn-sm btn-ghost">
                 <Icon name="team" size={14} /> Teamöversikt
               </Link>
             )}
-            <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
-              <Icon name="download" size={14} /> CSV
-            </button>
             {!isManager && (
               <button type="button" className="btn btn-sm btn-primary" onClick={() => openRegister()}>
                 <Icon name="plus" size={14} /> Registrera dag

@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { sessionFromRequest } from '@/lib/auth';
 import {
+  MEMBER_STATUS_IDS,
+  normalizeChatChannel,
+  normalizeMemberStatus,
+} from '@/lib/chat-constants';
+import { generateChatBotReply } from '@/lib/chat-ai';
+import {
   deleteChatMessage,
   editChatMessage,
   listTeamChatSnapshot,
@@ -41,9 +47,9 @@ export async function GET(req: Request) {
     const auth = await requireActiveTeamSession(req);
     if ('error' in auth && auth.error) return auth.error;
     const url = new URL(req.url);
-    const limitParam = Number(url.searchParams.get('limit') || 60);
+    const limitParam = Number(url.searchParams.get('limit') || 100);
     const beforeParam = url.searchParams.get('before_id');
-    const limit = Number.isFinite(limitParam) ? Math.min(120, Math.max(10, Math.round(limitParam))) : 60;
+    const limit = Number.isFinite(limitParam) ? Math.min(160, Math.max(10, Math.round(limitParam))) : 100;
     const beforeId = beforeParam && Number.isSafeInteger(Number(beforeParam)) && Number(beforeParam) > 0
       ? Number(beforeParam)
       : null;
@@ -85,6 +91,12 @@ export async function POST(req: Request) {
     if (!body?.emoji || typeof body.emoji !== 'string') return fail('Ogiltig reaktion.');
   } else if (action === 'delete' || action === 'pin') {
     if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
+  } else if (action === 'status') {
+    if (body?.status != null && !MEMBER_STATUS_IDS.has(String(body.status) as any)) {
+      return fail('Ogiltig status.');
+    }
+  } else if (action === 'ask_bot') {
+    // optional prompt string
   } else if (action !== 'read' && action !== 'typing' && action !== 'mute') {
     return fail('Okänd chattåtgärd.');
   }
@@ -94,12 +106,59 @@ export async function POST(req: Request) {
 
   try {
     if (action === 'send') {
+      const channel = normalizeChatChannel(body?.channel);
+      const text = String(body.body);
       const message = await sendChatMessage({
         sender_username: session.username,
-        body: String(body.body),
+        channel,
+        body: text,
         reply_to_id: body?.reply_to_id ? Number(body.reply_to_id) : null,
       });
+
+      // If user explicitly addresses @AI or /ai, post an immediate bot response in the same channel
+      if (/^(?:@ai|\/ai)\b/i.test(text.trim())) {
+        try {
+          const promptText = text.trim().replace(/^(?:@ai|\/ai)\s*/i, '');
+          const replyText = await generateChatBotReply({
+            requesterUsername: session.username,
+            channel,
+            prompt: promptText,
+          });
+          await sendChatMessage({
+            sender_username: session.username,
+            channel,
+            bot_name: 'Label Lab AI',
+            reply_to_id: message.id,
+            body: replyText,
+          });
+        } catch {}
+      }
+
       return NextResponse.json({ ok: true, message }, { headers: noStore });
+    }
+    if (action === 'ask_bot') {
+      const channel = normalizeChatChannel(body?.channel);
+      const promptText = String(body?.prompt || '').trim().slice(0, 500);
+      const replyText = await generateChatBotReply({
+        requesterUsername: session.username,
+        channel,
+        prompt: promptText,
+      });
+      const message = await sendChatMessage({
+        sender_username: session.username,
+        channel,
+        bot_name: 'Label Lab AI',
+        body: replyText,
+      });
+      return NextResponse.json({ ok: true, message }, { headers: noStore });
+    }
+    if (action === 'status') {
+      await updateChatReadCursor({
+        username: session.username,
+        status: normalizeMemberStatus(body?.status),
+        status_text: body?.status_text !== undefined ? String(body.status_text) : undefined,
+      });
+      return NextResponse.json({ ok: true }, { headers: noStore });
     }
     if (action === 'edit') {
       const updated = await editChatMessage({

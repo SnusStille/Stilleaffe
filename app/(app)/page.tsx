@@ -297,6 +297,40 @@ export default function DashboardPage() {
   );
   const teamAvgTbPerSale = teamSales > 0 ? Math.round(teamTb / teamSales) : null;
   const teamForecastSales = elapsed > 0 ? Math.round((teamSales / elapsed) * workdays) : null;
+  const teamDailySalesGoal = sellerDailySum > 0 ? sellerDailySum : Math.max(1, Math.round(resolvedGoals.team.sales_target / workdays));
+  const teamDailyTbGoal = sellerDailyTbSum > 0 ? sellerDailyTbSum : Math.max(500, Math.round(resolvedGoals.team.tb_target / workdays));
+  const teamTodayPct = pct(teamTodaySales, teamDailySalesGoal);
+
+  const liveMemberBoard = useMemo(() => {
+    const teamList = data?.team || [];
+    const sorted = [...teamList].sort((a, b) => {
+      if (a.role !== b.role) return a.role === 'seller' ? -1 : 1;
+      return a.display_name.localeCompare(b.display_name, 'sv');
+    });
+    return sorted.map((m) => {
+      const mTodayRows = (m.entries || []).filter((e) => e.entry_date === today);
+      const mTodaySales = mTodayRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+      const mTodayTb = mTodayRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+      const mTodayCalls = mTodayRows.reduce((s, e) => s + Number(e.calls || 0), 0);
+      const pMonthTarget = resolvedGoals.personal[m.username]?.sales_target ?? m.goals?.monthly_sales ?? 140;
+      const mDailyGoal =
+        m.role === 'seller'
+          ? m.goals?.daily_sales && m.goals.daily_sales > 0
+            ? m.goals.daily_sales
+            : Math.max(1, Math.round(pMonthTarget / workdays))
+          : teamDailySalesGoal;
+      return {
+        username: m.username,
+        displayName: m.username === 'affe' ? 'Andreen (Affe)' : m.display_name,
+        role: m.role,
+        todaySales: mTodaySales,
+        todayTb: mTodayTb,
+        todayCalls: mTodayCalls,
+        dailyGoal: mDailyGoal,
+        dayPct: m.role === 'seller' ? Math.min(100, pct(mTodaySales, mDailyGoal)) : Math.min(100, pct(teamTodaySales, teamDailySalesGoal)),
+      };
+    });
+  }, [data?.team, today, resolvedGoals.personal, workdays, teamDailySalesGoal, teamTodaySales]);
 
   const dashRadar = useMemo(() => {
     const scope = isManager ? 'team' : 'personal';
@@ -436,9 +470,9 @@ export default function DashboardPage() {
 
   return (
     <div className="ll-page">
-      {/* Header i samma rena stil som Verktyg */}
-      <SpotlightSurface className="card" ariaLabel="Översiktshuvud">
-        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
+      {/* Header med live exakta siffror för dagen & teamets dagsmål */}
+      <SpotlightSurface className="card ll-dash-hero" ariaLabel="Översiktshuvud">
+        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           <div>
             <div className="ll-kicker aqua num">
               <span className="live-dot aqua" />
@@ -448,32 +482,68 @@ export default function DashboardPage() {
             <p className="ll-subtitle" style={{ marginTop: 4 }}>{paceHeadline}</p>
           </div>
 
-          <div className="ll-actions">
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={() => setFocusMode(true)}
-              aria-label="Aktivera Focus Mode"
-            >
-              <Icon name="maximize" size={14} /> Focus Mode
-            </button>
-            <Link href="/goals" className="btn btn-sm btn-ghost">
-              <Icon name="goals" size={14} /> Mina mål
-            </Link>
-            {!isManager && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => openRegister({ date: today, entry: myTodayRow })}
-                >
-                  <Icon name="plus" size={14} /> {myTodayRow ? 'Uppdatera idag' : 'Registrera idag'}
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => plus()} disabled={plussing}>
-                  <Icon name="zap" size={14} /> +1 sälj
-                </button>
-              </>
-            )}
+          <div className="ll-live-day-headline">
+            <span className="ll-live-day-kicker">TEAMETS DAGSMÅL IDAG</span>
+            <div className="ll-live-day-nums num">
+              <strong>{fmt(teamTodaySales)}</strong>
+              <span className="muted"> / {fmt(teamDailySalesGoal)} sälj</span>
+              <span className="ll-live-day-sep">·</span>
+              <span style={{ color: 'var(--aqua-2)', fontWeight: 700 }}>{fmtMoney(teamTodayTb)}</span>
+              <span className="muted"> / {fmtMoney(teamDailyTbGoal)} TB</span>
+            </div>
+            <div className="ll-live-day-sub num">
+              <span>{teamTodayPct}% av dagsmål</span>
+              <span>·</span>
+              <span>
+                {teamTodaySales >= teamDailySalesGoal
+                  ? 'Dagsmål nått!'
+                  : `${fmt(Math.max(0, teamDailySalesGoal - teamTodaySales))} kvar`}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="ll-live-board" aria-label="Live dagssiffror per person och totalt">
+          {liveMemberBoard.map((member) => (
+            <div key={member.username} className={`ll-live-member-pill ${member.role === 'manager' ? 'is-mgr' : ''}`}>
+              <div className="row-between" style={{ gap: 6 }}>
+                <span className="ll-live-member-name">{member.displayName}</span>
+                <span className="ll-live-member-role">{member.role === 'seller' ? 'Säljare' : 'Chef'}</span>
+              </div>
+              {member.role === 'seller' ? (
+                <>
+                  <div className="ll-live-member-stat num">
+                    <strong>{fmt(member.todaySales)}</strong>
+                    <span>/{fmt(member.dailyGoal)} sälj</span>
+                    <span className="ll-live-member-tb">{fmtMoney(member.todayTb)}</span>
+                  </div>
+                  <div className="ll-live-member-bar">
+                    <span style={{ width: `${member.dayPct}%` }} />
+                  </div>
+                </>
+              ) : (
+                <div className="ll-live-member-stat num">
+                  <strong>{fmt(teamTodaySales)}</strong>
+                  <span>/{fmt(teamDailySalesGoal)} team</span>
+                  <span className="ll-live-member-tb">{teamTodayPct}%</span>
+                </div>
+              )}
+            </div>
+          ))}
+
+          <div className="ll-live-member-pill is-total">
+            <div className="row-between" style={{ gap: 6 }}>
+              <span className="ll-live-member-name">Totalt idag</span>
+              <Badge tone="aqua">{teamTodayPct}%</Badge>
+            </div>
+            <div className="ll-live-member-stat num">
+              <strong>{fmt(teamTodaySales)}</strong>
+              <span>/{fmt(teamDailySalesGoal)} sälj</span>
+              <span className="ll-live-member-tb">{fmtMoney(teamTodayTb)}</span>
+            </div>
+            <div className="ll-live-member-bar">
+              <span style={{ width: `${Math.min(100, teamTodayPct)}%` }} />
+            </div>
           </div>
         </div>
       </SpotlightSurface>

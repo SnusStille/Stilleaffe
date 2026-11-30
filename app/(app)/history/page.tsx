@@ -11,6 +11,8 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import { useApp } from '@/components/app-provider';
+import { AnimatedNumber } from '@/components/animated-number';
+import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon } from '@/components/icons';
 import { Badge, Skeleton } from '@/components/ui';
 import {
@@ -32,6 +34,16 @@ type HistoryRow = Entry & {
 };
 
 const columnHelper = createColumnHelper<HistoryRow>();
+
+function shortWeekday(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('sv-SE', { weekday: 'short', timeZone: 'UTC' })
+      .format(new Date(`${iso}T12:00:00Z`))
+      .replace('.', '');
+  } catch {
+    return '';
+  }
+}
 
 function NotePreview({ text }: { text: string | null | undefined }) {
   const [expanded, setExpanded] = useState(false);
@@ -118,11 +130,13 @@ export default function HistoryPage() {
     const sales = rows.reduce((s, r) => s + Number(r.sales || 0), 0);
     const tb = rows.reduce((s, r) => s + Number(r.tb_sek || 0), 0);
     const hours = rows.reduce((s, r) => s + Number(r.hours || 0), 0);
+    const maxSales = rows.reduce((m, r) => Math.max(m, Number(r.sales || 0)), 1);
     return {
       count: rows.length,
       sales,
       tb,
       hours,
+      maxSales,
       avgTbPerSale: sales > 0 ? tb / sales : null,
     };
   }, [rows]);
@@ -136,11 +150,12 @@ export default function HistoryPage() {
           const row = info.row.original;
           const isToday = row.entry_date === today;
           return (
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span className="num" style={{ fontWeight: 600 }}>{row.entry_date}</span>
+            <div className="hist-date-cell">
+              <span className="hist-weekday">{shortWeekday(row.entry_date)}</span>
+              <span className="num hist-date-str">{row.entry_date}</span>
               {isToday && <Badge tone="aqua">Idag</Badge>}
               {isManager && scope === 'all' && (
-                <span className="muted" style={{ fontSize: 12 }}>· {row.seller_name}</span>
+                <span className="hist-seller-tag">{row.seller_name}</span>
               )}
             </div>
           );
@@ -149,13 +164,24 @@ export default function HistoryPage() {
       columnHelper.accessor('sales', {
         id: 'sales',
         header: 'Sälj',
-        cell: (info) => <span className="num" style={{ fontWeight: 650 }}>{fmt(info.getValue())}</span>,
+        cell: (info) => {
+          const val = Number(info.getValue() || 0);
+          const ratio = Math.min(100, Math.round((val / Math.max(1, totals.maxSales)) * 100));
+          return (
+            <div className="hist-sales-cell num">
+              <span className="hist-sales-num">{fmt(val)}</span>
+              <span className="hist-sales-bar" aria-hidden="true">
+                <span style={{ width: `${ratio}%` }} />
+              </span>
+            </div>
+          );
+        },
       }),
       columnHelper.accessor('tb_sek', {
         id: 'tb_sek',
         header: 'TB',
         cell: (info) => (
-          <span className="num" style={{ fontWeight: 600, color: 'var(--aqua-2)' }}>
+          <span className="num hist-tb-val">
             {fmtMoney(info.getValue())}
           </span>
         ),
@@ -211,7 +237,7 @@ export default function HistoryPage() {
       );
     }
     return list;
-  }, [today, isManager, scope, openRegister]);
+  }, [today, isManager, scope, openRegister, totals.maxSales]);
 
   const table = useReactTable({
     data: rows,
@@ -248,8 +274,8 @@ export default function HistoryPage() {
   if (loading) {
     return (
       <div className="ll-page">
-        <Skeleton height={56} />
         <Skeleton height={86} />
+        <Skeleton height={82} />
         <Skeleton height={340} />
       </div>
     );
@@ -259,119 +285,143 @@ export default function HistoryPage() {
 
   return (
     <div className="ll-page">
-      <header className="ll-header">
-        <div>
-          <span className="ll-kicker aqua">
-            {isManager ? 'HISTORIK · TEAMETS REGISTRERINGAR' : 'PERSONLIGT · REGISTRERADE DAGAR'}
-          </span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Historik</h1>
-          <p className="ll-subtitle">
-            {isManager
-              ? 'Filtrera teamets registrerade dagar per månad eller säljare. Privata anteckningar delas aldrig.'
-              : 'Alla dina registrerade arbetsdagar — filtrera på månad, läs anteckningar och redigera vid behov.'}
-          </p>
-        </div>
+      <SpotlightSurface className="card hist-hero" ariaLabel="Historikhuvud">
+        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <span className="ll-kicker aqua">
+              {isManager ? 'HISTORIK · TEAMETS LOGGBOK' : 'HISTORIK · MINA ARBETSDAGAR'}
+            </span>
+            <h1 className="ll-title" style={{ marginTop: 6 }}>Historik</h1>
+            <p className="ll-subtitle" style={{ marginTop: 4 }}>
+              {isManager
+                ? 'Ren, sökbar loggbok över registrerade arbetsdagar i teamet.'
+                : 'Stilren loggbok över alla dina arbetsdagar — filtrera, sök och justera på sekunder.'}
+            </p>
+          </div>
 
-        <div className="ll-actions">
-          <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
-            <Icon name="download" size={14} /> Exportera CSV
-          </button>
-          {!isManager && (
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => openRegister()}>
-              <Icon name="plus" size={14} /> Registrera dag
+          <div className="ll-actions">
+            <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
+              <Icon name="download" size={14} /> CSV
             </button>
-          )}
+            {!isManager && (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => openRegister()}>
+                <Icon name="plus" size={14} /> Registrera dag
+              </button>
+            )}
+          </div>
         </div>
-      </header>
 
-      {/* Enkelt filterfält */}
-      <div className="hist-toolbar">
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <select
-            className="select"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            aria-label="Välj historisk månad"
-          >
-            <option value="all">Alla månader</option>
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {monthLabel(m)}
-              </option>
-            ))}
-          </select>
-
-          {isManager && sellers.length > 0 && (
-            <select
-              className="select"
-              value={scope}
-              onChange={(e) => setScope(e.target.value)}
-              aria-label="Filtrera säljare"
+        {/* Stilren kontrollrad integrerad direkt i headern */}
+        <div className="hist-controls">
+          <div className="hist-filter-pills">
+            <button
+              type="button"
+              className={`hist-pill ${selectedMonth === 'all' ? 'on' : ''}`}
+              onClick={() => setSelectedMonth('all')}
             >
-              <option value="all">Hela teamet</option>
-              {sellers.map((s) => (
-                <option key={s.username} value={s.username}>
-                  {s.display_name}
+              Alla
+            </button>
+            {months.slice(0, 3).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`hist-pill ${selectedMonth === m ? 'on' : ''}`}
+                onClick={() => setSelectedMonth(m)}
+              >
+                {monthLabel(m, 'short')}
+              </button>
+            ))}
+
+            <select
+              className="select hist-month-select"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="Välj historisk månad"
+            >
+              <option value="all">Alla månader</option>
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {monthLabel(m)}
                 </option>
               ))}
             </select>
-          )}
-        </div>
 
-        <div className="hist-search-wrap">
-          <Icon name="search" size={14} />
-          <input
-            type="search"
-            className="input hist-search-input"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={isManager ? 'Sök datum eller säljare…' : 'Sök datum eller anteckning…'}
-            aria-label="Sök i historiken"
-          />
-        </div>
-      </div>
+            {isManager && sellers.length > 0 && (
+              <select
+                className="select hist-month-select"
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+                aria-label="Filtrera säljare"
+              >
+                <option value="all">Hela teamet</option>
+                {sellers.map((s) => (
+                  <option key={s.username} value={s.username}>
+                    {s.display_name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
 
-      {/* Kompakt totalsummering för aktivt urval */}
-      <section className="ll-strip" aria-label="Summering av urval">
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Urval</span>
-          <span className="ll-strip-val" style={{ fontSize: 18 }}>{monthHeading}</span>
-          <span className="ll-strip-sub">{fmt(totals.count)} registrerade dagar</span>
+          <div className="hist-search-wrap">
+            <Icon name="search" size={14} />
+            <input
+              type="search"
+              className="input hist-search-input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={isManager ? 'Sök datum eller säljare…' : 'Sök datum eller anteckning…'}
+              aria-label="Sök i historiken"
+            />
+          </div>
         </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Sälj</span>
-          <span className="ll-strip-val">{fmt(totals.sales)} st</span>
-          <span className="ll-strip-sub">
+      </SpotlightSurface>
+
+      {/* 4 rena Studio KPI-tiles */}
+      <section className="hist-kpi-grid" aria-label="Summering av urval">
+        <div className="hist-kpi-tile">
+          <span className="hist-kpi-lbl">Urval</span>
+          <strong className="hist-kpi-val" style={{ fontSize: 18 }}>{monthHeading}</strong>
+          <span className="hist-kpi-sub num">{fmt(totals.count)} registrerade dagar</span>
+        </div>
+        <div className="hist-kpi-tile">
+          <span className="hist-kpi-lbl">Sälj</span>
+          <strong className="hist-kpi-val num">
+            <AnimatedNumber value={totals.sales} /> st
+          </strong>
+          <span className="hist-kpi-sub num">
             {totals.count > 0 ? `${f1(totals.sales / totals.count)} i snitt/dag` : 'Inga rader'}
           </span>
         </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Täckningsbidrag (TB)</span>
-          <span className="ll-strip-val" style={{ color: 'var(--aqua-2)' }}>{fmtMoney(totals.tb)}</span>
-          <span className="ll-strip-sub">
+        <div className="hist-kpi-tile is-aqua">
+          <span className="hist-kpi-lbl">Täckningsbidrag (TB)</span>
+          <strong className="hist-kpi-val num" style={{ color: 'var(--aqua-2)' }}>
+            {fmtMoney(totals.tb)}
+          </strong>
+          <span className="hist-kpi-sub num">
             {totals.avgTbPerSale != null ? `Snitt ${fmtMoney(totals.avgTbPerSale)}/affär` : '—'}
           </span>
         </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Arbetade timmar</span>
-          <span className="ll-strip-val">{totals.hours > 0 ? `${f1(totals.hours)} h` : '—'}</span>
-          <span className="ll-strip-sub">
-            {totals.hours > 0 ? `${f1(totals.sales / totals.hours)} sälj/timme` : 'Ej loggade timmar'}
+        <div className="hist-kpi-tile">
+          <span className="hist-kpi-lbl">Timmar</span>
+          <strong className="hist-kpi-val num">
+            {totals.hours > 0 ? `${f1(totals.hours)} h` : '—'}
+          </strong>
+          <span className="hist-kpi-sub num">
+            {totals.hours > 0 ? `${f1(totals.sales / totals.hours)} sälj/timme` : 'Ej loggat'}
           </span>
         </div>
       </section>
 
-      {/* Ren, luftig tabell för registrerade dagar */}
+      {/* Stilren loggbok */}
       <section className="card hist-table-card" aria-label="Registrerade dagar">
-        <div className="row-between" style={{ marginBottom: 14, gap: 10, flexWrap: 'wrap' }}>
-          <div>
-            <span className="ll-kicker">Loggbok</span>
-            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
-              Registrerade dagar
-            </h2>
+        <div className="row-between hist-table-head">
+          <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+            <h2 style={{ fontSize: 16.5, fontWeight: 680, margin: 0 }}>Registrerade dagar</h2>
+            <Badge tone="aqua">{fmt(sortedRows.length)}</Badge>
           </div>
-          <span className="muted" style={{ fontSize: 12.5 }}>
-            {fmt(sortedRows.length)} {sortedRows.length === 1 ? 'dag' : 'dagar'} · Klicka på kolumnrubrik för att sortera
+          <span className="muted" style={{ fontSize: 12 }}>
+            Klicka på rubrik för att sortera
           </span>
         </div>
 
@@ -396,9 +446,8 @@ export default function HistoryPage() {
           </div>
         ) : (
           <>
-            {/* Desktop table */}
             <div className="hist-desktop-table">
-              <table className="tbl tbl-history">
+              <table className="tbl tbl-history hist-clean-tbl">
                 <thead>
                   {table.getHeaderGroups().map((hg) => (
                     <tr key={hg.id}>
@@ -419,7 +468,7 @@ export default function HistoryPage() {
                             {canSort ? (
                               <button
                                 type="button"
-                                className="hist-sort-btn"
+                                className={`hist-sort-btn${sortDir ? ' is-sorted' : ''}`}
                                 onClick={header.column.getToggleSortingHandler()}
                               >
                                 {flexRender(header.column.columnDef.header, header.getContext())}
@@ -438,7 +487,7 @@ export default function HistoryPage() {
                 </thead>
                 <tbody>
                   {sortedRows.map((row) => (
-                    <tr key={`${row.original.seller_username}-${row.original.entry_date}`}>
+                    <tr key={`${row.original.seller_username}-${row.original.entry_date}`} className="hist-clean-row">
                       {row.getVisibleCells().map((cell) => {
                         const numeric =
                           cell.column.id === 'sales' ||
@@ -449,7 +498,7 @@ export default function HistoryPage() {
                           <td
                             key={cell.id}
                             className={numeric ? 'num' : undefined}
-                            style={{ verticalAlign: 'top' }}
+                            style={{ verticalAlign: 'middle' }}
                           >
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
@@ -461,7 +510,6 @@ export default function HistoryPage() {
               </table>
             </div>
 
-            {/* Mobile cards */}
             <div className="hist-mobile-list">
               {sortedRows.map((row) => {
                 const r = row.original;
@@ -472,10 +520,11 @@ export default function HistoryPage() {
                   >
                     <div className="row-between" style={{ gap: 8 }}>
                       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                        <span className="hist-weekday">{shortWeekday(r.entry_date)}</span>
                         <strong className="num" style={{ fontSize: 14 }}>{r.entry_date}</strong>
                         {r.entry_date === today && <Badge tone="aqua">Idag</Badge>}
                         {isManager && scope === 'all' && (
-                          <span className="muted" style={{ fontSize: 12 }}>· {r.seller_name}</span>
+                          <span className="hist-seller-tag">{r.seller_name}</span>
                         )}
                       </div>
                       {!isManager && (
