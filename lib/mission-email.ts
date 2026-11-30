@@ -16,6 +16,16 @@ export const DAILY_MISSION_EMAIL_SUBJECT = 'Label Lab — Dagens Julkalenderluck
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/i;
 
+export type DailyEmailRecipientUsername = 'affe' | 'stille';
+
+export type ResolvedEmailRecipient = {
+  username: DailyEmailRecipientUsername;
+  displayName: string;
+  role: 'manager' | 'seller';
+  email: string | null;
+  source: 'app_users' | 'env_fallback' | 'missing';
+};
+
 export function isValidRealEmail(value: string | null | undefined): value is string {
   if (!value) return false;
   const trimmed = value.trim();
@@ -24,26 +34,77 @@ export function isValidRealEmail(value: string | null | undefined): value is str
   return true;
 }
 
+export async function resolveDailyMissionRecipients(): Promise<ResolvedEmailRecipient[]> {
+  const db = admin();
+  const { data } = await db
+    .from('app_users')
+    .select('username,display_name,role,email');
+  const rows = (data || []) as Array<{
+    username: string;
+    display_name?: string | null;
+    role?: string | null;
+    email?: string | null;
+  }>;
+
+  const specs: Array<{
+    username: DailyEmailRecipientUsername;
+    displayName: string;
+    role: 'manager' | 'seller';
+    envKey: 'ANDREEN_EMAIL' | 'STILLE_EMAIL';
+  }> = [
+    { username: 'affe', displayName: 'Andreen', role: 'manager', envKey: 'ANDREEN_EMAIL' },
+    { username: 'stille', displayName: 'Stille', role: 'seller', envKey: 'STILLE_EMAIL' },
+  ];
+
+  return specs.map((spec) => {
+    const row = rows.find((r) => r.username === spec.username);
+    if (isValidRealEmail(row?.email)) {
+      return {
+        username: spec.username,
+        displayName: row?.display_name || spec.displayName,
+        role: spec.role,
+        email: row!.email!.trim(),
+        source: 'app_users',
+      };
+    }
+    const envFallback = process.env[spec.envKey];
+    if (isValidRealEmail(envFallback)) {
+      return {
+        username: spec.username,
+        displayName: row?.display_name || spec.displayName,
+        role: spec.role,
+        email: envFallback!.trim(),
+        source: 'env_fallback',
+      };
+    }
+    return {
+      username: spec.username,
+      displayName: row?.display_name || spec.displayName,
+      role: spec.role,
+      email: null,
+      source: 'missing',
+    };
+  });
+}
+
 export async function resolveAndreenRecipientEmail(): Promise<{
   email: string | null;
   source: 'app_users' | 'env_fallback' | 'missing';
 }> {
-  const db = admin();
-  const { data } = await db
-    .from('app_users')
-    .select('username,email')
-    .eq('username', 'affe')
-    .limit(1);
-  const row = (data || [])[0] as { username?: string; email?: string | null } | undefined;
-  if (isValidRealEmail(row?.email)) {
-    return { email: row!.email!.trim(), source: 'app_users' };
-  }
-  const envFallback = process.env.ANDREEN_EMAIL;
-  if (isValidRealEmail(envFallback)) {
-    return { email: envFallback!.trim(), source: 'env_fallback' };
-  }
-  return { email: null, source: 'missing' };
+  const recipients = await resolveDailyMissionRecipients();
+  const affe = recipients.find((r) => r.username === 'affe');
+  return { email: affe?.email ?? null, source: affe?.source ?? 'missing' };
 }
+
+export type RecipientEmailOutcome = {
+  username: DailyEmailRecipientUsername;
+  displayName: string;
+  email: string | null;
+  status: 'sent' | 'failed' | 'skipped_already_sent' | 'skipped_missing_email' | 'skipped_unconfigured';
+  providerMessageId: string | null;
+  attempts: number;
+  error?: string | null;
+};
 
 export type EmailSendResult = {
   ok: boolean;
@@ -54,6 +115,7 @@ export type EmailSendResult = {
   attempts: number;
   message: string;
   isTestSample?: boolean;
+  recipients?: RecipientEmailOutcome[];
 };
 
 export type ResendSendClient = {
@@ -77,6 +139,8 @@ async function sleep(ms: number) {
 export async function renderDailyMissionHtml(params: {
   mission: StoredMissionRow;
   appUrl?: string;
+  recipientName?: string;
+  recipientRole?: 'seller' | 'manager';
   isTestSample?: boolean;
 }): Promise<string> {
   const appUrl = params.appUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://stilleaffe.vercel.app';
@@ -84,17 +148,18 @@ export async function renderDailyMissionHtml(params: {
     React.createElement(DailyMissionEmail, {
       mission: params.mission,
       appUrl,
-      recipientName: 'Andreen',
+      recipientName: params.recipientName || 'Andreen',
+      recipientRole: params.recipientRole || 'manager',
       isTestSample: params.isTestSample,
     }),
   );
 }
 
 /**
- * Skickar dagens automatiska 10:00-mejl till Andreen (måndag–fredag).
+ * Skickar dagens automatiska 10:00-mejl till konfigurerade mottagare (Andreen & Stille, mån–fre).
  * - Garanterar europeisk/svensk sommar- och vintertid (Europe/Stockholm >= 10:00).
- * - Garanterar max 1 automatiskt utskick per datum via DB-check + Resend idempotencyKey.
- * - Kör upp till 3 försök vid tillfälliga fel och loggar utfallet i mission_email_logs.
+ * - Garanterar max 1 automatiskt utskick per mottagare och datum via DB-check + Resend idempotencyKey.
+ * - Kör upp till 3 försök vid tillfälliga fel och loggar utfallet per mottagare i mission_email_logs.
  */
 export async function dispatchDailyMissionCronEmail(options?: {
   now?: Date;
@@ -131,26 +196,82 @@ export async function dispatchDailyMissionCronEmail(options?: {
   }
 
   const db = admin();
-  // Kolla idempotenslås: har dagens automatiska mejl redan skickats eller är det på väg?
   const { data: existingLogs } = await db
     .from('mission_email_logs')
     .select('*')
     .eq('mission_date', missionDate)
-    .eq('delivery_kind', 'daily_cron')
-    .limit(1);
+    .eq('delivery_kind', 'daily_cron');
 
-  const existing = (existingLogs || [])[0] as
-    | { id: number; status: string; provider_message_id?: string | null; attempt_count?: number }
-    | undefined;
-  if (existing && (existing.status === 'sent' || existing.status === 'sending')) {
+  const logByRecipient = new Map<
+    string,
+    { id: number; recipient_username: string; status: string; provider_message_id?: string | null; attempt_count?: number }
+  >();
+  for (const row of (existingLogs || []) as Array<{
+    id: number;
+    recipient_username?: string;
+    status: string;
+    provider_message_id?: string | null;
+    attempt_count?: number;
+  }>) {
+    const uname = row.recipient_username || 'affe';
+    logByRecipient.set(uname, {
+      id: row.id,
+      recipient_username: uname,
+      status: row.status,
+      provider_message_id: row.provider_message_id,
+      attempt_count: row.attempt_count,
+    });
+  }
+
+  const recipients = await resolveDailyMissionRecipients();
+  const activeRecipients = recipients.filter((r) => Boolean(r.email));
+
+  // Om ingen mottagare har någon e-postadress alls -> logga tydligt för affe
+  if (activeRecipients.length === 0) {
+    const { row: _m } = await ensureMissionForDate({
+      missionDate,
+      sellerUsername: 'stille',
+      actorUsername: 'system',
+      now,
+    });
+    const affeExisting = logByRecipient.get('affe');
+    await logDailyAttempt(db, affeExisting?.id, {
+      mission_date: missionDate,
+      delivery_kind: 'daily_cron',
+      recipient_username: 'affe',
+      recipient_email: null,
+      subject: DAILY_MISSION_EMAIL_SUBJECT,
+      status: 'skipped_missing_email',
+      attempt_count: 0,
+      last_error: 'Riktig e-postadress saknas för Andreen och Stille i app_users.email.',
+    });
+    return {
+      ok: false,
+      status: 'skipped_missing_email',
+      missionDate,
+      recipientEmail: null,
+      providerMessageId: null,
+      attempts: 0,
+      message: 'E-postadress saknas för både Andreen och Stille. Spara under Inställningar eller Julkalendern.',
+    };
+  }
+
+  // Om ALLA konfigurerade mottagare redan fått (eller skickar) dagens mejl -> dubblettstopp
+  const pendingRecipients = activeRecipients.filter((r) => {
+    const ex = logByRecipient.get(r.username);
+    return !ex || (ex.status !== 'sent' && ex.status !== 'sending');
+  });
+
+  if (pendingRecipients.length === 0) {
+    const firstSent = logByRecipient.get(activeRecipients[0].username);
     return {
       ok: true,
       status: 'skipped_already_sent',
       missionDate,
-      recipientEmail: null,
-      providerMessageId: existing.provider_message_id || null,
-      attempts: existing.attempt_count || 1,
-      message: `Morgonmejl för ${missionDate} har redan status "${existing.status}" — dubblett stoppad.`,
+      recipientEmail: activeRecipients.map((r) => r.email).join(', '),
+      providerMessageId: firstSent?.provider_message_id || null,
+      attempts: firstSent?.attempt_count || 1,
+      message: `Morgonmejl för ${missionDate} har redan skickats till alla konfigurerade mottagare — dubblett stoppad.`,
     };
   }
 
@@ -161,146 +282,205 @@ export async function dispatchDailyMissionCronEmail(options?: {
     now,
   });
 
-  const recipient = await resolveAndreenRecipientEmail();
   const resendKey = process.env.RESEND_API_KEY;
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-
-  // Om mottagarens riktiga mejl saknas -> logga ärligt utan att skicka eller gissa
-  if (!recipient.email) {
-    await logDailyAttempt(db, existing?.id, {
-      mission_date: missionDate,
-      delivery_kind: 'daily_cron',
-      recipient_username: 'affe',
-      recipient_email: null,
-      subject: DAILY_MISSION_EMAIL_SUBJECT,
-      status: 'skipped_missing_email',
-      attempt_count: 0,
-      last_error: 'Andreens riktiga e-postadress saknas i app_users.email / ANDREEN_EMAIL.',
-    });
-    return {
-      ok: false,
-      status: 'skipped_missing_email',
-      missionDate,
-      recipientEmail: null,
-      providerMessageId: null,
-      attempts: 0,
-      message: 'Andreens e-postadress saknas i systemet. Spara den under Inställningar eller Administration & Mejl.',
-    };
-  }
 
   if (!options?.resendClient && (!resendKey || !fromEmail)) {
     const missing = [
       !resendKey ? 'RESEND_API_KEY' : null,
       !fromEmail ? 'RESEND_FROM_EMAIL' : null,
     ].filter(Boolean);
-    await logDailyAttempt(db, existing?.id, {
-      mission_date: missionDate,
-      delivery_kind: 'daily_cron',
-      recipient_username: 'affe',
-      recipient_email: recipient.email,
-      subject: DAILY_MISSION_EMAIL_SUBJECT,
-      status: 'skipped_unconfigured',
-      attempt_count: 0,
-      last_error: `Saknar miljövariabel: ${missing.join(', ')}`,
-    });
+    for (const r of pendingRecipients) {
+      await logDailyAttempt(db, logByRecipient.get(r.username)?.id, {
+        mission_date: missionDate,
+        delivery_kind: 'daily_cron',
+        recipient_username: r.username,
+        recipient_email: r.email,
+        subject: DAILY_MISSION_EMAIL_SUBJECT,
+        status: 'skipped_unconfigured',
+        attempt_count: 0,
+        last_error: `Saknar miljövariabel: ${missing.join(', ')}`,
+      });
+    }
     return {
       ok: false,
       status: 'skipped_unconfigured',
       missionDate,
-      recipientEmail: recipient.email,
+      recipientEmail: pendingRecipients.map((r) => r.email).join(', '),
       providerMessageId: null,
       attempts: 0,
       message: `E-postutskick väntar på konfiguration i Vercel: ${missing.join(', ')}.`,
     };
   }
 
-  // Sätt låsrad till 'sending' så parallella triggers (t.ex. GitHub + Vercel) krockar säkert
-  const logRow = await logDailyAttempt(db, existing?.id, {
-    mission_date: missionDate,
-    delivery_kind: 'daily_cron',
-    recipient_username: 'affe',
-    recipient_email: recipient.email,
-    subject: DAILY_MISSION_EMAIL_SUBJECT,
-    status: 'sending',
-    attempt_count: existing?.attempt_count || 0,
-    last_error: null,
-  });
-
-  const html = await renderDailyMissionHtml({ mission, isTestSample: false });
   const client: ResendSendClient = options?.resendClient || new Resend(resendKey!);
   const delays = options?.retryDelayMs ?? [350, 900];
-  let attempts = 0;
-  let lastErr = '';
-  let messageId: string | null = null;
+  const outcomes: RecipientEmailOutcome[] = [];
 
-  for (let i = 0; i < 3; i++) {
-    attempts += 1;
-    try {
-      const resp = await client.emails.send(
-        {
-          from: fromEmail || 'Label Lab <mission@labellab.se>',
-          to: recipient.email,
-          subject: DAILY_MISSION_EMAIL_SUBJECT,
-          html,
-        },
-        { idempotencyKey: `daily-mission-${missionDate}` },
-      );
-      if (!resp.error && resp.data?.id) {
-        messageId = resp.data.id;
-        break;
+  for (const r of recipients) {
+    if (!r.email) {
+      outcomes.push({
+        username: r.username,
+        displayName: r.displayName,
+        email: null,
+        status: 'skipped_missing_email',
+        providerMessageId: null,
+        attempts: 0,
+      });
+      continue;
+    }
+
+    const existing = logByRecipient.get(r.username);
+    if (existing && (existing.status === 'sent' || existing.status === 'sending')) {
+      outcomes.push({
+        username: r.username,
+        displayName: r.displayName,
+        email: r.email,
+        status: 'skipped_already_sent',
+        providerMessageId: existing.provider_message_id || null,
+        attempts: existing.attempt_count || 1,
+      });
+      continue;
+    }
+
+    const logRow = await logDailyAttempt(db, existing?.id, {
+      mission_date: missionDate,
+      delivery_kind: 'daily_cron',
+      recipient_username: r.username,
+      recipient_email: r.email,
+      subject: DAILY_MISSION_EMAIL_SUBJECT,
+      status: 'sending',
+      attempt_count: existing?.attempt_count || 0,
+      last_error: null,
+    });
+
+    const html = await renderDailyMissionHtml({
+      mission,
+      recipientName: r.displayName,
+      recipientRole: r.role,
+      isTestSample: false,
+    });
+
+    let attempts = 0;
+    let lastErr = '';
+    let messageId: string | null = null;
+    const idempotencyKey =
+      r.username === 'affe'
+        ? `daily-mission-${missionDate}`
+        : `daily-mission-${missionDate}-${r.username}`;
+
+    for (let i = 0; i < 3; i++) {
+      attempts += 1;
+      try {
+        const resp = await client.emails.send(
+          {
+            from: fromEmail || 'Label Lab <mission@labellab.se>',
+            to: r.email,
+            subject: DAILY_MISSION_EMAIL_SUBJECT,
+            html,
+          },
+          { idempotencyKey },
+        );
+        if (!resp.error && resp.data?.id) {
+          messageId = resp.data.id;
+          break;
+        }
+        lastErr = resp.error?.message || 'Okänt svar från e-postleverantören';
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : String(err);
       }
-      lastErr = resp.error?.message || 'Okänt svar från e-postleverantören';
-    } catch (err) {
-      lastErr = err instanceof Error ? err.message : String(err);
+      if (i < 2) {
+        await sleep(delays[i] ?? 200);
+      }
     }
-    if (i < 2) {
-      await sleep(delays[i] ?? 200);
-    }
+
+    const finalStatus = messageId ? 'sent' : 'failed';
+    await logDailyAttempt(db, logRow?.id ?? existing?.id, {
+      mission_date: missionDate,
+      delivery_kind: 'daily_cron',
+      recipient_username: r.username,
+      recipient_email: r.email,
+      subject: DAILY_MISSION_EMAIL_SUBJECT,
+      status: finalStatus,
+      attempt_count: attempts,
+      provider_message_id: messageId,
+      last_error: messageId ? null : lastErr,
+      sent_at: messageId ? new Date().toISOString() : null,
+    });
+
+    outcomes.push({
+      username: r.username,
+      displayName: r.displayName,
+      email: r.email,
+      status: finalStatus,
+      providerMessageId: messageId,
+      attempts,
+      error: messageId ? null : lastErr,
+    });
   }
 
-  const finalStatus = messageId ? 'sent' : 'failed';
-  await logDailyAttempt(db, logRow?.id ?? existing?.id, {
-    mission_date: missionDate,
-    delivery_kind: 'daily_cron',
-    recipient_username: 'affe',
-    recipient_email: recipient.email,
-    subject: DAILY_MISSION_EMAIL_SUBJECT,
-    status: finalStatus,
-    attempt_count: attempts,
-    provider_message_id: messageId,
-    last_error: messageId ? null : lastErr,
-    sent_at: messageId ? new Date().toISOString() : null,
-  });
+  const sentOutcomes = outcomes.filter((o) => o.status === 'sent');
+  const failedOutcomes = outcomes.filter((o) => o.status === 'failed');
+  const totalAttempts = outcomes.reduce((sum, o) => sum + o.attempts, 0);
+  const firstSent = sentOutcomes[0] || failedOutcomes[0];
+  const anySuccess = sentOutcomes.length > 0;
+  const sentEmailsText = sentOutcomes.map((o) => o.email).filter(Boolean).join(' & ');
 
   return {
-    ok: Boolean(messageId),
-    status: finalStatus,
+    ok: anySuccess && failedOutcomes.length === 0,
+    status: anySuccess ? 'sent' : 'failed',
     missionDate,
-    recipientEmail: recipient.email,
-    providerMessageId: messageId,
-    attempts,
-    message: messageId
-      ? `Dagens Julkalenderlucka skickades till ${recipient.email} (ID ${messageId}).`
-      : `Utskick misslyckades efter ${attempts} försök: ${lastErr}`,
+    recipientEmail: sentEmailsText || firstSent?.email || null,
+    providerMessageId: sentOutcomes[0]?.providerMessageId || null,
+    attempts: sentOutcomes[0]?.attempts ?? totalAttempts,
+    recipients: outcomes,
+    message: anySuccess
+      ? failedOutcomes.length > 0
+        ? `Skickades till ${sentEmailsText}, men misslyckades till ${failedOutcomes.map((f) => f.email).join(', ')}: ${failedOutcomes[0].error}`
+        : `Dagens Julkalenderlucka skickades till ${sentEmailsText}${sentOutcomes.length === 1 && sentOutcomes[0].providerMessageId ? ` (ID ${sentOutcomes[0].providerMessageId})` : ''}.`
+      : `Utskick misslyckades efter ${totalAttempts} försök: ${failedOutcomes[0]?.error || 'Okänt fel'}`,
   };
 }
 
 /**
- * Manuellt admin-testutskick: skickar dagens riktiga mission om klockan är >= 10:00 (vardag),
- * annars en säker exempelmal så admin kan verifiera leverans utan att avslöja dagens mission före 10:00!
+ * Manuellt testutskick: skickar dagens riktiga lucka om klockan är >= 10:00 (vardag),
+ * annars en säker exempelvy så man kan verifiera leverans utan att avslöja dagens lucka före 10:00.
  */
 export async function sendManualTestMissionEmail(options?: {
   now?: Date;
   overrideRecipientEmail?: string;
+  targetUsername?: DailyEmailRecipientUsername | 'all';
   resendClient?: ResendSendClient;
 }): Promise<EmailSendResult> {
   const now = options?.now || new Date();
   const parts = stockholmNowParts(now);
-  const recipient = options?.overrideRecipientEmail && isValidRealEmail(options.overrideRecipientEmail)
-    ? { email: options.overrideRecipientEmail.trim() }
-    : await resolveAndreenRecipientEmail();
+  const target = options?.targetUsername || 'affe';
 
-  if (!recipient.email) {
+  let targetList: Array<{ username: DailyEmailRecipientUsername; displayName: string; role: 'manager' | 'seller'; email: string }> = [];
+
+  if (options?.overrideRecipientEmail && isValidRealEmail(options.overrideRecipientEmail)) {
+    const uname: DailyEmailRecipientUsername = target === 'stille' ? 'stille' : 'affe';
+    targetList = [
+      {
+        username: uname,
+        displayName: uname === 'stille' ? 'Stille' : 'Andreen',
+        role: uname === 'stille' ? 'seller' : 'manager',
+        email: options.overrideRecipientEmail.trim(),
+      },
+    ];
+  } else {
+    const all = await resolveDailyMissionRecipients();
+    targetList = all
+      .filter((r) => Boolean(r.email) && (target === 'all' || r.username === target))
+      .map((r) => ({
+        username: r.username,
+        displayName: r.displayName,
+        role: r.role,
+        email: r.email!,
+      }));
+  }
+
+  if (targetList.length === 0) {
     return {
       ok: false,
       status: 'skipped_missing_email',
@@ -308,7 +488,12 @@ export async function sendManualTestMissionEmail(options?: {
       recipientEmail: null,
       providerMessageId: null,
       attempts: 0,
-      message: 'Ingen giltig e-postadress hittades för Andreen.',
+      message:
+        target === 'stille'
+          ? 'Ingen giltig e-postadress hittades för Stille.'
+          : target === 'all'
+            ? 'Ingen giltig e-postadress hittades för Andreen eller Stille.'
+            : 'Ingen giltig e-postadress hittades för Andreen.',
     };
   }
 
@@ -320,7 +505,7 @@ export async function sendManualTestMissionEmail(options?: {
       ok: false,
       status: 'skipped_unconfigured',
       missionDate: parts.isoDate,
-      recipientEmail: recipient.email,
+      recipientEmail: targetList.map((t) => t.email).join(', '),
       providerMessageId: null,
       attempts: 0,
       message: `Kan inte skicka testmejl förrän ${missing.join(' & ')} är konfigurerat i Vercel.`,
@@ -378,57 +563,72 @@ export async function sendManualTestMissionEmail(options?: {
     missionForEmail.mission_date = sampleDate;
   }
 
-  const html = await renderDailyMissionHtml({
-    mission: missionForEmail,
-    isTestSample,
-  });
-
   const client: ResendSendClient = options?.resendClient || new Resend(resendKey!);
   const db = admin();
+  const sentEmails: string[] = [];
+  const errors: string[] = [];
+  let firstMsgId: string | null = null;
 
-  let messageId: string | null = null;
-  let errMsg = '';
-  try {
-    const resp = await client.emails.send({
-      from: fromEmail || 'Label Lab <mission@labellab.se>',
-      to: recipient.email,
+  for (const r of targetList) {
+    const html = await renderDailyMissionHtml({
+      mission: missionForEmail,
+      recipientName: r.displayName,
+      recipientRole: r.role,
+      isTestSample,
+    });
+
+    let messageId: string | null = null;
+    let errMsg = '';
+    try {
+      const resp = await client.emails.send({
+        from: fromEmail || 'Label Lab <mission@labellab.se>',
+        to: r.email,
+        subject: isTestSample
+          ? `${DAILY_MISSION_EMAIL_SUBJECT} (Testutskick)`
+          : DAILY_MISSION_EMAIL_SUBJECT,
+        html,
+      });
+      if (!resp.error && resp.data?.id) messageId = resp.data.id;
+      else errMsg = resp.error?.message || 'Kunde inte skicka via Resend';
+    } catch (e) {
+      errMsg = e instanceof Error ? e.message : String(e);
+    }
+
+    await db.from('mission_email_logs').insert({
+      mission_date: missionForEmail.mission_date,
+      delivery_kind: 'manual_test',
+      recipient_username: r.username,
+      recipient_email: r.email,
       subject: isTestSample
         ? `${DAILY_MISSION_EMAIL_SUBJECT} (Testutskick)`
         : DAILY_MISSION_EMAIL_SUBJECT,
-      html,
+      status: messageId ? 'sent' : 'failed',
+      attempt_count: 1,
+      provider_message_id: messageId,
+      last_error: messageId ? null : errMsg,
+      sent_at: messageId ? new Date().toISOString() : null,
     });
-    if (!resp.error && resp.data?.id) messageId = resp.data.id;
-    else errMsg = resp.error?.message || 'Kunde inte skicka via Resend';
-  } catch (e) {
-    errMsg = e instanceof Error ? e.message : String(e);
+
+    if (messageId) {
+      sentEmails.push(r.email);
+      if (!firstMsgId) firstMsgId = messageId;
+    } else {
+      errors.push(`${r.email}: ${errMsg}`);
+    }
   }
 
-  await db.from('mission_email_logs').insert({
-    mission_date: missionForEmail.mission_date,
-    delivery_kind: 'manual_test',
-    recipient_username: 'affe',
-    recipient_email: recipient.email,
-    subject: isTestSample
-      ? `${DAILY_MISSION_EMAIL_SUBJECT} (Testutskick)`
-      : DAILY_MISSION_EMAIL_SUBJECT,
-    status: messageId ? 'sent' : 'failed',
-    attempt_count: 1,
-    provider_message_id: messageId,
-    last_error: messageId ? null : errMsg,
-    sent_at: messageId ? new Date().toISOString() : null,
-  });
-
+  const ok = sentEmails.length > 0 && errors.length === 0;
   return {
-    ok: Boolean(messageId),
-    status: messageId ? 'sent' : 'failed',
+    ok,
+    status: ok ? 'sent' : 'failed',
     missionDate: missionForEmail.mission_date,
-    recipientEmail: recipient.email,
-    providerMessageId: messageId,
-    attempts: 1,
+    recipientEmail: sentEmails.join(', ') || targetList[0].email,
+    providerMessageId: firstMsgId,
+    attempts: targetList.length,
     isTestSample,
-    message: messageId
-      ? `Testmejl skickat till ${recipient.email}${isTestSample ? ' (säker exempelvy före 10:00)' : ''}.`
-      : `Testutskick misslyckades: ${errMsg}`,
+    message: ok
+      ? `Testmejl skickat till ${sentEmails.join(' & ')}${isTestSample ? ' (säker exempelvy före 10:00)' : ''}.`
+      : `Testutskick misslyckades: ${errors.join('; ')}`,
   };
 }
 

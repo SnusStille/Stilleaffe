@@ -98,33 +98,51 @@ export async function POST(req: Request) {
     }
   }
 
-  if (action === 'save_andreen_email') {
-    if (session.role !== 'manager') {
-      return err('Endast chefer kan uppdatera e-postmottagare.', 403);
+  if (action === 'save_andreen_email' || action === 'save_recipient_email') {
+    const requestedUser =
+      action === 'save_andreen_email'
+        ? 'affe'
+        : String(b?.username || session.username).trim().toLowerCase();
+
+    if (session.role !== 'manager' && requestedUser !== session.username) {
+      return err('Du kan bara ändra din egen e-postadress.', 403);
     }
-    const rawEmail = String(b?.email || '').trim();
-    if (!isValidRealEmail(rawEmail)) {
+    if (!['affe', 'stille'].includes(requestedUser)) {
+      return err('Endast Andreen och Stille tar emot morgonmejlet.', 400);
+    }
+    const rawEmail = b?.email == null ? '' : String(b.email).trim();
+    if (rawEmail !== '' && !isValidRealEmail(rawEmail)) {
       return err('Ange en giltig, riktig e-postadress (inte @labellab.local).');
     }
     try {
       const { error } = await admin()
         .from('app_users')
-        .update({ email: rawEmail })
-        .eq('username', 'affe');
+        .update({ email: rawEmail === '' ? null : rawEmail })
+        .eq('username', requestedUser);
       if (error) return err('Kunde inte spara e-post: ' + error.message, 500);
       clearUsersCache();
-      return NextResponse.json({ ok: true, email: rawEmail }, { headers: privateHeaders });
+      return NextResponse.json(
+        { ok: true, username: requestedUser, email: rawEmail === '' ? null : rawEmail },
+        { headers: privateHeaders },
+      );
     } catch (e: any) {
       return err('Databasfel: ' + (e?.message || 'okänt fel'), 500);
     }
   }
 
   if (action === 'send_test_email') {
-    if (session.role !== 'manager') {
-      return err('Endast chefer kan skicka testmejl.', 403);
+    const requestedTarget = String(b?.targetUsername || (session.role === 'seller' ? 'stille' : 'all')).trim();
+    if (session.role !== 'manager' && requestedTarget !== session.username) {
+      return err('Du kan bara skicka testmejl till din egen adress.', 403);
     }
+    const targetUsername =
+      requestedTarget === 'affe' || requestedTarget === 'stille' || requestedTarget === 'all'
+        ? requestedTarget
+        : 'affe';
     const result = await sendManualTestMissionEmail({
-      overrideRecipientEmail: b?.recipientEmail ? String(b.recipientEmail) : undefined,
+      targetUsername,
+      overrideRecipientEmail:
+        session.role === 'manager' && b?.recipientEmail ? String(b.recipientEmail) : undefined,
     });
     return NextResponse.json(result, {
       status: result.ok ? 200 : 400,

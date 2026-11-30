@@ -66,6 +66,12 @@ DM_S2=$(api "$STILLE" GET /api/advent)
 echo "$DM_S2" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('missionData',{}).get('primaryMission',{}).get('openedBySellerAt') else 1)"; check "Julkalendern openedBySellerAt persists on reload" $?
 DM_S_EDIT=$(api "$STILLE" POST /api/advent '{"action":"update_mission","missionDate":"2026-12-03","workHours":5,"salesTarget":3,"focusKey":"avslut"}')
 echo "$DM_S_EDIT" | grep -q 'Endast chefer'; check "Seller cannot modify Julkalendern (403)" $?
+STILLE_MAIL=$(api "$STILLE" PATCH /api/settings '{"username":"stille","email":"stille@stilledev.se"}')
+echo "$STILLE_MAIL" | grep -q '"email":"stille@stilledev.se"'; check "Seller can save own 10:00 morning email in /api/settings" $?
+STILLE_MAIL_FORBID=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$BASE/api/settings" -H "cookie: ll_session=$STILLE" -H 'content-type: application/json' --data '{"username":"affe","email":"hack@stilledev.se"}')
+check "Seller cannot edit Andreen email in /api/settings → 403" $([ "$STILLE_MAIL_FORBID" = "403" ] && echo 0 || echo 1) "$STILLE_MAIL_FORBID"
+DM_S3=$(api "$STILLE" GET /api/advent)
+echo "$DM_S3" | grep -q '"viewerEmail":"stille@stilledev.se"'; check "Seller /api/advent reflects saved viewerEmail" $?
 CRON_ANON=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/missions/cron")
 check "POST /api/missions/cron without secret → 401" $([ "$CRON_ANON" = "401" ] && echo 0 || echo 1) "$CRON_ANON"
 HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
@@ -112,6 +118,10 @@ C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/herobase/status" -H "cooki
 
 A=$(cookie_of affe 'AffeTest2026!')
 [ -n "$A" ]; check "affe login ok" $?
+AFFE_MAIL=$(api "$A" POST /api/advent '{"action":"save_recipient_email","username":"affe","email":"andreen@stilledev.se"}')
+echo "$AFFE_MAIL" | grep -q '"email":"andreen@stilledev.se"'; check "Manager can save Andreen email via /api/advent" $?
+DM_M=$(api "$A" GET /api/advent)
+echo "$DM_M" | python3 -c "import json,sys; d=json.load(sys.stdin); adm=d.get('missionData',{}).get('admin',{}); sys.exit(0 if adm.get('andreenEmail')=='andreen@stilledev.se' and adm.get('stilleEmail')=='stille@stilledev.se' else 1)"; check "Manager /api/advent exposes both andreenEmail and stilleEmail" $?
 R=$(api "$A" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "affe cannot write entries (403)" $?
 R=$(api "$A" POST /api/monthly-goals '{"month_key":"2026-12","scope":"team","sales_target":180,"tb_target":80000,"goal_note":"December"}'); echo "$R" | grep -q '"ok":true'; check "affe can set December team goal" $?
 MG_NOV=$(api "$A" GET '/api/monthly-goals?month=2026-11')

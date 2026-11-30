@@ -204,7 +204,31 @@ describe('<DailyMissionView/> (Julkalendern)', () => {
     expect(screen.getByText(/Öppnas om/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Hantera & 10:00-mejl/i }));
-    expect(screen.getByText(/Automatiskt 10:00-mejl till Andreen/i)).toBeTruthy();
+    expect(screen.getByText(/Automatiskt 10:00-mejl \(Andreen & Stille\)/i)).toBeTruthy();
     expect(screen.getByPlaceholderText(/Ange Andreens riktiga e-postadress/i)).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Ange Stilles riktiga e-postadress/i)).toBeTruthy();
+  });
+
+  it('lets seller configure their own 10:00 morning email inside Julkalendern', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, email: 'stille@stilledev.se' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const onReload = vi.fn();
+
+    const data = makeData({ viewerEmail: null, emailConfigured: true });
+    data.missions = [data.primaryMission!];
+
+    render(<DailyMissionView data={data} onReload={onReload} toast={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Aktivera 10:00-mejl/i }));
+    const input = screen.getByPlaceholderText(/stille@exempel\.se/i);
+    fireEvent.change(input, { target: { value: 'stille@stilledev.se' } });
+    fireEvent.click(screen.getByRole('button', { name: /Spara min mejl/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as any)[1].body))).toEqual({
+      action: 'save_recipient_email',
+      username: 'stille',
+      email: 'stille@stilledev.se',
+    });
   });
 });

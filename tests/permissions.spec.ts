@@ -6,7 +6,8 @@ import { GET as herobaseStatusGet } from '@/app/api/herobase/status/route';
 import { POST as herobaseSyncPost } from '@/app/api/herobase/sync/route';
 import { GET as auditGet } from '@/app/api/audit/route';
 import { GET as dataGet } from '@/app/api/data/route';
-import { GET as settingsGet } from '@/app/api/settings/route';
+import { GET as settingsGet, PATCH as settingsPatch } from '@/app/api/settings/route';
+import { POST as adventPost } from '@/app/api/advent/route';
 import { GET as healthGet } from '@/app/api/health/route';
 import { POST as loginPost } from '@/app/api/login/route';
 
@@ -127,5 +128,47 @@ describe('role & identity checks happen before the database', () => {
     );
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toMatch(/Ogiltigt datum/);
+  });
+
+  it('seller can save only their own email in /api/settings and /api/advent, never other users', async () => {
+    // Seller trying to edit Andreen or Fredland via /api/settings -> 403
+    const forbidAffe = await settingsPatch(
+      req('/api/settings', {
+        method: 'PATCH',
+        headers: as('stille', 'seller'),
+        body: { username: 'affe', email: 'hack@stilledev.se' },
+      }),
+    );
+    expect(forbidAffe.status).toBe(403);
+
+    // Seller trying to edit Andreen via /api/advent -> 403
+    const forbidAdvent = await adventPost(
+      req('/api/advent', {
+        method: 'POST',
+        headers: as('stille', 'seller'),
+        body: { action: 'save_recipient_email', username: 'affe', email: 'hack@stilledev.se' },
+      }),
+    );
+    expect(forbidAdvent.status).toBe(403);
+
+    // Seller trying to trigger test email to 'affe' or 'all' -> 403
+    const forbidTest = await adventPost(
+      req('/api/advent', {
+        method: 'POST',
+        headers: as('stille', 'seller'),
+        body: { action: 'send_test_email', targetUsername: 'all' },
+      }),
+    );
+    expect(forbidTest.status).toBe(403);
+
+    // Seller editing own email passes RBAC (reaches DB layer cleanly -> 503 without DB config, never 403)
+    const allowSelf = await settingsPatch(
+      req('/api/settings', {
+        method: 'PATCH',
+        headers: as('stille', 'seller'),
+        body: { username: 'stille', email: 'stille@stilledev.se' },
+      }),
+    );
+    expect(allowSelf.status).toBe(503);
   });
 });

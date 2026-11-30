@@ -5,6 +5,7 @@ export type DailyMissionEmailProps = {
   mission: StoredMissionRow;
   appUrl: string;
   recipientName?: string;
+  recipientRole?: 'seller' | 'manager';
   isTestSample?: boolean;
 };
 
@@ -37,11 +38,17 @@ export function DailyMissionEmail({
   mission,
   appUrl,
   recipientName = 'Andreen',
+  recipientRole = 'manager',
   isTestSample = false,
 }: DailyMissionEmailProps) {
   const shiftWindow = formatShiftWindow(mission.start_hour, mission.end_hour);
   const calendarLink = `${appUrl.replace(/\/$/, '')}/advent`;
   const dateLabel = formatSwedishDate(mission.mission_date);
+  const titleText = isTestSample
+    ? 'Testutskick — Så här ser dagens lucka ut'
+    : recipientRole === 'seller'
+      ? 'God morgon — dagens lucka i Julkalendern'
+      : 'Dagens lucka i Julkalendern är öppen';
 
   return (
     <html lang="sv">
@@ -120,9 +127,7 @@ export function DailyMissionEmail({
                                     color: '#F2F7F8',
                                   }}
                                 >
-                                  {isTestSample
-                                    ? 'Testutskick — Så här ser dagens lucka ut'
-                                    : 'Dagens lucka i Julkalendern är öppen'}
+                                  {titleText}
                                 </h1>
                                 <p
                                   style={{
@@ -131,7 +136,7 @@ export function DailyMissionEmail({
                                     color: '#91A0AA',
                                   }}
                                 >
-                                  Hej {recipientName} · {dateLabel} · Kl 10:00 (Stockholm)
+                                  {`Hej ${recipientName} · ${dateLabel} · Kl 10:00 (Stockholm)`}
                                 </p>
                               </td>
                             </tr>
@@ -196,7 +201,7 @@ export function DailyMissionEmail({
                                     {shiftWindow}
                                   </div>
                                   <div style={{ fontSize: '12px', color: '#91A0AA', marginTop: '4px' }}>
-                                    Säljare: Stille
+                                    {recipientRole === 'seller' ? 'Ditt arbetspass idag' : 'Säljare: Stille'}
                                   </div>
                                 </div>
                               </td>

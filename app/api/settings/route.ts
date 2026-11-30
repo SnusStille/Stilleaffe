@@ -23,9 +23,18 @@ export async function GET(req: Request) {
     }
   } catch {}
   const users = session.role === 'manager' ? await getUsers() : undefined;
+  let myEmail: string | null = null;
+  try {
+    const { data: selfRow } = await admin()
+      .from('app_users')
+      .select('email')
+      .eq('username', session.username)
+      .limit(1);
+    myEmail = (selfRow || [])[0]?.email || null;
+  } catch {}
   const ai = await keyStatus().catch(() => ({ configured: false, source: null }));
   return NextResponse.json(
-    { ok: true, serverNow: new Date().toISOString(), me: session, settings, users, ai: { configured: ai.configured, source: ai.source } },
+    { ok: true, serverNow: new Date().toISOString(), me: session, myEmail, settings, users, ai: { configured: ai.configured, source: ai.source } },
     { headers: privateHeaders },
   );
 }
@@ -33,16 +42,16 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return NextResponse.json({ error: 'Inte inloggad' }, { status: 401, headers: privateHeaders });
-  if (session.role !== 'manager') {
-    return NextResponse.json({ error: 'Endast chefer kan uppdatera e-postinställningar.' }, { status: 403, headers: privateHeaders });
-  }
   let body: any;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Ogiltig JSON' }, { status: 400, headers: privateHeaders });
   }
-  const username = String(body?.username || '').trim().toLowerCase();
+  const username = String(body?.username || session.username).trim().toLowerCase();
+  if (session.role !== 'manager' && username !== session.username) {
+    return NextResponse.json({ error: 'Du kan endast uppdatera din egen e-postadress.' }, { status: 403, headers: privateHeaders });
+  }
   const email = body?.email == null || String(body.email).trim() === '' ? null : String(body.email).trim();
   if (!['affe', 'fredland', 'stille'].includes(username)) {
     return NextResponse.json({ error: 'Okänd användare.' }, { status: 400, headers: privateHeaders });
@@ -50,7 +59,13 @@ export async function PATCH(req: Request) {
   if (email !== null && !isValidRealEmail(email)) {
     return NextResponse.json({ error: 'Ange en giltig, riktig e-postadress.' }, { status: 400, headers: privateHeaders });
   }
-  const { error } = await admin()
+  let sb: ReturnType<typeof admin>;
+  try {
+    sb = admin();
+  } catch (e: any) {
+    return NextResponse.json({ error: 'Databasen är inte konfigurerad: ' + (e?.message || 'okänt fel') }, { status: 503, headers: privateHeaders });
+  }
+  const { error } = await sb
     .from('app_users')
     .update({ email })
     .eq('username', username);
