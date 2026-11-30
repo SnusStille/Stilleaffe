@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { f1, fmt, fmtMoney } from '@/lib/calc';
 import { simulateMonth } from '@/lib/simulator';
 import { Badge, Progress } from './ui';
@@ -13,6 +13,7 @@ export function WhatIfSimulator({
   workdays,
   salesTarget,
   tbTarget,
+  hasHistoricalTelemetry = true,
 }: {
   defaultCallsPerDay: number;
   defaultContactRatePct: number;
@@ -21,6 +22,7 @@ export function WhatIfSimulator({
   workdays: number;
   salesTarget: number;
   tbTarget: number;
+  hasHistoricalTelemetry?: boolean;
 }) {
   const safeCalls = Math.max(10, Math.min(150, Math.round(defaultCallsPerDay || 45)));
   const safeContact = Math.max(10, Math.min(80, Math.round(defaultContactRatePct || 35)));
@@ -31,6 +33,13 @@ export function WhatIfSimulator({
   const [contactRatePct, setContactRatePct] = useState(safeContact);
   const [conversionPct, setConversionPct] = useState(safeConv);
   const [avgTb, setAvgTb] = useState(safeTb);
+
+  useEffect(() => {
+    setCallsPerDay(safeCalls);
+    setContactRatePct(safeContact);
+    setConversionPct(safeConv);
+    setAvgTb(safeTb);
+  }, [safeCalls, safeContact, safeConv, safeTb]);
 
   const out = useMemo(
     () =>
@@ -65,7 +74,12 @@ export function WhatIfSimulator({
       <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
         <div>
           <span className="ll-kicker ice">Målkalkylator · {workdays} arbetsdagar</span>
-          <h3 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>What-If Simulator</h3>
+          <div className="row" style={{ gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
+            <h3 style={{ fontSize: 17, fontWeight: 650 }}>What-If Simulator</h3>
+            <Badge tone={hasHistoricalTelemetry ? 'mint' : 'default'}>
+              {hasHistoricalTelemetry ? 'Kalibrerad på historik' : 'Riktvärden (logga samtal för egen baslinje)'}
+            </Badge>
+          </div>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Badge tone={out.salesGoalPct >= 100 ? 'mint' : 'default'}>

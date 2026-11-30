@@ -40,7 +40,16 @@ export async function GET(req: Request) {
         if (closed) return;
         try {
           const snap = await listTeamChatSnapshot(session.username, 100);
-          const sig = `${snap.messages.length}:${snap.messages[snap.messages.length - 1]?.id || 0}:${snap.unreadCount}:${snap.presence.map((p) => `${p.online ? 1 : 0}${p.typing ? 1 : 0}`).join('')}:${snap.messages.map((m) => Object.entries(m.reactions || {}).map(([k, v]) => k + v.length).join(',')).join('|')}`;
+          const sig = [
+            snap.messages.length,
+            snap.messages[snap.messages.length - 1]?.id || 0,
+            snap.messages.filter((m) => Boolean(m.deleted_at)).length,
+            snap.unreadCount,
+            snap.lastReadId,
+            snap.muted ? 1 : 0,
+            snap.presence.map((p) => `${p.last_read_id}:${p.online ? 1 : 0}${p.typing ? 1 : 0}`).join(','),
+            snap.messages.map((m) => Object.entries(m.reactions || {}).map(([k, v]) => k + v.length).join(',')).join('|'),
+          ].join('::');
           if (sig !== lastSignature) {
             lastSignature = sig;
             controller.enqueue(encoder.encode(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`));

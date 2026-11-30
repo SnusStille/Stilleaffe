@@ -17,7 +17,7 @@ const today = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10); //
 function seed() {
   const users = [
     { username: 'stille', display_name: 'Stille', role: 'seller', is_active: true, created_at: now() },
-    { username: 'affe', display_name: 'Affe', role: 'manager', is_active: true, created_at: now() },
+    { username: 'affe', display_name: 'Andreen', role: 'manager', is_active: true, created_at: now() },
     { username: 'fredland', display_name: 'Fredland', role: 'manager', is_active: true, created_at: now() },
   ];
   const goals = [{ id: 1, daily_sales: 7, daily_tb: 3000, weekly_sales: 35, weekly_tb: 15000, monthly_sales: 140, monthly_tb: 60000 }];

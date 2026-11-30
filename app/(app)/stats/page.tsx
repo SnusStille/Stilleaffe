@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Badge, Delta, Skeleton } from '@/components/ui';
+import { KpiSparkCard } from '@/components/kpi-spark-card';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
@@ -23,7 +24,13 @@ import {
   todayISO,
   workdaysInMonth,
 } from '@/lib/calc';
-import { buildPeriodSeries, computeKpis, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import {
+  buildPeriodSeries,
+  comparePeriod,
+  computeKpis,
+  defaultPeriodSelection,
+  resolvePeriodWindow,
+} from '@/lib/period';
 import type { Entry } from '@/lib/types';
 
 export default function StatsPage() {
@@ -129,6 +136,17 @@ export default function StatsPage() {
   const today = data?.now?.slice(0, 10) || todayISO();
   const benchmarks = useMemo(() => buildBenchmarks(allEntries, today), [allEntries, today]);
 
+  const periodComparison = useMemo(() => {
+    if (!subject || periodFilter !== 'month') return null;
+    const sel = { ...defaultPeriodSelection(today), mode: 'month' as const, month: selectedMonth };
+    return comparePeriod(allEntries, sel, subject.goals, today);
+  }, [subject, periodFilter, today, selectedMonth, allEntries]);
+
+  const callDaysEntries = useMemo(
+    () => filteredEntries.filter((e) => e.calls != null && Number(e.calls) > 0),
+    [filteredEntries],
+  );
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -193,6 +211,85 @@ export default function StatsPage() {
         </div>
       </header>
 
+      {/* 0. Periodjämförelse & Verifierade Snitt (KPI Sparkline Studio Cards) */}
+      <section className="kpi-spark-grid" aria-label="Periodöversikt och jämförelse">
+        <KpiSparkCard
+          label="Försäljningar i urval"
+          value={salesPerHourSummary.sales}
+          format={(n) => `${fmt(n)} st`}
+          tone="aqua"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.sales || 0)}
+          delta={
+            periodComparison?.deltas.sales != null
+              ? `${periodComparison.deltas.sales >= 0 ? '+' : ''}${Math.round(periodComparison.deltas.sales)}%`
+              : undefined
+          }
+          deltaTone={
+            periodComparison?.deltas.sales != null
+              ? periodComparison.deltas.sales >= 0 ? 'up' : 'down'
+              : undefined
+          }
+          sub={
+            periodComparison?.deltas.sales != null
+              ? `mot ${periodComparison.window.prevLabel}`
+              : `${salesPerHourSummary.entriesCount} registrerade dagar`
+          }
+        />
+
+        <KpiSparkCard
+          label="Total TB i urval"
+          value={salesPerHourSummary.tb}
+          format={(n) => fmtMoney(n)}
+          tone="mint"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.tb || 0)}
+          delta={
+            periodComparison?.deltas.tb != null
+              ? `${periodComparison.deltas.tb >= 0 ? '+' : ''}${Math.round(periodComparison.deltas.tb)}%`
+              : undefined
+          }
+          deltaTone={
+            periodComparison?.deltas.tb != null
+              ? periodComparison.deltas.tb >= 0 ? 'up' : 'down'
+              : undefined
+          }
+          sub={
+            periodComparison?.deltas.tb != null
+              ? `mot ${periodComparison.window.prevLabel}`
+              : funnel.avgTbPerSale != null
+                ? `Snitt ${fmtMoney(funnel.avgTbPerSale)} / affär`
+                : 'Ingen TB registrerad'
+          }
+        />
+
+        <KpiSparkCard
+          label="Snitt per registrering"
+          value={salesPerHourSummary.avgSalesPerEntry ?? 0}
+          format={(n) => (salesPerHourSummary.avgSalesPerEntry != null ? f1(n) : '—')}
+          tone="violet"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.sales || 0)}
+          sub={
+            salesPerHourSummary.avgTbPerEntry != null
+              ? `${fmtMoney(salesPerHourSummary.avgTbPerEntry)} TB / reg (${salesPerHourSummary.entriesCount} dgr)`
+              : 'Inga registreringar'
+          }
+        />
+
+        <KpiSparkCard
+          label="Konvertering"
+          value={funnel.hasReliableSample && funnel.overallCloseRatePct != null ? funnel.overallCloseRatePct : 0}
+          format={(n) => (funnel.hasReliableSample && funnel.overallCloseRatePct != null ? `${f1(n)}%` : '—')}
+          tone="amber"
+          series={series.filter((p) => p.convPct != null).slice(-14).map((p) => p.convPct || 0)}
+          sub={
+            funnel.hasReliableSample
+              ? `Baserad på ${funnel.telemetryDays} av ${funnel.totalEntriesCount} dgr`
+              : funnel.stages.length > 0
+                ? 'Behöver ≥5 samtal eller ≥3 kontakter'
+                : 'Saknar samtalsdata'
+          }
+        />
+      </section>
+
       {/* 1. Adaptive Conversion Funnel */}
       <ConversionFunnelCard funnel={funnel} />
 
@@ -248,6 +345,9 @@ export default function StatsPage() {
 
           <p style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 12 }}>
             Källa: {salesPerHourSummary.sourceLabel}
+            {salesPerHourSummary.isPartialCoverage && (
+              <> · Beräknad enbart på {salesPerHourSummary.coverageDays} av {salesPerHourSummary.entriesCount} dagar med timdata</>
+            )}
             {salesPerHourSummary.salesPerTalkHour != null && (
               <>
                 {' · '}
@@ -270,12 +370,20 @@ export default function StatsPage() {
 
           <div className="ll-kv-list" style={{ marginTop: 10 }}>
             <div className="ll-kv">
-              <span>Faktiskt arbetade timmar</span>
-              <b>{salesPerHourSummary.workedHours != null ? `${f1(salesPerHourSummary.workedHours)} h` : '—'}</b>
+              <span>Manuellt loggade arbetstimmar</span>
+              <b>
+                {salesPerHourSummary.manualHours != null
+                  ? `${f1(salesPerHourSummary.manualHours)} h (${salesPerHourSummary.manualCoverageDays}/${salesPerHourSummary.entriesCount} dgr)`
+                  : '—'}
+              </b>
             </div>
             <div className="ll-kv">
-              <span>Ready-tid (HeroBase)</span>
-              <b>{salesPerHourSummary.readyHours != null ? `${f1(salesPerHourSummary.readyHours)} h` : '—'}</b>
+              <span>Faktisk inloggad Ready-tid (HeroBase)</span>
+              <b>
+                {salesPerHourSummary.readyHours != null
+                  ? `${f1(salesPerHourSummary.readyHours)} h (${salesPerHourSummary.readyCoverageDays}/${salesPerHourSummary.entriesCount} dgr)`
+                  : '—'}
+              </b>
             </div>
             <div className="ll-kv">
               <span>Aktiv samtalstid (HeroBase)</span>
@@ -315,6 +423,9 @@ export default function StatsPage() {
           dailyGoalSales={subject.goals.monthly_sales / workdays}
           dailyGoalTb={subject.goals.monthly_tb / workdays}
           windowLabel={periodFilter === 'all' ? 'All historik' : monthLabel(selectedMonth)}
+          title="Daglig resultatutveckling"
+          defaultMetric="tb"
+          allowedMetrics={['tb', 'sales', 'conv']}
         />
         <ProductMixPro
           brandSales={metrics.brandSales}
@@ -327,17 +438,23 @@ export default function StatsPage() {
 
       {/* 5. What-If Simulator */}
       <WhatIfSimulator
+        key={`${subject.username}-${periodFilter}-${selectedMonth}`}
         defaultCallsPerDay={
-          metrics.kpis.calls != null && filteredEntries.length > 0
-            ? metrics.kpis.calls / Math.max(1, filteredEntries.length)
+          metrics.kpis.calls != null && callDaysEntries.length > 0
+            ? metrics.kpis.calls / callDaysEntries.length
             : 45
         }
-        defaultContactRatePct={metrics.answerRate != null ? metrics.answerRate : 35}
-        defaultConversionPct={metrics.kpis.conversionPct != null ? metrics.kpis.conversionPct : 35}
+        defaultContactRatePct={funnel.contactAnswerRatePct ?? (metrics.answerRate != null ? metrics.answerRate : 35)}
+        defaultConversionPct={
+          funnel.hasReliableSample && (funnel.contactCloseRatePct ?? funnel.overallCloseRatePct) != null
+            ? (funnel.contactCloseRatePct ?? funnel.overallCloseRatePct)!
+            : 35
+        }
         defaultAvgTb={metrics.kpis.avgTbPerSale != null ? metrics.kpis.avgTbPerSale : 450}
         workdays={workdays}
         salesTarget={subject.goals.monthly_sales}
         tbTarget={subject.goals.monthly_tb}
+        hasHistoricalTelemetry={funnel.hasReliableSample}
       />
     </div>
   );

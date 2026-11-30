@@ -1,8 +1,8 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, Mood } from '@/lib/types';
-import { MOOD_EMOJI, MOOD_LABEL, todayISO, pct } from '@/lib/calc';
+import { dateLabel, fmt, fmtMoney, MOOD_LABEL, pct, todayISO } from '@/lib/calc';
 import { beep, chime, confetti, haptic } from '@/lib/audio';
 import { useApp } from './app-provider';
 import { Icon } from './icons';
@@ -10,9 +10,31 @@ import { Ring } from './ui';
 
 const COMMON_TAGS = ['ny kund', 'befintlig kund', 'företag', 'ringer tillbaka', 'kampanj', 'mässa', 'telefon', 'besök'];
 
+type EntryDraft = {
+  sales: string;
+  tb: string;
+  brand: string;
+  kons: string;
+  brandTb: string;
+  konsTb: string;
+  hours: string;
+  calls: string;
+  contacts: string;
+  avgCallMin: string;
+  mood: Mood;
+  rating: string;
+  tags: string;
+  note: string;
+};
+
+function draftStorageKey(username: string, date: string) {
+  return `ll_entry_draft_v1:${username}:${date}`;
+}
+
 export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compact = false }: { initial?: Entry | null; date?: string; onSaved?: () => void; onCancel?: () => void; compact?: boolean }) {
-  const { me, data, reload, toast, sound, haptics, reducedMotion, motionMode } = useApp();
+  const { me, data, isOffline, reload, toast, sound, haptics, reducedMotion, motionMode } = useApp();
   const goals = data?.team.find((t) => t.username === me.username)?.goals;
+  const [loadedInitial, setLoadedInitial] = useState<Entry | null>(initial ?? null);
   const [date, setDate] = useState(initial?.entry_date || initialDate || todayISO());
   const [sales, setSales] = useState(String(initial?.sales ?? ''));
   const [tb, setTb] = useState(String(initial?.tb_sek ?? ''));
@@ -31,6 +53,113 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [restoredDraftDate, setRestoredDraftDate] = useState<string | null>(null);
+  const submitGuardRef = useRef(false);
+
+  const activeEntry = loadedInitial;
+
+  function applyEntryFields(entryObj: Entry) {
+    setLoadedInitial(entryObj);
+    setDate(entryObj.entry_date);
+    setSales(String(entryObj.sales ?? ''));
+    setTb(String(entryObj.tb_sek ?? ''));
+    setBrand(entryObj.brandkollen_sales == null ? '' : String(entryObj.brandkollen_sales));
+    setKons(entryObj.konsumentkollen_sales == null ? '' : String(entryObj.konsumentkollen_sales));
+    setBrandTb(entryObj.brandkollen_tb == null ? '' : String(entryObj.brandkollen_tb));
+    setKonsTb(entryObj.konsumentkollen_tb == null ? '' : String(entryObj.konsumentkollen_tb));
+    setHours(entryObj.hours == null ? '' : String(entryObj.hours));
+    setCalls(entryObj.calls == null ? '' : String(entryObj.calls));
+    setContacts(entryObj.contacts == null ? '' : String(entryObj.contacts));
+    setAvgCallMin(entryObj.avg_call_minutes == null ? '' : String(entryObj.avg_call_minutes));
+    setMood(entryObj.mood || null);
+    setRating(entryObj.rating == null ? '' : String(entryObj.rating));
+    setTags(entryObj.tags?.join(', ') || '');
+    setNote(entryObj.note || '');
+    setRestoredDraftDate(null);
+    setError(null);
+  }
+
+  // Restore local draft for new registrations if user previously lost connection or closed early
+  useEffect(() => {
+    if (activeEntry || typeof window === 'undefined') return;
+    try {
+      const raw = sessionStorage.getItem(draftStorageKey(me.username, date));
+      if (!raw) {
+        setRestoredDraftDate(null);
+        return;
+      }
+      const parsed = JSON.parse(raw) as Partial<EntryDraft>;
+      const hasAny = Boolean(
+        parsed.sales || parsed.tb || parsed.hours || parsed.calls || parsed.contacts || parsed.note || parsed.tags || parsed.mood,
+      );
+      if (!hasAny) return;
+      if (parsed.sales !== undefined) setSales(parsed.sales);
+      if (parsed.tb !== undefined) setTb(parsed.tb);
+      if (parsed.brand !== undefined) setBrand(parsed.brand);
+      if (parsed.kons !== undefined) setKons(parsed.kons);
+      if (parsed.brandTb !== undefined) setBrandTb(parsed.brandTb);
+      if (parsed.konsTb !== undefined) setKonsTb(parsed.konsTb);
+      if (parsed.hours !== undefined) setHours(parsed.hours);
+      if (parsed.calls !== undefined) setCalls(parsed.calls);
+      if (parsed.contacts !== undefined) setContacts(parsed.contacts);
+      if (parsed.avgCallMin !== undefined) setAvgCallMin(parsed.avgCallMin);
+      if (parsed.mood !== undefined) setMood(parsed.mood);
+      if (parsed.rating !== undefined) setRating(parsed.rating);
+      if (parsed.tags !== undefined) setTags(parsed.tags);
+      if (parsed.note !== undefined) setNote(parsed.note);
+      setRestoredDraftDate(date);
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.username, date, activeEntry]);
+
+  // Persist unsaved draft safely in sessionStorage for new entries
+  useEffect(() => {
+    if (activeEntry || typeof window === 'undefined') return;
+    try {
+      const key = draftStorageKey(me.username, date);
+      const hasAny = Boolean(sales || tb || hours || calls || contacts || note.trim() || tags.trim() || mood || rating);
+      if (!hasAny) {
+        sessionStorage.removeItem(key);
+        return;
+      }
+      const payload: EntryDraft = {
+        sales, tb, brand, kons, brandTb, konsTb, hours, calls, contacts, avgCallMin, mood, rating, tags, note,
+      };
+      sessionStorage.setItem(key, JSON.stringify(payload));
+    } catch {}
+  }, [activeEntry, me.username, date, sales, tb, brand, kons, brandTb, konsTb, hours, calls, contacts, avgCallMin, mood, rating, tags, note]);
+
+  function clearDraft() {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(draftStorageKey(me.username, date));
+      } catch {}
+    }
+    setSales('');
+    setTb('');
+    setBrand('');
+    setKons('');
+    setBrandTb('');
+    setKonsTb('');
+    setHours('');
+    setCalls('');
+    setContacts('');
+    setAvgCallMin('');
+    setMood(null);
+    setRating('');
+    setTags('');
+    setNote('');
+    setRestoredDraftDate(null);
+  }
+
+  // Detect if user switched date to a day that already has a saved entry (prevents accidental overwrite)
+  const existingForDate = useMemo(() => {
+    if (!date) return null;
+    const found = (data?.myEntries || []).find((e) => e.entry_date === date);
+    if (!found) return null;
+    if (activeEntry && activeEntry.id === found.id) return null;
+    return found;
+  }, [data?.myEntries, date, activeEntry]);
 
   // Tag suggestions: the seller's own most-used tags first, then the common ones.
   const tagSuggestions = useMemo(() => {
@@ -79,10 +208,16 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   const dateError = date > todayISO() ? 'Framtida datum kan inte registreras.' : null;
   const goalPct = goals && goals.daily_sales > 0 ? pct(salesN, goals.daily_sales) : 0;
   const avgTb = useMemo(() => {
-    const past = (data?.myEntries || []).filter((e) => e.sales > 0 && e.id !== initial?.id);
+    const past = (data?.myEntries || []).filter((e) => e.sales > 0 && e.id !== activeEntry?.id);
     const s = past.reduce((a, e) => a + Number(e.sales), 0);
     return s ? past.reduce((a, e) => a + Number(e.tb_sek), 0) / s : null;
-  }, [data, initial?.id]);
+  }, [data, activeEntry?.id]);
+  const lastLoggedHours = useMemo(() => {
+    const prev = (data?.myEntries || []).find(
+      (e) => e.id !== activeEntry?.id && e.hours != null && Number(e.hours) > 0,
+    );
+    return prev?.hours != null ? Number(prev.hours) : null;
+  }, [data?.myEntries, activeEntry?.id]);
 
   function setSalesInt(n: number) {
     setSales(String(Math.max(0, Math.min(9999, Math.round(n)))));
@@ -116,10 +251,15 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   }
 
   async function save() {
+    if (submitGuardRef.current || busy) return;
     setError(null);
     if (dateError) return setError(dateError);
     if (splitError) return setError('Produktuppdelningen kan inte överstiga totalt antal sälj.');
     if (activityError) return setError(activityError);
+    if (isOffline) {
+      return setError('Du är offline just nu. Dina siffror ligger tryggt sparade som lokalt utkast tills nätet är tillbaka.');
+    }
+    submitGuardRef.current = true;
     setBusy(true);
     try {
       const body: Record<string, unknown> = {
@@ -133,12 +273,12 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         tags: currentTags,
         note: note.trim() || null,
       };
-      if (date === todayISO() && salesN > Number(initial?.sales || 0)) {
+      if (date === todayISO() && salesN > Number(activeEntry?.sales || 0)) {
         body.record_hour = true;
       }
-      if (calls !== '' || initial?.calls != null) body.calls = callsN;
-      if (contacts !== '' || initial?.contacts != null) body.contacts = contactsN;
-      if (avgCallMin !== '' || initial?.avg_call_minutes != null) body.avg_call_minutes = avgCallN;
+      if (calls !== '' || activeEntry?.calls != null) body.calls = callsN;
+      if (contacts !== '' || activeEntry?.contacts != null) body.contacts = contactsN;
+      if (avgCallMin !== '' || activeEntry?.avg_call_minutes != null) body.avg_call_minutes = avgCallN;
       if (splitTouched) {
         body.brandkollen_sales = brandN ?? 0;
         body.konsumentkollen_sales = konsN ?? 0;
@@ -147,7 +287,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         body.brandkollen_tb = brandTb === '' ? 0 : Number(brandTb);
         body.konsumentkollen_tb = konsTb === '' ? 0 : Number(konsTb);
       }
-      if (initial?.id) body.replace_id = initial.id;
+      if (activeEntry?.id) body.replace_id = activeEntry.id;
       const res = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -156,8 +296,14 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || 'Kunde inte spara.');
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.removeItem(draftStorageKey(me.username, date));
+        } catch {}
+      }
+      setRestoredDraftDate(null);
       await reload();
-      const reached = goals && goals.daily_sales > 0 && salesN >= goals.daily_sales && (initial ? Number(initial.sales) < goals.daily_sales : true);
+      const reached = goals && goals.daily_sales > 0 && salesN >= goals.daily_sales && (activeEntry ? Number(activeEntry.sales) < goals.daily_sales : true);
       if (reached) {
         if (sound) chime();
         if (haptics) haptic([20, 40, 30]);
@@ -166,28 +312,38 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         if (sound) beep(660, 0.08, 'triangle', 0.04);
         if (haptics) haptic(12);
       }
-      toast(reached ? `Målet är nått för ${date === todayISO() ? 'idag' : 'dagen'} — ${salesN} sälj 🎯` : initial ? 'Registreringen är uppdaterad.' : 'Dagens siffror är sparade.');
+      const dayText = date === todayISO() ? 'idag' : dateLabel(date).toLowerCase();
+      toast(
+        reached
+          ? `Målet nått för ${dayText}: ${fmt(salesN)} sälj · ${fmtMoney(tbN)}`
+          : activeEntry
+            ? `Uppdaterade ${dayText}: ${fmt(salesN)} sälj · ${fmtMoney(tbN)}`
+            : `Sparade ${dayText}: ${fmt(salesN)} sälj · ${fmtMoney(tbN)}`,
+      );
       onSaved?.();
     } catch (err: any) {
-      setError(err?.message || 'Kunde inte spara.');
+      const msg = err?.message || 'Nätverksfel — siffrorna är sparade i ditt lokala utkast.';
+      setError(msg);
     } finally {
+      submitGuardRef.current = false;
       setBusy(false);
     }
   }
 
   async function remove() {
-    if (!initial?.id) return;
+    if (!activeEntry?.id || submitGuardRef.current || busy) return;
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
     }
+    submitGuardRef.current = true;
     setBusy(true);
     try {
       const res = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ action: 'delete', id: initial.id }),
+        body: JSON.stringify({ action: 'delete', id: activeEntry.id }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || 'Kunde inte ta bort.');
@@ -197,6 +353,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
     } catch (err: any) {
       setError(err?.message || 'Kunde inte ta bort.');
     } finally {
+      submitGuardRef.current = false;
       setBusy(false);
       setConfirmDelete(false);
     }
@@ -211,6 +368,24 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         </div>
       )}
 
+      {restoredDraftDate === date && !activeEntry && (
+        <div className="ll-info-box mint row-between" style={{ gap: 10, flexWrap: 'wrap' }} role="status">
+          <span>Osparat utkast återställt för {dateLabel(date).toLowerCase()}.</span>
+          <button type="button" className="btn btn-xs btn-ghost" onClick={clearDraft}>Rensa utkast</button>
+        </div>
+      )}
+
+      {existingForDate && (
+        <div className="ll-info-box row-between" style={{ gap: 10, flexWrap: 'wrap', borderColor: 'rgba(245, 194, 107, 0.36)', background: 'rgba(245, 158, 11, 0.08)' }} role="status">
+          <span>
+            <b>{dateLabel(date)}</b> har redan {fmt(existingForDate.sales)} sälj ({fmtMoney(existingForDate.tb_sek)}). Om du sparar nu ersätts den posten.
+          </span>
+          <button type="button" className="btn btn-xs btn-primary" onClick={() => applyEntryFields(existingForDate)}>
+            Ladda befintlig dag
+          </button>
+        </div>
+      )}
+
       <div className="entry-top">
         <div className="g-2" style={{ flex: 1 }}>
           <div className="field">
@@ -221,6 +396,16 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <label className="label" htmlFor="ef-hours">
               Timmar (valfritt)
               <span className="row" style={{ gap: 4 }}>
+                {lastLoggedHours != null && hours === '' && (
+                  <button
+                    type="button"
+                    className="label-action"
+                    onClick={() => setHours(String(lastLoggedHours))}
+                    disabled={busy}
+                  >
+                    Senaste ({lastLoggedHours}h)
+                  </button>
+                )}
                 {[4, 6, 8].map((h) => (
                   <button
                     key={h}
@@ -239,7 +424,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         </div>
         {goals && (
           <div className="entry-goal" title={`Dagsmål ${goals.daily_sales} sälj`}>
-            <Ring value={goalPct} size={74} stroke={7} label={salesN ? `${goalPct}%` : '–'} sub={`av ${goals.daily_sales}`} tone={goalPct >= 100 ? 'gold' : 'mint'} />
+            <Ring value={goalPct} size={74} stroke={7} label={salesN ? `${goalPct}%` : '–'} sub={`av ${goals.daily_sales}`} tone={goalPct >= 100 ? 'mint' : 'ice'} />
           </div>
         )}
       </div>
@@ -361,7 +546,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         <div className="row" role="group" aria-label="Dagens humör">
           {(['fire', 'great', 'ok', 'tired', 'bad'] as Mood[]).map((m) => (
             <button key={m} type="button" className={`btn btn-sm mood-btn ${mood === m ? 'btn-primary' : ''}`} onClick={() => setMood(mood === m ? null : m)} title={MOOD_LABEL[m!]} aria-pressed={mood === m}>
-              <span className="mood-emoji">{MOOD_EMOJI[m!]}</span> {MOOD_LABEL[m!]}
+              <span className={`mood-dot mood-${m}`} aria-hidden="true" /> {MOOD_LABEL[m!]}
             </button>
           ))}
         </div>
@@ -397,11 +582,11 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         <div className="hint" style={{ textAlign: 'right' }}>{note.length}/500</div>
       </div>
 
-      <div className="row" style={{ paddingTop: 2 }}>
+      <div className="row" style={{ paddingTop: 2, flexWrap: 'wrap', gap: 8 }}>
         <button className="btn btn-primary" type="submit" disabled={busy}>
-          <Icon name="save" size={15} /> {busy ? 'Sparar…' : initial ? 'Uppdatera registrering' : 'Spara registrering'}
+          <Icon name="save" size={15} /> {busy ? 'Sparar…' : activeEntry ? 'Uppdatera registrering' : 'Spara registrering'}
         </button>
-        {initial && (
+        {activeEntry && (
           <button className={`btn ${confirmDelete ? 'btn-danger solid' : 'btn-danger'}`} type="button" onClick={remove} disabled={busy}>
             <Icon name="trash" size={15} /> {confirmDelete ? 'Tryck igen för att ta bort' : 'Ta bort'}
           </button>
@@ -411,8 +596,8 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             Avbryt
           </button>
         )}
-        <span className="spacer" />
-        <span className="hint nowrap"><kbd className="kbd">{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'}</kbd>+<kbd className="kbd">↵</kbd> spara</span>
+        <span className="spacer hide-mobile" />
+        <span className="hint nowrap hide-mobile"><kbd className="kbd">{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'}</kbd>+<kbd className="kbd">↵</kbd> spara</span>
       </div>
       {!compact && (
         <div className="hint">

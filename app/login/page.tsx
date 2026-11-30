@@ -17,6 +17,19 @@ const SwedenJerseysStage = dynamic(
   },
 );
 
+const LOGIN_ACCOUNTS: {
+  username: JerseyPlayer['username'];
+  label: string;
+  number: string;
+  role: string;
+}[] = [
+  { username: 'fredland', label: 'Fredland', number: '7', role: 'Chef' },
+  { username: 'stille', label: 'Stille', number: '10', role: 'Säljare' },
+  { username: 'affe', label: 'Andreen', number: '9', role: 'Chef' },
+];
+
+const VALID_USERNAMES = new Set<string>(LOGIN_ACCOUNTS.map((a) => a.username));
+
 const MSG: Record<string, { text: string; kind?: 'warn' | 'ok' }> = {
   session: { text: 'Sessionen har gått ut. Logga in igen.' },
   logged_out: { text: 'Du är nu utloggad.', kind: 'ok' },
@@ -27,7 +40,7 @@ export default function LoginPage() {
   const router = useRouter();
   const rootRef = useRef<HTMLElement>(null);
   const pwRef = useRef<HTMLInputElement>(null);
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState<JerseyPlayer['username'] | ''>('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,7 +57,9 @@ export default function LoginPage() {
       const c = readStoredCookieConsent();
       if (c === null || c.preferences) {
         const saved = localStorage.getItem('ll_user');
-        if (saved && saved !== 'kvist') setUsername(saved);
+        if (saved && VALID_USERNAMES.has(saved)) {
+          setUsername(saved as JerseyPlayer['username']);
+        }
       }
     } catch {}
     setUserReady(true);
@@ -57,7 +72,7 @@ export default function LoginPage() {
     rootRef.current.style.setProperty('--ly', `${Math.round(e.clientY)}px`);
   }
 
-  function onSelectJersey(u: JerseyPlayer['username']) {
+  function selectAccount(u: JerseyPlayer['username']) {
     setUsername(u);
     setError(null);
     window.setTimeout(() => pwRef.current?.focus(), 40);
@@ -78,8 +93,13 @@ export default function LoginPage() {
     if (busy) return;
     setError(null);
     const cleanUser = username.trim().toLowerCase();
-    if (!cleanUser || !password) {
-      setError({ text: 'Ange användarnamn och lösenord.' });
+    if (!cleanUser || !VALID_USERNAMES.has(cleanUser)) {
+      setError({ text: 'Välj konto genom att klicka på Fredland, Stille eller Andreen.' });
+      bad();
+      return;
+    }
+    if (!password) {
+      setError({ text: 'Ange lösenord för valt konto.' });
       bad();
       return;
     }
@@ -93,7 +113,7 @@ export default function LoginPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError({ text: json?.error || 'Fel användarnamn eller lösenord.' });
+        setError({ text: json?.error || 'Fel konto eller lösenord.' });
         bad();
         return;
       }
@@ -112,6 +132,8 @@ export default function LoginPage() {
     }
   }
 
+  const selectedAccount = LOGIN_ACCOUNTS.find((a) => a.username === username) || null;
+
   return (
     <main ref={rootRef} className="login-root" onPointerMove={onPointerMove}>
       <div className="login-grid-bg" aria-hidden="true" />
@@ -121,7 +143,7 @@ export default function LoginPage() {
         <div className="login-jerseys-col">
           <SwedenJerseysStage
             selectedUser={username}
-            onSelectUser={onSelectJersey}
+            onSelectUser={selectAccount}
             reducedMotion={reducedMotion}
           />
         </div>
@@ -134,7 +156,7 @@ export default function LoginPage() {
               <span className="live-dot aqua" /> Label Lab Workspace
             </span>
             <h1>Logga in</h1>
-            <p className="sub">Välj tröja eller ange dina uppgifter för Label Lab.</p>
+            <p className="sub">Klicka på Fredland, Stille eller Andreen och ange lösenord.</p>
 
             {error && (
               <div className={`auth-alert ${error.kind === 'ok' ? 'ok' : ''}`} role="alert" style={{ marginBottom: 16 }}>
@@ -145,29 +167,33 @@ export default function LoginPage() {
 
             <form onSubmit={onSubmit} noValidate>
               <div className="auth-field">
-                <label className="label" htmlFor="username">Användarnamn</label>
-                <div className="input-group">
-                  <span className="input-icon">
-                    <Icon name="user" size={15} />
-                  </span>
-                  <input
-                    id="username"
-                    name="username"
-                    className="input has-icon"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
-                    placeholder="Användarnamn"
-                    disabled={busy || !userReady}
-                  />
+                <span className="label" style={{ marginBottom: 8 }}>Välj konto</span>
+                <div className="login-account-grid" role="radiogroup" aria-label="Välj konto att logga in på">
+                  {LOGIN_ACCOUNTS.map((acc) => {
+                    const active = username === acc.username;
+                    return (
+                      <button
+                        key={acc.username}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`login-account-btn ${active ? 'on' : ''}`}
+                        onClick={() => selectAccount(acc.username)}
+                        disabled={busy || !userReady}
+                      >
+                        <span className="login-account-num">#{acc.number}</span>
+                        <span className="login-account-name">{acc.label}</span>
+                        <span className="login-account-role">{acc.role}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="auth-field">
-                <label className="label" htmlFor="password">Lösenord</label>
+                <label className="label" htmlFor="password">
+                  Lösenord{selectedAccount ? ` · ${selectedAccount.label}` : ''}
+                </label>
                 <div className="input-group">
                   <span className="input-icon">
                     <Icon name="lock" size={15} />
@@ -183,7 +209,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     onKeyUp={capsState}
                     onKeyDown={capsState}
-                    placeholder="Lösenord"
+                    placeholder={selectedAccount ? `Lösenord för ${selectedAccount.label}` : 'Välj konto ovan först'}
                     disabled={busy}
                     aria-invalid={!!error && !caps}
                     aria-describedby={caps ? 'caps-warn' : undefined}
@@ -212,7 +238,7 @@ export default function LoginPage() {
               >
                 {busy ? 'Loggar in…' : (
                   <>
-                    Logga in <Icon name="arrow-right" size={15} />
+                    Logga in{selectedAccount ? ` som ${selectedAccount.label}` : ''} <Icon name="arrow-right" size={15} />
                   </>
                 )}
               </button>

@@ -1,9 +1,11 @@
 import type { IconName } from '@/components/icons';
-import type { Role } from './types';
+import { addDays, dateLabel, fmt, fmtMoney, todayISO } from './calc';
+import type { Entry, Role, TeamMember } from './types';
 
 export type CommandAction =
   | { type: 'navigate'; href: string }
   | { type: 'register'; date?: string }
+  | { type: 'edit-entry'; entry: Entry }
   | { type: 'quick-plus' }
   | { type: 'refresh' }
   | { type: 'copy-day' }
@@ -11,10 +13,11 @@ export type CommandAction =
   | { type: 'copy-weekly' }
   | { type: 'toggle-sound' }
   | { type: 'toggle-motion' }
+  | { type: 'toggle-sidebar' }
   | { type: 'shortcuts' }
   | { type: 'logout' };
 
-export type CommandGroup = 'Navigera' | 'Åtgärder' | 'Inställningar';
+export type CommandGroup = 'Navigera' | 'Åtgärder' | 'Registreringar' | 'Inställningar';
 
 export type Command = {
   id: string;
@@ -23,6 +26,7 @@ export type Command = {
   icon: IconName;
   action: CommandAction;
   keywords?: string;
+  meta?: string;
   role?: Role;
   hint?: string;
 };
@@ -40,14 +44,14 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Min Dashboard', icon: 'overview', section: 'PERSONLIGT', keywords: 'hem översikt start idag ring behov daily focus morgonmål' },
-  { href: '/month', label: 'Min Månad', icon: 'month', section: 'PERSONLIGT', keywords: 'månadsöversikt mål tb resultat prognos csv kalkyl' },
+  { href: '/month', label: 'Min Månad', icon: 'month', section: 'PERSONLIGT', keywords: 'månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet' },
   { href: '/stats', label: 'Min Statistik', icon: 'stats', section: 'PERSONLIGT', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if veckodag' },
-  { href: '/history', label: 'Min Historik', icon: 'history', section: 'PERSONLIGT', keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid' },
-  { href: '/ai-coach', label: 'AI Coach', icon: 'ai', section: 'PERSONLIGT', keywords: 'ai coach rådgivare förslag analys prompt', badge: 'ai' },
+  { href: '/history', label: 'Min Historik', icon: 'history', section: 'PERSONLIGT', keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid anteckningar' },
   { href: '/team', label: 'Team Dashboard', icon: 'team', section: 'TEAM', keywords: 'team säljare ranking mål chef prestation rekord milstolpar tröja streak' },
   { href: '/team/stats', label: 'Teamets Statistik', icon: 'bar-chart', section: 'TEAM', keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap' },
   { href: '/team/chat', label: 'Team Chat', icon: 'comments', section: 'TEAM', keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara', badge: 'chat' },
-  { href: '/advent', label: 'Julkalendern', icon: 'calendar', section: 'TEAM', keywords: 'julkalender luckor december' },
+  { href: '/ai-coach', label: 'AI Coach', icon: 'ai', section: 'KONTO', keywords: 'ai coach rådgivare förslag analys prompt konto', badge: 'ai' },
+  { href: '/advent', label: 'Julkalendern', icon: 'calendar', section: 'KONTO', keywords: 'julkalender luckor december konto' },
   { href: '/settings', label: 'Inställningar', icon: 'settings', section: 'KONTO', keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk' },
 ];
 
@@ -62,17 +66,70 @@ export function buildCommands(): Command[] {
   }));
   const actions: Command[] = [
     { id: 'act:register', label: 'Registrera dagens siffror', group: 'Åtgärder', icon: 'plus', action: { type: 'register' }, keywords: 'ny registrering lägg in spara dag', role: 'seller', hint: 'N' },
+    { id: 'act:register-yesterday', label: 'Registrera gårdagens siffror', group: 'Åtgärder', icon: 'calendar', action: { type: 'register', date: addDays(todayISO(), -1) }, keywords: 'igår saknad dag retroaktivt lägg in', role: 'seller' },
     { id: 'act:quick-plus', label: '+1 sälj idag', group: 'Åtgärder', icon: 'zap', action: { type: 'quick-plus' }, keywords: 'snabb plus lägg till', role: 'seller' },
     { id: 'act:refresh', label: 'Uppdatera siffrorna', group: 'Åtgärder', icon: 'refresh', action: { type: 'refresh' }, keywords: 'ladda om refresh hämta', hint: 'R' },
     { id: 'act:copy-day', label: 'Kopiera dagens avstämning', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-day' }, keywords: 'dagens avstämning standup check-in kopiera slack whatsapp' },
     { id: 'act:copy-report', label: 'Kopiera månadsrapport', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-report' }, keywords: 'dela whatsapp sammanfattning text rapport' },
     { id: 'act:copy-weekly', label: 'Kopiera veckobrev', group: 'Åtgärder', icon: 'mail', action: { type: 'copy-weekly' }, keywords: 'veckobrev fokus sammanfattning veckorapport' },
     { id: 'act:shortcuts', label: 'Visa kortkommandon', group: 'Åtgärder', icon: 'keyboard', action: { type: 'shortcuts' }, keywords: 'hjälp tangentbord shortcuts', hint: '?' },
+    { id: 'set:sidebar', label: 'Växla kompakt sidomeny', group: 'Inställningar', icon: 'panel-left', action: { type: 'toggle-sidebar' }, keywords: 'sidomeny sidebar kollaps rail fokus', hint: '[' },
     { id: 'set:sound', label: 'Slå av/på ljud', group: 'Inställningar', icon: 'volume', action: { type: 'toggle-sound' }, keywords: 'ljud effekt ping notis tyst' },
     { id: 'set:motion', label: 'Växla rörelse (Studio/Tyst)', group: 'Inställningar', icon: 'sparkles', action: { type: 'toggle-motion' }, keywords: 'animation 3d effekt tyst' },
     { id: 'act:logout', label: 'Logga ut', group: 'Inställningar', icon: 'logout', action: { type: 'logout' }, keywords: 'logga ut session stäng' },
   ];
-  return [...actions.slice(0, 2), ...nav, ...actions.slice(2)];
+  return [...actions.slice(0, 3), ...nav, ...actions.slice(3)];
+}
+
+/**
+ * Dynamic Command Center entries: searches recent entries so users can jump straight to a past day in ⌘K.
+ * Respects RBAC: managers only search public team KPIs (never private notes/mood/tags).
+ */
+export function buildDynamicEntryCommands(params: {
+  role: Role;
+  myEntries: Entry[];
+  teamMembers: TeamMember[];
+}): Command[] {
+  const { role, myEntries, teamMembers } = params;
+  if (role === 'seller') {
+    return myEntries
+      .slice()
+      .sort((a, b) => b.entry_date.localeCompare(a.entry_date))
+      .slice(0, 25)
+      .map((e) => {
+        const tagText = Array.isArray(e.tags) ? e.tags.join(' ') : '';
+        return {
+          id: `entry:${e.id}:${e.entry_date}`,
+          label: `${dateLabel(e.entry_date)} · ${fmt(e.sales)} sälj`,
+          meta: fmtMoney(e.tb_sek),
+          group: 'Registreringar' as const,
+          icon: 'edit' as const,
+          action: { type: 'edit-entry' as const, entry: e },
+          keywords: `${e.entry_date} ${dateLabel(e.entry_date)} ${tagText} ${e.note || ''} redigera dag`,
+        };
+      });
+  }
+
+  const nameByUser: Record<string, string> = {};
+  for (const m of teamMembers) nameByUser[m.username] = m.display_name;
+  return teamMembers
+    .filter((m) => m.role === 'seller')
+    .flatMap((m) => m.entries)
+    .slice()
+    .sort((a, b) => b.entry_date.localeCompare(a.entry_date))
+    .slice(0, 25)
+    .map((e) => {
+      const sellerName = nameByUser[e.seller_username] || e.seller_username;
+      return {
+        id: `team-entry:${e.id}:${e.entry_date}`,
+        label: `${sellerName} · ${dateLabel(e.entry_date)}`,
+        meta: `${fmt(e.sales)} st · ${fmtMoney(e.tb_sek)}`,
+        group: 'Registreringar' as const,
+        icon: 'history' as const,
+        action: { type: 'navigate' as const, href: '/history' },
+        keywords: `${sellerName} ${e.entry_date} ${dateLabel(e.entry_date)} historik`,
+      };
+    });
 }
 
 export function fold(s: string): string {

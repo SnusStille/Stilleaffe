@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Badge, Modal } from '@/components/ui';
 import { AdventSnow } from '@/components/advent-snow';
@@ -92,6 +92,12 @@ export default function AdventCalendarPage() {
   };
 
   const completedCount = doors.filter((d) => d.completedByMe).length;
+  const unlockedCount = doors.filter((d) => d.unlocked).length;
+  const daysToStart = useMemo(() => {
+    if (!today || today >= '2026-12-01') return 0;
+    const ms = Date.parse('2026-12-01T12:00:00Z') - Date.parse(`${today}T12:00:00Z`);
+    return Math.max(1, Math.round(ms / 86_400_000));
+  }, [today]);
 
   return (
     <div className="ll-page">
@@ -99,14 +105,19 @@ export default function AdventCalendarPage() {
 
       <header className="ll-header">
         <div>
-          <span className="ll-kicker gold">1–24 December 2026</span>
+          <span className="ll-kicker gold">KONTO · 1–24 December 2026</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Label Lab Julkalender</h1>
           <p className="ll-subtitle">
             24 luckor med säljuppdrag, quiz och gemensamma team-bonusar.
           </p>
         </div>
 
-        <div className="row" style={{ gap: 10 }}>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          {daysToStart > 0 ? (
+            <Badge tone="ice">Öppnar om {daysToStart} {daysToStart === 1 ? 'dag' : 'dagar'} · 1 dec</Badge>
+          ) : (
+            <Badge tone="ice">{unlockedCount} / 24 öppna</Badge>
+          )}
           <Badge tone="gold">{teamPoints} team-poäng</Badge>
           <Badge tone="mint">{completedCount} / 24 klara ({me.display_name})</Badge>
         </div>

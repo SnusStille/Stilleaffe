@@ -27,14 +27,22 @@ export function ConversionFunnelCard({ funnel }: { funnel: AdaptiveFunnel }) {
         </div>
 
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {funnel.overallCloseRatePct != null && (
+          {funnel.overallCloseRatePct != null && funnel.hasReliableSample ? (
             <Badge tone="mint">Avslut: {f1(funnel.overallCloseRatePct)}%</Badge>
-          )}
+          ) : funnel.stages.length > 0 ? (
+            <Badge tone="gold">Litet samtalsunderlag (&lt;5 samtal)</Badge>
+          ) : null}
           <Badge tone="ice">
             {fmt(funnel.totalSales)} sälj · {fmtMoney(funnel.totalTb)}
           </Badge>
         </div>
       </div>
+
+      {funnel.stages.length > 0 && funnel.isPartialTelemetry && (
+        <div style={{ fontSize: 12, color: 'var(--mu)', marginBottom: 12 }}>
+          Baserad på <b style={{ color: 'var(--tx-2)' }}>{funnel.telemetryDays} av {funnel.totalEntriesCount}</b> registrerade dagar med samtals-/kontaktdata ({fmt(funnel.matchedSales)} matchade avslut).
+        </div>
+      )}
 
       {funnel.stages.length === 0 ? (
         <div className="ll-honest-empty">

@@ -79,7 +79,11 @@ export type IconName =
   | 'smile'
   | 'bell-off'
   | 'key'
-  | 'crown';
+  | 'crown'
+  | 'panel-left'
+  | 'columns'
+  | 'arrow-up-down'
+  | 'chevrons-up-down';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   overview: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
@@ -159,6 +163,10 @@ const PATHS: Record<IconName, React.ReactNode> = {
   'bell-off': <><path d="M13.73 21a2 2 0 0 1-3.46 0" /><path d="M18.63 13A17.89 17.89 0 0 1 18 8" /><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14" /><path d="M18 8a6 6 0 0 0-9.33-5" /><path d="M2 2l20 20" /></>,
   key: <><circle cx="7.5" cy="15.5" r="5.5" /><path d="M21 2l-9.6 9.6" /><path d="M15.5 7.5l3 3L22 7l-3-3" /></>,
   crown: <path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4z" />,
+  'panel-left': <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /></>,
+  columns: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 3v18" /></>,
+  'arrow-up-down': <><path d="M7 15l5 5 5-5M7 9l5-5 5 5" /></>,
+  'chevrons-up-down': <><path d="M7 15l5 5 5-5M7 9l5-5 5 5" /></>,
 };
 
 export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {

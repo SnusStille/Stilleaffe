@@ -1,12 +1,20 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from './icons';
+import { Toaster, toast as sonnerToast } from 'sonner';
 import { readStoredCookieConsent } from '@/lib/cookie-consent';
-import type { DataPayload, Entry } from '@/lib/types';
-import type { AuthUser } from '@/lib/types';
+import type { AuthUser, ChatMemberPresence, ChatMessage, DataPayload, Entry } from '@/lib/types';
 
 type ToastKind = 'ok' | 'err' | 'info';
+export type ToastAction = { label: string; onClick: () => void };
+
+export type ChatSnapshot = {
+  messages: ChatMessage[];
+  presence: ChatMemberPresence[];
+  unreadCount: number;
+  lastReadId: number;
+  muted: boolean;
+};
 
 export type RegisterRequest = { date: string | null; entry: Entry | null };
 
@@ -15,8 +23,9 @@ type Ctx = {
   data: DataPayload | null;
   loading: boolean;
   error: string | null;
+  isOffline: boolean;
   reload: () => Promise<void>;
-  toast: (message: string, kind?: ToastKind) => void;
+  toast: (message: string, kind?: ToastKind, action?: ToastAction) => void;
   toasts: { id: number; message: string; kind: ToastKind }[];
   sound: boolean;
   haptics: boolean;
@@ -25,6 +34,8 @@ type Ctx = {
   reducedMotion: boolean;
   motionMode: 'studio' | 'quiet';
   setMotionMode: (v: 'studio' | 'quiet') => void;
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (v: boolean) => void;
   /** Shared "Registrera" dialog — opened from the topbar, overview, week strip or command palette. */
   register: RegisterRequest | null;
   openRegister: (req?: { date?: string; entry?: Entry | null }) => void;
@@ -35,33 +46,53 @@ type Ctx = {
   setHelpOpen: (v: boolean) => void;
   unreadChatCount: number;
   setUnreadChatCount: (n: number) => void;
+  chatSnapshot: ChatSnapshot | null;
+  setChatSnapshot: React.Dispatch<React.SetStateAction<ChatSnapshot | null>>;
+  chatStreamState: 'live' | 'reconnecting';
 };
 
 const AppContext = createContext<Ctx | null>(null);
-
-const TOAST_ICON: Record<ToastKind, 'check-circle' | 'alert-circle' | 'info'> = { ok: 'check-circle', err: 'alert-circle', info: 'info' };
 
 export function AppProvider({ user, children }: { user: AuthUser; children: React.ReactNode }) {
   const [data, setData] = useState<DataPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; message: string; kind: ToastKind }[]>([]);
   const [sound, setSoundState] = useState(true);
   const [haptics, setHapticsState] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [motionMode, setMotionModeState] = useState<'studio' | 'quiet'>('studio');
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState(false);
   const [register, setRegister] = useState<RegisterRequest | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [chatSnapshot, setChatSnapshot] = useState<ChatSnapshot | null>(null);
+  const [chatStreamState, setChatStreamState] = useState<'live' | 'reconnecting'>('live');
   const lastNotifiedMsgId = useRef<number>(0);
   const idRef = useRef(0);
   const alive = useRef(true);
 
-  const toast = useCallback((message: string, kind: ToastKind = 'ok') => {
+  const toast = useCallback((message: string, kind: ToastKind = 'ok', action?: ToastAction) => {
     const id = ++idRef.current;
     setToasts((list) => [...list.slice(-3), { id, message, kind }]);
     window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), kind === 'err' ? 5200 : 3400);
+
+    const opts = {
+      duration: kind === 'err' ? 5200 : action ? 5500 : 3400,
+      action: action
+        ? {
+            label: action.label,
+            onClick: action.onClick,
+          }
+        : undefined,
+    };
+    try {
+      if (kind === 'err') sonnerToast.error(message, opts);
+      else if (kind === 'info') sonnerToast.info(message, opts);
+      else sonnerToast.success(message, opts);
+    } catch {}
   }, []);
 
   const reload = useCallback(async () => {
@@ -73,8 +104,12 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setData(json);
       if (typeof json?.chatUnreadCount === 'number') setUnreadChatCount(json.chatUnreadCount);
       setError(null);
+      setIsOffline(false);
     } catch (e: any) {
-      if (alive.current) setError(e?.message || 'Kunde inte hämta data.');
+      if (alive.current) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) setIsOffline(true);
+        setError(e?.message || 'Kunde inte hämta data.');
+      }
     } finally {
       if (alive.current) setLoading(false);
     }
@@ -82,6 +117,14 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
 
   useEffect(() => {
     alive.current = true;
+    if (typeof navigator !== 'undefined') setIsOffline(navigator.onLine === false);
+    const onOffline = () => setIsOffline(true);
+    const onOnline = () => {
+      setIsOffline(false);
+      void reload();
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
     void reload();
     const timer = window.setInterval(() => void reload(), 60_000);
     const onVisible = () => {
@@ -90,6 +133,8 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive.current = false;
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
@@ -101,10 +146,18 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
     let es: EventSource | null = null;
     try {
       es = new EventSource('/api/chat/stream');
+      es.onopen = () => {
+        if (!closed) setChatStreamState('live');
+      };
+      es.onerror = () => {
+        if (!closed) setChatStreamState('reconnecting');
+      };
       es.addEventListener('snapshot', (ev) => {
         if (closed) return;
         try {
-          const snap = JSON.parse((ev as MessageEvent).data);
+          const snap: ChatSnapshot = JSON.parse((ev as MessageEvent).data);
+          setChatStreamState('live');
+          setChatSnapshot(snap);
           if (typeof snap?.unreadCount === 'number') setUnreadChatCount(snap.unreadCount);
           const msgs = Array.isArray(snap?.messages) ? snap.messages : [];
           const newest = msgs[msgs.length - 1];
@@ -140,6 +193,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
         setSoundState(localStorage.getItem('ll_sound') !== '0');
         setHapticsState(localStorage.getItem('ll_haptics') !== '0');
         setMotionModeState(localStorage.getItem('ll_motion') === 'quiet' ? 'quiet' : 'studio');
+        setSidebarCollapsedState(localStorage.getItem('ll_sidebar_collapsed') === '1');
       }
     } catch {}
     const onConsentChange = () => {
@@ -147,6 +201,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
         setSoundState(true);
         setHapticsState(true);
         setMotionModeState('studio');
+        setSidebarCollapsedState(false);
       }
     };
     window.addEventListener('ll-cookie-consent-changed', onConsentChange);
@@ -181,6 +236,13 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       if (c === null || c.preferences) localStorage.setItem('ll_motion', v);
     } catch {}
   }, []);
+  const setSidebarCollapsed = useCallback((v: boolean) => {
+    setSidebarCollapsedState(v);
+    try {
+      const c = readStoredCookieConsent();
+      if (c === null || c.preferences) localStorage.setItem('ll_sidebar_collapsed', v ? '1' : '0');
+    } catch {}
+  }, []);
 
   const openRegister = useCallback((req?: { date?: string; entry?: Entry | null }) => {
     setRegister({ date: req?.date || null, entry: req?.entry || null });
@@ -193,6 +255,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       data,
       loading,
       error,
+      isOffline,
       reload,
       toast,
       toasts,
@@ -203,6 +266,8 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       reducedMotion,
       motionMode,
       setMotionMode,
+      sidebarCollapsed,
+      setSidebarCollapsed,
       register,
       openRegister,
       closeRegister,
@@ -212,21 +277,35 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setHelpOpen,
       unreadChatCount,
       setUnreadChatCount,
+      chatSnapshot,
+      setChatSnapshot,
+      chatStreamState,
     }),
-    [user, data, loading, error, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, register, openRegister, closeRegister, paletteOpen, helpOpen, unreadChatCount],
+    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, register, openRegister, closeRegister, paletteOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
   );
 
   return (
     <AppContext.Provider value={value}>
       {children}
-      <div className="toast-wrap" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>
-            <Icon name={TOAST_ICON[t.kind]} size={15} className="toast-ic" />
-            <span>{t.message}</span>
-          </div>
-        ))}
-      </div>
+      <Toaster
+        theme="dark"
+        position="bottom-right"
+        expand
+        richColors={false}
+        closeButton
+        toastOptions={{
+          className: 'll-sonner-toast',
+          classNames: {
+            toast: 'll-sonner-toast',
+            title: 'll-sonner-title',
+            actionButton: 'll-sonner-action',
+            closeButton: 'll-sonner-close',
+            success: 'll-sonner-ok',
+            error: 'll-sonner-err',
+            info: 'll-sonner-info',
+          },
+        }}
+      />
     </AppContext.Provider>
   );
 }

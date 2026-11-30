@@ -1,13 +1,18 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AiCoachPrism } from '@/components/platinum-backdrop';
 import { Badge } from '@/components/ui';
-import { AI_COACH_ROADMAP, AI_COACH_SUGGESTIONS, getAiCoachStatus } from '@/lib/ai-coach';
-import { currentMonthKey, fmt, fmtMoney, monthBounds } from '@/lib/calc';
-import { resolveMonthGoals } from '@/lib/monthly-goals';
+import {
+  AI_COACH_ROADMAP,
+  AI_COACH_SUGGESTIONS,
+  buildAiCoachContext,
+  getAiCoachStatus,
+} from '@/lib/ai-coach';
+import { f1, fmt, fmtMoney, todayISO } from '@/lib/calc';
 import type { Entry, Goals } from '@/lib/types';
 
 type LocalCoachMessage = {
@@ -18,36 +23,51 @@ type LocalCoachMessage = {
 };
 
 export default function AiCoachPage() {
-  const { me, data, motionMode } = useApp();
+  const { me, data, motionMode, toast } = useApp();
   const status = getAiCoachStatus();
+  const isManager = me.role === 'manager';
   const [messages, setMessages] = useState<LocalCoachMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [managerScope, setManagerScope] = useState<string>('team');
 
-  const curMonth = currentMonthKey();
-  const bounds = useMemo(() => monthBounds(curMonth), [curMonth]);
+  const sellers = useMemo(() => (data?.team || []).filter((m) => m.role === 'seller'), [data?.team]);
 
-  const contextSnapshot = useMemo(() => {
-    const entries = (me.role === 'seller'
-      ? data?.myEntries || []
-      : (data?.team || []).filter((t) => t.role === 'seller').flatMap((t) => t.entries as Entry[]));
-    const monthRows = entries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
-    const sales = monthRows.reduce((s, e) => s + Number(e.sales || 0), 0);
-    const tb = monthRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-    const baseline: Record<string, Goals> = {};
-    for (const m of data?.team || []) baseline[m.username] = m.goals;
-    const resolved = resolveMonthGoals(data?.monthlyGoals || [], curMonth, data?.team || [], baseline);
-    const targetSales =
-      me.role === 'seller'
-        ? resolved.personal[me.username]?.sales_target || 140
-        : resolved.team.sales_target;
-    return {
-      sales,
-      targetSales,
-      avgTb: sales > 0 ? Math.round(tb / sales) : 0,
-      focusToday: data?.dailyFocusToday?.focus_area || data?.dailyFocusToday?.goal_text || null,
-    };
-  }, [data, me, bounds, curMonth]);
+  const goalsByUser = useMemo(() => {
+    const map: Record<string, Goals> = {};
+    for (const m of data?.team || []) map[m.username] = m.goals;
+    return map;
+  }, [data?.team]);
+
+  const coachContext = useMemo(
+    () =>
+      buildAiCoachContext({
+        viewerRole: me.role,
+        viewerUsername: me.username,
+        viewerDisplayName: me.display_name,
+        subjectUsername: isManager ? managerScope : me.username,
+        myEntries: (data?.myEntries || []) as Entry[],
+        teamMembers: data?.team || [],
+        monthlyGoals: data?.monthlyGoals || [],
+        goalsByUser,
+        dailyFocusToday: data?.dailyFocusToday ?? null,
+        heroBaseStatus: data?.heroBaseStatus,
+        today: data?.now?.slice(0, 10) || todayISO(),
+      }),
+    [me, isManager, managerScope, data, goalsByUser],
+  );
+
+  async function copyContextBrief(customPrompt?: string) {
+    const text = customPrompt
+      ? `${coachContext.contextBriefText}\n\nFRÅGA:\n${customPrompt}`
+      : coachContext.contextBriefText;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Coaching-underlaget är kopierat till urklipp.');
+    } catch {
+      toast('Kunde inte kopiera automatiskt.', 'err');
+    }
+  }
 
   async function sendPrompt(textToSend: string) {
     const clean = textToSend.trim();
@@ -92,13 +112,31 @@ export default function AiCoachPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker ice">PERSONLIGT · AI COACH</span>
+          <span className="ll-kicker ice">KONTO · AI COACH</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Label Lab AI Coach</h1>
           <p className="ll-subtitle">
-            Personlig säljcoachning kopplad till dina riktiga mål, samtalstakter och dagliga fokusområden.
+            Förberedelse inför pass, måluppföljning och reflektion kopplad till din verifierade prestation — strikt avgränsad efter behörighet.
           </p>
         </div>
         <div className="ll-actions">
+          {isManager && sellers.length > 0 && (
+            <select
+              className="select"
+              value={managerScope}
+              onChange={(e) => setManagerScope(e.target.value)}
+              aria-label="Välj datakontext"
+            >
+              <option value="team">Hela teamet (aggregerat)</option>
+              {sellers.map((s) => (
+                <option key={s.username} value={s.username}>
+                  {s.display_name} (offentliga KPI:er)
+                </option>
+              ))}
+            </select>
+          )}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copyContextBrief()}>
+            <Icon name="copy" size={14} /> Kopiera underlag
+          </button>
           <Badge tone="gold">{status.connected ? 'Ansluten' : 'API ej ansluten ännu'}</Badge>
         </div>
       </header>
@@ -109,39 +147,97 @@ export default function AiCoachPage() {
         <div style={{ flex: 1 }}>
           <strong>{status.reason}</strong>
           <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-            Gränssnittet, konversationsytan och din verkliga datakontext är klara. Inga påhittade eller simulerade AI-svar genereras förrän API-kopplingen aktiveras.
+            Underlaget nedan sammanställs i realtid från dina faktiska mål och registreringar. Inga påhittade eller simulerade AI-svar genereras förrän API-kopplingen aktiveras.
           </div>
         </div>
         <span className="tag">{status.provider}</span>
       </div>
 
+      {/* Verifierade Fokusförslag & Historiksignaler */}
+      {coachContext.recommendations.length > 0 && (
+        <section aria-label="Automatiska fokusförslag från din data">
+          <div className="row-between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <span className="ll-kicker mint">Databaserade fokusområden · {coachContext.monthLabelText}</span>
+              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
+                Fakta att ta med in i dagens pass
+              </h2>
+            </div>
+            {!isManager && !coachContext.todayFocusText && (
+              <Link href="/" className="btn btn-xs btn-ghost">
+                <Icon name="target" size={12} /> Sätt dagens fokus →
+              </Link>
+            )}
+          </div>
+          <div className="grid g-2">
+            {coachContext.recommendations.map((rec) => (
+              <div key={rec.id} className="card" style={{ padding: '14px 16px' }}>
+                <div className="row-between" style={{ marginBottom: 6 }}>
+                  <span className={`ll-kicker ${rec.tone === 'slate' ? '' : rec.tone}`}>{rec.area}</span>
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 650, color: 'var(--tx)' }}>{rec.title}</div>
+                <p style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 4, lineHeight: 1.5 }}>{rec.detail}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="ai-layout">
-        {/* Vänster: 3D-kristall + Datakontext + Framtida moduler */}
+        {/* Vänster: 3D-kristall + Verifierad Datakontext + Framtida moduler */}
         <aside className="stack" style={{ gap: 16 }}>
           <section className="card ai-context-card">
             <div className="ai-prism-row">
               <AiCoachPrism quiet={motionMode === 'quiet'} />
               <div>
-                <div className="kicker">Redo datakontext</div>
-                <div style={{ fontSize: 15, fontWeight: 650, marginTop: 4 }}>{me.display_name}</div>
+                <div className="kicker">RBAC-säkrad kontext</div>
+                <div style={{ fontSize: 15, fontWeight: 650, marginTop: 4 }}>{coachContext.scopeLabel}</div>
                 <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>
-                  När API:t ansluts läser coachen dessa siffror i realtid:
+                  {isManager
+                    ? 'Inkluderar endast aggregerade nyckeltal — inga privata anteckningar eller humör.'
+                    : 'Dina personliga mål, takt och historik — aldrig delade med andra säljare.'}
                 </p>
               </div>
             </div>
             <div className="ll-kv-list" style={{ marginTop: 14 }}>
               <div className="ll-kv">
-                <span>Månadens sälj</span>
-                <b>{fmt(contextSnapshot.sales)} / {fmt(contextSnapshot.targetSales)} st</b>
+                <span>Månadens sälj ({coachContext.salesPct}%)</span>
+                <b>{fmt(coachContext.sales)} / {fmt(coachContext.salesTarget)} st</b>
+              </div>
+              <div className="ll-kv">
+                <span>Månadens TB ({coachContext.tbPct}%)</span>
+                <b style={{ color: 'var(--mint)' }}>{fmtMoney(coachContext.tb)} / {fmtMoney(coachContext.tbTarget)}</b>
+              </div>
+              <div className="ll-kv">
+                <span>Behov / kvarvarande dag ({coachContext.remainingWorkdays} dgr)</span>
+                <b>{coachContext.neededSalesPerDay != null ? `${f1(coachContext.neededSalesPerDay)} st/dag` : '—'}</b>
               </div>
               <div className="ll-kv">
                 <span>Snitt-TB / affär</span>
-                <b>{contextSnapshot.avgTb > 0 ? fmtMoney(contextSnapshot.avgTb) : '—'}</b>
+                <b>{coachContext.avgTbPerSale != null ? fmtMoney(coachContext.avgTbPerSale) : '—'}</b>
               </div>
               <div className="ll-kv">
-                <span>Dagens fokus</span>
-                <b>{contextSnapshot.focusToday || 'Ej satt idag'}</b>
+                <span>Sälj / arbetad timme</span>
+                <b>{coachContext.salesPerHour != null ? f1(coachContext.salesPerHour) : '—'}</b>
               </div>
+              <div className="ll-kv">
+                <span>Konvertering</span>
+                <b>{coachContext.hasReliableConversion && coachContext.conversionPct != null ? `${f1(coachContext.conversionPct)}%` : 'Otillräckligt underlag'}</b>
+              </div>
+              <div className="ll-kv">
+                <span>30d dagstakt</span>
+                <b>
+                  {coachContext.recent30dSalesPerDay != null
+                    ? `${f1(coachContext.recent30dSalesPerDay)}/dag${coachContext.salesPerDayDeltaPct != null ? ` (${coachContext.salesPerDayDeltaPct > 0 ? '+' : ''}${coachContext.salesPerDayDeltaPct}%)` : ''}`
+                    : '—'}
+                </b>
+              </div>
+              {!isManager && (
+                <div className="ll-kv">
+                  <span>Dagens fokus</span>
+                  <b>{coachContext.todayFocusText || 'Ej satt idag'}</b>
+                </div>
+              )}
             </div>
           </section>
 
@@ -174,11 +270,20 @@ export default function AiCoachPage() {
                 <div className="muted" style={{ fontSize: 11.5 }}>Utkastläge · Väntar på API-anslutning</div>
               </div>
             </div>
-            {messages.length > 0 && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMessages([])}>
-                Rensa ytan
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => void copyContextBrief(draft.trim() || undefined)}
+              >
+                <Icon name="copy" size={13} /> Kopiera underlag
               </button>
-            )}
+              {messages.length > 0 && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMessages([])}>
+                  Rensa ytan
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="ai-messages">
@@ -188,8 +293,8 @@ export default function AiCoachPage() {
                   <Icon name="sparkles" size={18} />
                 </div>
                 <h3>Vad vill du vässa idag, {me.display_name}?</h3>
-                <p className="muted" style={{ maxWidth: 440, margin: '6px auto 18px', fontSize: 13 }}>
-                  Välj ett frågeförslag nedan eller skriv en egen fråga för att testa konversationsflödet. Svar aktiveras när AI-API:t kopplas på.
+                <p className="muted" style={{ maxWidth: 460, margin: '6px auto 18px', fontSize: 13 }}>
+                  Välj ett coaching-fokus nedan eller kopiera ditt färdiga dataunderlag. Live-svar aktiveras så snart AI-API:t ansluts.
                 </p>
 
                 <div className="ai-suggestions-grid">
@@ -200,6 +305,7 @@ export default function AiCoachPage() {
                       className="ai-suggestion-btn"
                       onClick={() => void sendPrompt(s.prompt)}
                     >
+                      <span className="ll-kicker ice" style={{ fontSize: 9.5 }}>{s.categoryLabel}</span>
                       <span className="ai-suggestion-title">{s.title}</span>
                       <span className="ai-suggestion-text">{s.prompt}</span>
                     </button>

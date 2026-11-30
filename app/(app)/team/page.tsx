@@ -9,7 +9,7 @@ import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { TeamVsMeCard } from '@/components/team-vs-me';
-import { computeTeamVsMe } from '@/lib/analytics';
+import { computeManagerCoverage, computeTeamVsMe } from '@/lib/analytics';
 import { weekDuel } from '@/lib/analysis';
 import {
   currentMonthKey,
@@ -17,6 +17,7 @@ import {
   f1,
   fmt,
   fmtMoney,
+  formatPublicTeamActivity,
   monthBounds,
   monthLabel,
   monthOptions,
@@ -68,7 +69,9 @@ export default function TeamPage() {
       const monthEntries = s.entries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
       const sales = monthEntries.reduce((sum, e) => sum + Number(e.sales || 0), 0);
       const tb = monthEntries.reduce((sum, e) => sum + Number(e.tb_sek || 0), 0);
-      const hours = monthEntries.reduce((sum, e) => sum + Number(e.hours || 0), 0);
+      const hourRows = monthEntries.filter((e) => e.hours != null && Number(e.hours) > 0);
+      const hours = hourRows.reduce((sum, e) => sum + Number(e.hours || 0), 0);
+      const salesInHourRows = hourRows.reduce((sum, e) => sum + Number(e.sales || 0), 0);
       const target = resolvedGoals.personal[s.username] || {
         sales_target: s.goals.monthly_sales,
         tb_target: s.goals.monthly_tb,
@@ -81,7 +84,8 @@ export default function TeamPage() {
         sales,
         tb,
         hours,
-        salesPerHour: hours > 0 ? sales / hours : null,
+        salesPerDay: monthEntries.length > 0 ? sales / monthEntries.length : null,
+        salesPerHour: hours > 0 ? salesInHourRows / hours : null,
         salesTarget: target.sales_target,
         tbTarget: target.tb_target,
         goalNote: target.goal_note,
@@ -91,6 +95,15 @@ export default function TeamPage() {
     });
     return rows.sort((a, b) => b.sales - a.sales || b.tb - a.tb);
   }, [sellers, bounds, resolvedGoals.personal]);
+
+  const teamActivity = useMemo(
+    () =>
+      (data?.activity || [])
+        .map((a) => formatPublicTeamActivity(a))
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .slice(0, 4),
+    [data?.activity],
+  );
 
   const teamSales = sellerRows.reduce((s, r) => s + r.sales, 0);
   const teamTb = sellerRows.reduce((s, r) => s + r.tb, 0);
@@ -153,6 +166,15 @@ export default function TeamPage() {
       today,
     );
   }, [data?.team, today]);
+
+  const managerCoverage = useMemo(() => {
+    if (!isManager) return null;
+    return computeManagerCoverage({
+      sellers,
+      monthKey: selectedMonth,
+      today,
+    });
+  }, [isManager, sellers, selectedMonth, today]);
 
   if (loading) {
     return (
@@ -252,12 +274,53 @@ export default function TeamPage() {
         </div>
       </section>
 
-      {/* Team vs Me Comparison */}
-      <TeamVsMeCard
-        summary={teamVsMe}
-        monthLabelText={monthLabel(selectedMonth)}
-        targetSales={resolvedGoals.team.sales_target}
-      />
+      {/* Team vs Me Comparison (when 2+ active sellers) or Team Focus & Activity Pulse */}
+      {teamVsMe.multiSeller ? (
+        <TeamVsMeCard
+          summary={teamVsMe}
+          monthLabelText={monthLabel(selectedMonth)}
+          targetSales={resolvedGoals.team.sales_target}
+        />
+      ) : (
+        <section className="card" aria-label="Teamfokus och senaste aktivitet">
+          <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <span className="ll-kicker ice">Teamets fokus &amp; aktivitet · {monthLabel(selectedMonth)}</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>
+                {resolvedGoals.team.goal_note || 'Gemensamt fokus och teamflöde'}
+              </h2>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              <Badge tone="ice">1 aktiv säljare med data</Badge>
+              {(data.chatUnreadCount || 0) > 0 && (
+                <Link href="/team/chat" className="btn btn-xs btn-primary">
+                  <Icon name="comments" size={12} /> {data.chatUnreadCount} olästa i chatten
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {teamActivity.length > 0 ? (
+            <div className="ll-activity-list">
+              {teamActivity.map((act) => (
+                <div key={act.id} className="ll-activity-item">
+                  <span className="ll-activity-dot" aria-hidden="true" />
+                  <span className="ll-activity-text">
+                    <b>{act.actorName}</b> {act.summary}
+                  </span>
+                  {act.when && <span className="ll-activity-when">{act.when}</span>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p style={{ fontSize: 12.5, color: 'var(--mu)' }}>
+              {isManager
+                ? 'Lägg till en månadsnotis via “Teammål” eller öppna Gruppchatten för att samordna teamet.'
+                : 'Privata anteckningar och humör delas aldrig här — endast måluppfyllelse och faktiska registreringar.'}
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Säljranking / Active Sellers */}
       <section aria-label="Säljranking">
@@ -284,8 +347,15 @@ export default function TeamPage() {
                         {row.username === me.username && <span style={{ fontSize: 12, color: 'var(--mu)' }}>(du)</span>}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--mu)' }}>
-                        {row.days} loggade dagar · {row.hours > 0 ? `${f1(row.hours)} h arbetad tid` : 'inga timmar loggade'}
+                        {row.days} loggade dagar
+                        {row.salesPerDay != null ? ` (snitt ${f1(row.salesPerDay)}/dag)` : ''} ·{' '}
+                        {row.hours > 0 ? `${f1(row.hours)} h arbetad tid` : 'inga timmar loggade'}
                       </div>
+                      {row.goalNote && (
+                        <div style={{ fontSize: 12, color: 'var(--tx-2)', marginTop: 3 }}>
+                          <span style={{ color: 'var(--ice)', fontWeight: 600 }}>Målnotis:</span> {row.goalNote}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -334,6 +404,76 @@ export default function TeamPage() {
           ))}
         </div>
       </section>
+
+      {/* Manager-only: Aktivitets- & täckningskontroll */}
+      {isManager && managerCoverage && (
+        <section className="card" aria-label="Chefens aktivitets- och täckningskontroll">
+          <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <span className="ll-kicker gold">Chefsöversikt · Aktivitetskontroll</span>
+              <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
+                Täckning &amp; lågaktivitetsdagar i {monthLabel(selectedMonth)}
+              </h2>
+            </div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <Badge tone={managerCoverage.totalMissingWorkdays === 0 ? 'mint' : 'gold'}>
+                {managerCoverage.overallCoveragePct != null
+                  ? `${managerCoverage.overallCoveragePct}% arbetsdagar loggade`
+                  : 'Månaden har inte börjat'}
+              </Badge>
+              {managerCoverage.totalZeroSalesDays > 0 && (
+                <Badge tone="default">{managerCoverage.totalZeroSalesDays} dagar med 0 sälj</Badge>
+              )}
+            </div>
+          </div>
+
+          <div className="manager-coverage-grid">
+            {managerCoverage.sellers.map((cov) => (
+              <div key={cov.username} className="manager-coverage-card">
+                <div className="row-between" style={{ gap: 8, marginBottom: 6 }}>
+                  <strong style={{ fontSize: 14 }}>{cov.displayName}</strong>
+                  <span
+                    className="num"
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 650,
+                      color:
+                        cov.coveragePct == null
+                          ? 'var(--mu)'
+                          : cov.coveragePct >= 90
+                            ? 'var(--mint)'
+                            : 'var(--gold)',
+                    }}
+                  >
+                    {cov.elapsedWorkdays > 0 ? `${cov.loggedWorkdays}/${cov.elapsedWorkdays} dgr` : 'Ej startad'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--tx-2)', lineHeight: 1.5 }}>
+                  {cov.elapsedWorkdays === 0 ? (
+                    'Inga passerade arbetsdagar ännu.'
+                  ) : cov.missingDates.length === 0 ? (
+                    <span style={{ color: 'var(--mint)' }}>100% inrapporterad t.o.m. senaste arbetsdag.</span>
+                  ) : (
+                    <span>
+                      <b>{cov.missingDates.length} ologgade arbetsdagar:</b>{' '}
+                      {cov.missingDates.slice(-4).map((d) => dateLabel(d)).join(', ')}
+                      {cov.missingDates.length > 4 ? ` (+${cov.missingDates.length - 4} till)` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="row-between" style={{ marginTop: 8, fontSize: 11.5, color: 'var(--mu)' }}>
+                  <span>
+                    {cov.lastLoggedDate ? `Senaste logg: ${dateLabel(cov.lastLoggedDate)}` : 'Ingen logg i månaden'}
+                  </span>
+                  {cov.zeroSalesDates.length > 0 && (
+                    <span style={{ color: 'var(--gold)' }}>{cov.zeroSalesDates.length} noll-dag</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Historical Highs */}
       <section aria-label="Historiska toppnoteringar">

@@ -94,7 +94,7 @@ export const ADVENT_DOORS: AdventDoor[] = [
     category: 'Teamutmaning',
     kind: 'team_gate',
     points: 100,
-    prompt: 'Alla tre (Affe, Fredland & Stille) måste öppna och bekräfta denna lucka för att låsa upp Team Bonus!',
+    prompt: 'Alla tre (Andreen, Fredland & Stille) måste öppna och bekräfta denna lucka för att låsa upp Team Bonus!',
     rewardText: 'Secret Team Bonus Unlocked (+100p)',
   },
   {
@@ -136,8 +136,8 @@ export const ADVENT_DOORS: AdventDoor[] = [
     category: 'Överraskning',
     kind: 'scratch',
     points: 75,
-    prompt: 'Skrapa fram en personlig hälsning och bonus från Affe & Fredland!',
-    rewardText: 'Affe & Fredland bjuder på fredagsfika om veckomålet nås (+75p)',
+    prompt: 'Skrapa fram en personlig hälsning och bonus från Andreen & Fredland!',
+    rewardText: 'Andreen & Fredland bjuder på fredagsfika om veckomålet nås (+75p)',
   },
   {
     day: 11,
@@ -212,7 +212,7 @@ export const ADVENT_DOORS: AdventDoor[] = [
     kind: 'quiz',
     points: 50,
     prompt: 'Hur många personer ingår i kärnteamet i Label Lab?',
-    options: ['2 personer', '3 personer (Affe, Fredland & Stille)', '4 personer'],
+    options: ['2 personer', '3 personer (Andreen, Fredland & Stille)', '4 personer'],
     correctIndex: 1,
     rewardText: 'One Team. One Target. (+50p)',
   },
@@ -267,7 +267,7 @@ export const ADVENT_DOORS: AdventDoor[] = [
     category: 'Julaftonslucka',
     kind: 'finale',
     points: 200,
-    prompt: 'God Jul Affe, Fredland & Stille! Ni har tagit er igenom 24 dagar av December Takeover tillsammans.',
+    prompt: 'God Jul Andreen, Fredland & Stille! Ni har tagit er igenom 24 dagar av December Takeover tillsammans.',
     rewardText: 'Exklusiv Achievement: Label Lab Christmas Legend 2026 (+200p)',
   },
 ];

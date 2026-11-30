@@ -13,7 +13,7 @@ export type JerseyPlayer = {
 export const TEAM_JERSEYS: JerseyPlayer[] = [
   { username: 'fredland', label: 'FREDLAND', number: '7', role: 'Chef' },
   { username: 'stille', label: 'STILLE', number: '10', role: 'Säljare' },
-  { username: 'affe', label: 'AFFE', number: '9', role: 'Chef' },
+  { username: 'affe', label: 'ANDREEN', number: '9', role: 'Chef' },
 ];
 
 const JERSEY_LAYOUT: {
@@ -69,7 +69,7 @@ function createFloorGlowTexture(): THREE.CanvasTexture {
 
 /**
  * Draws a crisp 2048x1024 full-wrap Sweden jersey texture:
- * - Left half [0..1024]: BACK view with bold STILLE / FREDLAND / AFFE + number
+ * - Left half [0..1024]: BACK view with bold STILLE / FREDLAND / ANDREEN + number
  * - Right half [1024..2048]: FRONT view with Swedish crest, chest number & Label Lab emblem
  */
 function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
@@ -126,7 +126,7 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   }
   ctx.restore();
 
-  const fontSize = player.label.length >= 8 ? 92 : 108;
+  const fontSize = player.label.length >= 7 ? 92 : 108;
   ctx.font = `800 ${fontSize}px "Inter", "Arial Narrow", "Helvetica Neue", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -196,7 +196,7 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
   return tex;
 }
 
-function createTorsoGeometry(): THREE.BufferGeometry {
+export function createTorsoGeometry(): THREE.BufferGeometry {
   const segX = 36;
   const segY = 32;
   const height = 1.62;
@@ -260,7 +260,8 @@ function createTorsoGeometry(): THREE.BufferGeometry {
       const b = a + 1;
       const c = a + rowLen;
       const d = c + 1;
-      indices.push(a, b, d, a, d, c);
+      // Counter-clockwise outward winding from outside the torso
+      indices.push(a, d, b, a, c, d);
     }
   }
 
@@ -711,7 +712,7 @@ export function SwedenJerseysStage({
     <div className="login-jerseys-wrap">
       <div
         className="login-jerseys-canvas"
-        aria-label="Interaktiva 3D-Sverigetröjor för Fredland, Stille och Affe"
+        aria-label="Interaktiva 3D-Sverigetröjor för Fredland, Stille och Andreen"
       >
         {webglOk ? (
           <div ref={containerRef} style={{ width: '100%', height: '100%' }} />

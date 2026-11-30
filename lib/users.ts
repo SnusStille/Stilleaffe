@@ -4,7 +4,7 @@ import { DEFAULT_GOALS } from './calc';
 
 export const FALLBACK_USERS: AuthUser[] = [
   { username: 'stille', display_name: 'Stille', role: 'seller' },
-  { username: 'affe', display_name: 'Affe', role: 'manager' },
+  { username: 'affe', display_name: 'Andreen', role: 'manager' },
   { username: 'fredland', display_name: 'Fredland', role: 'manager' },
 ];
 
@@ -38,11 +38,19 @@ export async function getUsers(): Promise<AuthUser[]> {
   if (error || !data?.length) return FALLBACK_USERS;
   const users = data
     .filter((r: any) => String(r.username) !== 'kvist')
-    .map((r: any) => ({
-      username: String(r.username),
-      display_name: String(r.display_name || r.username),
-      role: normalizeRole(r.role),
-    }));
+    .map((r: any) => {
+      const username = String(r.username);
+      const rawName = String(r.display_name || username);
+      const display_name =
+        username === 'affe' && rawName.trim().toLowerCase() === 'affe'
+          ? 'Andreen'
+          : rawName;
+      return {
+        username,
+        display_name,
+        role: normalizeRole(r.role),
+      };
+    });
   userCache = { at: now, users };
   return users;
 }

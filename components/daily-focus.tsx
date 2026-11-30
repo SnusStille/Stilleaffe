@@ -20,14 +20,15 @@ export function DailyFocusSection({
   defaultTbTarget: number;
 }) {
   const { me, data, reload, toast } = useApp();
+  const isManager = me.role === 'manager';
   const today = data?.now?.slice(0, 10) || todayISO();
   const focus = data?.dailyFocusToday ?? null;
   const [modalOpen, setModalOpen] = useState(false);
   const [snoozedKey, setSnoozedKey] = useState(false);
 
-  // Visa morgonens Daily Focus check-in en gång per arbetsdag om den ännu inte fyllts i
+  // Visa morgonens Daily Focus check-in en gång per arbetsdag om den ännu inte fyllts i (endast säljare)
   useEffect(() => {
-    if (!data || focus) return;
+    if (isManager || !data || focus) return;
     if (!isWorkdayISO(today)) return;
     const key = `ll_df_prompted:${me.username}:${today}`;
     try {
@@ -35,7 +36,34 @@ export function DailyFocusSection({
       sessionStorage.setItem(key, '1');
       setModalOpen(true);
     } catch {}
-  }, [data, focus, me.username, today]);
+  }, [isManager, data, focus, me.username, today]);
+
+  if (isManager) {
+    const sellers = (data?.team || []).filter((m) => m.role === 'seller');
+    const loggedTodayCount = sellers.filter((s) => s.entries.some((e) => e.entry_date === today)).length;
+    return (
+      <div className="card focus-banner focus-banner-manager">
+        <div className="focus-banner-head">
+          <div className="row" style={{ gap: 10 }}>
+            <div className="focus-orb">
+              <Icon name="team" size={16} />
+            </div>
+            <div>
+              <div className="ll-kicker aqua">Chefsöversikt · {dateLabel(today)}</div>
+              <div className="focus-banner-title">
+                {sellers.length > 0
+                  ? `${loggedTodayCount} av ${sellers.length} säljare har loggat siffror idag`
+                  : 'Inga aktiva säljare konfigurerade'}
+              </div>
+            </div>
+          </div>
+          <span className="badge ice">
+            <Icon name="shield" size={12} /> Privata anteckningar &amp; humör är säljarens egna
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   const reminder = !snoozedKey
     ? buildDailyFocusReminder({

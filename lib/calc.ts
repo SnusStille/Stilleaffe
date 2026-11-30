@@ -891,4 +891,78 @@ export function moodEmoji(mood: Mood): string {
   return mood ? MOOD_EMOJI[mood] || '' : '';
 }
 
+export function relativeTimeSv(iso: string, nowMs = Date.now()): string {
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return '';
+  const diffMin = Math.max(0, Math.round((nowMs - ts) / 60_000));
+  if (diffMin < 2) return 'nyss';
+  if (diffMin < 60) return `${diffMin} min sedan`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} tim sedan`;
+  const diffDays = Math.round(diffHr / 24);
+  return `${diffDays} d sedan`;
+}
+
+const PUBLIC_ACTIVITY_EVENTS = new Set([
+  'entry_new',
+  'entry_updated',
+  'team_goal_updated',
+  'personal_goal_updated',
+  'herobase_webhook',
+]);
+
+export function formatPublicTeamActivity(
+  item: { id: number; actor_name: string; event: string; payload: Record<string, unknown>; created_at: string },
+  nowMs = Date.now(),
+): { id: number; actorName: string; summary: string; when: string } | null {
+  if (!PUBLIC_ACTIVITY_EVENTS.has(item.event)) return null;
+  const p = item.payload || {};
+  const when = relativeTimeSv(item.created_at, nowMs);
+  if (item.event === 'entry_new') {
+    const sales = Number(p.sales || 0);
+    return {
+      id: item.id,
+      actorName: item.actor_name,
+      summary: `loggade ${fmt(sales)} sälj (${String(p.entry_date || '')})`,
+      when,
+    };
+  }
+  if (item.event === 'entry_updated') {
+    const sales = Number(p.sales || 0);
+    const delta = Number(p.delta || 0);
+    const deltaTxt = delta > 0 ? ` (+${fmt(delta)})` : delta < 0 ? ` (${fmt(delta)})` : '';
+    return {
+      id: item.id,
+      actorName: item.actor_name,
+      summary: `uppdaterade ${String(p.entry_date || '')} till ${fmt(sales)} sälj${deltaTxt}`,
+      when,
+    };
+  }
+  if (item.event === 'team_goal_updated') {
+    return {
+      id: item.id,
+      actorName: item.actor_name,
+      summary: `satte teammål till ${fmt(Number(p.sales_target || 0))} sälj`,
+      when,
+    };
+  }
+  if (item.event === 'personal_goal_updated') {
+    return {
+      id: item.id,
+      actorName: item.actor_name,
+      summary: `uppdaterade månadsmål (${fmt(Number(p.sales_target || 0))} sälj)`,
+      when,
+    };
+  }
+  if (item.event === 'herobase_webhook') {
+    return {
+      id: item.id,
+      actorName: item.actor_name,
+      summary: `synkade live-sälj via HeroBase (${String(p.entry_date || '')})`,
+      when,
+    };
+  }
+  return null;
+}
+
 export type { Entry, Goals, Mood, PublicEntry, TeamMember, Activity, AuthUser } from './types';

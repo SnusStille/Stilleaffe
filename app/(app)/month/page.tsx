@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
-import { Badge, Progress, Skeleton } from '@/components/ui';
+import { Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
+import { GoalGauge } from '@/components/goal-gauge';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
@@ -22,7 +23,6 @@ import {
   isWorkday,
   monthBounds,
   monthLabel,
-  MOOD_EMOJI,
   pct,
   todayISO,
   workdaysBetween,
@@ -105,7 +105,9 @@ export default function MonthPage() {
 
   const mySales = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [personalEntries]);
   const myTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [personalEntries]);
-  const myHours = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.hours || 0), 0), [personalEntries]);
+  const myHourRows = useMemo(() => personalEntries.filter((e) => e.hours != null && Number(e.hours) > 0), [personalEntries]);
+  const myHours = useMemo(() => myHourRows.reduce((s, e) => s + Number(e.hours || 0), 0), [myHourRows]);
+  const myMatchedHourTb = useMemo(() => myHourRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [myHourRows]);
   const myBrandTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0), [personalEntries]);
   const myKonsTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0), [personalEntries]);
 
@@ -277,8 +279,6 @@ export default function MonthPage() {
     return <div className="ll-page"><div className="card"><h3>Kunde inte ladda månadsöversikten</h3></div></div>;
   }
 
-  const tableRows = isManager ? teamMonthEntries.slice().reverse() : personalEntries;
-
   return (
     <div className="ll-page">
       {/* Open Header */}
@@ -358,28 +358,37 @@ export default function MonthPage() {
               </button>
             </div>
 
-            <div className="stack" style={{ gap: 16 }}>
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
+            <div className="goal-card-split">
+              <div className="stack" style={{ gap: 14 }}>
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6 }}>
+                    <AnimatedNumber value={mySales} /> <span style={{ fontSize: 13.5, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+                  </div>
+                  <Progress value={mySalesPct} tone="ice" />
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  <AnimatedNumber value={mySales} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Detaljerat TB (Täckningsbidrag)</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6, color: 'var(--mint)' }}>
+                    <AnimatedNumber value={myTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
+                  </div>
+                  <Progress value={myTbPct} />
                 </div>
-                <Progress value={mySalesPct} tone="ice" />
               </div>
 
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Detaljerat TB (Täckningsbidrag)</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
-                </div>
-                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8, color: 'var(--mint)' }}>
-                  <AnimatedNumber value={myTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
-                </div>
-                <Progress value={myTbPct} />
-              </div>
+              <GoalGauge
+                value={mySales}
+                target={personalTarget.sales_target}
+                expectedRatio={elapsed / workdays}
+                label="Personlig takt"
+              />
             </div>
 
             <div className="ll-card-foot cols-4">
@@ -389,7 +398,9 @@ export default function MonthPage() {
               </div>
               <div>
                 <div className="ll-card-foot-label">TB / arbetad h</div>
-                <div className="ll-card-foot-val">{myHours > 0 ? fmtMoney(myTb / myHours) : '—'}</div>
+                <div className="ll-card-foot-val">
+                  {myHours > 0 ? fmtMoney(myMatchedHourTb / myHours) : '—'}
+                </div>
               </div>
               <div>
                 <div className="ll-card-foot-label">Brandkollen TB</div>
@@ -426,28 +437,37 @@ export default function MonthPage() {
               )}
             </div>
 
-            <div className="stack" style={{ gap: 16 }}>
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets försäljningar</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
+            <div className="goal-card-split">
+              <div className="stack" style={{ gap: 14 }}>
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets försäljningar</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6 }}>
+                    <AnimatedNumber value={teamSales} /> <span style={{ fontSize: 13.5, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+                  </div>
+                  <Progress value={teamSalesPct} />
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  <AnimatedNumber value={teamSales} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets TB</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6 }}>
+                    <AnimatedNumber value={teamTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
+                  </div>
+                  <Progress value={teamTbPct} />
                 </div>
-                <Progress value={teamSalesPct} />
               </div>
 
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets TB</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
-                </div>
-                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  <AnimatedNumber value={teamTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
-                </div>
-                <Progress value={teamTbPct} />
-              </div>
+              <GoalGauge
+                value={teamSales}
+                target={teamSalesTarget}
+                expectedRatio={elapsed / workdays}
+                label="Teamets takt"
+              />
             </div>
 
             <div className="ll-card-foot">
@@ -525,93 +545,16 @@ export default function MonthPage() {
         />
       )}
 
-      {/* Monthly Trend Chart */}
+      {/* Monthly Trend / Månadsloppet */}
       <SalesTrendPro
         series={monthSeries}
         dailyGoalSales={isManager ? teamDailyGoalSales : personalDailyGoalSales}
-        dailyGoalTb={teamDailyGoalTb}
+        dailyGoalTb={isManager ? teamDailyGoalTb : personalTarget.tb_target / workdays}
         windowLabel={monthLabel(selectedMonth)}
+        title="Månadsloppet & måltakt"
+        defaultMetric="cum"
+        allowedMetrics={['cum', 'sales', 'tb']}
       />
-
-      {/* Registered Days Table */}
-      <section className="card" aria-label="Månadens registrerade dagar">
-        <div className="row-between" style={{ marginBottom: 14 }}>
-          <div>
-            <span className="ll-kicker">Månadens dagar</span>
-            <h3 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
-              Registrerade dagar i {monthLabel(selectedMonth)}
-            </h3>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <Badge>{tableRows.length} dagar</Badge>
-            <Link href="/history" className="btn btn-sm btn-ghost">
-              Tidigare månader →
-            </Link>
-          </div>
-        </div>
-
-        {tableRows.length === 0 ? (
-          <div style={{ padding: '26px 12px', textAlign: 'center', color: 'var(--mu)', fontSize: 13.5 }}>
-            Inga registrerade dagar i {monthLabel(selectedMonth)} ännu.
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Datum</th>
-                  {isManager && <th>Säljare</th>}
-                  <th className="r">Sälj</th>
-                  <th className="r">TB</th>
-                  <th className="r">Timmar</th>
-                  <th className="r">Sälj/h</th>
-                  <th className="r">Samtal</th>
-                  <th className="r">Kontakter</th>
-                  {!isManager && <th className="r">Åtgärd</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {tableRows.map((e) => {
-                  const sph = e.hours && Number(e.hours) > 0 ? f1(Number(e.sales) / Number(e.hours)) : '—';
-                  const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
-                  const moodIcon = e.mood ? MOOD_EMOJI[e.mood] : '';
-                  const tagText = Array.isArray(e.tags) && e.tags.length > 0 ? `#${e.tags[0]}` : '';
-                  return (
-                    <tr key={e.id}>
-                      <td>
-                        <div className="nowrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {moodIcon && <span title={`Humör: ${e.mood}`}>{moodIcon}</span>}
-                          <span>{dateLabel(e.entry_date)}</span>
-                          {tagText && <span className="ll-tag-chip">{tagText}</span>}
-                        </div>
-                        {e.note && (
-                          <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.note}>
-                            {e.note}
-                          </div>
-                        )}
-                      </td>
-                      {isManager && <td>{sellerName}</td>}
-                      <td className="r num"><b>{fmt(e.sales)}</b></td>
-                      <td className="r num">{fmtMoney(e.tb_sek)}</td>
-                      <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
-                      <td className="r num">{sph}</td>
-                      <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
-                      <td className="r num">{e.contacts != null ? fmt(e.contacts) : '—'}</td>
-                      {!isManager && (
-                        <td className="r">
-                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => openRegister({ date: e.entry_date, entry: e })}>
-                            Redigera
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
       {goalModal && (
         <MonthlyGoalModal

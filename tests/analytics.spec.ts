@@ -5,6 +5,7 @@ import {
   buildHourlyPerformanceMatrix,
   buildMonthlyComparison,
   computeAdaptiveFunnel,
+  computeManagerCoverage,
   computeMonthlyForecast,
   computeSalesPerHourSummary,
   computeTeamVsMe,
@@ -373,3 +374,94 @@ describe('7. buildDailySalesRhythm', () => {
     expect(res.slots[res.slots.length - 1]?.hour).toBe(19);
   });
 });
+
+describe('8. Matched-denominator & time-source honesty', () => {
+  it('pairs salesPerHour and tbPerHour strictly to entries with logged hours (never dividing total sales by partial hours)', () => {
+    const entries = [
+      makeEntry('2026-11-10', 8, { hours: 4 }), // 8 sales in 4h -> 2.0/h
+      makeEntry('2026-11-11', 12, { hours: null }), // 12 sales with no hours logged
+    ];
+    const summary = computeSalesPerHourSummary({ entries });
+    expect(summary.sales).toBe(20);
+    expect(summary.entriesCount).toBe(2);
+    expect(summary.coverageDays).toBe(1);
+    expect(summary.isPartialCoverage).toBe(true);
+    expect(summary.manualHours).toBe(4);
+    expect(summary.salesPerHour).toBe(2);
+    expect(summary.tbPerHour).toBe(900);
+    expect(summary.avgSalesPerEntry).toBe(10);
+  });
+
+  it('keeps manual hours separate from HeroBase Ready-time even on mixed days', () => {
+    const entries = [
+      makeEntry('2026-11-10', 4, {
+        hours: 6,
+        logged_in_minutes: 240,
+        herobase_synced_at: '2026-11-10T18:00:00Z',
+      }),
+      makeEntry('2026-11-11', 6, { hours: 3 }),
+    ];
+    const summary = computeSalesPerHourSummary({
+      entries,
+      heroBaseStatus: { configured: true, verifiedSyncedDays: 1, hasHourlyData: false, lastSyncedAt: '2026-11-10T18:00:00Z' },
+    });
+    expect(summary.sourceMode).toBe('herobase_verified');
+    expect(summary.readyHours).toBe(4);
+    expect(summary.readySalesPerHour).toBe(1); // 4 sales / 4h ready
+    expect(summary.manualHours).toBe(9); // 6h + 3h kept separate!
+    expect(summary.manualSalesPerHour).toBe(1.11); // (4+6)/9 = 1.11
+  });
+
+  it('pairs funnel close rates strictly to rows with calls/contacts and flags tiny samples', () => {
+    const partial = computeAdaptiveFunnel([
+      makeEntry('2026-11-10', 2, { calls: 20, contacts: 10 }),
+      makeEntry('2026-11-11', 18), // no calls/contacts logged
+    ]);
+    expect(partial.totalSales).toBe(20);
+    expect(partial.matchedSales).toBe(2);
+    expect(partial.isPartialTelemetry).toBe(true);
+    expect(partial.hasReliableSample).toBe(true);
+    expect(partial.overallCloseRatePct).toBe(10); // 2/20 = 10%, NOT 20/20 = 100%
+    expect(partial.contactCloseRatePct).toBe(20); // 2/10 = 20%
+
+    const tiny = computeAdaptiveFunnel([makeEntry('2026-11-12', 2, { calls: 3 })]);
+    expect(tiny.hasReliableSample).toBe(false);
+  });
+});
+
+describe('9. computeManagerCoverage', () => {
+  it('identifies unlogged elapsed workdays and zero-sales days without fabricating gaps', () => {
+    // Nov 2026: Mon 2, Tue 3, Wed 4, Thu 5, Fri 6 => 5 workdays up to 2026-11-06
+    const sellers = [
+      {
+        username: 'stille',
+        display_name: 'Stille',
+        entries: [
+          makeEntry('2026-11-02', 4),
+          makeEntry('2026-11-04', 0),
+          makeEntry('2026-11-06', 6),
+        ],
+      },
+    ];
+    const cov = computeManagerCoverage({ sellers, monthKey: '2026-11', today: '2026-11-06' });
+    expect(cov.elapsedWorkdays).toBe(5);
+    expect(cov.totalMissingWorkdays).toBe(2);
+    expect(cov.totalZeroSalesDays).toBe(1);
+    expect(cov.overallCoveragePct).toBe(60);
+    expect(cov.sellers[0]?.missingDates).toEqual(['2026-11-03', '2026-11-05']);
+    expect(cov.sellers[0]?.zeroSalesDates).toEqual(['2026-11-04']);
+    expect(cov.sellers[0]?.lastLoggedDate).toBe('2026-11-06');
+  });
+
+  it('handles future months cleanly with null coveragePct', () => {
+    const cov = computeManagerCoverage({
+      sellers: [{ username: 'stille', display_name: 'Stille', entries: [] }],
+      monthKey: '2026-12',
+      today: '2026-11-29',
+    });
+    expect(cov.elapsedWorkdays).toBe(0);
+    expect(cov.overallCoveragePct).toBeNull();
+    expect(cov.totalMissingWorkdays).toBe(0);
+  });
+});
+

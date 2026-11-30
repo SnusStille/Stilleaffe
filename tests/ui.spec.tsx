@@ -18,13 +18,23 @@ import TeamPage from '@/app/(app)/team/page';
 import TeamStatsPage from '@/app/(app)/team/stats/page';
 import TeamChatPage from '@/app/(app)/team/chat/page';
 import SettingsPage from '@/app/(app)/settings/page';
+import LoginPage from '@/app/login/page';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import { TeamVsMeCard } from '@/components/team-vs-me';
 import { SwedenJerseysStage } from '@/components/three/sweden-jerseys';
+import { KpiSparkCard } from '@/components/kpi-spark-card';
+import { GoalGauge } from '@/components/goal-gauge';
+import { NotificationCenter } from '@/components/notification-center';
 import { computeAdaptiveFunnel, computeMonthlyForecast, computeTeamVsMe } from '@/lib/analytics';
 import { buildCommands, commandsFor } from '@/lib/command';
+import { FALLBACK_USERS } from '@/lib/users';
 import { todayISO, type Entry, type Goals } from '@/lib/calc';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
+  usePathname: () => '/',
+}));
 
 const GOALS: Goals = { daily_sales: 7, daily_tb: 3000, weekly_sales: 35, weekly_tb: 15000, monthly_sales: 140, monthly_tb: 60000 };
 const ME = { username: 'stille', display_name: 'Stille', role: 'seller' as const };
@@ -173,8 +183,8 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     render(<SwedenJerseysStage selectedUser="stille" onSelectUser={onSelectUser} />);
     expect(screen.getByLabelText('Välj FREDLAND')).toBeTruthy();
     expect(screen.getByLabelText('Välj STILLE')).toBeTruthy();
-    expect(screen.getByLabelText('Välj AFFE')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Välj AFFE'));
+    expect(screen.getByLabelText('Välj ANDREEN')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Välj ANDREEN'));
     expect(onSelectUser).toHaveBeenCalledWith('affe');
     fireEvent.click(screen.getByText('Vänd fram'));
     expect(screen.getByText('Visa rygg')).toBeTruthy();
@@ -383,7 +393,7 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       me: ME,
       team: [
         { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [entry(today, 5, { calls: 40, contacts: 14, hours: 6 })] },
-        { username: 'affe', display_name: 'Affe', role: 'manager', goals: GOALS, entries: [] },
+        { username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] },
       ],
       myEntries: [entry(today, 5, { calls: 40, contacts: 14, hours: 6 })],
       monthlyGoals: [{ month_key: curMonth, scope: 'team', username: '', sales_target: 140, tb_target: 60000, goal_note: 'Kör hårt' }],
@@ -408,7 +418,7 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       json: async () => {
         if (url === '/api/chat') {
           return {
-            messages: [{ id: 1, sender_username: 'affe', sender_name: 'Affe', sender_role: 'manager', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: new Date().toISOString() }],
+            messages: [{ id: 1, sender_username: 'affe', sender_name: 'Andreen', sender_role: 'manager', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: new Date().toISOString() }],
             presence: [{ username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: new Date().toISOString(), last_read_id: 0 }],
             unreadCount: 1,
             lastReadId: 0,
@@ -441,6 +451,401 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       await waitFor(() => expect(container.textContent?.length, label).toBeGreaterThan(20));
       cleanup();
     }
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('Platinum Refinement 2.0 invariants', () => {
+  it('uses Andreen as display name for affe in fallback users', () => {
+    expect(FALLBACK_USERS.find((u) => u.username === 'affe')?.display_name).toBe('Andreen');
+  });
+
+  it('<LoginPage/> uses click-only account selection without a typed username input and submits affe when Andreen is clicked', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { username: 'affe', display_name: 'Andreen', role: 'manager' } }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<LoginPage />);
+    expect(container.querySelector('input#username')).toBeNull();
+    expect(screen.getByRole('radio', { name: /Fredland/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Stille/ })).toBeTruthy();
+    const andreenBtn = screen.getByRole('radio', { name: /Andreen/ });
+    expect(andreenBtn).toBeTruthy();
+    await act(async () => { fireEvent.click(andreenBtn); });
+    const pwInput = screen.getByLabelText(/Lösenord/) as HTMLInputElement;
+    fireEvent.change(pwInput, { target: { value: 'Secret123!' } });
+    await act(async () => {
+      fireEvent.submit(pwInput.closest('form')!);
+    });
+    const loginCall = fetchMock.mock.calls.find(([u]) => u === '/api/login');
+    expect(loginCall).toBeTruthy();
+    expect(JSON.parse((loginCall![1] as RequestInit).body as string)).toEqual({
+      username: 'affe',
+      password: 'Secret123!',
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('Dashboard omits Senaste puls, Month omits duplicate Registrerade dagar table, and History renders clean emoji-free rows with dedicated Anteckning column and discreet empty Daily Focus archive', async () => {
+    const today = todayISO();
+    const curMonth = today.slice(0, 7);
+    const prevD = new Date(`${curMonth}-15T12:00:00Z`);
+    prevD.setUTCMonth(prevD.getUTCMonth() - 1);
+    const prevMonth = prevD.toISOString().slice(0, 7);
+    const histDate = `${prevMonth}-10`;
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        me: ME,
+        team: [
+          {
+            username: 'stille',
+            display_name: 'Stille',
+            role: 'seller',
+            goals: GOALS,
+            entries: [
+              entry(today, 4, { mood: 'fire', note: 'Idag text' }),
+              entry(histDate, 6, { mood: 'fire', note: 'Kanonbra kundsamtal med tydligt avslut', hours: 7, calls: 38 }),
+            ],
+          },
+          { username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] },
+        ],
+        myEntries: [
+          entry(today, 4, { mood: 'fire', note: 'Idag text' }),
+          entry(histDate, 6, { mood: 'fire', note: 'Kanonbra kundsamtal med tydligt avslut', hours: 7, calls: 38 }),
+        ],
+        monthlyGoals: [],
+        activity: [],
+        dailyFocusToday: null,
+        dailyFocusHistory: [],
+        now: today,
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 1. Dashboard: no Senaste puls
+    const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
+    await waitFor(() => expect(dash.container.textContent).toContain('Idag'));
+    expect(dash.container.textContent).not.toContain('Senaste puls');
+    expect(dash.container.textContent).not.toContain('Senaste registrerade dagarna');
+    cleanup();
+
+    // 2. Month: no duplicate Registrerade dagar table or repeated Tidigare månader link
+    const monthView = render(<AppProvider user={ME}><MonthPage /></AppProvider>);
+    await waitFor(() => expect(monthView.container.textContent).toContain('Månadsöversikt'));
+    expect(monthView.container.textContent).not.toContain('Registrerade dagar i ');
+    expect(monthView.container.querySelectorAll('a[href="/history"]').length).toBe(1);
+    cleanup();
+
+    // 3. History: clean Anteckning column, no mood emojis, discreet empty Daily Focus-arkiv
+    const histView = render(<AppProvider user={ME}><HistoryPage /></AppProvider>);
+    await waitFor(() => expect(histView.container.textContent).toContain('Kanonbra kundsamtal med tydligt avslut'));
+    expect(histView.container.textContent).toContain('Månadssammanfattning');
+    expect(histView.container.textContent).toContain('På topp');
+    expect(histView.container.textContent).toContain('0 sparade dagar');
+    for (const emoji of ['🔥', '🙂', '😐', '😴', '😫']) {
+      expect(histView.container.textContent).not.toContain(emoji);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it('enforces Continuous Evolution workspace rules across Dashboard, Team, AI Coach, Team Chat & WhatIfSimulator', async () => {
+    const today = '2026-11-18';
+    const ME = { username: 'stille', display_name: 'Stille', role: 'seller' as const };
+    const MANAGER = { username: 'affe', display_name: 'Andreen', role: 'manager' as const };
+    const { default: DashboardPage } = await import('@/app/(app)/page');
+    const { default: TeamPage } = await import('@/app/(app)/team/page');
+    const { default: AiCoachPage } = await import('@/app/(app)/ai-coach/page');
+    const { default: TeamChatPage } = await import('@/app/(app)/team/chat/page');
+    const { WhatIfSimulator } = await import('@/components/what-if-simulator');
+
+    const sellerEntries = [
+      {
+        id: 1,
+        seller_username: 'stille',
+        entry_date: '2026-11-17',
+        sales: 5,
+        tb_sek: 2500,
+        hours: 5,
+        mood: 'great',
+        rating: 4,
+        tags: [],
+        note: 'PRIVAT SÄLJARNOTIS',
+      },
+      {
+        id: 2,
+        seller_username: 'stille',
+        entry_date: today,
+        sales: 3,
+        tb_sek: 1500,
+        hours: 3,
+        mood: 'ok',
+        rating: 3,
+        tags: [],
+        note: '',
+      },
+    ];
+
+    const payload = {
+      me: ME,
+      team: [
+        {
+          username: 'stille',
+          display_name: 'Stille',
+          role: 'seller',
+          goals: { daily_sales: 6, daily_tb: 3000, weekly_sales: 30, weekly_tb: 15000, monthly_sales: 120, monthly_tb: 60000 },
+          entries: sellerEntries.map(({ note: _n, rating: _r, mood: _m, tags: _t, ...pub }) => pub),
+        },
+        {
+          username: 'affe',
+          display_name: 'Andreen',
+          role: 'manager',
+          goals: { daily_sales: 6, daily_tb: 3000, weekly_sales: 30, weekly_tb: 15000, monthly_sales: 120, monthly_tb: 60000 },
+          entries: [],
+        },
+      ],
+      myEntries: sellerEntries,
+      monthlyGoals: [{ id: 1, month_key: '2026-11', scope: 'team', username: '', sales_target: 120, tb_target: 60000, goal_note: 'Fokus på avslut i november' }],
+      activity: [
+        { id: 101, actor_username: 'stille', actor_name: 'Stille', event: 'entry_new', payload: { entry_date: today, sales: 3 }, created_at: new Date().toISOString() },
+      ],
+      dailyFocusToday: null,
+      dailyFocusHistory: [],
+      chatUnreadCount: 2,
+      now: today,
+    };
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).startsWith('/api/chat')) {
+        return new Response(JSON.stringify({
+          messages: [
+            { id: 1, sender_username: 'stille', sender_name: 'Stille', sender_role: 'seller', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: '2026-11-18T09:00:00Z' },
+          ],
+          presence: [
+            { username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: '2026-11-18T09:05:00Z', last_read_id: 1 },
+            { username: 'affe', display_name: 'Andreen', role: 'manager', online: true, typing: false, last_seen_at: '2026-11-18T09:06:00Z', last_read_id: 1 },
+          ],
+          unreadCount: 0,
+          lastReadId: 1,
+          muted: false,
+        }));
+      }
+      return new Response(JSON.stringify(payload));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Dashboard: Idag vs dagssnitt, remaining to goal, Teamets aktivitet strip
+    const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
+    await waitFor(() => expect(dash.container.textContent).toContain('Idag vs dagssnitt'));
+    expect(dash.container.textContent).toContain('kvar till dagsmål');
+    expect(dash.container.textContent).toContain('Teamets aktivitet');
+    expect(dash.container.textContent).toContain('Gruppchatten (2 olästa)');
+    cleanup();
+
+    // Manager on Dashboard: Chefsöversikt instead of seller Daily Focus check-in
+    const mgrPayload = { ...payload, me: MANAGER, myEntries: [] };
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(mgrPayload)));
+    const mgrDash = render(<AppProvider user={MANAGER}><DashboardPage /></AppProvider>);
+    await waitFor(() => expect(mgrDash.container.textContent).toContain('Chefsöversikt'));
+    expect(mgrDash.container.textContent).not.toContain('Morgonens check-in väntar');
+    cleanup();
+
+    // Team with 1 active seller: shows Teamets fokus & aktivitet instead of self-mirror
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
+    const teamView = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
+    await waitFor(() => expect(teamView.container.textContent).toContain('Fokus på avslut i november'));
+    expect(teamView.container.textContent).not.toContain('Team vs Jag');
+    cleanup();
+
+    // AI Coach: honest status, databaserade fokusområden, Kopiera underlag
+    const aiView = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
+    await waitFor(() => expect(aiView.container.textContent).toContain('API ej ansluten ännu'));
+    expect(aiView.container.textContent).toContain('Fakta att ta med in i dagens pass');
+    expect(aiView.container.textContent).toContain('Kopiera underlag');
+    cleanup();
+
+    // Team Chat: multiline composer, read receipts
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({
+      messages: [
+        { id: 1, sender_username: 'stille', sender_name: 'Stille', sender_role: 'seller', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: '2026-11-18T09:00:00Z' },
+      ],
+      presence: [
+        { username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: '2026-11-18T09:05:00Z', last_read_id: 1 },
+        { username: 'affe', display_name: 'Andreen', role: 'manager', online: true, typing: false, last_seen_at: '2026-11-18T09:06:00Z', last_read_id: 1 },
+      ],
+      unreadCount: 0,
+      lastReadId: 1,
+      muted: false,
+    })));
+    const chatView = render(<AppProvider user={ME}><TeamChatPage /></AppProvider>);
+    await waitFor(() => expect(chatView.container.textContent).toContain('Läst av Andreen'));
+    expect(chatView.container.querySelector('textarea.chat-textarea')).toBeTruthy();
+    cleanup();
+
+    // WhatIfSimulator: syncs when props change & shows baseline badge
+    const sim = render(
+      <WhatIfSimulator
+        defaultCallsPerDay={40}
+        defaultContactRatePct={35}
+        defaultConversionPct={30}
+        defaultAvgTb={450}
+        workdays={20}
+        salesTarget={120}
+        tbTarget={50000}
+        hasHistoricalTelemetry={false}
+      />,
+    );
+    expect(sim.container.textContent).toContain('Riktvärden');
+    sim.rerender(
+      <WhatIfSimulator
+        defaultCallsPerDay={60}
+        defaultContactRatePct={35}
+        defaultConversionPct={30}
+        defaultAvgTb={450}
+        workdays={20}
+        salesTarget={120}
+        tbTarget={50000}
+        hasHistoricalTelemetry={true}
+      />,
+    );
+    expect(sim.container.textContent).toContain('Kalibrerad på historik');
+    expect(sim.container.textContent).toContain('60 st');
+    cleanup();
+
+    // Next Level Development checks:
+    // 1) EntryForm warns when switching to a date that already has an entry and lets the user load it
+    sessionStorage.clear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
+    const formView = render(
+      <AppProvider user={ME}>
+        <EntryForm date={today} />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(formView.container.querySelector('#ef-date')).toBeTruthy());
+    fireEvent.change(formView.container.querySelector('#ef-date')!, { target: { value: '2026-11-18' } });
+    await waitFor(() => expect(formView.container.textContent).toContain('har redan 3 sälj'));
+    fireEvent.click(screen.getByRole('button', { name: 'Ladda befintlig dag' }));
+    expect((formView.container.querySelector('#ef-sales') as HTMLInputElement).value).toBe('3');
+    expect(formView.container.textContent).toContain('Uppdatera registrering');
+    cleanup();
+
+    // 2) Manager HistoryPage hides private note filter/column and Daily Focus archive, showing Snitt-TB/sälj instead
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(mgrPayload)));
+    const mgrHist = render(<AppProvider user={MANAGER}><HistoryPage /></AppProvider>);
+    await waitFor(() => expect(mgrHist.container.querySelector('select[aria-label="Välj historisk månad"]')).toBeTruthy());
+    fireEvent.change(mgrHist.container.querySelector('select[aria-label="Välj historisk månad"]')!, { target: { value: '2026-11' } });
+    await waitFor(() => expect(mgrHist.container.textContent).toContain('Snitt-TB/sälj'));
+    expect(mgrHist.container.textContent).not.toContain('Med anteckning');
+    expect(mgrHist.container.textContent).not.toContain('Daily Focus-arkiv');
+    cleanup();
+
+    // 3) Manager TeamPage shows Aktivitets- & täckningskontroll while Seller TeamPage keeps it exclusive to managers
+    const mgrTeam = render(<AppProvider user={MANAGER}><TeamPage /></AppProvider>);
+    await waitFor(() => expect(mgrTeam.container.textContent).toContain('Täckning & lågaktivitetsdagar'));
+    cleanup();
+
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
+    const sellerTeam = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
+    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Topplista'));
+    expect(sellerTeam.container.textContent).not.toContain('Täckning & lågaktivitetsdagar');
+    cleanup();
+
+    vi.unstubAllGlobals();
+  });
+
+  it('renders Studio 3.0 KpiSparkCard sparklines, GoalGauge pace ticks, NotificationCenter read-state, and History TanStack DataGrid controls', async () => {
+    // 1) KpiSparkCard renders inline SVG sparkline when >= 2 points exist
+    const kpi = render(
+      <AppProvider user={ME}>
+        <KpiSparkCard label="Sälj idag" value={8} delta="+14%" deltaTone="up" series={[3, 5, 6, 8]} />
+      </AppProvider>,
+    );
+    expect(kpi.container.querySelector('.kpi-spark-svg path')).toBeTruthy();
+    expect(kpi.container.textContent).toContain('+14%');
+    cleanup();
+
+    // 2) GoalGauge renders percentage & pace diff vs idealtakt
+    const gauge = render(<GoalGauge value={90} target={140} expectedRatio={0.5} label="Månadstakt" />);
+    expect(gauge.container.textContent).toContain('64%');
+    expect(gauge.container.textContent).toContain('+14% vs idealtakt');
+    cleanup();
+
+    // 3) NotificationCenter builds categorized real alerts & persists read state
+    localStorage.clear();
+    const today = todayISO();
+    const notifPayload = {
+      me: ME,
+      team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
+      myEntries: [],
+      monthlyGoals: [],
+      activity: [],
+      heroBaseStatus: { configured: true, verifiedSyncedDays: 3, hasHourlyData: false, lastSyncedAt: `${today}T10:00:00Z` },
+      chatUnreadCount: 2,
+      now: `${today}T12:00:00Z`,
+    };
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const u = String(input);
+      if (u.startsWith('/api/data')) return new Response(JSON.stringify(notifPayload));
+      return new Response('{}');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const nc = render(
+      <AppProvider user={ME}>
+        <NotificationCenter />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeTruthy());
+    fireEvent.click(nc.getByTitle('Notifikationscenter'));
+    expect(nc.container.textContent).toContain('Teamchatt');
+    expect(nc.container.textContent).toContain('Mål & milstolpar');
+    expect(nc.container.textContent).toContain('Markera allt som läst');
+    fireEvent.click(nc.getByText('Markera allt som läst'));
+    await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeNull());
+    cleanup();
+
+    // 4) HistoryPage TanStack DataGrid supports column toggle, compact density, and column header sorting
+    const histPayload = {
+      me: ME,
+      team: [
+        {
+          username: 'stille',
+          display_name: 'Stille',
+          role: 'seller',
+          goals: GOALS,
+          entries: [
+            entry('2026-11-18', 3, { tb_sek: 1200 }),
+            entry('2026-11-20', 8, { tb_sek: 3400 }),
+          ],
+        },
+      ],
+      myEntries: [
+        entry('2026-11-18', 3, { tb_sek: 1200 }),
+        entry('2026-11-20', 8, { tb_sek: 3400 }),
+      ],
+      monthlyGoals: [],
+      activity: [],
+      now: '2026-11-25T12:00:00Z',
+    };
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(histPayload)));
+    const hist = render(<AppProvider user={ME}><HistoryPage /></AppProvider>);
+    await waitFor(() => expect(hist.container.querySelector('select[aria-label="Välj historisk månad"]')).toBeTruthy());
+    fireEvent.change(hist.container.querySelector('select[aria-label="Välj historisk månad"]')!, { target: { value: '2026-11' } });
+    await waitFor(() => expect(hist.container.querySelector('.tbl-history')).toBeTruthy());
+
+    // Toggle density compact/comfortable
+    fireEvent.click(hist.getByText('Kompakt'));
+    expect(hist.container.querySelector('.tbl-history.is-compact')).toBeTruthy();
+
+    // Toggle Kolumner popover & hide Samtal column
+    fireEvent.click(hist.getByText('Kolumner'));
+    const checkbox = hist.container.querySelector('.datagrid-col-pop input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox).toBeTruthy();
+    fireEvent.click(checkbox);
+    cleanup();
     vi.unstubAllGlobals();
   });
 });

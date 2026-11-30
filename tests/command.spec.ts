@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildCommands, commandsFor, fold, scoreCommand, searchCommands, type Command } from '@/lib/command';
+import { NAV_ITEMS, buildCommands, buildDynamicEntryCommands, commandsFor, fold, scoreCommand, searchCommands, type Command } from '@/lib/command';
+import { DEFAULT_GOALS } from '@/lib/calc';
 
 const c = (id: string, label: string, keywords = ''): Command => ({
   id,
@@ -75,5 +76,67 @@ describe('command palette search', () => {
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
     expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);
     expect(searchCommands('avstämning', all).some((x) => x.action.type === 'copy-day')).toBe(true);
+  });
+
+  it('places AI Coach and Julkalendern under KONTO and keeps PERSONLIGT/TEAM strictly focused', () => {
+    const bySection = (sec: 'PERSONLIGT' | 'TEAM' | 'KONTO') =>
+      NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
+    expect(bySection('PERSONLIGT')).toEqual(['/', '/month', '/stats', '/history']);
+    expect(bySection('TEAM')).toEqual(['/team', '/team/stats', '/team/chat']);
+    expect(bySection('KONTO')).toEqual(['/ai-coach', '/advent', '/settings']);
+  });
+
+  it('buildDynamicEntryCommands searches personal entries for sellers and public team entries for managers without private notes', () => {
+    const myEntries = [
+      {
+        id: 42,
+        seller_username: 'stille',
+        entry_date: '2026-11-18',
+        sales: 5,
+        tb_sek: 2100,
+        hours: 7,
+        note: 'Privat säljanteckning om ringpass',
+        rating: 4,
+        mood: 'great' as const,
+        tags: ['kvalitet'],
+        brandkollen_sales: 3,
+        konsumentkollen_sales: 2,
+        brandkollen_tb: 1200,
+        konsumentkollen_tb: 900,
+      },
+    ];
+    const teamMembers = [
+      {
+        username: 'stille',
+        display_name: 'Stille',
+        role: 'seller' as const,
+        goals: DEFAULT_GOALS,
+        entries: [
+          {
+            id: 42,
+            seller_username: 'stille',
+            entry_date: '2026-11-18',
+            sales: 5,
+            tb_sek: 2100,
+            hours: 7,
+            brandkollen_sales: 3,
+            konsumentkollen_sales: 2,
+            brandkollen_tb: 1200,
+            konsumentkollen_tb: 900,
+          },
+        ],
+      },
+    ];
+
+    const sellerCmds = buildDynamicEntryCommands({ role: 'seller', myEntries, teamMembers });
+    expect(sellerCmds).toHaveLength(1);
+    expect(sellerCmds[0].action.type).toBe('edit-entry');
+    expect(searchCommands('ringpass', sellerCmds)).toHaveLength(1);
+
+    const mgrCmds = buildDynamicEntryCommands({ role: 'manager', myEntries: [], teamMembers });
+    expect(mgrCmds).toHaveLength(1);
+    expect(mgrCmds[0].action).toEqual({ type: 'navigate', href: '/history' });
+    expect(searchCommands('ringpass', mgrCmds)).toHaveLength(0);
+    expect(searchCommands('stille 18 nov', mgrCmds)).toHaveLength(1);
   });
 });

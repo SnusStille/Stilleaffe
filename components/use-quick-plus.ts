@@ -10,15 +10,20 @@ import { beep, chime, confetti, haptic } from '@/lib/audio';
  * and never invents a product split for an unsplit day.
  */
 export function useQuickPlus() {
-  const { data, reload, toast, sound, haptics, reducedMotion, motionMode } = useApp();
+  const { data, isOffline, reload, toast, openRegister, sound, haptics, reducedMotion, motionMode } = useApp();
   const [busy, setBusy] = useState(false);
 
   const plus = useCallback(async () => {
     if (busy) return;
+    if (isOffline) {
+      toast('Ingen nätverksanslutning — väntar på uppkoppling innan +1 sälj sparas.', 'err');
+      return;
+    }
     const today = data?.now?.slice(0, 10) || todayISO();
     const row = data?.myEntries.find((e) => e.entry_date === today);
     const prevSales = row?.sales || 0;
     const nextSales = prevSales + 1;
+    const tbValue = Number(row?.tb_sek || 0);
     const myMember = data?.team.find((t) => t.username === data.me?.username);
     const dailyGoal = Number(myMember?.goals?.daily_sales ?? 7);
     const body: Record<string, unknown> = {
@@ -26,7 +31,7 @@ export function useQuickPlus() {
       entry_date: today,
       record_hour: true,
       sales: nextSales,
-      tb_sek: row?.tb_sek || 0,
+      tb_sek: tbValue,
       hours: row?.hours ?? null,
       note: row?.note ?? null,
       mood: row?.mood ?? null,
@@ -59,20 +64,24 @@ export function useQuickPlus() {
       if (!res.ok) return toast(json?.error || 'Kunde inte spara.', 'err');
       await reload();
       const crossedGoal = dailyGoal > 0 && prevSales < dailyGoal && nextSales >= dailyGoal;
+      const tbAction = tbValue === 0 ? { label: 'Fyll i TB', onClick: () => openRegister({ date: today, entry: row ?? null }) } : undefined;
+      const tbSuffix = tbValue === 0 ? ' (0 kr TB)' : '';
       if (crossedGoal) {
         if (sound) chime();
         if (haptics) haptic([20, 40, 30]);
         if (!reducedMotion && motionMode !== 'quiet') confetti(false);
-        toast(`Dagsmål nått! +1 sälj — ${nextSales} registrerade idag.`);
+        toast(`Dagsmål nått! +1 sälj — ${nextSales} idag${tbSuffix}`, 'ok', tbAction);
       } else {
         if (sound) beep(740, 0.08, 'triangle', 0.05);
         if (haptics) haptic(14);
-        toast(`+1 sälj — ${nextSales} registrerade idag.`);
+        toast(`+1 sälj sparad — ${nextSales} idag${tbSuffix}`, 'ok', tbAction);
       }
+    } catch {
+      toast('Nätverksfel — +1 sälj kunde inte sparas.', 'err');
     } finally {
       setBusy(false);
     }
-  }, [busy, data, reload, toast, sound, haptics, reducedMotion, motionMode]);
+  }, [busy, isOffline, data, reload, toast, openRegister, sound, haptics, reducedMotion, motionMode]);
 
   return { plus, busy };
 }

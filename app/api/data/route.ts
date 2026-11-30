@@ -158,7 +158,7 @@ export async function GET(req: Request) {
     let chatUnreadCount = 0;
     try {
       const [focusRows, chatSnap] = await Promise.all([
-        listDailyFocus(me.username, 90),
+        me.role === 'seller' ? listDailyFocus(me.username, 90) : Promise.resolve<DailyFocus[]>([]),
         listTeamChatSnapshot(me.username, 60),
       ]);
       dailyFocusHistory = focusRows;
