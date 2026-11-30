@@ -159,6 +159,7 @@ export type StoredMissionRow = {
   pace_snapshot: Record<string, unknown>;
   revealed_to_managers_at: string | null;
   locked_at: string | null;
+  opened_by_seller_at?: string | null;
   created_by: string;
   updated_by: string | null;
   created_at?: string;
@@ -170,6 +171,7 @@ export type PublicMissionView = {
   sellerUsername: string;
   revealed: boolean;
   locked: boolean;
+  openedBySellerAt: string | null;
   startHour: number | null;
   endHour: number | null;
   workHours: number | null;
@@ -502,6 +504,7 @@ export function buildRecommendedMission(params: {
     },
     revealed_to_managers_at: null,
     locked_at: null,
+    opened_by_seller_at: null,
     created_by: params.createdBy || 'system',
     updated_by: null,
   };
@@ -558,6 +561,7 @@ export function sanitizeMissionForViewer(
       sellerUsername: row.seller_username,
       revealed: false,
       locked: false,
+      openedBySellerAt: null,
       startHour: null,
       endHour: null,
       workHours: null,
@@ -591,6 +595,7 @@ export function sanitizeMissionForViewer(
     sellerUsername: row.seller_username,
     revealed: true,
     locked: Boolean(row.locked_at || row.revealed_to_managers_at),
+    openedBySellerAt: role === 'seller' ? (row.opened_by_seller_at ?? null) : null,
     startHour: row.start_hour,
     endHour: row.end_hour,
     workHours: row.work_hours,
@@ -700,7 +705,7 @@ export async function ensureMissionForDate(params: {
 }): Promise<{ row: StoredMissionRow; pace: MonthlyPaceAnalysis }> {
   const sellerUsername = params.sellerUsername || 'stille';
   if (!isMondayToFriday(params.missionDate)) {
-    throw new Error(`Helgdag har inget Daily Mission (${params.missionDate}).`);
+    throw new Error(`Helgdag har ingen lucka i Julkalendern (${params.missionDate}).`);
   }
 
   const db = admin();
@@ -782,13 +787,16 @@ export async function ensureMissionForDate(params: {
     built.locked_at = revealIso;
   }
 
+  // Strippad till grundkolumner före upsert så äldre databaser utan opened_by_seller_at inte kraschar
+  const { opened_by_seller_at: _omitOpened, ...builtRow } = built;
+
   const { data: inserted, error } = await db
     .from('daily_missions')
-    .upsert(built, { onConflict: 'mission_date,seller_username', ignoreDuplicates: true })
+    .upsert(builtRow, { onConflict: 'mission_date,seller_username', ignoreDuplicates: true })
     .select('*');
 
   if (error) {
-    throw new Error(`Kunde inte spara Daily Mission för ${params.missionDate}: ${error.message}`);
+    throw new Error(`Kunde inte spara luckan för ${params.missionDate}: ${error.message}`);
   }
 
   let savedRow = (inserted || [])[0] as StoredMissionRow | undefined;
@@ -809,7 +817,7 @@ export async function ensureMissionForDate(params: {
       action: 'create',
       actor_username: params.actorUsername || 'system',
       was_revealed: Boolean(savedRow.revealed_to_managers_at),
-      reason: 'Automatiskt skapat Daily Mission baserat på aktuell månadstakt.',
+      reason: 'Automatiskt skapad lucka i Julkalendern baserat på aktuell månadstakt.',
       before_data: null,
       after_data: {
         work_hours: savedRow.work_hours,
@@ -820,6 +828,53 @@ export async function ensureMissionForDate(params: {
   }
 
   return { row: savedRow || built, pace: paceBundle.pace };
+}
+
+/**
+ * Markerar att säljaren har öppnat en tillgänglig lucka (enbart tidsstämpel; ändrar aldrig mål/tider).
+ */
+export async function markMissionOpenedBySeller(params: {
+  missionDate: string;
+  sellerUsername: string;
+  now?: Date;
+}): Promise<{ openedAt: string }> {
+  const now = params.now || new Date();
+  if (!isMondayToFriday(params.missionDate)) {
+    throw new Error('Julkalendern gäller enbart vardagar måndag–fredag.');
+  }
+  const access = evaluateMissionAccess({
+    missionDate: params.missionDate,
+    role: 'seller',
+    now,
+  });
+  if (!access.visibleInCalendar || !access.revealed) {
+    throw new Error('Den här luckan är ännu inte öppen för dig.');
+  }
+
+  const { row } = await ensureMissionForDate({
+    missionDate: params.missionDate,
+    sellerUsername: params.sellerUsername,
+    now,
+  });
+
+  if (row.opened_by_seller_at) {
+    return { openedAt: row.opened_by_seller_at };
+  }
+
+  const openedAt = now.toISOString();
+  const db = admin();
+  const { error } = await db
+    .from('daily_missions')
+    .update({ opened_by_seller_at: openedAt })
+    .eq('mission_date', params.missionDate)
+    .eq('seller_username', params.sellerUsername);
+
+  // Om kolumnen opened_by_seller_at inte lagts till i Supabase än kraschar vi inte
+  if (error && !/opened_by_seller_at|column/i.test(String(error.message || ''))) {
+    throw new Error(`Kunde inte spara lucköppning: ${error.message}`);
+  }
+
+  return { openedAt };
 }
 
 /**
@@ -858,8 +913,8 @@ export async function getMissionDashboardPayload(params: {
   }
 
   const db = admin();
-  const fromDate = addDays(todayIso, -21);
-  const toDate = addDays(todayIso, 21);
+  const fromDate = addDays(todayIso, -35);
+  const toDate = addDays(todayIso, 35);
 
   const [rowsRes, auditRes, emailLogsRes, usersRes] = await Promise.all([
     db
@@ -954,7 +1009,7 @@ export async function updateMissionWithAudit(params: {
   now?: Date;
 }): Promise<StoredMissionRow> {
   if (!isMondayToFriday(params.missionDate)) {
-    throw new Error('Daily Mission gäller enbart vardagar måndag–fredag.');
+    throw new Error('Julkalendern gäller enbart vardagar måndag–fredag.');
   }
   const workHours = Number(params.workHours);
   const salesTarget = Number(params.salesTarget);

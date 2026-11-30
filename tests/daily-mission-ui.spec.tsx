@@ -1,21 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DailyMissionView, type MissionDashboardData } from '@/components/daily-mission-view';
-
-vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: any) => <div data-testid="recharts-mock">{children}</div>,
-  LineChart: ({ children }: any) => <div>{children}</div>,
-  Line: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
-  CartesianGrid: () => null,
-  Tooltip: () => null,
-}));
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 const basePace = {
@@ -78,6 +69,7 @@ function makeData(overrides?: Partial<MissionDashboardData>): MissionDashboardDa
       sellerUsername: 'stille',
       revealed: true,
       locked: false,
+      openedBySellerAt: '2026-12-03T07:45:00.000Z',
       startHour: 12,
       endHour: 17,
       workHours: 5,
@@ -111,22 +103,55 @@ function makeData(overrides?: Partial<MissionDashboardData>): MissionDashboardDa
   };
 }
 
-describe('<DailyMissionView/>', () => {
-  it('renders seller next-workday preview, FÖRBERED DIG, and Smart Monthly Pace without admin controls', () => {
+describe('<DailyMissionView/> (Julkalendern)', () => {
+  it('lets seller click "Öppna lucka" on unopened tomorrow pass and persists open_mission', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const onReload = vi.fn();
+
+    const data = makeData();
+    data.primaryMission!.openedBySellerAt = null;
+    data.missions = [data.primaryMission!];
+
+    render(<DailyMissionView data={data} onReload={onReload} toast={() => {}} />);
+
+    // Before clicking: closed door state without spoiling shift hours/sales target
+    expect(screen.getByText(/Morgondagens arbetspass/i)).toBeTruthy();
+    expect(screen.getByText(/Luckan för .* är redo att öppnas/i)).toBeTruthy();
+    expect(screen.queryByText('12:00–17:00')).toBeNull();
+
+    // Click to open door
+    fireEvent.click(screen.getByRole('button', { name: /Öppna lucka/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as any)[1].body))).toEqual({
+      action: 'open_mission',
+      missionDate: '2026-12-04',
+    });
+    expect(screen.getByText('12:00–17:00')).toBeTruthy();
+    expect(screen.getByText('3 avtal')).toBeTruthy();
+    expect(screen.getAllByText('Avslut').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Hantera & 10:00-mejl/i)).toBeNull();
+  });
+
+  it('renders minimalist 3-part card and Mon-Fri calendar grid when seller door is opened', () => {
     const data = makeData();
     data.missions = [data.primaryMission!];
     render(<DailyMissionView data={data} onReload={() => {}} toast={() => {}} />);
 
-    expect(screen.getByText(/DIN NÄSTA MISSION · SÄLJARVY/i)).toBeTruthy();
-    expect(screen.getByText(/Du har en ny utmaning imorgon\./i)).toBeTruthy();
+    expect(screen.getAllByText(/Morgondagens arbetspass/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('5 timmar')).toBeTruthy();
     expect(screen.getByText('12:00–17:00')).toBeTruthy();
     expect(screen.getByText('3 avtal')).toBeTruthy();
-    expect(screen.getByText(/FÖRBERED DIG/i)).toBeTruthy();
-    expect(screen.getByText(/DIN MÅNADSTAKT/i)).toBeTruthy();
-    expect(screen.queryByText(/Administration & Mejl/i)).toBeNull();
+    expect(screen.getAllByText('Avslut').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Summera värdet och ställ en rak fråga/i)).toBeTruthy();
+    expect(screen.getByText(/Månadens luckor · Måndag–Fredag/i)).toBeTruthy();
+    // Weekends omitted
+    expect(screen.queryByText('Lör')).toBeNull();
+    expect(screen.queryByText('Sön')).toBeNull();
   });
 
-  it('renders live locked countdown for managers before 10:00 and reveals Admin tab', () => {
+  it('renders live locked countdown for managers before 10:00 and opens discreet settings modal', () => {
     const data = makeData({
       viewerRole: 'manager',
       viewerUsername: 'fredland',
@@ -136,6 +161,7 @@ describe('<DailyMissionView/>', () => {
         sellerUsername: 'stille',
         revealed: false,
         locked: false,
+        openedBySellerAt: null,
         startHour: null,
         endHour: null,
         workHours: null,
@@ -173,13 +199,12 @@ describe('<DailyMissionView/>', () => {
     });
 
     render(<DailyMissionView data={data} onReload={() => {}} toast={() => {}} />);
-    expect(screen.getByText(/LÅST TILL 10:00 SVENSK TID/i)).toBeTruthy();
-    expect(screen.getByText(/Dagens mission avslöjas automatiskt om/i)).toBeTruthy();
-    expect(screen.queryByText(/FÖRBERED DIG/i)).toBeNull();
+    expect(screen.getAllByText(/LÅST TILL 10:00 SVENSK TID/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Dagens lucka .* är stängd/i)).toBeTruthy();
+    expect(screen.getByText(/Öppnas om/i)).toBeTruthy();
 
-    // Byt till Administration & Mejl-fliken
-    fireEvent.click(screen.getByRole('tab', { name: /Administration & Mejl/i }));
-    expect(screen.getByText(/Mottagare, status & testutskick/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Hantera & 10:00-mejl/i }));
+    expect(screen.getByText(/Automatiskt 10:00-mejl till Andreen/i)).toBeTruthy();
     expect(screen.getByPlaceholderText(/Ange Andreens riktiga e-postadress/i)).toBeTruthy();
   });
 });

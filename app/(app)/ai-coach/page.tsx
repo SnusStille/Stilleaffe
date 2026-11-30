@@ -26,11 +26,12 @@ type CoachMessage = {
 type CoachThread = {
   id: string;
   title: string;
+  subject?: string;
   updatedAt: string;
   messages: CoachMessage[];
 };
 
-const MAX_THREADS = 12;
+const MAX_THREADS = 16;
 
 function threadStorageKey(username: string, role: string): string {
   return `ll_ai_threads:${username}:${role}`;
@@ -42,6 +43,19 @@ function nowHHMM(): string {
   } catch {
     return '';
   }
+}
+
+function shortModelLabel(model?: string | null): string {
+  if (!model) return 'Claude';
+  return model.replace(/-\d{8}$/, '');
+}
+
+function parseSseDataLines(frame: string): string | null {
+  const lines = frame.split('\n').filter((l) => l.startsWith('data:'));
+  if (!lines.length) return null;
+  const payload = lines.map((l) => l.slice(5).replace(/^ /, '')).join('\n').trim();
+  if (!payload || payload === '[DONE]') return null;
+  return payload;
 }
 
 export default function AiCoachPage() {
@@ -58,10 +72,15 @@ export default function AiCoachPage() {
   const [managerScope, setManagerScope] = useState<string>('team');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showSignals, setShowSignals] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [autoStick, setAutoStick] = useState(true);
 
   const abortRef = useRef<AbortController | null>(null);
+  const messagesBoxRef = useRef<HTMLDivElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const threadsRef = useRef<CoachThread[]>([]);
+  threadsRef.current = threads;
 
   const storageKey = useMemo(() => threadStorageKey(me.username, me.role), [me.username, me.role]);
   const suggestions = useMemo(() => getSuggestionsForRole(me.role), [me.role]);
@@ -92,35 +111,83 @@ export default function AiCoachPage() {
     };
   }, []);
 
-  // Load saved threads per authenticated user
+  // Load saved threads from local cache + Supabase per authenticated user
   useEffect(() => {
+    let alive = true;
+    let localThreads: CoachThread[] = [];
     try {
       const raw = window.localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          const valid = parsed.filter(
+          localThreads = parsed.filter(
             (t: any) => t && typeof t.id === 'string' && Array.isArray(t.messages),
           ) as CoachThread[];
-          setThreads(valid.slice(0, MAX_THREADS));
-          if (valid[0]) setActiveThreadId(valid[0].id);
-          return;
         }
       }
     } catch {}
-    setThreads([]);
-    setActiveThreadId('');
+
+    setThreads(localThreads.slice(0, MAX_THREADS));
+    setActiveThreadId(localThreads[0]?.id || '');
+
+    fetch('/api/ai-coach/threads', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (r) => {
+        if (!r.ok) return null;
+        return r.json().catch(() => null);
+      })
+      .then((json) => {
+        if (!alive || !json || json.storage !== 'supabase' || !Array.isArray(json.threads)) return;
+        const remote = json.threads as CoachThread[];
+        if (remote.length === 0) return;
+        const map = new Map<string, CoachThread>();
+        for (const t of [...remote, ...localThreads]) {
+          const existing = map.get(t.id);
+          if (!existing || String(t.updatedAt) > String(existing.updatedAt)) {
+            map.set(t.id, t);
+          }
+        }
+        const merged = [...map.values()]
+          .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+          .slice(0, MAX_THREADS);
+        setThreads(merged);
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(merged));
+        } catch {}
+        setActiveThreadId((prev) => (prev && merged.some((x) => x.id === prev) ? prev : merged[0]?.id || ''));
+      })
+      .catch(() => {});
+
+    return () => {
+      alive = false;
+    };
   }, [storageKey]);
 
+  const syncThreadToServer = useCallback(async (thread: CoachThread) => {
+    try {
+      await fetch('/api/ai-coach/threads', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          threadId: thread.id,
+          title: thread.title,
+          subject: thread.subject || 'self',
+          messages: thread.messages,
+        }),
+      });
+    } catch {}
+  }, []);
+
   const persistThreads = useCallback(
-    (next: CoachThread[]) => {
+    (next: CoachThread[], threadToSync?: CoachThread) => {
       const trimmed = next.slice(0, MAX_THREADS);
       setThreads(trimmed);
       try {
         window.localStorage.setItem(storageKey, JSON.stringify(trimmed));
       } catch {}
+      if (threadToSync) void syncThreadToServer(threadToSync);
     },
-    [storageKey],
+    [storageKey, syncThreadToServer],
   );
 
   const activeThread = useMemo(
@@ -131,14 +198,30 @@ export default function AiCoachPage() {
   const messages = activeThread?.messages || [];
 
   useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, streamingText]);
+    if (!autoStick) return;
+    threadEndRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth', block: 'end' });
+  }, [messages.length, streamingText, streaming, autoStick]);
 
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
     };
   }, []);
+
+  function handleScrollMessages() {
+    const el = messagesBoxRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 84;
+    setAutoStick(nearBottom);
+    setShowScrollBottom(!nearBottom && el.scrollHeight > el.clientHeight + 80);
+  }
+
+  function scrollToBottom() {
+    setAutoStick(true);
+    setShowScrollBottom(false);
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }
 
   const sellers = useMemo(() => (data?.team || []).filter((m) => m.role === 'seller'), [data?.team]);
 
@@ -170,6 +253,7 @@ export default function AiCoachPage() {
     if (streaming) cancelGeneration();
     setActiveThreadId('');
     setDraft('');
+    setAutoStick(true);
     textareaRef.current?.focus();
   }
 
@@ -179,6 +263,10 @@ export default function AiCoachPage() {
     if (activeThreadId === id) {
       setActiveThreadId(next[0]?.id || '');
     }
+    fetch(`/api/ai-coach/threads?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    }).catch(() => {});
   }
 
   function cancelGeneration() {
@@ -192,13 +280,18 @@ export default function AiCoachPage() {
         ts: nowHHMM(),
         model: status.model,
       };
-      persistThreads(
-        threads.map((t) =>
-          t.id === activeThreadId
-            ? { ...t, updatedAt: new Date().toISOString(), messages: [...t.messages, partial] }
-            : t,
-        ),
-      );
+      const target = threadsRef.current.find((t) => t.id === activeThreadId);
+      if (target) {
+        const updatedThread: CoachThread = {
+          ...target,
+          updatedAt: new Date().toISOString(),
+          messages: [...target.messages, partial],
+        };
+        persistThreads(
+          threadsRef.current.map((t) => (t.id === activeThreadId ? updatedThread : t)),
+          updatedThread,
+        );
+      }
     }
     setStreaming(false);
     setStreamingText('');
@@ -226,6 +319,19 @@ export default function AiCoachPage() {
     }
   }
 
+  async function copyConversation() {
+    if (!messages.length) return;
+    const formatted = messages
+      .map((m) => `${m.role === 'user' ? me.display_name : 'AI Coach'}:\n${m.content}`)
+      .join('\n\n---\n\n');
+    try {
+      await navigator.clipboard.writeText(formatted);
+      toast('Konversationen kopierades.');
+    } catch {
+      toast('Kunde inte kopiera konversationen.', 'err');
+    }
+  }
+
   const runPrompt = useCallback(
     async (baseMessages: CoachMessage[], targetThreadId: string, threadTitle: string) => {
       const apiTurns = baseMessages
@@ -238,19 +344,27 @@ export default function AiCoachPage() {
       abortRef.current = controller;
       setStreaming(true);
       setStreamingText('');
+      setAutoStick(true);
 
       const commitMessage = (msg: CoachMessage) => {
+        const subject = isManager ? managerScope : me.username;
+        const nextThread: CoachThread = {
+          id: targetThreadId,
+          title: threadTitle,
+          subject,
+          updatedAt: new Date().toISOString(),
+          messages: [...baseMessages, msg],
+        };
         setThreads((prev) => {
-          const updated = prev.map((t) =>
-            t.id === targetThreadId
-              ? { ...t, title: threadTitle, updatedAt: new Date().toISOString(), messages: [...baseMessages, msg] }
-              : t,
-          );
+          const updated = prev
+            .map((t) => (t.id === targetThreadId ? nextThread : t))
+            .slice(0, MAX_THREADS);
           try {
-            window.localStorage.setItem(storageKey, JSON.stringify(updated.slice(0, MAX_THREADS)));
+            window.localStorage.setItem(storageKey, JSON.stringify(updated));
           } catch {}
-          return updated.slice(0, MAX_THREADS);
+          return updated;
         });
+        void syncThreadToServer(nextThread);
       };
 
       try {
@@ -306,37 +420,42 @@ export default function AiCoachPage() {
         let resolvedModel = status.model;
         let streamErr = '';
 
+        const handleEvent = (rawData: string) => {
+          let evt: any;
+          try {
+            evt = JSON.parse(rawData);
+          } catch {
+            return;
+          }
+          if (evt?.type === 'start' && evt.model) {
+            resolvedModel = String(evt.model);
+          } else if (evt?.type === 'delta' && typeof evt.text === 'string') {
+            accumulated += evt.text;
+            setStreamingText(accumulated);
+          } else if (evt?.type === 'error' && evt.error) {
+            streamErr = String(evt.error);
+          } else if (evt?.type === 'done' && evt.model) {
+            resolvedModel = String(evt.model);
+          }
+        };
+
         while (true) {
           const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+          buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+          buffer = buffer.replace(/\r\n/g, '\n');
 
-          const frames = buffer.split('\n\n');
-          buffer = frames.pop() || '';
+          let sep: number;
+          while ((sep = buffer.indexOf('\n\n')) !== -1) {
+            const frame = buffer.slice(0, sep);
+            buffer = buffer.slice(sep + 2);
+            const raw = parseSseDataLines(frame);
+            if (raw) handleEvent(raw);
+          }
 
-          for (const frame of frames) {
-            const line = frame
-              .split('\n')
-              .find((l) => l.startsWith('data:'))
-              ?.slice(5)
-              .trim();
-            if (!line) continue;
-            let evt: any;
-            try {
-              evt = JSON.parse(line);
-            } catch {
-              continue;
-            }
-            if (evt?.type === 'start' && evt.model) {
-              resolvedModel = String(evt.model);
-            } else if (evt?.type === 'delta' && typeof evt.text === 'string') {
-              accumulated += evt.text;
-              setStreamingText(accumulated);
-            } else if (evt?.type === 'error' && evt.error) {
-              streamErr = String(evt.error);
-            } else if (evt?.type === 'done' && evt.model) {
-              resolvedModel = String(evt.model);
-            }
+          if (done) {
+            const trailing = parseSseDataLines(buffer);
+            if (trailing) handleEvent(trailing);
+            break;
           }
         }
 
@@ -372,7 +491,7 @@ export default function AiCoachPage() {
         setStreamingText('');
       }
     },
-    [isManager, managerScope, status.model, status.reason, storageKey],
+    [isManager, managerScope, me.username, status.model, status.reason, storageKey, syncThreadToServer],
   );
 
   async function sendPrompt(rawText: string) {
@@ -394,6 +513,7 @@ export default function AiCoachPage() {
     const nextThread: CoachThread = {
       id: threadId,
       title,
+      subject: isManager ? managerScope : me.username,
       updatedAt: new Date().toISOString(),
       messages: nextMessages,
     };
@@ -402,7 +522,7 @@ export default function AiCoachPage() {
       ? threads.map((t) => (t.id === threadId ? nextThread : t))
       : [nextThread, ...threads];
 
-    persistThreads(nextThreads);
+    persistThreads(nextThreads, nextThread);
     setActiveThreadId(threadId);
     setDraft('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -412,17 +532,20 @@ export default function AiCoachPage() {
 
   async function regenerateAt(messageIndex: number) {
     if (!activeThread || streaming) return;
-    // Slice back to the latest user turn at or before messageIndex
     let userIdx = messageIndex;
     while (userIdx >= 0 && activeThread.messages[userIdx]?.role !== 'user') {
       userIdx -= 1;
     }
     if (userIdx < 0) return;
     const truncated = activeThread.messages.slice(0, userIdx + 1);
+    const updatedThread: CoachThread = {
+      ...activeThread,
+      messages: truncated,
+      updatedAt: new Date().toISOString(),
+    };
     persistThreads(
-      threads.map((t) =>
-        t.id === activeThread.id ? { ...t, messages: truncated, updatedAt: new Date().toISOString() } : t,
-      ),
+      threads.map((t) => (t.id === activeThread.id ? updatedThread : t)),
+      updatedThread,
     );
     await runPrompt(truncated, activeThread.id, activeThread.title);
   }
@@ -461,7 +584,7 @@ export default function AiCoachPage() {
             {statusLoading
               ? 'Kontrollerar…'
               : status.connected
-                ? `Ansluten · ${status.model || 'Claude'}`
+                ? `Ansluten · ${shortModelLabel(status.model)}`
                 : 'Nyckel saknas i miljö'}
           </Badge>
         </div>
@@ -473,7 +596,7 @@ export default function AiCoachPage() {
           <div style={{ flex: 1 }}>
             <strong>{status.reason}</strong>
             <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
-              {status.provider} använder serverns miljövariabel <code>ANTHROPIC_API_KEY</code> (redan konfigurerad för Produktion i Vercel). För att aktivera live-chatt lokalt eller i Preview, lägg till nyckeln i <code>.env.local</code> eller i Vercel-miljön.
+              {status.provider} använder serverns miljövariabel <code>ANTHROPIC_API_KEY</code> (konfigurerad för Produktion i Vercel). Lägg till nyckeln i <code>.env.local</code> eller i Vercel-miljön (Production &amp; Preview) för live-chatt.
             </div>
           </div>
           <span className="tag">{status.provider}</span>
@@ -482,7 +605,7 @@ export default function AiCoachPage() {
 
       <div className="ai-layout">
         {/* Vänster: RBAC-verifierad kontext & Konversationshistorik */}
-        <aside className="stack" style={{ gap: 16 }}>
+        <aside className="stack ai-sidebar-col" style={{ gap: 16 }}>
           <section className="card ai-context-card">
             <div className="ai-prism-row">
               <AiCoachPrism quiet={motionMode === 'quiet'} />
@@ -596,12 +719,12 @@ export default function AiCoachPage() {
         {/* Höger: AI Chat Studio */}
         <section className="card ai-chat-panel" aria-label="AI Coach konversationsyta">
           <div className="ai-chat-head">
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 10, minWidth: 0 }}>
               <div className="ai-avatar">
                 <Icon name="ai" size={16} />
               </div>
-              <div>
-                <div style={{ fontSize: 14.5, fontWeight: 650 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {activeThread ? activeThread.title : 'Ny coaching-session'}
                 </div>
                 <div className="muted" style={{ fontSize: 11.5 }}>
@@ -614,11 +737,21 @@ export default function AiCoachPage() {
               </div>
             </div>
 
-            <div className="row" style={{ gap: 6 }}>
+            <div className="row" style={{ gap: 6, flexShrink: 0 }}>
               {messages.length > 0 && (
-                <button type="button" className="btn btn-sm btn-ghost" onClick={startNewChat} disabled={streaming}>
-                  <Icon name="plus" size={13} /> Ny chatt
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => void copyConversation()}
+                    title="Kopiera hela chatten"
+                  >
+                    <Icon name="copy" size={13} /> Chatt
+                  </button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={startNewChat} disabled={streaming}>
+                    <Icon name="plus" size={13} /> Ny chatt
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -630,7 +763,11 @@ export default function AiCoachPage() {
             </div>
           </div>
 
-          <div className="ai-messages">
+          <div
+            ref={messagesBoxRef}
+            className="ai-messages"
+            onScroll={handleScrollMessages}
+          >
             {messages.length === 0 && !streaming ? (
               <div className="ai-empty">
                 <div className="ai-empty-badge">
@@ -638,7 +775,7 @@ export default function AiCoachPage() {
                 </div>
                 <h3>Vad vill du vässa idag, {me.display_name}?</h3>
                 <p className="muted" style={{ maxWidth: 460, margin: '6px auto 18px', fontSize: 13 }}>
-                  Ställ en egen fråga nedan eller starta med ett av förslagen. AI Coachen svarar direkt utifrån dina verifierade siffror.
+                  Ställ en egen fråga nedan eller starta med ett av förslagen. AI Coachen skiljer alltid på fakta, beräkningar och uppskattningar.
                 </p>
 
                 <div className="ai-suggestions-grid">
@@ -649,7 +786,7 @@ export default function AiCoachPage() {
                       className="ai-suggestion-btn"
                       onClick={() => void sendPrompt(s.prompt)}
                     >
-                      <span className="ll-kicker ice" style={{ fontSize: 9.5 }}>{s.categoryLabel}</span>
+                      <span className="ll-kicker aqua" style={{ fontSize: 9.5 }}>{s.categoryLabel}</span>
                       <span className="ai-suggestion-title">{s.title}</span>
                       <span className="ai-suggestion-text">{s.prompt}</span>
                     </button>
@@ -668,6 +805,9 @@ export default function AiCoachPage() {
                             ? 'Kunde inte svara'
                             : 'Label Lab AI Coach'}
                       </span>
+                      {m.role === 'assistant' && m.model && (
+                        <span className="ai-model-tag">{shortModelLabel(m.model)}</span>
+                      )}
                       {m.ts && <span>{m.ts}</span>}
                     </div>
 
@@ -731,6 +871,17 @@ export default function AiCoachPage() {
                 <div ref={threadEndRef} />
               </div>
             )}
+
+            {showScrollBottom && (
+              <button
+                type="button"
+                className="ai-scroll-bottom"
+                onClick={scrollToBottom}
+                aria-label="Hoppa till senaste meddelandet"
+              >
+                <Icon name="chevron-down" size={14} /> Senaste
+              </button>
+            )}
           </div>
 
           <form
@@ -749,15 +900,15 @@ export default function AiCoachPage() {
               onChange={(e) => {
                 setDraft(e.target.value);
                 e.target.style.height = 'auto';
-                e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void sendPrompt(draft);
                 }
               }}
-              maxLength={1800}
+              maxLength={2200}
               disabled={streaming}
             />
             {streaming ? (

@@ -49,9 +49,9 @@ export function Ring({ value, size = 120, stroke = 10, label, sub, tone = 'aqua'
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, value));
   const colors = {
-    aqua: ['#0891b2', '#67e8f9'],
+    aqua: ['#20BFC7', '#78F0ED'],
     mint: ['#10b981', '#6ee7b7'],
-    ice: ['#0284c7', '#7dd3fc'],
+    ice: ['#20BFC7', '#78F0ED'],
     gold: ['#d97706', '#f5c26b'],
   }[tone];
   return (
@@ -74,7 +74,7 @@ export function Ring({ value, size = 120, stroke = 10, label, sub, tone = 'aqua'
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - v / 100)}
-          style={{ transition: 'stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)', filter: 'drop-shadow(0 0 8px rgba(34,211,238,.25))' }}
+          style={{ transition: 'stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)', filter: 'drop-shadow(0 0 8px rgba(85, 221, 224,.25))' }}
         />
       </svg>
       <div className="ring-label">

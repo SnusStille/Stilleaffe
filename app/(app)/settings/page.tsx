@@ -495,7 +495,7 @@ export default function SettingsPage() {
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="row-between">
                   <div>
-                    <span className="ll-kicker aqua">The Daily Mission · Mejlnotis</span>
+                    <span className="ll-kicker aqua">Julkalendern · Mejlnotis</span>
                     <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Andreens morgonmejl (10:00 mån–fre)</h2>
                   </div>
                   <Badge tone={andreenEmail ? 'green' : 'gold'}>
@@ -503,7 +503,7 @@ export default function SettingsPage() {
                   </Badge>
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
-                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta Daily Mission automatiskt till Andreen (Fredland får inget utskick).
+                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta lucka i Julkalendern automatiskt till Andreen (Fredland får inget utskick).
                 </p>
                 <form onSubmit={saveAndreenEmail} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <input
@@ -518,7 +518,7 @@ export default function SettingsPage() {
                     {andreenEmailSaving ? 'Sparar…' : 'Spara e-post'}
                   </button>
                   <Link href="/advent" className="btn btn-sm btn-ghost">
-                    Öppna Mission &amp; Mejl
+                    Öppna Julkalendern
                   </Link>
                 </form>
               </section>

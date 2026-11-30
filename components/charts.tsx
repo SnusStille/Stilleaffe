@@ -6,9 +6,9 @@ import { fmt } from '@/lib/calc';
 export type TrendPoint = { label: string; value: number | null; sub?: string };
 
 const TONES = {
-  aqua: ['#67e8f9', '#0891b2', 'rgba(34,211,238,'],
+  aqua: ['#78F0ED', '#20BFC7', 'rgba(85,221,224,'],
   mint: ['#6ee7b7', '#059669', 'rgba(52,211,153,'],
-  ice: ['#bae6fd', '#0284c7', 'rgba(56,189,248,'],
+  ice: ['#78F0ED', '#20BFC7', 'rgba(120,240,237,'],
   gold: ['#fde68a', '#d97706', 'rgba(245,194,107,'],
   violet: ['#ddd6fe', '#7c3aed', 'rgba(167,139,250,'],
 } as const;

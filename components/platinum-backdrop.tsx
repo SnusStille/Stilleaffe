@@ -59,17 +59,17 @@ export function AiCoachPrism({ quiet = false }: { quiet?: boolean }) {
 
         const outerGeo = new THREE.IcosahedronGeometry(1.12, 0);
         const wireGeo = new THREE.WireframeGeometry(outerGeo);
-        const wireMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.72 });
+        const wireMat = new THREE.LineBasicMaterial({ color: 0x55dde0, transparent: true, opacity: 0.78 });
         const wire = new THREE.LineSegments(wireGeo, wireMat);
         group.add(wire);
 
         const innerGeo = new THREE.OctahedronGeometry(0.68, 0);
-        const innerMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa, wireframe: true, transparent: true, opacity: 0.75 });
+        const innerMat = new THREE.MeshBasicMaterial({ color: 0x20bfc7, wireframe: true, transparent: true, opacity: 0.75 });
         const inner = new THREE.Mesh(innerGeo, innerMat);
         group.add(inner);
 
         const ringGeo = new THREE.TorusGeometry(1.42, 0.016, 12, 64);
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.34 });
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x78f0ed, transparent: true, opacity: 0.36 });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.rotation.x = Math.PI / 2.6;
         group.add(ring);
@@ -119,13 +119,13 @@ export function AiCoachPrism({ quiet = false }: { quiet?: boolean }) {
           <svg viewBox="0 0 120 120" width="108" height="108" className="ai-prism-svg">
             <defs>
               <linearGradient id="prismGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.92" />
-                <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.88" />
+                <stop offset="0%" stopColor="#78F0ED" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#20BFC7" stopOpacity="0.88" />
               </linearGradient>
             </defs>
-            <circle cx="60" cy="60" r="46" fill="none" stroke="url(#prismGrad)" strokeOpacity="0.3" strokeWidth="1.2" strokeDasharray="4 4" />
-            <polygon points="60,18 96,42 84,88 36,88 24,42" fill="rgba(34,211,238,0.08)" stroke="url(#prismGrad)" strokeWidth="1.4" />
-            <polygon points="60,32 82,58 60,86 38,58" fill="rgba(96,165,250,0.1)" stroke="#60a5fa" strokeWidth="1.1" />
+            <circle cx="60" cy="60" r="46" fill="none" stroke="url(#prismGrad)" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="4 4" />
+            <polygon points="60,18 96,42 84,88 36,88 24,42" fill="rgba(85,221,224,0.08)" stroke="url(#prismGrad)" strokeWidth="1.4" />
+            <polygon points="60,32 82,58 60,86 38,58" fill="rgba(120,240,237,0.1)" stroke="#55DDE0" strokeWidth="1.1" />
           </svg>
         )}
       </div>

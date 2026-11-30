@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { formatShiftWindow, type StoredMissionRow } from '@/lib/mission';
-import { paceStatusMeta } from '@/lib/mission-pace';
 
 export type DailyMissionEmailProps = {
   mission: StoredMissionRow;
@@ -41,8 +40,7 @@ export function DailyMissionEmail({
   isTestSample = false,
 }: DailyMissionEmailProps) {
   const shiftWindow = formatShiftWindow(mission.start_hour, mission.end_hour);
-  const paceMeta = paceStatusMeta(mission.pace_status);
-  const missionLink = `${appUrl.replace(/\/$/, '')}/advent`;
+  const calendarLink = `${appUrl.replace(/\/$/, '')}/advent`;
   const dateLabel = formatSwedishDate(mission.mission_date);
 
   return (
@@ -50,14 +48,14 @@ export function DailyMissionEmail({
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Label Lab — Dagens Daily Mission</title>
+        <title>Label Lab — Dagens Julkalenderlucka</title>
       </head>
       <body
         style={{
           margin: 0,
           padding: 0,
           backgroundColor: '#080B10',
-          color: '#F2F5F7',
+          color: '#F2F7F8',
           fontFamily:
             "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         }}
@@ -82,7 +80,7 @@ export function DailyMissionEmail({
                     width: '100%',
                     backgroundColor: '#111820',
                     borderRadius: '16px',
-                    border: '1px solid #1E293B',
+                    border: '1px solid #26343D',
                     overflow: 'hidden',
                   }}
                 >
@@ -93,8 +91,8 @@ export function DailyMissionEmail({
                         style={{
                           padding: '24px 28px',
                           background:
-                            'linear-gradient(135deg, rgba(85, 221, 224, 0.14), rgba(17, 24, 32, 0.95))',
-                          borderBottom: '1px solid #1E293B',
+                            'linear-gradient(135deg, rgba(85, 221, 224, 0.14), rgba(17, 24, 32, 0.96))',
+                          borderBottom: '1px solid #26343D',
                         }}
                       >
                         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}>
@@ -111,7 +109,7 @@ export function DailyMissionEmail({
                                     fontWeight: 700,
                                   }}
                                 >
-                                  LABEL LAB · THE DAILY MISSION
+                                  LABEL LAB · JULKALENDERN
                                 </span>
                                 <h1
                                   style={{
@@ -119,18 +117,18 @@ export function DailyMissionEmail({
                                     fontSize: '22px',
                                     lineHeight: '28px',
                                     fontWeight: 700,
-                                    color: '#F2F5F7',
+                                    color: '#F2F7F8',
                                   }}
                                 >
                                   {isTestSample
-                                    ? 'Testutskick — Så här ser Dagens Mission ut'
-                                    : 'Dagens Daily Mission är låst & upplåst'}
+                                    ? 'Testutskick — Så här ser dagens lucka ut'
+                                    : 'Dagens lucka i Julkalendern är öppen'}
                                 </h1>
                                 <p
                                   style={{
                                     margin: 0,
                                     fontSize: '13px',
-                                    color: '#94A3B8',
+                                    color: '#91A0AA',
                                   }}
                                 >
                                   Hej {recipientName} · {dateLabel} · Kl 10:00 (Stockholm)
@@ -156,29 +154,23 @@ export function DailyMissionEmail({
                             }}
                           >
                             <strong>Testutskick:</strong> Detta är en säker förhandsvisning. Dagens
-                            riktiga mission avslöjas automatiskt först kl 10:00 svensk tid.
+                            riktiga lucka avslöjas automatiskt först kl 10:00 svensk tid.
                           </div>
                         </td>
                       </tr>
                     ) : null}
 
-                    {/* KPI Cards */}
+                    {/* 1 & 2: Arbetstid + Dagens säljmål */}
                     <tr>
                       <td style={{ padding: '24px 28px 16px 28px' }}>
                         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}>
                           <tbody>
                             <tr>
-                              <td
-                                width="50%"
-                                style={{
-                                  paddingRight: '8px',
-                                  verticalAlign: 'top',
-                                }}
-                              >
+                              <td width="50%" style={{ paddingRight: '8px', verticalAlign: 'top' }}>
                                 <div
                                   style={{
-                                    backgroundColor: '#0C1219',
-                                    border: '1px solid #1E293B',
+                                    backgroundColor: '#080B10',
+                                    border: '1px solid #26343D',
                                     borderRadius: '12px',
                                     padding: '16px',
                                   }}
@@ -188,7 +180,7 @@ export function DailyMissionEmail({
                                       fontSize: '11px',
                                       textTransform: 'uppercase',
                                       letterSpacing: '0.08em',
-                                      color: '#94A3B8',
+                                      color: '#91A0AA',
                                       marginBottom: '6px',
                                     }}
                                   >
@@ -198,27 +190,21 @@ export function DailyMissionEmail({
                                     style={{
                                       fontSize: '22px',
                                       fontWeight: 700,
-                                      color: '#F2F5F7',
+                                      color: '#F2F7F8',
                                     }}
                                   >
                                     {shiftWindow}
                                   </div>
-                                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
+                                  <div style={{ fontSize: '12px', color: '#91A0AA', marginTop: '4px' }}>
                                     Säljare: Stille
                                   </div>
                                 </div>
                               </td>
-                              <td
-                                width="50%"
-                                style={{
-                                  paddingLeft: '8px',
-                                  verticalAlign: 'top',
-                                }}
-                              >
+                              <td width="50%" style={{ paddingLeft: '8px', verticalAlign: 'top' }}>
                                 <div
                                   style={{
-                                    backgroundColor: '#0C1219',
-                                    border: '1px solid rgba(85, 221, 224, 0.35)',
+                                    backgroundColor: '#080B10',
+                                    border: '1px solid rgba(85, 221, 224, 0.36)',
                                     borderRadius: '12px',
                                     padding: '16px',
                                   }}
@@ -232,7 +218,7 @@ export function DailyMissionEmail({
                                       marginBottom: '6px',
                                     }}
                                   >
-                                    Dagens sälj­mål
+                                    Dagens säljmål
                                   </div>
                                   <div
                                     style={{
@@ -243,8 +229,8 @@ export function DailyMissionEmail({
                                   >
                                     {`${mission.sales_target} avtal`}
                                   </div>
-                                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
-                                    Status: {paceMeta.badge}
+                                  <div style={{ fontSize: '12px', color: '#91A0AA', marginTop: '4px' }}>
+                                    Måndag–fredag
                                   </div>
                                 </div>
                               </td>
@@ -254,13 +240,13 @@ export function DailyMissionEmail({
                       </td>
                     </tr>
 
-                    {/* Focus & Action */}
+                    {/* 3: Fokusområde + en konkret sak att tänka på idag */}
                     <tr>
                       <td style={{ padding: '0 28px 20px 28px' }}>
                         <div
                           style={{
-                            backgroundColor: '#0C1219',
-                            border: '1px solid #1E293B',
+                            backgroundColor: '#080B10',
+                            border: '1px solid #26343D',
                             borderRadius: '12px',
                             padding: '20px',
                           }}
@@ -275,13 +261,13 @@ export function DailyMissionEmail({
                               marginBottom: '6px',
                             }}
                           >
-                            Dagens fokusområde
+                            Fokusområde
                           </div>
                           <div
                             style={{
                               fontSize: '18px',
                               fontWeight: 700,
-                              color: '#F2F5F7',
+                              color: '#F2F7F8',
                               marginBottom: '8px',
                             }}
                           >
@@ -292,7 +278,7 @@ export function DailyMissionEmail({
                               margin: '0 0 14px 0',
                               fontSize: '14px',
                               lineHeight: '21px',
-                              color: '#CBD5E1',
+                              color: '#C7D3DA',
                             }}
                           >
                             {mission.focus_description}
@@ -303,8 +289,7 @@ export function DailyMissionEmail({
                               padding: '12px 14px',
                               borderRadius: '10px',
                               backgroundColor: 'rgba(85, 221, 224, 0.08)',
-                              border: '1px solid rgba(85, 221, 224, 0.22)',
-                              marginBottom: '12px',
+                              border: '1px solid rgba(85, 221, 224, 0.24)',
                             }}
                           >
                             <div
@@ -317,38 +302,12 @@ export function DailyMissionEmail({
                                 marginBottom: '4px',
                               }}
                             >
-                              Konkret handling & utmaning
+                              Att tänka på idag
                             </div>
-                            <div style={{ fontSize: '14px', lineHeight: '20px', color: '#F2F5F7' }}>
-                              {mission.challenge_text}
+                            <div style={{ fontSize: '14px', lineHeight: '20px', color: '#F2F7F8' }}>
+                              {mission.concrete_action}
                             </div>
                           </div>
-
-                          {mission.pace_reason ? (
-                            <p
-                              style={{
-                                margin: '0 0 10px 0',
-                                fontSize: '13px',
-                                lineHeight: '19px',
-                                color: '#94A3B8',
-                              }}
-                            >
-                              <strong style={{ color: '#CBD5E1' }}>Månadstakt:</strong>{' '}
-                              {mission.pace_reason}
-                            </p>
-                          ) : null}
-
-                          <p
-                            style={{
-                              margin: 0,
-                              fontSize: '13px',
-                              lineHeight: '19px',
-                              fontStyle: 'italic',
-                              color: '#94A3B8',
-                            }}
-                          >
-                            “{mission.motivation_line}”
-                          </p>
                         </div>
                       </td>
                     </tr>
@@ -357,7 +316,7 @@ export function DailyMissionEmail({
                     <tr>
                       <td align="center" style={{ padding: '4px 28px 28px 28px' }}>
                         <a
-                          href={missionLink}
+                          href={calendarLink}
                           style={{
                             display: 'inline-block',
                             padding: '12px 24px',
@@ -369,7 +328,7 @@ export function DailyMissionEmail({
                             borderRadius: '10px',
                           }}
                         >
-                          Öppna The Daily Mission i Label Lab →
+                          Öppna Julkalendern i Label Lab →
                         </a>
                       </td>
                     </tr>
@@ -380,14 +339,13 @@ export function DailyMissionEmail({
                         style={{
                           padding: '16px 28px',
                           backgroundColor: '#0A0F15',
-                          borderTop: '1px solid #1E293B',
+                          borderTop: '1px solid #26343D',
                           fontSize: '11px',
-                          color: '#64748B',
+                          color: '#91A0AA',
                           textAlign: 'center',
                         }}
                       >
-                        Label Lab · Stilledev · Every day has a purpose · Skickas automatiskt
-                        måndag–fredag kl 10:00 svensk tid
+                        Label Lab · Stilledev · Skickas automatiskt måndag–fredag kl 10:00 svensk tid
                       </td>
                     </tr>
                   </tbody>

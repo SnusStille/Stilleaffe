@@ -93,6 +93,8 @@ function seed() {
   const daily_missions = [];
   const mission_audit_log = [];
   const mission_email_logs = [];
+  const ai_coach_threads = [];
+  const ai_coach_messages = [];
   const team_chat_messages = [
     { id: 1, sender_username: 'affe', body: 'Välkomna till Team Chat! Nu kör vi en stark slutspurt.', reply_to_id: null, reactions: { '🔥': ['stille'] }, edited_at: null, deleted_at: null, created_at: now() },
   ];
@@ -100,7 +102,7 @@ function seed() {
     { username: 'stille', last_read_id: 0, last_seen_at: now(), typing_at: null, muted: false, updated_at: now() },
     { username: 'affe', last_read_id: 1, last_seen_at: now(), typing_at: null, muted: false, updated_at: now() },
   ];
-  return { app_users: users, goals, user_goals, monthly_goals, sales_entries: entries, comments, activity_log, sales_audit, achievements, guide_overrides, app_settings, missions, playbook_entries, december_config, advent_progress, advent_overrides, herobase_user_map, herobase_sync_runs, daily_focus, daily_missions, mission_audit_log, mission_email_logs, team_chat_messages, team_chat_reads };
+  return { app_users: users, goals, user_goals, monthly_goals, sales_entries: entries, comments, activity_log, sales_audit, achievements, guide_overrides, app_settings, missions, playbook_entries, december_config, advent_progress, advent_overrides, herobase_user_map, herobase_sync_runs, daily_focus, daily_missions, mission_audit_log, mission_email_logs, ai_coach_threads, ai_coach_messages, team_chat_messages, team_chat_reads };
 }
 
 const db = seed();
@@ -117,7 +119,7 @@ const verifyMockPw = (pw, stored) => {
   const expected = Buffer.from(hash, 'hex');
   return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
 };
-const uniques = { sales_entries: ['seller_username', 'entry_date'], app_users: ['username'], user_goals: ['username'], monthly_goals: ['month_key', 'scope', 'username'], goals: ['id'], achievements: ['username', 'key'], guide_overrides: ['id'], app_settings: ['key'], missions: ['slug'], december_config: ['id'], advent_progress: ['username', 'day'], advent_overrides: ['day'], herobase_user_map: ['herobase_org_code'], daily_focus: ['username', 'focus_date'], daily_missions: ['mission_date', 'seller_username'], team_chat_reads: ['username'] };
+const uniques = { sales_entries: ['seller_username', 'entry_date'], app_users: ['username'], user_goals: ['username'], monthly_goals: ['month_key', 'scope', 'username'], goals: ['id'], achievements: ['username', 'key'], guide_overrides: ['id'], app_settings: ['key'], missions: ['slug'], december_config: ['id'], advent_progress: ['username', 'day'], advent_overrides: ['day'], herobase_user_map: ['herobase_org_code'], daily_focus: ['username', 'focus_date'], daily_missions: ['mission_date', 'seller_username'], team_chat_reads: ['username'], ai_coach_threads: ['id'] };
 
 function parse(qs) {
   const out = { filters: [], order: [], select: null, limit: null, offset: null, onConflict: null };

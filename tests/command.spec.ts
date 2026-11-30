@@ -71,7 +71,7 @@ describe('command palette search', () => {
     expect(searchCommands('ai coach', all).some((x) => x.id === 'nav:/ai-coach')).toBe(true);
     expect(searchCommands('chat', all).some((x) => x.id === 'nav:/team/chat')).toBe(true);
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
-    expect(searchCommands('daily mission', all).some((x) => x.id === 'nav:/advent')).toBe(true);
+    expect(searchCommands('lucka', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
     expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
