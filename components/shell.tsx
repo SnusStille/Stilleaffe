@@ -22,6 +22,7 @@ import { useQuickPlus } from './use-quick-plus';
 import {
   buildCommands,
   buildDynamicEntryCommands,
+  buildDynamicPersonAndPeriodCommands,
   commandsFor,
   NAV_ITEMS,
   type Command,
@@ -155,6 +156,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const commands = useMemo(() => {
     const staticCmds = commandsFor(buildCommands(), me.role);
+    const dynamicPeopleAndPeriod = data
+      ? buildDynamicPersonAndPeriodCommands({
+          role: me.role,
+          teamMembers: data.team || [],
+          today: data.now?.slice(0, 10),
+        })
+      : [];
     const dynamicEntries = data
       ? buildDynamicEntryCommands({
           role: me.role,
@@ -162,7 +170,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           teamMembers: data.team || [],
         })
       : [];
-    return [...staticCmds, ...dynamicEntries];
+    return [...staticCmds, ...dynamicPeopleAndPeriod, ...dynamicEntries];
   }, [me.role, data]);
 
   // Real month pulse shown in sidebar footer (zero simulated numbers)

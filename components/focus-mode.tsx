@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from './icons';
+import { SmartDayPlannerCard } from './smart-day-planner';
 import { Badge } from './ui';
 import { CommandOrb3D } from './three/command-orb';
 import { f1, fmt, fmtMoney, pct } from '@/lib/calc';
@@ -23,6 +24,9 @@ export type FocusModeProps = {
   hoursSourceLabel: string;
   monthlyRemainingDays: number;
   monthlyNeedPerDay: number | null;
+  historicalSalesPerHour?: number | null;
+  historicalCallsPerSale?: number | null;
+  historicalAvgTb?: number | null;
   quietMotion: boolean;
   soundEnabled: boolean;
   plussing?: boolean;
@@ -47,6 +51,9 @@ export function FocusModeView({
   hoursSourceLabel,
   monthlyRemainingDays,
   monthlyNeedPerDay,
+  historicalSalesPerHour = null,
+  historicalCallsPerSale = null,
+  historicalAvgTb = null,
   quietMotion,
   soundEnabled,
   plussing = false,
@@ -375,6 +382,21 @@ export function FocusModeView({
           </div>
         </div>
       </div>
+
+      {isSeller && (
+        <div style={{ marginTop: 14 }}>
+          <SmartDayPlannerCard
+            dailySalesGoal={safeTarget}
+            dailyTbGoal={safeTbTarget}
+            todaySales={todaySales}
+            todayTb={todayTb}
+            historicalSalesPerHour={historicalSalesPerHour}
+            historicalCallsPerSale={historicalCallsPerSale}
+            historicalAvgTb={historicalAvgTb}
+            compact
+          />
+        </div>
+      )}
     </motion.section>
   );
 }

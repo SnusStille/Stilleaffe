@@ -23,6 +23,16 @@ import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { WhatIfSimulator } from '@/components/what-if-simulator';
 import { SmartGoalEngineCard } from '@/components/smart-goal-engine-card';
 import {
+  GapAnalyzerCard,
+  MomentumCard,
+  PredictivePerformanceCard,
+} from '@/components/ascension-panels';
+import {
+  buildGapAnalysis,
+  buildPredictivePerformance,
+  computeMomentumProfile,
+} from '@/lib/ascension';
+import {
   buildMonthCsv,
   currentMonthKey,
   dateLabel,
@@ -76,8 +86,12 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view');
+    const m = params.get('month');
+    const p = params.get('period');
     if (v === 'analys') setView('analys');
     else if (v === 'overview') setView('overview');
+    if (m && /^\d{4}-\d{2}$/.test(m)) setSelectedMonth(m);
+    if (p === 'all' || p === 'month') setAnalysisPeriod(p);
   }, []);
 
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
@@ -245,6 +259,48 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
       today,
     ],
   );
+
+  const gapAnalysis = useMemo(
+    () =>
+      buildGapAnalysis({
+        actualSales: sales,
+        targetSales: activeSalesTarget,
+        actualTb: tb,
+        targetTb: activeTbTarget,
+        remainingWorkdays,
+        workedHours: smartGoalSnapshot.workedHours,
+        plannedHours: smartGoalSnapshot.plannedHours,
+      }),
+    [sales, activeSalesTarget, tb, activeTbTarget, remainingWorkdays, smartGoalSnapshot.workedHours, smartGoalSnapshot.plannedHours],
+  );
+
+  const predictiveReport = useMemo(
+    () =>
+      buildPredictivePerformance({
+        sellers,
+        monthlyGoals: data?.monthlyGoals || [],
+        monthKey: selectedMonth,
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [sellers, data?.monthlyGoals, selectedMonth, data?.heroBaseStatus, today],
+  );
+
+  const momentumProfiles = useMemo(() => {
+    const list =
+      scope === 'team'
+        ? sellers
+        : sellers.filter((s) => s.username === activeSellerUsername);
+    return list.map((s) =>
+      computeMomentumProfile({
+        username: s.username,
+        displayName: s.display_name,
+        entries: (isManager ? s.entries : s.username === me.username ? data?.myEntries || s.entries : s.entries) as Entry[],
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    );
+  }, [scope, sellers, activeSellerUsername, isManager, me.username, data?.myEntries, data?.heroBaseStatus, today]);
 
   // Clean daily chart points for selected month
   const dailyChartData = useMemo(() => {
@@ -586,6 +642,12 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
             )}
           </section>
 
+          {/* 1B. GAP ANALYZER — Tydlig visuell gap-bild mot månadsmålet */}
+          <GapAnalyzerCard
+            gap={gapAnalysis}
+            title={`Gap Analyzer · ${scopeLabel} (${monthLabel(selectedMonth, 'short')})`}
+          />
+
           {/* 2. EN TYDLIG GRAF + LÄNK TILL HISTORIK */}
           <section className="card" aria-label="Daglig utveckling i månaden">
             <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -690,6 +752,13 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
         <>
           {/* Analys & Simulator — fördjupning utan dubbletter från översikten */}
           <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
+
+          <PredictivePerformanceCard
+            report={predictiveReport}
+            focusUsername={scope === 'personal' ? activeSellerUsername : undefined}
+          />
+
+          <MomentumCard profiles={momentumProfiles} />
 
           <WhatIfSimulator
             defaultCallsPerDay={simDefaults.callsPerDay}

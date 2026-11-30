@@ -13,6 +13,16 @@ import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { SellerDnaPanel } from '@/components/seller-dna-panel';
 import {
+  MomentumCard,
+  PredictivePerformanceCard,
+  TeamConnectionsCard,
+} from '@/components/ascension-panels';
+import {
+  analyzeTeamConnections,
+  buildPredictivePerformance,
+  computeMomentumProfile,
+} from '@/lib/ascension';
+import {
   computeAdaptiveFunnel,
   computeManagerCoverage,
   computeTeamVsMe,
@@ -59,8 +69,15 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view');
+    const sellerParam = params.get('seller');
+    const monthParam = params.get('month');
     if (v === 'analys') setView('analys');
     else if (v === 'overview') setView('overview');
+    if (sellerParam) {
+      setCompareSeller(sellerParam);
+      setDnaSellerUsername(sellerParam);
+    }
+    if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) setSelectedMonth(monthParam);
   }, []);
 
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
@@ -272,6 +289,45 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
   const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales);
   const brandTb = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
   const konsTb = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
+
+  const connectionsReport = useMemo(
+    () =>
+      analyzeTeamConnections({
+        sellers,
+        myEntries: data?.myEntries as Entry[] | undefined,
+        viewerRole: me.role,
+        viewerUsername: me.username,
+      }),
+    [sellers, data?.myEntries, me.role, me.username],
+  );
+
+  const predictiveReport = useMemo(
+    () =>
+      buildPredictivePerformance({
+        sellers,
+        monthlyGoals: data?.monthlyGoals || [],
+        monthKey: selectedMonth,
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [sellers, data?.monthlyGoals, selectedMonth, data?.heroBaseStatus, today],
+  );
+
+  const momentumProfiles = useMemo(
+    () =>
+      sellers.map((s) =>
+        computeMomentumProfile({
+          username: s.username,
+          displayName: s.display_name,
+          entries: (!isManager && s.username === me.username && data?.myEntries
+            ? data.myEntries
+            : s.entries) as Entry[],
+          heroBaseStatus: data?.heroBaseStatus,
+          today,
+        }),
+      ),
+    [sellers, isManager, me.username, data?.myEntries, data?.heroBaseStatus, today],
+  );
 
   if (loading) {
     return (
@@ -773,6 +829,13 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               brandTb={brandTb}
               konsTb={konsTb}
             />
+          </div>
+
+          <TeamConnectionsCard report={connectionsReport} />
+
+          <div className="grid g-2">
+            <PredictivePerformanceCard report={predictiveReport} />
+            <MomentumCard profiles={momentumProfiles} />
           </div>
         </>
       )}

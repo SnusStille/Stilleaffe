@@ -88,7 +88,7 @@ export function CommandPalette({
               value={q}
               onValueChange={setQ}
               onKeyDown={handleInputKeyDown}
-              placeholder="Sök sidor, åtgärder eller datum (t.ex. 20 nov)…"
+              placeholder="Sök säljare, sidor, perioder, funktioner eller datum…"
               aria-label="Sök kommandon"
               autoComplete="off"
               spellCheck={false}
