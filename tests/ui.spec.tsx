@@ -652,10 +652,14 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(dash.container.textContent).toContain('Denna vecka');
     expect(dash.container.textContent).toContain('Ändra månadsmål');
     expect(dash.container.textContent).toContain('kvar till dagsmål');
-    expect(dash.container.textContent).toContain('Teamets aktivitet');
+    expect(dash.container.textContent).toContain('Teamöversikt');
+    expect(dash.container.textContent).toContain('Idag i teamet');
+    expect(dash.container.textContent).toContain('Krav sälj / dag');
+    expect(dash.container.textContent).toContain('Snitt-TB / sälj');
     expect(dash.container.textContent).toContain('Gruppchatt (2 olästa)');
     expect(dash.container.textContent).toContain('Öppna Månad');
     expect(dash.container.textContent).toContain('Öppna Team');
+    expect(dash.container.textContent).not.toContain('Ologgade arbetsdagar:');
     expect(dash.container.textContent).not.toContain('Morgonens check-in väntar');
     expect(dash.container.querySelector('.ll-mission-bridge')).toBeNull();
     expect(dash.container.querySelector('.modal-backdrop')).toBeNull();
@@ -669,10 +673,15 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(mgrDash.container.textContent).not.toContain('Morgonens check-in väntar');
     cleanup();
 
-    // Team with 1 active seller: shows clean Teamets måltakt without Teamets fokus & aktivitet clutter
+    // Team with 1 active seller: shows developed Teamöversikt bubble without Säljranking / Topplista / Teamets fokus & aktivitet
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const teamView = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(teamView.container.textContent).toContain('Teamets måltakt'));
+    await waitFor(() => expect(teamView.container.textContent).toContain('Teamöversikt'));
+    expect(teamView.container.textContent).toContain('Krav sälj / dag');
+    expect(teamView.container.textContent).toContain('Snitt-TB / sälj');
+    expect(teamView.container.textContent).toContain('Säljare i teamet');
+    expect(teamView.container.textContent).not.toContain('Säljranking');
+    expect(teamView.container.textContent).not.toContain('Topplista');
     expect(teamView.container.textContent).not.toContain('Teamets fokus & aktivitet');
     expect(teamView.container.textContent).not.toContain('Team vs Jag');
     cleanup();
@@ -756,6 +765,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(aiLive.container.querySelector('.ai-md strong')?.textContent).toContain('Fokus idag');
     expect(aiLive.container.textContent).toContain('Kopiera');
     expect(aiLive.container.textContent).toContain('Regenerera');
+    expect(aiLive.container.textContent).not.toContain('Enter skickar');
     cleanup();
 
     // Team Chat: multiline composer, read receipts
@@ -774,6 +784,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     const chatView = render(<AppProvider user={ME}><TeamChatPage /></AppProvider>);
     await waitFor(() => expect(chatView.container.textContent).toContain('Läst av Andreen'));
     expect(chatView.container.querySelector('textarea.chat-textarea')).toBeTruthy();
+    expect(chatView.container.textContent).not.toContain('Enter skickar');
     cleanup();
 
     // WhatIfSimulator: syncs when props change & shows baseline badge
@@ -840,7 +851,9 @@ describe('Platinum Refinement 2.0 invariants', () => {
 
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const sellerTeam = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Topplista'));
+    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Säljare i teamet'));
+    expect(sellerTeam.container.textContent).not.toContain('Säljranking');
+    expect(sellerTeam.container.textContent).not.toContain('Topplista');
     expect(sellerTeam.container.textContent).not.toContain('Täckning & lågaktivitetsdagar');
     cleanup();
 
@@ -983,12 +996,17 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();
     expect(view.container.querySelector('button[title="Kortkommandon (?)"]')).toBeNull();
+    expect(view.container.querySelector('.topbar-cmd-pill')).toBeNull();
+    expect(view.container.textContent).not.toContain('Sök eller hoppa till');
     expect(view.container.querySelector('.topbar-date')?.textContent).toContain(today);
     cleanup();
 
     const settingsView = render(<AppProvider user={ME}><SettingsPage /></AppProvider>);
     await waitFor(() => expect(settingsView.container.textContent).toContain('Kortkommandon'));
-    expect(settingsView.container.textContent).toContain('Kortkommandon');
+    const cols = settingsView.container.querySelectorAll('.grid.g-2 > .stack');
+    expect(cols.length).toBe(2);
+    expect(cols[0].textContent).not.toContain('Kortkommandon');
+    expect(cols[1].textContent).toContain('Kortkommandon');
     cleanup();
     vi.unstubAllGlobals();
   });

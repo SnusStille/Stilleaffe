@@ -643,7 +643,7 @@ export default function AiCoachPage() {
             <span className="muted" style={{ fontSize: 11.5 }}>
               {streaming
                 ? `Svarar… (${Math.max(1, Math.round((Date.now() - streamStartTs) / 1000))}s)`
-                : 'Enter skickar · Shift+Enter ny rad'}
+                : ''}
             </span>
             <div className="row" style={{ gap: 8 }}>
               {streaming ? (

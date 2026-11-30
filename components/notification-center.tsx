@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './app-provider';
 import { Icon, type IconName } from './icons';
+import { openWorkdays } from '@/lib/analysis';
 import { fmt, fmtMoney, monthBounds, monthEntries, monthOf, todayISO, workdaysBetween, workdaysInMonth } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { readStoredCookieConsent } from '@/lib/cookie-consent';
@@ -177,6 +178,23 @@ export function NotificationCenter() {
             icon: 'award',
             href: '/',
             actionLabel: 'Visa översikt',
+          });
+        }
+
+        const missingWorkdays = openWorkdays(data.myEntries as Entry[], today, 5).filter((d) => d !== today);
+        if (missingWorkdays.length > 0) {
+          list.push({
+            id: `missing-workdays-${missingWorkdays[0]}`,
+            category: 'Mål & milstolpar',
+            priority: 2,
+            title: `${missingWorkdays.length} ologgad${missingWorkdays.length === 1 ? ' arbetsdag' : 'e arbetsdagar'}`,
+            detail: `Saknas för ${missingWorkdays.join(', ')}.`,
+            icon: 'calendar',
+            actionLabel: `Registrera ${missingWorkdays[0]}`,
+            onAction: () => {
+              setOpen(false);
+              openRegister({ date: missingWorkdays[0] });
+            },
           });
         }
 

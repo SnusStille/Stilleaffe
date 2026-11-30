@@ -11,7 +11,6 @@ import {
   computeMonthlyForecast,
   computeSalesPerHourSummary,
 } from '@/lib/analytics';
-import { openWorkdays } from '@/lib/analysis';
 import {
   addDays,
   currentMonthKey,
@@ -187,11 +186,6 @@ export default function DashboardPage() {
 
   const todayPct = Math.min(100, pct(todaySales, dailyTarget));
 
-  const missingDays = useMemo(
-    () => (isManager ? [] : openWorkdays((data?.myEntries || []) as Entry[], today, 5)),
-    [isManager, data?.myEntries, today],
-  );
-
   const sprintEntries = useMemo(
     () =>
       isManager
@@ -267,6 +261,28 @@ export default function DashboardPage() {
 
   const teamTotalPct = pct(teamSales, resolvedGoals.team.sales_target);
   const teamTbTotalPct = pct(teamTb, resolvedGoals.team.tb_target);
+  const teamTodaySales = useMemo(
+    () => teamSellerStats.reduce((s, r) => s + r.todaySales, 0),
+    [teamSellerStats],
+  );
+  const teamTodayTb = useMemo(
+    () =>
+      allEntries
+        .filter((e) => sellers.some((s) => s.username === e.seller_username) && e.entry_date === today)
+        .reduce((s, e) => s + Number(e.tb_sek || 0), 0),
+    [allEntries, sellers, today],
+  );
+  const teamNeed = useMemo(
+    () =>
+      requiredDailyRate({
+        current: teamSales,
+        target: resolvedGoals.team.sales_target,
+        remainingWorkdays: remainingDays,
+      }),
+    [teamSales, resolvedGoals.team.sales_target, remainingDays],
+  );
+  const teamAvgTbPerSale = teamSales > 0 ? Math.round(teamTb / teamSales) : null;
+  const teamForecastSales = elapsed > 0 ? Math.round((teamSales / elapsed) * workdays) : null;
 
   if (loading) {
     return (
@@ -469,25 +485,11 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* 3. OLOGGADE ARBETSDAGAR */}
-      {!isManager && missingDays.length > 0 && (
-        <div className="ll-missing-inline" aria-label="Ologgade arbetsdagar">
-          <span style={{ fontSize: 12, color: 'var(--mu)' }}>Ologgade arbetsdagar:</span>
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {missingDays.map((iso) => (
-              <button key={iso} type="button" className="cc-preset-btn num" onClick={() => openRegister({ date: iso })}>
-                + {iso}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. TEAMÖVERSIKT & AKTIVITET — Live puls, måluppfyllelse & händelser */}
-      <section className="card ll-team-pulse-card" aria-label="Teamets aktivitet">
+      {/* 3. TEAMÖVERSIKT & AKTIVITET — Live puls, nyckeltal, måluppfyllelse & händelser */}
+      <section className="card ll-team-pulse-card" aria-label="Teamöversikt">
         <div className="row-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
           <div>
-            <span className="ll-kicker aqua">Teamets aktivitet · Teamöversikt ({monthLabel(curMonth, 'short')})</span>
+            <span className="ll-kicker aqua">Teamöversikt · {monthLabel(curMonth, 'short')}</span>
             <div className="row" style={{ gap: 10, marginTop: 5, alignItems: 'baseline', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 20, fontWeight: 740, letterSpacing: '-0.02em' }} className="num">
                 {fmt(teamSales)} <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
@@ -515,22 +517,45 @@ export default function DashboardPage() {
           <span className="ll-pace-marker" style={{ left: `${Math.min(100, expectedPacePct)}%` }} />
         </div>
 
+        <div className="ll-card-foot cols-4">
+          <div>
+            <div className="ll-card-foot-label">Idag i teamet</div>
+            <div className="ll-card-foot-val num">
+              {fmt(teamTodaySales)} sälj
+              {teamTodayTb > 0 ? <span style={{ fontSize: 11.5, color: 'var(--mu)', fontWeight: 500 }}> · {fmtMoney(teamTodayTb)}</span> : null}
+            </div>
+          </div>
+          <div>
+            <div className="ll-card-foot-label">Krav sälj / dag</div>
+            <div className="ll-card-foot-val num">
+              {teamNeed.done ? 'Klart!' : teamNeed.perDay != null ? `${f1(teamNeed.perDay)}/dag` : `${fmt(teamNeed.remaining)} kvar`}
+            </div>
+          </div>
+          <div>
+            <div className="ll-card-foot-label">Snitt-TB / sälj</div>
+            <div className="ll-card-foot-val num" style={{ color: 'var(--aqua-2)' }}>
+              {teamAvgTbPerSale != null ? fmtMoney(teamAvgTbPerSale) : '—'}
+            </div>
+          </div>
+          <div>
+            <div className="ll-card-foot-label">Prognos månad</div>
+            <div className="ll-card-foot-val num">
+              {teamForecastSales != null ? `~${fmt(teamForecastSales)} sälj` : `${fmt(remainingDays)} dgr kvar`}
+            </div>
+          </div>
+        </div>
+
         {teamSellerStats.length > 0 && (
           <div className="ll-team-dash-grid">
-            {teamSellerStats.map((s, idx) => (
+            {teamSellerStats.map((s) => (
               <div key={s.username} className={`ll-team-dash-seller ${s.username === me.username ? 'is-me' : ''}`}>
                 <div className="row-between" style={{ gap: 8 }}>
                   <div className="row" style={{ gap: 9, minWidth: 0 }}>
                     <Avatar name={s.displayName} role="seller" size="sm" />
                     <div style={{ minWidth: 0 }}>
-                      <div className="row" style={{ gap: 5, alignItems: 'center' }}>
-                        <strong style={{ fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {s.displayName}
-                        </strong>
-                        {idx === 0 && s.sales > 0 && (
-                          <Icon name="crown" size={12} style={{ color: 'var(--aqua-2)', flexShrink: 0 }} />
-                        )}
-                      </div>
+                      <strong style={{ fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
+                        {s.displayName}
+                      </strong>
                       <span className="muted num" style={{ fontSize: 11.5 }}>
                         {s.loggedDays} dgr · idag {fmt(s.todaySales)} st
                       </span>

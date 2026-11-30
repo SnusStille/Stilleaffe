@@ -498,34 +498,9 @@ export default function SettingsPage() {
               </div>
             </div>
           </section>
-
-          <section className="card" aria-label="Kortkommandon">
-            <div className="card-head">
-              <div>
-                <span className="ll-kicker aqua">Navigering</span>
-                <h3>Kortkommandon</h3>
-              </div>
-            </div>
-            <p className="muted" style={{ fontSize: 12.5, marginTop: 0, marginBottom: 12 }}>
-              Snabba tangentbordsgenvägar som fungerar i hela appen när du inte skriver i ett fält.
-            </p>
-            <div className="kbd-list">
-              {SHORTCUTS.map((s) => (
-                <div className="kbd-row" key={s.label}>
-                  <span className="kbd-keys">
-                    {s.keys.map((k, i) => (
-                      <kbd className="kbd" key={i}>{k === 'mod' ? '⌘/Ctrl' : k}</kbd>
-                    ))}
-                  </span>
-                  <span className="kbd-label">{s.label}</span>
-                  <span className="kbd-where">{s.where}</span>
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
 
-        {/* Right column: HeroBase03 & System Status */}
+        {/* Right column: Julkalendern, Kortkommandon (symmetrical), HeroBase03 & System Status */}
         <div className="stack">
           {isManager ? (
             <>
@@ -572,6 +547,31 @@ export default function SettingsPage() {
                   <Link href="/advent" className="btn btn-sm btn-ghost">
                     Öppna Julkalendern
                   </Link>
+                </div>
+              </section>
+
+              <section className="card" aria-label="Kortkommandon">
+                <div className="card-head">
+                  <div>
+                    <span className="ll-kicker aqua">Navigering</span>
+                    <h3>Kortkommandon</h3>
+                  </div>
+                </div>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 0, marginBottom: 12 }}>
+                  Snabba tangentbordsgenvägar som fungerar i hela appen när du inte skriver i ett fält.
+                </p>
+                <div className="kbd-list">
+                  {SHORTCUTS.map((s) => (
+                    <div className="kbd-row" key={s.label}>
+                      <span className="kbd-keys">
+                        {s.keys.map((k, i) => (
+                          <kbd className="kbd" key={i}>{k === 'mod' ? '⌘/Ctrl' : k}</kbd>
+                        ))}
+                      </span>
+                      <span className="kbd-label">{s.label}</span>
+                      <span className="kbd-where">{s.where}</span>
+                    </div>
+                  ))}
                 </div>
               </section>
 
@@ -765,6 +765,31 @@ export default function SettingsPage() {
                     Öppna Julkalendern
                   </Link>
                 </form>
+              </section>
+
+              <section className="card" aria-label="Kortkommandon">
+                <div className="card-head">
+                  <div>
+                    <span className="ll-kicker aqua">Navigering</span>
+                    <h3>Kortkommandon</h3>
+                  </div>
+                </div>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 0, marginBottom: 12 }}>
+                  Snabba tangentbordsgenvägar som fungerar i hela appen när du inte skriver i ett fält.
+                </p>
+                <div className="kbd-list">
+                  {SHORTCUTS.map((s) => (
+                    <div className="kbd-row" key={s.label}>
+                      <span className="kbd-keys">
+                        {s.keys.map((k, i) => (
+                          <kbd className="kbd" key={i}>{k === 'mod' ? '⌘/Ctrl' : k}</kbd>
+                        ))}
+                      </span>
+                      <span className="kbd-label">{s.label}</span>
+                      <span className="kbd-where">{s.where}</span>
+                    </div>
+                  ))}
+                </div>
               </section>
 
               <section className="card">

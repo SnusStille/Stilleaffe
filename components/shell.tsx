@@ -56,10 +56,6 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/settings': { section: 'Konto', title: 'Konto' },
 };
 
-function isMac() {
-  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
-}
-
 function isTypingTarget(el: EventTarget | null) {
   if (!el || !(el instanceof HTMLElement)) return false;
   const tag = el.tagName;
@@ -502,17 +498,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="topbar-right">
-            <button
-              type="button"
-              className="topbar-cmd-pill hide-mobile"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Sök kommandon och registreringar (Ctrl+K)"
-            >
-              <Icon name="search" size={13} />
-              <span>Sök eller hoppa till…</span>
-              <kbd className="kbd">{isMac() ? '⌘' : 'Ctrl'}K</kbd>
-            </button>
-
             <NotificationCenter />
 
             <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Gruppchatt" title="Gruppchatt">
