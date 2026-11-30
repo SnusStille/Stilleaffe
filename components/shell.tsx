@@ -12,23 +12,42 @@ import { Modal } from './ui';
 import { CommandPalette } from './command-palette';
 import { ShortcutsModal } from './shortcuts';
 import { PlatinumAurora } from './platinum-backdrop';
+import { NotificationCenter } from './notification-center';
 import { useQuickPlus } from './use-quick-plus';
-import { buildCommands, commandsFor, NAV_ITEMS, type Command, type NavItem } from '@/lib/command';
+import {
+  buildCommands,
+  buildDynamicEntryCommands,
+  commandsFor,
+  NAV_ITEMS,
+  type Command,
+  type NavItem,
+} from '@/lib/command';
 import { buildDayStandupText, buildShareText, buildWeeklyDigest } from '@/lib/report';
-import { addDays, dateLabel, monthBounds, todayISO, weekMonday, workdaysInMonth } from '@/lib/calc';
-import type { Entry } from '@/lib/types';
+import {
+  addDays,
+  dateLabel,
+  fmt,
+  monthBounds,
+  monthEntries,
+  monthOf,
+  todayISO,
+  weekMonday,
+  workdaysInMonth,
+} from '@/lib/calc';
+import { resolveMonthGoals } from '@/lib/monthly-goals';
+import type { Entry, Goals } from '@/lib/types';
 
-const TITLES: Record<string, string> = {
-  '/': 'Min Dashboard',
-  '/month': 'Min Månad',
-  '/stats': 'Min Statistik',
-  '/history': 'Min Historik',
-  '/ai-coach': 'AI Coach',
-  '/team': 'Team Dashboard',
-  '/team/stats': 'Teamets Statistik',
-  '/team/chat': 'Team Chat',
-  '/advent': 'Julkalendern',
-  '/settings': 'Inställningar',
+const ROUTE_META: Record<string, { section: string; title: string }> = {
+  '/': { section: 'Personligt', title: 'Min Dashboard' },
+  '/month': { section: 'Personligt', title: 'Min Månad' },
+  '/stats': { section: 'Personligt', title: 'Min Statistik' },
+  '/history': { section: 'Personligt', title: 'Min Historik' },
+  '/ai-coach': { section: 'Konto', title: 'AI Coach' },
+  '/team': { section: 'Team', title: 'Team Dashboard' },
+  '/team/stats': { section: 'Team', title: 'Teamets Statistik' },
+  '/team/chat': { section: 'Team', title: 'Team Chat' },
+  '/advent': { section: 'Konto', title: 'Julkalendern' },
+  '/settings': { section: 'Konto', title: 'Inställningar' },
 };
 
 function isMac() {
@@ -45,28 +64,59 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
-    me, data, error, isOffline, reload, toast, motionMode, sound, setSound, setMotionMode,
-    register, openRegister, closeRegister, paletteOpen, setPaletteOpen, helpOpen, setHelpOpen,
+    me,
+    data,
+    error,
+    isOffline,
+    reload,
+    toast,
+    motionMode,
+    sound,
+    setSound,
+    setMotionMode,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    register,
+    openRegister,
+    closeRegister,
+    paletteOpen,
+    setPaletteOpen,
+    helpOpen,
+    setHelpOpen,
     unreadChatCount,
   } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
   const rafMoveRef = useRef<number>(0);
   const { plus } = useQuickPlus();
 
+  const meta = ROUTE_META[pathname] || { section: 'Label Lab', title: 'Label Lab' };
+
   useEffect(() => {
     setMenuOpen(false);
+    setAccountMenuOpen(false);
     if (typeof document !== 'undefined') {
-      document.title = `${TITLES[pathname] || 'Label Lab'} — Label Lab`;
+      document.title = `${meta.title} — Label Lab`;
     }
-  }, [pathname]);
+  }, [pathname, meta.title]);
 
   useEffect(() => {
     return () => {
       if (rafMoveRef.current) window.cancelAnimationFrame(rafMoveRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) setAccountMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [accountMenuOpen]);
 
   function onShellPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (motionMode === 'quiet' || e.pointerType !== 'mouse' || !shellRef.current) return;
@@ -89,7 +139,44 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const personalNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'PERSONLIGT'), []);
   const teamNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'TEAM'), []);
   const accountNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'KONTO'), []);
-  const commands = useMemo(() => commandsFor(buildCommands(), me.role), [me.role]);
+
+  const commands = useMemo(() => {
+    const staticCmds = commandsFor(buildCommands(), me.role);
+    const dynamicEntries = data
+      ? buildDynamicEntryCommands({
+          role: me.role,
+          myEntries: data.myEntries || [],
+          teamMembers: data.team || [],
+        })
+      : [];
+    return [...staticCmds, ...dynamicEntries];
+  }, [me.role, data]);
+
+  // Real month pulse shown in sidebar footer (zero simulated numbers)
+  const sidePulse = useMemo(() => {
+    if (!data) return null;
+    const today = data.now?.slice(0, 10) || todayISO();
+    const monthKey = monthOf(today);
+    const bounds = monthBounds(monthKey);
+    const baselineByUser: Record<string, Goals> = {};
+    for (const m of data.team || []) baselineByUser[m.username] = m.goals;
+    const goals = resolveMonthGoals(data.monthlyGoals || [], monthKey, data.team || [], baselineByUser);
+    const sellers = (data.team || []).filter((m) => m.role === 'seller');
+    if (isSeller) {
+      const myMonth = monthEntries(data.myEntries || [], monthKey);
+      const sales = myMonth.reduce((s, e) => s + e.sales, 0);
+      const target = goals.personal[me.username]?.sales_target || 140;
+      const pct = target > 0 ? Math.min(100, Math.round((sales / target) * 100)) : 0;
+      return { label: 'Månadstakt', sales, target, pct, href: '/month' };
+    }
+    const teamSales = sellers.reduce(
+      (sum, s) => sum + s.entries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end).reduce((x, e) => x + e.sales, 0),
+      0,
+    );
+    const target = goals.team.sales_target || 1;
+    const pct = Math.min(100, Math.round((teamSales / target) * 100));
+    return { label: 'Teamtakt', sales: teamSales, target, pct, href: '/team' };
+  }, [data, isSeller, me.username]);
 
   async function refresh(quiet = false) {
     setRefreshing(true);
@@ -170,16 +257,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
     switch (c.action.type) {
       case 'navigate': return router.push(c.action.href);
       case 'register': return openRegister({ date: c.action.date });
+      case 'edit-entry': return openRegister({ date: c.action.entry.entry_date, entry: c.action.entry });
       case 'quick-plus': return void plus();
       case 'refresh': return void refresh();
       case 'copy-day': return void copyDayStandup();
       case 'copy-report': return void copyReport();
       case 'copy-weekly': return void copyWeekly();
-      case 'toggle-sound': setSound(!sound); return toast(sound ? 'Ljudet är avstängt.' : 'Ljudet är påslaget.', 'info');
+      case 'toggle-sound':
+        setSound(!sound);
+        return toast(sound ? 'Ljudet är avstängt.' : 'Ljudet är påslaget.', 'info');
       case 'toggle-motion': {
         const next = motionMode === 'studio' ? 'quiet' : 'studio';
         setMotionMode(next);
         return toast(next === 'studio' ? 'Studio-läge: full rörelse.' : 'Tyst läge: minimal rörelse.', 'info');
+      }
+      case 'toggle-sidebar': {
+        const next = !sidebarCollapsed;
+        setSidebarCollapsed(next);
+        return toast(next ? 'Kompakt sidomeny aktiverad.' : 'Expanderad sidomeny aktiverad.', 'info');
       }
       case 'shortcuts': return setHelpOpen(true);
       case 'logout': return logout();
@@ -204,6 +299,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         setPaletteOpen(false);
         setHelpOpen(false);
         setMenuOpen(false);
+        setAccountMenuOpen(false);
         return;
       }
       if (isTypingTarget(e.target) || mod || e.altKey) return;
@@ -215,12 +311,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         void refresh();
+      } else if (e.key === '[') {
+        e.preventDefault();
+        setSidebarCollapsed(!sidebarCollapsed);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen]);
+  }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed]);
 
   function renderNavLink(item: NavItem) {
     const isOn = active(item.href);
@@ -230,9 +329,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         href={item.href}
         className={`nav-item ${isOn ? 'on' : ''}`}
         aria-current={isOn ? 'page' : undefined}
+        title={sidebarCollapsed ? item.label : undefined}
       >
         <Icon name={item.icon} />
-        <span>{item.label}</span>
+        <span className="nav-item-text">{item.label}</span>
         {item.badge === 'chat' && unreadChatCount > 0 && (
           <span className="nav-badge-count" aria-label={`${unreadChatCount} olästa meddelanden`}>
             {unreadChatCount > 99 ? '99+' : unreadChatCount}
@@ -246,16 +346,33 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div ref={shellRef} className="app-shell" data-motion={motionMode} onPointerMove={onShellPointerMove}>
+    <div
+      ref={shellRef}
+      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}`}
+      data-motion={motionMode}
+      onPointerMove={onShellPointerMove}
+    >
       <PlatinumAurora active={motionMode === 'studio'} />
       <div className="shell-lantern" aria-hidden="true" />
-      <aside className="sidebar" aria-label="Huvudnavigation">
+
+      <aside className={`sidebar${sidebarCollapsed ? ' collapsed' : ''}`} aria-label="Huvudnavigation">
         <div className="sidebar_brand">
-          <BrandMark size={34} />
-          <div>
-            <div className="brand-name">LABEL <span className="lab">LAB</span></div>
-            <div className="brand-sub">SALES PERFORMANCE</div>
+          <div className="brand-lockup">
+            <BrandMark size={32} />
+            <div className="brand-copy">
+              <div className="brand-name">LABEL <span className="lab">LAB</span></div>
+              <div className="brand-sub">STUDIO PERFORMANCE</div>
+            </div>
           </div>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label={sidebarCollapsed ? 'Expandera sidomeny ([)' : 'Kollapsa sidomeny ([)'}
+            title={sidebarCollapsed ? 'Expandera sidomeny ([)' : 'Kollapsa sidomeny ([)'}
+          >
+            <Icon name="panel-left" size={15} />
+          </button>
         </div>
 
         <nav className="nav-sections" aria-label="Meny">
@@ -277,21 +394,76 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
         <div className="sidebar-spacer" />
 
-        <button className="side-kbd" onClick={() => setPaletteOpen(true)} aria-label="Sök eller hoppa till (Ctrl+K)">
-          <Icon name="search" size={14} />
-          <span>Sök…</span>
-          <kbd className="kbd">{isMac() ? '⌘' : 'Ctrl'}</kbd><kbd className="kbd">K</kbd>
-        </button>
+        {sidePulse && !sidebarCollapsed && (
+          <Link href={sidePulse.href} className="sidebar-pulse">
+            <div className="sidebar-pulse-head">
+              <span className="sidebar-pulse-lbl">
+                <span className="status-pip aqua" aria-hidden="true" />
+                {sidePulse.label}
+              </span>
+              <span className="sidebar-pulse-pct">{sidePulse.pct}%</span>
+            </div>
+            <div className="sidebar-pulse-bar">
+              <span style={{ width: `${sidePulse.pct}%` }} />
+            </div>
+            <div className="sidebar-pulse-meta">
+              {fmt(sidePulse.sales)} av {fmt(sidePulse.target)} sälj
+            </div>
+          </Link>
+        )}
 
-        <div className="sidebar-user">
-          <div className={`avatar ${isSeller ? '' : 'manager'}`}>{me.display_name.slice(0, 1)}</div>
-          <div>
-            <div className="u-name">{me.display_name}</div>
-            <div className="u-role">{isSeller ? 'Säljare' : 'Chef'}</div>
+        <div className="sidebar-account-wrap" ref={accountRef}>
+          {accountMenuOpen && (
+            <div className="sidebar-account-pop" role="menu">
+              <Link href="/settings" className="account-pop-item" onClick={() => setAccountMenuOpen(false)}>
+                <Icon name="settings" size={14} /> Inställningar
+              </Link>
+              <Link href="/ai-coach" className="account-pop-item" onClick={() => setAccountMenuOpen(false)}>
+                <Icon name="ai" size={14} /> AI Coach
+              </Link>
+              <button
+                type="button"
+                className="account-pop-item"
+                onClick={() => {
+                  const next = motionMode === 'studio' ? 'quiet' : 'studio';
+                  setMotionMode(next);
+                  setAccountMenuOpen(false);
+                  toast(next === 'studio' ? 'Studio-läge aktivt.' : 'Tyst läge aktivt.', 'info');
+                }}
+              >
+                <Icon name="sparkles" size={14} />
+                {motionMode === 'studio' ? 'Byt till Tyst läge' : 'Byt till Studio-läge'}
+              </button>
+              <div className="account-pop-sep" />
+              <button type="button" className="account-pop-item danger" onClick={logout}>
+                <Icon name="logout" size={14} /> Logga ut
+              </button>
+            </div>
+          )}
+
+          <div
+            className="sidebar-user"
+            role="button"
+            tabIndex={0}
+            aria-expanded={accountMenuOpen}
+            aria-label="Kontomeny"
+            onClick={() => setAccountMenuOpen((o) => !o)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setAccountMenuOpen((o) => !o);
+              }
+            }}
+          >
+            <div className={`avatar ${isSeller ? '' : 'manager'}`}>{me.display_name.slice(0, 1)}</div>
+            <div className="sidebar-user-copy">
+              <div className="u-name">{me.display_name}</div>
+              <div className="u-role">{isSeller ? 'Säljare' : 'Chef'}</div>
+            </div>
+            <span className="sidebar-user-chev" aria-hidden="true">
+              <Icon name="chevrons-up-down" size={13} />
+            </span>
           </div>
-          <button className="u-logout" onClick={logout} title="Logga ut" aria-label="Logga ut">
-            <Icon name="logout" size={15} />
-          </button>
         </div>
       </aside>
 
@@ -302,17 +474,35 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Icon name="menu" />
             </button>
             <div className="mobile-brand">
-              <BrandMark size={28} />
+              <BrandMark size={26} />
               <span className="brand-name" style={{ fontSize: 12 }}>LABEL <span className="lab">LAB</span></span>
             </div>
-            <span className="topbar-title">{TITLES[pathname] || 'Label Lab'}</span>
+            <div className="topbar-crumbs">
+              <span className="topbar-crumb-sec">{meta.section}</span>
+              <span className="topbar-crumb-slash" aria-hidden="true">/</span>
+              <span className="topbar-title">{meta.title}</span>
+            </div>
             <span className="topbar-sep">·</span>
             <span className="topbar-date">
               <span className="topbar-live-dot" aria-hidden="true" />
               {dateLabel(todayISO())}
             </span>
           </div>
+
           <div className="topbar-right">
+            <button
+              type="button"
+              className="topbar-cmd-pill hide-mobile"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Sök kommandon och registreringar (Ctrl+K)"
+            >
+              <Icon name="search" size={13} />
+              <span>Sök eller hoppa till…</span>
+              <kbd className="kbd">{isMac() ? '⌘' : 'Ctrl'}K</kbd>
+            </button>
+
+            <NotificationCenter />
+
             <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Team Chat" title="Team Chat">
               <Icon name="comments" size={16} />
               {unreadChatCount > 0 && <span className="top-dot-badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
@@ -385,7 +575,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="divider" />
             <div className="sidebar-user" style={{ marginBottom: 8 }}>
               <div className={`avatar ${isSeller ? '' : 'manager'}`}>{me.display_name.slice(0, 1)}</div>
-              <div>
+              <div className="sidebar-user-copy">
                 <div className="u-name">{me.display_name}</div>
                 <div className="u-role">{isSeller ? 'Säljare' : 'Chef'}</div>
               </div>

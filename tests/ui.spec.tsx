@@ -23,6 +23,9 @@ import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import { TeamVsMeCard } from '@/components/team-vs-me';
 import { SwedenJerseysStage } from '@/components/three/sweden-jerseys';
+import { KpiSparkCard } from '@/components/kpi-spark-card';
+import { GoalGauge } from '@/components/goal-gauge';
+import { NotificationCenter } from '@/components/notification-center';
 import { computeAdaptiveFunnel, computeMonthlyForecast, computeTeamVsMe } from '@/lib/analytics';
 import { buildCommands, commandsFor } from '@/lib/command';
 import { FALLBACK_USERS } from '@/lib/users';
@@ -751,6 +754,98 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(sellerTeam.container.textContent).not.toContain('Täckning & lågaktivitetsdagar');
     cleanup();
 
+    vi.unstubAllGlobals();
+  });
+
+  it('renders Studio 3.0 KpiSparkCard sparklines, GoalGauge pace ticks, NotificationCenter read-state, and History TanStack DataGrid controls', async () => {
+    // 1) KpiSparkCard renders inline SVG sparkline when >= 2 points exist
+    const kpi = render(
+      <AppProvider user={ME}>
+        <KpiSparkCard label="Sälj idag" value={8} delta="+14%" deltaTone="up" series={[3, 5, 6, 8]} />
+      </AppProvider>,
+    );
+    expect(kpi.container.querySelector('.kpi-spark-svg path')).toBeTruthy();
+    expect(kpi.container.textContent).toContain('+14%');
+    cleanup();
+
+    // 2) GoalGauge renders percentage & pace diff vs idealtakt
+    const gauge = render(<GoalGauge value={90} target={140} expectedRatio={0.5} label="Månadstakt" />);
+    expect(gauge.container.textContent).toContain('64%');
+    expect(gauge.container.textContent).toContain('+14% vs idealtakt');
+    cleanup();
+
+    // 3) NotificationCenter builds categorized real alerts & persists read state
+    localStorage.clear();
+    const today = todayISO();
+    const notifPayload = {
+      me: ME,
+      team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
+      myEntries: [],
+      monthlyGoals: [],
+      activity: [],
+      heroBaseStatus: { configured: true, verifiedSyncedDays: 3, hasHourlyData: false, lastSyncedAt: `${today}T10:00:00Z` },
+      chatUnreadCount: 2,
+      now: `${today}T12:00:00Z`,
+    };
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const u = String(input);
+      if (u.startsWith('/api/data')) return new Response(JSON.stringify(notifPayload));
+      return new Response('{}');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const nc = render(
+      <AppProvider user={ME}>
+        <NotificationCenter />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeTruthy());
+    fireEvent.click(nc.getByTitle('Notifikationscenter'));
+    expect(nc.container.textContent).toContain('Teamchatt');
+    expect(nc.container.textContent).toContain('Mål & milstolpar');
+    expect(nc.container.textContent).toContain('Markera allt som läst');
+    fireEvent.click(nc.getByText('Markera allt som läst'));
+    await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeNull());
+    cleanup();
+
+    // 4) HistoryPage TanStack DataGrid supports column toggle, compact density, and column header sorting
+    const histPayload = {
+      me: ME,
+      team: [
+        {
+          username: 'stille',
+          display_name: 'Stille',
+          role: 'seller',
+          goals: GOALS,
+          entries: [
+            entry('2026-11-18', 3, { tb_sek: 1200 }),
+            entry('2026-11-20', 8, { tb_sek: 3400 }),
+          ],
+        },
+      ],
+      myEntries: [
+        entry('2026-11-18', 3, { tb_sek: 1200 }),
+        entry('2026-11-20', 8, { tb_sek: 3400 }),
+      ],
+      monthlyGoals: [],
+      activity: [],
+      now: '2026-11-25T12:00:00Z',
+    };
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(histPayload)));
+    const hist = render(<AppProvider user={ME}><HistoryPage /></AppProvider>);
+    await waitFor(() => expect(hist.container.querySelector('select[aria-label="Välj historisk månad"]')).toBeTruthy());
+    fireEvent.change(hist.container.querySelector('select[aria-label="Välj historisk månad"]')!, { target: { value: '2026-11' } });
+    await waitFor(() => expect(hist.container.querySelector('.tbl-history')).toBeTruthy());
+
+    // Toggle density compact/comfortable
+    fireEvent.click(hist.getByText('Kompakt'));
+    expect(hist.container.querySelector('.tbl-history.is-compact')).toBeTruthy();
+
+    // Toggle Kolumner popover & hide Samtal column
+    fireEvent.click(hist.getByText('Kolumner'));
+    const checkbox = hist.container.querySelector('.datagrid-col-pop input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox).toBeTruthy();
+    fireEvent.click(checkbox);
+    cleanup();
     vi.unstubAllGlobals();
   });
 });

@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
+import { GoalGauge } from '@/components/goal-gauge';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
@@ -357,28 +358,37 @@ export default function MonthPage() {
               </button>
             </div>
 
-            <div className="stack" style={{ gap: 16 }}>
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
+            <div className="goal-card-split">
+              <div className="stack" style={{ gap: 14 }}>
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Försäljningar</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: mySalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{mySalesPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6 }}>
+                    <AnimatedNumber value={mySales} /> <span style={{ fontSize: 13.5, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+                  </div>
+                  <Progress value={mySalesPct} tone="ice" />
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  <AnimatedNumber value={mySales} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)}</span>
+
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Detaljerat TB (Täckningsbidrag)</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6, color: 'var(--mint)' }}>
+                    <AnimatedNumber value={myTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
+                  </div>
+                  <Progress value={myTbPct} />
                 </div>
-                <Progress value={mySalesPct} tone="ice" />
               </div>
 
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Detaljerat TB (Täckningsbidrag)</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
-                </div>
-                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8, color: 'var(--mint)' }}>
-                  <AnimatedNumber value={myTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
-                </div>
-                <Progress value={myTbPct} />
-              </div>
+              <GoalGauge
+                value={mySales}
+                target={personalTarget.sales_target}
+                expectedRatio={elapsed / workdays}
+                label="Personlig takt"
+              />
             </div>
 
             <div className="ll-card-foot cols-4">
@@ -427,28 +437,37 @@ export default function MonthPage() {
               )}
             </div>
 
-            <div className="stack" style={{ gap: 16 }}>
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets försäljningar</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
+            <div className="goal-card-split">
+              <div className="stack" style={{ gap: 14 }}>
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets försäljningar</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: teamSalesPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamSalesPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6 }}>
+                    <AnimatedNumber value={teamSales} /> <span style={{ fontSize: 13.5, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+                  </div>
+                  <Progress value={teamSalesPct} />
                 </div>
-                <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  <AnimatedNumber value={teamSales} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(teamSalesTarget)}</span>
+
+                <div>
+                  <div className="row-between" style={{ marginBottom: 4 }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets TB</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6 }}>
+                    <AnimatedNumber value={teamTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
+                  </div>
+                  <Progress value={teamTbPct} />
                 </div>
-                <Progress value={teamSalesPct} />
               </div>
 
-              <div>
-                <div className="row-between" style={{ marginBottom: 6 }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Teamets TB</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 650, color: teamTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{teamTbPct}%</span>
-                </div>
-                <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 8 }}>
-                  <AnimatedNumber value={teamTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 14, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(teamTbTarget)}</span>
-                </div>
-                <Progress value={teamTbPct} />
-              </div>
+              <GoalGauge
+                value={teamSales}
+                target={teamSalesTarget}
+                expectedRatio={elapsed / workdays}
+                label="Teamets takt"
+              />
             </div>
 
             <div className="ll-card-foot">

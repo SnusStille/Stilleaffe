@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
-import { Badge, Skeleton } from '@/components/ui';
+import { Skeleton } from '@/components/ui';
+import { KpiSparkCard } from '@/components/kpi-spark-card';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
@@ -158,49 +159,84 @@ export default function TeamStatsPage() {
         </div>
       </header>
 
-      {/* Teamets nyckeltal för perioden */}
-      <section className="ll-strip" aria-label="Teamets statistiköversikt">
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Teamets sälj</span>
-          <span className="ll-strip-val">{fmt(totalSales)}</span>
-          <span className="ll-strip-sub">
-            {teamComparison?.deltas.sales != null
+      {/* Teamets nyckeltal för perioden (Studio Sparkline KPI Cards) */}
+      <section className="kpi-spark-grid" aria-label="Teamets statistiköversikt">
+        <KpiSparkCard
+          label="Teamets sälj"
+          value={totalSales}
+          format={(n) => fmt(n)}
+          tone="aqua"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.sales || 0)}
+          delta={
+            teamComparison?.deltas.sales != null
+              ? `${teamComparison.deltas.sales >= 0 ? '+' : ''}${Math.round(teamComparison.deltas.sales)}%`
+              : undefined
+          }
+          deltaTone={
+            teamComparison?.deltas.sales != null
+              ? teamComparison.deltas.sales >= 0 ? 'up' : 'down'
+              : undefined
+          }
+          sub={
+            teamComparison?.deltas.sales != null
               ? `${teamComparison.deltas.sales >= 0 ? '+' : ''}${teamComparison.deltas.sales}% mot ${teamComparison.window.prevLabel}`
               : periodFilter === 'all'
                 ? 'Hela historiken'
-                : monthLabel(selectedMonth)}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Teamets TB</span>
-          <span className="ll-strip-val" style={{ color: 'var(--mint)' }}>{fmtMoney(totalTb)}</span>
-          <span className="ll-strip-sub">
-            {totalSales > 0 ? `${fmtMoney(totalTb / totalSales)} / affär` : '—'}
-            {hourSummary.avgSalesPerEntry != null ? ` · ${f1(hourSummary.avgSalesPerEntry)} sälj/reg` : ''}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Lagets sälj / timme</span>
-          <span className="ll-strip-val">{hourSummary.salesPerHour != null ? f1(hourSummary.salesPerHour) : '—'}</span>
-          <span className="ll-strip-sub">
-            {hourSummary.workedHours != null
+                : monthLabel(selectedMonth)
+          }
+        />
+
+        <KpiSparkCard
+          label="Teamets TB"
+          value={totalTb}
+          format={(n) => fmtMoney(n)}
+          tone="mint"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.tb || 0)}
+          delta={
+            teamComparison?.deltas.tb != null
+              ? `${teamComparison.deltas.tb >= 0 ? '+' : ''}${Math.round(teamComparison.deltas.tb)}%`
+              : undefined
+          }
+          deltaTone={
+            teamComparison?.deltas.tb != null
+              ? teamComparison.deltas.tb >= 0 ? 'up' : 'down'
+              : undefined
+          }
+          sub={
+            <>
+              {totalSales > 0 ? `${fmtMoney(totalTb / totalSales)} / affär` : '—'}
+              {hourSummary.avgSalesPerEntry != null ? ` · ${f1(hourSummary.avgSalesPerEntry)} sälj/reg` : ''}
+            </>
+          }
+        />
+
+        <KpiSparkCard
+          label="Lagets sälj / timme"
+          value={hourSummary.salesPerHour ?? 0}
+          format={(n) => (hourSummary.salesPerHour != null ? f1(n) : '—')}
+          tone="violet"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.sales || 0)}
+          sub={
+            hourSummary.workedHours != null
               ? `${f1(hourSummary.workedHours)} h (${hourSummary.coverageDays}/${hourSummary.entriesCount} dgr)`
-              : 'Ingen arbetstid loggad'}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">TB / timme</span>
-          <span className="ll-strip-val">{hourSummary.tbPerHour != null ? fmtMoney(hourSummary.tbPerHour) : '—'}</span>
-          <span className="ll-strip-sub">
-            <Badge tone={hourSummary.sourceMode === 'herobase_verified' ? 'mint' : 'default'}>
-              {hourSummary.sourceMode === 'herobase_verified'
-                ? 'HeroBase verifierad'
-                : hourSummary.sourceMode === 'manual_hours'
-                  ? 'Manuell timtid'
-                  : 'Verifierad teamdata'}
-            </Badge>
-          </span>
-        </div>
+              : 'Ingen arbetstid loggad'
+          }
+        />
+
+        <KpiSparkCard
+          label="TB / timme"
+          value={hourSummary.tbPerHour ?? 0}
+          format={(n) => (hourSummary.tbPerHour != null ? fmtMoney(n) : '—')}
+          tone={hourSummary.sourceMode === 'herobase_verified' ? 'mint' : 'neutral'}
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.tb || 0)}
+          sub={
+            hourSummary.sourceMode === 'herobase_verified'
+              ? 'HeroBase verifierad'
+              : hourSummary.sourceMode === 'manual_hours'
+                ? 'Manuell timtid'
+                : 'Verifierad teamdata'
+          }
+        />
       </section>
 
       {/* Gemensam utveckling */}

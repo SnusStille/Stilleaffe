@@ -1,7 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  type SortingState,
+  useReactTable,
+  type VisibilityState,
+} from '@tanstack/react-table';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
@@ -30,6 +39,9 @@ import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import type { Entry, Goals } from '@/lib/types';
 
+type HistoryRow = Entry & { sellerName: string; avgTbPerSale: number };
+const columnHelper = createColumnHelper<HistoryRow>();
+
 export default function HistoryPage() {
   const { data, loading, me, openRegister, toast } = useApp();
   const isManager = me.role === 'manager';
@@ -41,7 +53,20 @@ export default function HistoryPage() {
   const [selectedMonth, setSelectedMonth] = useState<string>(defaultPast);
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyWithNotes, setOnlyWithNotes] = useState(false);
-  const [sortBy, setSortBy] = useState<'date_desc' | 'sales_desc'>('date_desc');
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'entry_date', desc: true }]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const colMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!colMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (colMenuRef.current && !colMenuRef.current.contains(e.target as Node)) setColMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [colMenuOpen]);
 
   const allEntries = useMemo<Entry[]>(() => {
     if (!data) return [];
@@ -99,24 +124,155 @@ export default function HistoryPage() {
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date));
   }, [effectiveScope, allEntries, isManager, data?.myEntries, bounds]);
 
-  const filteredEntries = useMemo(() => {
+  const filteredEntries = useMemo<HistoryRow[]>(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = scopedEntries.filter((e) => {
-      if (onlyWithNotes && !(e.note && e.note.trim())) return false;
-      if (!q) return true;
-      const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
-      const tagStr = Array.isArray(e.tags) ? e.tags.join(' ') : '';
-      const moodStr = e.mood ? MOOD_LABEL[e.mood] || '' : '';
-      return [dateLabel(e.entry_date), e.entry_date, e.note || '', tagStr, moodStr, sellerName]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
-    if (sortBy === 'sales_desc') {
-      return list.slice().sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0) || b.entry_date.localeCompare(a.entry_date));
+    return scopedEntries
+      .filter((e) => {
+        if (onlyWithNotes && !(e.note && e.note.trim())) return false;
+        if (!q) return true;
+        const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+        const tagStr = Array.isArray(e.tags) ? e.tags.join(' ') : '';
+        const moodStr = e.mood ? MOOD_LABEL[e.mood] || '' : '';
+        return [dateLabel(e.entry_date), e.entry_date, e.note || '', tagStr, moodStr, sellerName]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      })
+      .map((e) => ({
+        ...e,
+        sellerName: sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username,
+        avgTbPerSale: Number(e.sales || 0) > 0 ? Number(e.tb_sek || 0) / Number(e.sales) : 0,
+      }));
+  }, [scopedEntries, searchQuery, onlyWithNotes, sellers]);
+
+  const columns = useMemo(() => {
+    const base = [
+      columnHelper.accessor('entry_date', {
+        id: 'entry_date',
+        header: 'Datum',
+        cell: (info) => {
+          const e = info.row.original;
+          const moodLabel = e.mood ? MOOD_LABEL[e.mood] : '';
+          const tagList = Array.isArray(e.tags) ? e.tags.slice(0, 2) : [];
+          return (
+            <div className="history-col-date">
+              <div className="nowrap" style={{ fontWeight: 600, color: 'var(--tx)' }}>
+                {dateLabel(e.entry_date)}
+              </div>
+              {!isManager && (moodLabel || tagList.length > 0) && (
+                <div className="history-sub-meta">
+                  {moodLabel && (
+                    <span className="history-mood-pill" title={`Status: ${moodLabel}`}>
+                      <span className={`mood-dot mood-${e.mood}`} aria-hidden="true" />
+                      {moodLabel}
+                    </span>
+                  )}
+                  {tagList.map((t) => (
+                    <span key={t} className="ll-tag-chip">#{t}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        },
+      }),
+    ];
+
+    if (effectiveScope === 'team') {
+      base.push(
+        columnHelper.accessor('sellerName', {
+          id: 'sellerName',
+          header: 'Säljare',
+          cell: (info) => <span className="nowrap">{info.getValue()}</span>,
+        }) as never,
+      );
     }
-    return list;
-  }, [scopedEntries, searchQuery, onlyWithNotes, sortBy, sellers]);
+
+    base.push(
+      columnHelper.accessor('sales', {
+        id: 'sales',
+        header: 'Sälj',
+        meta: { align: 'r' },
+        cell: (info) => <b>{fmt(info.getValue())}</b>,
+      }) as never,
+      columnHelper.accessor('tb_sek', {
+        id: 'tb_sek',
+        header: 'TB',
+        meta: { align: 'r' },
+        cell: (info) => <span style={{ color: 'var(--mint)' }}>{fmtMoney(info.getValue())}</span>,
+      }) as never,
+      columnHelper.accessor((row) => (row.hours != null ? Number(row.hours) : -1), {
+        id: 'hours',
+        header: 'Timmar',
+        meta: { align: 'r' },
+        cell: (info) => (info.row.original.hours != null ? `${f1(info.row.original.hours)} h` : '—'),
+      }) as never,
+      columnHelper.accessor((row) => (row.calls != null ? Number(row.calls) : -1), {
+        id: 'calls',
+        header: 'Samtal',
+        meta: { align: 'r' },
+        cell: (info) => (info.row.original.calls != null ? fmt(info.row.original.calls) : '—'),
+      }) as never,
+    );
+
+    if (isManager) {
+      base.push(
+        columnHelper.accessor('avgTbPerSale', {
+          id: 'avgTbPerSale',
+          header: 'Snitt-TB/sälj',
+          meta: { align: 'r' },
+          cell: (info) => (
+            <span style={{ color: 'var(--tx-2)' }}>
+              {info.row.original.sales > 0 ? fmtMoney(info.getValue()) : '—'}
+            </span>
+          ),
+        }) as never,
+      );
+    } else {
+      base.push(
+        columnHelper.accessor('note', {
+          id: 'note',
+          header: 'Anteckning',
+          enableSorting: false,
+          cell: (info) => {
+            const val = info.getValue();
+            return val ? <span className="history-note-text">{val}</span> : <span className="muted">—</span>;
+          },
+        }) as never,
+        columnHelper.display({
+          id: 'actions',
+          header: 'Åtgärder',
+          meta: { align: 'r' },
+          cell: (info) => {
+            const e = info.row.original;
+            return (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost history-edit-btn"
+                onClick={() => openRegister({ date: e.entry_date, entry: e })}
+              >
+                <Icon name="edit" size={13} /> Redigera
+              </button>
+            );
+          },
+        }) as never,
+      );
+    }
+
+    return base;
+  }, [effectiveScope, isManager, openRegister]);
+
+  const table = useReactTable({
+    data: filteredEntries,
+    columns,
+    state: { sorting, columnVisibility },
+    onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+
+  const sortedRows = table.getRowModel().rows;
 
   const monthSales = scopedEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const monthTb = scopedEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
@@ -193,6 +349,9 @@ export default function HistoryPage() {
 
   const selectedYear = effectiveMonth.slice(0, 4);
   const monthsInYear = pastMonths.filter((m) => m.startsWith(selectedYear));
+
+  const isTopSalesSort = sorting[0]?.id === 'sales' && sorting[0]?.desc === true;
+  const isDateDescSort = sorting[0]?.id === 'entry_date' && sorting[0]?.desc === true;
 
   return (
     <div className="ll-page">
@@ -336,7 +495,7 @@ export default function HistoryPage() {
         )}
       </section>
 
-      {/* Historisk dagstabell (ren typografi, statusfärger utan emojis, generös anteckningskolumn + mobilanpassade kort) */}
+      {/* Historisk DataGrid (TanStack Table: kolumnsortering, kolumnväljare, täthet + mobilkort) */}
       <section className="card" aria-label="Historisk dagstabell">
         <div className="history-table-head">
           <div>
@@ -370,16 +529,62 @@ export default function HistoryPage() {
                   </button>
                 )}
                 <div className="segmented" aria-label="Sortera dagar">
-                  <button type="button" className={sortBy === 'date_desc' ? 'on' : ''} onClick={() => setSortBy('date_desc')}>
+                  <button
+                    type="button"
+                    className={isDateDescSort ? 'on' : ''}
+                    onClick={() => setSorting([{ id: 'entry_date', desc: true }])}
+                  >
                     Nyast
                   </button>
-                  <button type="button" className={sortBy === 'sales_desc' ? 'on' : ''} onClick={() => setSortBy('sales_desc')}>
+                  <button
+                    type="button"
+                    className={isTopSalesSort ? 'on' : ''}
+                    onClick={() => setSorting([{ id: 'sales', desc: true }])}
+                  >
                     Högst sälj
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost hide-mobile"
+                  onClick={() => setDensity((d) => (d === 'comfortable' ? 'compact' : 'comfortable'))}
+                  title="Växla radtäthet"
+                >
+                  {density === 'compact' ? 'Luftig' : 'Kompakt'}
+                </button>
+
+                <div className="datagrid-col-wrap hide-mobile" ref={colMenuRef}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => setColMenuOpen((o) => !o)}
+                    aria-expanded={colMenuOpen}
+                  >
+                    <Icon name="columns" size={13} /> Kolumner
+                  </button>
+                  {colMenuOpen && (
+                    <div className="datagrid-col-pop" role="menu">
+                      <div className="datagrid-col-head">Visa kolumner</div>
+                      {table
+                        .getAllLeafColumns()
+                        .filter((c) => c.id !== 'entry_date' && c.id !== 'actions')
+                        .map((col) => (
+                          <label key={col.id} className="datagrid-col-opt">
+                            <input
+                              type="checkbox"
+                              checked={col.getIsVisible()}
+                              onChange={col.getToggleVisibilityHandler()}
+                            />
+                            <span>{String(col.columnDef.header)}</span>
+                          </label>
+                        ))}
+                    </div>
+                  )}
+                </div>
               </>
             )}
-            <Badge>{filteredEntries.length} dagar</Badge>
+            <Badge>{sortedRows.length} dagar</Badge>
           </div>
         </div>
 
@@ -392,7 +597,7 @@ export default function HistoryPage() {
               </button>
             )}
           </div>
-        ) : filteredEntries.length === 0 ? (
+        ) : sortedRows.length === 0 ? (
           <div className="ll-discreet-empty" style={{ marginTop: 6 }}>
             <span>Inga dagar matchar ditt filter.</span>
             <button
@@ -408,86 +613,70 @@ export default function HistoryPage() {
           </div>
         ) : (
           <>
-            {/* Desktop & Tablet Table */}
+            {/* Desktop & Tablet TanStack DataGrid */}
             <div className="table-wrap history-table-desktop">
-              <table className="tbl tbl-history">
+              <table className={`tbl tbl-history${density === 'compact' ? ' is-compact' : ''}`}>
                 <thead>
-                  <tr>
-                    <th>Datum</th>
-                    {effectiveScope === 'team' && <th>Säljare</th>}
-                    <th className="r">Sälj</th>
-                    <th className="r">TB</th>
-                    <th className="r">Timmar</th>
-                    <th className="r">Samtal</th>
-                    {isManager ? <th className="r">Snitt-TB/sälj</th> : <th>Anteckning</th>}
-                    {!isManager && <th className="r">Åtgärder</th>}
-                  </tr>
+                  {table.getHeaderGroups().map((hg) => (
+                    <tr key={hg.id}>
+                      {hg.headers.map((header) => {
+                        const align = (header.column.columnDef.meta as { align?: string } | undefined)?.align;
+                        const canSort = header.column.getCanSort();
+                        const sortDir = header.column.getIsSorted();
+                        return (
+                          <th key={header.id} className={align === 'r' ? 'r' : undefined}>
+                            {canSort ? (
+                              <button
+                                type="button"
+                                className={`tbl-sort-btn ${sortDir ? 'active' : ''} ${align === 'r' ? 'r' : ''}`}
+                                onClick={header.column.getToggleSortingHandler()}
+                              >
+                                <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                                <Icon
+                                  name={sortDir === 'asc' ? 'arrow-up' : sortDir === 'desc' ? 'arrow-down' : 'arrow-up-down'}
+                                  size={12}
+                                />
+                              </button>
+                            ) : (
+                              flexRender(header.column.columnDef.header, header.getContext())
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  ))}
                 </thead>
                 <tbody>
-                  {filteredEntries.map((e) => {
-                    const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
-                    const moodLabel = e.mood ? MOOD_LABEL[e.mood] : '';
-                    const tagList = Array.isArray(e.tags) ? e.tags.slice(0, 2) : [];
-                    return (
-                      <tr key={e.id} className="history-row">
-                        <td className="history-col-date">
-                          <div className="nowrap" style={{ fontWeight: 600, color: 'var(--tx)' }}>
-                            {dateLabel(e.entry_date)}
-                          </div>
-                          {!isManager && (moodLabel || tagList.length > 0) && (
-                            <div className="history-sub-meta">
-                              {moodLabel && (
-                                <span className="history-mood-pill" title={`Status: ${moodLabel}`}>
-                                  <span className={`mood-dot mood-${e.mood}`} aria-hidden="true" />
-                                  {moodLabel}
-                                </span>
-                              )}
-                              {tagList.map((t) => (
-                                <span key={t} className="ll-tag-chip">#{t}</span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        {effectiveScope === 'team' && <td className="nowrap">{sellerName}</td>}
-                        <td className="r num"><b>{fmt(e.sales)}</b></td>
-                        <td className="r num" style={{ color: 'var(--mint)' }}>{fmtMoney(e.tb_sek)}</td>
-                        <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
-                        <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
-                        {isManager ? (
-                          <td className="r num" style={{ color: 'var(--tx-2)' }}>
-                            {Number(e.sales || 0) > 0 ? fmtMoney(Number(e.tb_sek || 0) / Number(e.sales)) : '—'}
+                  {sortedRows.map((row) => (
+                    <tr key={row.id} className="history-row">
+                      {row.getVisibleCells().map((cell) => {
+                        const align = (cell.column.columnDef.meta as { align?: string } | undefined)?.align;
+                        const isNote = cell.column.id === 'note';
+                        return (
+                          <td
+                            key={cell.id}
+                            className={[
+                              align === 'r' ? 'r num' : '',
+                              isNote ? 'history-col-note' : '',
+                              cell.column.id === 'actions' ? 'nowrap' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
-                        ) : (
-                          <td className="history-col-note">
-                            {e.note ? (
-                              <span className="history-note-text">{e.note}</span>
-                            ) : (
-                              <span className="muted">—</span>
-                            )}
-                          </td>
-                        )}
-                        {!isManager && (
-                          <td className="r nowrap">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-ghost history-edit-btn"
-                              onClick={() => openRegister({ date: e.entry_date, entry: e })}
-                            >
-                              <Icon name="edit" size={13} /> Redigera
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
+                        );
+                      })}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
 
             {/* Responsive Mobile Card List */}
             <div className="history-cards-mobile" aria-label="Registrerade dagar mobilvy">
-              {filteredEntries.map((e) => {
-                const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+              {sortedRows.map((row) => {
+                const e = row.original;
                 const moodLabel = e.mood ? MOOD_LABEL[e.mood] : '';
                 const tagList = Array.isArray(e.tags) ? e.tags.slice(0, 2) : [];
                 return (
@@ -497,10 +686,10 @@ export default function HistoryPage() {
                         <div style={{ fontWeight: 650, fontSize: 14, color: 'var(--tx)' }}>
                           {dateLabel(e.entry_date)}
                           {effectiveScope === 'team' && (
-                            <span style={{ fontWeight: 500, color: 'var(--mu)', marginLeft: 8 }}>{sellerName}</span>
+                            <span style={{ fontWeight: 500, color: 'var(--mu)', marginLeft: 8 }}>{e.sellerName}</span>
                           )}
                         </div>
-                        {(moodLabel || tagList.length > 0) && (
+                        {!isManager && (moodLabel || tagList.length > 0) && (
                           <div className="history-sub-meta">
                             {moodLabel && (
                               <span className="history-mood-pill">
@@ -525,7 +714,7 @@ export default function HistoryPage() {
                       <span>Samtal: <b>{e.calls != null ? fmt(e.calls) : '—'}</b></span>
                     </div>
 
-                    {e.note && <p className="history-mobile-note">{e.note}</p>}
+                    {!isManager && e.note && <p className="history-mobile-note">{e.note}</p>}
 
                     {!isManager && (
                       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

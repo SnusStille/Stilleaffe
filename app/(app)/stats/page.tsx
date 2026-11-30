@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Badge, Delta, Skeleton } from '@/components/ui';
+import { KpiSparkCard } from '@/components/kpi-spark-card';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
@@ -210,64 +211,83 @@ export default function StatsPage() {
         </div>
       </header>
 
-      {/* 0. Periodjämförelse & Verifierade Snitt */}
-      <section className="ll-strip" aria-label="Periodöversikt och jämförelse">
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Försäljningar i urval</span>
-          <span className="ll-strip-val">{fmt(salesPerHourSummary.sales)} st</span>
-          <span className="ll-strip-sub">
-            {periodComparison?.deltas.sales != null ? (
-              <>
-                <Delta value={periodComparison.deltas.sales} /> mot {periodComparison.window.prevLabel}
-              </>
-            ) : (
-              `${salesPerHourSummary.entriesCount} registrerade dagar`
-            )}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Total TB i urval</span>
-          <span className="ll-strip-val" style={{ color: 'var(--mint)' }}>
-            {fmtMoney(salesPerHourSummary.tb)}
-          </span>
-          <span className="ll-strip-sub">
-            {periodComparison?.deltas.tb != null ? (
-              <>
-                <Delta value={periodComparison.deltas.tb} /> mot {periodComparison.window.prevLabel}
-              </>
-            ) : funnel.avgTbPerSale != null ? (
-              `Snitt ${fmtMoney(funnel.avgTbPerSale)} / affär`
-            ) : (
-              'Ingen TB registrerad'
-            )}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Snitt per registrering</span>
-          <span className="ll-strip-val">
-            {salesPerHourSummary.avgSalesPerEntry != null ? f1(salesPerHourSummary.avgSalesPerEntry) : '—'}
-          </span>
-          <span className="ll-strip-sub">
-            {salesPerHourSummary.avgTbPerEntry != null
+      {/* 0. Periodjämförelse & Verifierade Snitt (KPI Sparkline Studio Cards) */}
+      <section className="kpi-spark-grid" aria-label="Periodöversikt och jämförelse">
+        <KpiSparkCard
+          label="Försäljningar i urval"
+          value={salesPerHourSummary.sales}
+          format={(n) => `${fmt(n)} st`}
+          tone="aqua"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.sales || 0)}
+          delta={
+            periodComparison?.deltas.sales != null
+              ? `${periodComparison.deltas.sales >= 0 ? '+' : ''}${Math.round(periodComparison.deltas.sales)}%`
+              : undefined
+          }
+          deltaTone={
+            periodComparison?.deltas.sales != null
+              ? periodComparison.deltas.sales >= 0 ? 'up' : 'down'
+              : undefined
+          }
+          sub={
+            periodComparison?.deltas.sales != null
+              ? `mot ${periodComparison.window.prevLabel}`
+              : `${salesPerHourSummary.entriesCount} registrerade dagar`
+          }
+        />
+
+        <KpiSparkCard
+          label="Total TB i urval"
+          value={salesPerHourSummary.tb}
+          format={(n) => fmtMoney(n)}
+          tone="mint"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.tb || 0)}
+          delta={
+            periodComparison?.deltas.tb != null
+              ? `${periodComparison.deltas.tb >= 0 ? '+' : ''}${Math.round(periodComparison.deltas.tb)}%`
+              : undefined
+          }
+          deltaTone={
+            periodComparison?.deltas.tb != null
+              ? periodComparison.deltas.tb >= 0 ? 'up' : 'down'
+              : undefined
+          }
+          sub={
+            periodComparison?.deltas.tb != null
+              ? `mot ${periodComparison.window.prevLabel}`
+              : funnel.avgTbPerSale != null
+                ? `Snitt ${fmtMoney(funnel.avgTbPerSale)} / affär`
+                : 'Ingen TB registrerad'
+          }
+        />
+
+        <KpiSparkCard
+          label="Snitt per registrering"
+          value={salesPerHourSummary.avgSalesPerEntry ?? 0}
+          format={(n) => (salesPerHourSummary.avgSalesPerEntry != null ? f1(n) : '—')}
+          tone="violet"
+          series={series.filter((p) => p.isRegistered).slice(-14).map((p) => p.sales || 0)}
+          sub={
+            salesPerHourSummary.avgTbPerEntry != null
               ? `${fmtMoney(salesPerHourSummary.avgTbPerEntry)} TB / reg (${salesPerHourSummary.entriesCount} dgr)`
-              : 'Inga registreringar'}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Konvertering</span>
-          <span className="ll-strip-val">
-            {funnel.hasReliableSample && funnel.overallCloseRatePct != null
-              ? `${f1(funnel.overallCloseRatePct)}%`
-              : '—'}
-          </span>
-          <span className="ll-strip-sub">
-            {funnel.hasReliableSample
+              : 'Inga registreringar'
+          }
+        />
+
+        <KpiSparkCard
+          label="Konvertering"
+          value={funnel.hasReliableSample && funnel.overallCloseRatePct != null ? funnel.overallCloseRatePct : 0}
+          format={(n) => (funnel.hasReliableSample && funnel.overallCloseRatePct != null ? `${f1(n)}%` : '—')}
+          tone="amber"
+          series={series.filter((p) => p.convPct != null).slice(-14).map((p) => p.convPct || 0)}
+          sub={
+            funnel.hasReliableSample
               ? `Baserad på ${funnel.telemetryDays} av ${funnel.totalEntriesCount} dgr`
               : funnel.stages.length > 0
                 ? 'Behöver ≥5 samtal eller ≥3 kontakter'
-                : 'Saknar samtalsdata'}
-          </span>
-        </div>
+                : 'Saknar samtalsdata'
+          }
+        />
       </section>
 
       {/* 1. Adaptive Conversion Funnel */}

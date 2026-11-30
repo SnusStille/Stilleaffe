@@ -5,8 +5,9 @@ import { Modal } from './ui';
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 
 export const SHORTCUTS: { keys: string[]; label: string; where?: string; sellerOnly?: boolean }[] = [
-  { keys: ['mod', 'K'], label: 'Öppna kommandopaletten', where: 'Överallt' },
+  { keys: ['mod', 'K'], label: 'Öppna Globalt Kommandocenter (sidor, åtgärder & datum)', where: 'Överallt' },
   { keys: ['N'], label: 'Registrera dagens siffror', where: 'Överallt (säljare)', sellerOnly: true },
+  { keys: ['['], label: 'Kollapsa / expandera sidomenyn', where: 'Överallt' },
   { keys: ['R'], label: 'Uppdatera siffrorna', where: 'Överallt' },
   { keys: ['?'], label: 'Visa kortkommandon', where: 'Överallt' },
   { keys: ['mod', 'Enter'], label: 'Spara registreringen (trycks samtidigt)', where: 'Registreringsdialogen', sellerOnly: true },

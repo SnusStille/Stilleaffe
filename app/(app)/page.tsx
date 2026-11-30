@@ -6,8 +6,10 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { DailyFocusSection } from '@/components/daily-focus';
-import { Badge, Progress, Skeleton } from '@/components/ui';
+import { Badge, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
+import { KpiSparkCard } from '@/components/kpi-spark-card';
+import { GoalGauge } from '@/components/goal-gauge';
 import { SprintCompassCard } from '@/components/sprint-compass';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { useQuickPlus } from '@/components/use-quick-plus';
@@ -204,6 +206,37 @@ export default function DashboardPage() {
   );
   const unreadChatCount = data?.chatUnreadCount || 0;
 
+  // Real trailing sparklines for Dashboard KPI cards (oldest -> newest from actual logged days)
+  const sparkSales = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of sprintEntries) map.set(e.entry_date, (map.get(e.entry_date) || 0) + Number(e.sales || 0));
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map((x) => x[1]);
+  }, [sprintEntries]);
+
+  const sparkCalls = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of sprintEntries) {
+      if (e.calls != null) map.set(e.entry_date, (map.get(e.entry_date) || 0) + Number(e.calls));
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map((x) => x[1]);
+  }, [sprintEntries]);
+
+  const sparkSph = useMemo(() => {
+    const map = new Map<string, { sales: number; hours: number }>();
+    for (const e of sprintEntries) {
+      if (e.hours != null && Number(e.hours) > 0) {
+        const cur = map.get(e.entry_date) || { sales: 0, hours: 0 };
+        cur.sales += Number(e.sales || 0);
+        cur.hours += Number(e.hours);
+        map.set(e.entry_date, cur);
+      }
+    }
+    return [...map.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-12)
+      .map(([, v]) => Number((v.sales / v.hours).toFixed(2)));
+  }, [sprintEntries]);
+
   async function copyStandup() {
     const text = buildDayStandupText({
       displayName: isManager ? 'Teamet' : me.display_name,
@@ -319,65 +352,79 @@ export default function DashboardPage() {
         defaultTbTarget={fallbackDailyTb}
       />
 
-      {/* Dagens Live-Puls (renodlad: mål kvar idag, samtalsvolym, sälj/h och jämförelse mot 30d-snitt) */}
-      <section className="ll-strip" aria-label="Dagens live-puls">
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Sälj idag</span>
-          <span className="ll-strip-val">
-            <AnimatedNumber value={todaySales} />{' '}
-            <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(dailyTarget)}</small>
-          </span>
-          <span className="ll-strip-sub" style={remainingToday === 0 && hasTodayActivity ? { color: 'var(--mint)' } : undefined}>
-            {hasTodayActivity
-              ? remainingToday > 0
-                ? `${fmt(remainingToday)} kvar till dagsmål`
-                : `Dagsmål nått${todaySales > dailyTarget ? ` (+${fmt(todaySales - dailyTarget)})` : ''}`
-              : `Mål ${fmt(dailyTarget)} st · ej loggad ännu`}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Samtal idag</span>
-          <span className="ll-strip-val">
-            {todayCalls > 0 ? <AnimatedNumber value={todayCalls} /> : '—'}
-          </span>
-          <span className="ll-strip-sub">
-            {todayCalls > 0 && todayHours > 0 ? `${f1(todayCalls / todayHours)} samtal/h` : 'Via logg eller HeroBase'}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Sälj / timme</span>
-          <span className="ll-strip-val">
-            {todayHours > 0 ? f1(todaySales / todayHours) : monthHourSummary.salesPerHour != null ? f1(monthHourSummary.salesPerHour) : '—'}
-          </span>
-          <span className="ll-strip-sub">
-            {todayHours > 0 ? `Idag (${f1(todayHours)} h)` : `Månadssnitt (${monthLabel(curMonth, 'short')})`}
-          </span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Idag vs dagssnitt</span>
-          <span
-            className="ll-strip-val"
-            style={
-              vsDailyAvgPct != null
-                ? { color: vsDailyAvgPct >= 0 ? 'var(--mint)' : 'var(--gold)' }
-                : undefined
-            }
-          >
-            {vsDailyAvgPct != null
-              ? `${vsDailyAvgPct >= 0 ? '+' : ''}${vsDailyAvgPct}%`
+      {/* Dagens Live-Puls (Studio KPI-Sparklines driven av faktiska dagar) */}
+      <section className="kpi-spark-grid" aria-label="Dagens live-puls">
+        <KpiSparkCard
+          label="Sälj idag"
+          value={todaySales}
+          tone={remainingToday === 0 && hasTodayActivity ? 'mint' : 'aqua'}
+          highlight={remainingToday === 0 && hasTodayActivity}
+          delta={vsDailyAvgPct != null ? `${vsDailyAvgPct >= 0 ? '+' : ''}${vsDailyAvgPct}% vs snitt` : undefined}
+          deltaTone={vsDailyAvgPct != null ? (vsDailyAvgPct >= 0 ? 'up' : 'down') : undefined}
+          series={sparkSales}
+          sub={
+            <>
+              <span className="num">/ {fmt(dailyTarget)} mål · </span>
+              <span style={remainingToday === 0 && hasTodayActivity ? { color: 'var(--mint)' } : undefined}>
+                {hasTodayActivity
+                  ? remainingToday > 0
+                    ? `${fmt(remainingToday)} kvar till dagsmål`
+                    : `Dagsmål nått${todaySales > dailyTarget ? ` (+${fmt(todaySales - dailyTarget)})` : ''}`
+                  : `Ej loggad ännu`}
+              </span>
+            </>
+          }
+        />
+
+        <KpiSparkCard
+          label="Samtal idag"
+          value={todayCalls}
+          format={(n) => (todayCalls > 0 ? fmt(n) : '—')}
+          tone="violet"
+          series={sparkCalls}
+          sub={
+            todayCalls > 0 && todayHours > 0
+              ? `${f1(todayCalls / todayHours)} samtal/h idag`
+              : 'Via logg eller HeroBase'
+          }
+        />
+
+        <KpiSparkCard
+          label="Sälj / timme"
+          value={todayHours > 0 ? todaySales / todayHours : (monthHourSummary.salesPerHour ?? 0)}
+          format={(n) => (todayHours > 0 || monthHourSummary.salesPerHour != null ? f1(n) : '—')}
+          tone="aqua"
+          series={sparkSph}
+          sub={
+            todayHours > 0
+              ? `Idag (${f1(todayHours)} h)`
+              : `Månadssnitt (${monthLabel(curMonth, 'short')})`
+          }
+        />
+
+        <KpiSparkCard
+          label="Idag vs dagssnitt"
+          value={vsDailyAvgPct != null ? vsDailyAvgPct : (benchmarks.salesPerDay ?? 0)}
+          format={(n) =>
+            vsDailyAvgPct != null
+              ? `${n >= 0 ? '+' : ''}${Math.round(n)}%`
               : benchmarks.salesPerDay != null
-                ? f1(benchmarks.salesPerDay)
-                : '—'}
-          </span>
-          <span className="ll-strip-sub">
-            {benchmarks.salesPerDay != null
+                ? f1(n)
+                : '—'
+          }
+          tone={vsDailyAvgPct != null ? (vsDailyAvgPct >= 0 ? 'mint' : 'amber') : 'neutral'}
+          delta={benchmarks.recentDays > 0 ? `${benchmarks.recentDays} dgr` : undefined}
+          deltaTone="neutral"
+          series={sparkSales}
+          sub={
+            benchmarks.salesPerDay != null
               ? `30d-snitt: ${f1(benchmarks.salesPerDay)} sälj/dag (${benchmarks.recentDays} dgr)`
-              : 'Behöver minst 1 tidigare dag'}
-          </span>
-        </div>
+              : 'Behöver minst 1 tidigare dag'
+          }
+        />
       </section>
 
-      {/* Två snabba översiktskort (fokus på måltakt & väg vidare — full TB-kalkyl bor på /month) */}
+      {/* Två snabba översiktskort med semi-cirkulär takt-gauge */}
       <div className="grid g-2">
         <TiltCard>
           <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
@@ -389,14 +436,26 @@ export default function DashboardPage() {
               <Badge tone="ice">{mySalesPct}% av mål</Badge>
             </div>
 
-            <div>
-              <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-                <AnimatedNumber value={mySales} />{' '}
-                <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
+            <div className="goal-card-split">
+              <div>
+                <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+                  <AnimatedNumber value={mySales} />{' '}
+                  <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
+                </div>
+                <p style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 8 }}>
+                  {myNeed.done
+                    ? 'Månadsmålet är uppnått — starkt tempo!'
+                    : myNeed.perDay != null
+                      ? `Behöver ${f1(myNeed.perDay)} sälj/dag i ${fmt(remainingDays)} återstående arbetsdagar.`
+                      : `${fmt(myNeed.remaining)} sälj kvar till mål.`}
+                </p>
               </div>
-              <div style={{ marginTop: 12 }}>
-                <Progress value={mySalesPct} tone="ice" />
-              </div>
+              <GoalGauge
+                value={mySales}
+                target={personalTarget.sales_target}
+                expectedRatio={elapsed / workdays}
+                label="Månadstakt"
+              />
             </div>
 
             <div className="ll-card-foot">
@@ -428,14 +487,26 @@ export default function DashboardPage() {
               <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}% av teammål</Badge>
             </div>
 
-            <div>
-              <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-                <AnimatedNumber value={teamSales} />{' '}
-                <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
+            <div className="goal-card-split">
+              <div>
+                <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+                  <AnimatedNumber value={teamSales} />{' '}
+                  <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
+                </div>
+                <p style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 8 }}>
+                  {teamNeed.done
+                    ? 'Teamets gemensamma mål är uppnått!'
+                    : teamNeed.perDay != null
+                      ? `Teamet behöver ${f1(teamNeed.perDay)} sälj/dag för att klara ${fmt(resolvedGoals.team.sales_target)} st.`
+                      : `${fmt(teamNeed.remaining)} sälj kvar i teamet.`}
+                </p>
               </div>
-              <div style={{ marginTop: 12 }}>
-                <Progress value={teamSalesPct} />
-              </div>
+              <GoalGauge
+                value={teamSales}
+                target={resolvedGoals.team.sales_target}
+                expectedRatio={elapsed / workdays}
+                label="Teamtakt"
+              />
             </div>
 
             <div className="ll-card-foot">

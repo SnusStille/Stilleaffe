@@ -268,6 +268,7 @@ export function SalesTrendPro({
                 }
               />
               <Tooltip
+                cursor={{ stroke: 'rgba(34, 211, 238, 0.3)', strokeWidth: 1, strokeDasharray: '4 4' }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as SeriesPoint;
