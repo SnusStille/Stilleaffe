@@ -15,6 +15,7 @@ export type ChatSnapshot = {
   lastReadId: number;
   muted: boolean;
   hasMore?: boolean;
+  pinnedIds?: number[];
 };
 
 export type RegisterRequest = { date: string | null; entry: Entry | null };

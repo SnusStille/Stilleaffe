@@ -6900,6 +6900,16 @@ button.ll-rhythm-day:hover:not(:disabled) {
   gap: 5px;
   font-size: 12px;
   color: var(--tx-2);
+  background: transparent;
+  border: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.chat-presence-chip:hover {
+  background: rgba(85, 221, 224, 0.1);
+  color: var(--tx);
 }
 .chat-dot {
   width: 7px;
@@ -7140,6 +7150,292 @@ button.ll-rhythm-day:hover:not(:disabled) {
 }
 .chat-edit-box {
   margin-top: 4px;
+}
+
+/* Gruppchatt Studio Workspace 2.0 */
+.chat-studio-grid {
+  height: 100%;
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+}
+.chat-studio-grid.with-rail {
+  grid-template-columns: minmax(0, 1fr) 290px;
+}
+.chat-studio-grid.no-rail {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(11, 16, 26, 0.72);
+  overflow-x: auto;
+}
+.chat-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--tx-2);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 130ms ease;
+}
+.chat-filter-pill:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--tx);
+}
+.chat-filter-pill.on {
+  border-color: rgba(85, 221, 224, 0.48);
+  background: rgba(85, 221, 224, 0.14);
+  color: var(--aqua-2);
+}
+.chat-pinned-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 16px;
+  border-bottom: 1px solid rgba(250, 204, 21, 0.18);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.08), rgba(14, 20, 32, 0.92));
+}
+.chat-pinned-banner-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.chat-pinned-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  background: rgba(250, 204, 21, 0.14);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.chat-pinned-excerpt {
+  color: var(--tx-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-feed-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-jump-latest-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 221, 224, 0.42);
+  background: rgba(12, 19, 30, 0.94);
+  color: var(--aqua-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  z-index: 12;
+}
+.chat-jump-latest-btn:hover {
+  background: rgba(85, 221, 224, 0.16);
+}
+.chat-slack-row.is-mentioned {
+  box-shadow: inset 3px 0 0 var(--aqua-2);
+  background: rgba(85, 221, 224, 0.045);
+}
+.chat-slack-row.is-pinned {
+  background: rgba(250, 204, 21, 0.03);
+}
+.chat-slack-role.is-manager {
+  color: var(--gold);
+}
+.chat-pin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--gold);
+  background: rgba(250, 204, 21, 0.12);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.chat-hover-btn.is-active {
+  color: var(--gold);
+  background: rgba(250, 204, 21, 0.14);
+}
+.chat-mention-pill {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--aqua-2);
+  font-weight: 600;
+}
+.chat-mention-pill.is-me {
+  background: rgba(85, 221, 224, 0.24);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(85, 221, 224, 0.4);
+}
+.chat-kpi-card {
+  margin-top: 3px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(85, 221, 224, 0.26);
+  background: linear-gradient(135deg, rgba(85, 221, 224, 0.09), rgba(14, 22, 34, 0.85));
+}
+.chat-kpi-card.is-celebrate {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.11), rgba(14, 22, 34, 0.88));
+}
+.chat-kpi-card-body {
+  font-size: 13.8px;
+  font-weight: 560;
+  line-height: 1.48;
+  color: var(--tx);
+  white-space: pre-wrap;
+}
+.chat-slack-composer {
+  position: relative;
+}
+.chat-mention-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 8px;
+  min-width: 220px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--bd-2);
+  background: #0d1522;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+  z-index: 25;
+}
+.chat-mention-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tx);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.chat-mention-opt:hover,
+.chat-mention-opt.on {
+  background: rgba(85, 221, 224, 0.14);
+}
+.chat-studio-rail {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-rail-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: #0a101a;
+  padding: 14px;
+}
+.chat-rail-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--tx);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.chat-rail-member:hover {
+  border-color: rgba(85, 221, 224, 0.3);
+  background: rgba(85, 221, 224, 0.07);
+}
+.chat-rail-pin {
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.2);
+  background: rgba(250, 204, 21, 0.04);
+}
+.chat-rail-pin-btn {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+}
+.chat-rail-pin-body {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tx-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.chat-quick-snippet {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--tx-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.chat-quick-snippet:hover {
+  border-color: rgba(85, 221, 224, 0.32);
+  color: var(--tx);
+  background: rgba(85, 221, 224, 0.08);
+}
+@media (max-width: 1020px) {
+  .chat-studio-grid.with-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chat-studio-rail {
+    display: none;
+  }
 }
 
 /* Dashboard Rich Team Pulse Card */

@@ -794,20 +794,23 @@ export default function DashboardPage() {
 
         {showRadarShortcuts && (
           <div className="ll-dash-radar-drawer">
+            <Link href="/tools?tool=simulator" className="btn btn-xs btn-ghost">
+              What-If Simulator
+            </Link>
+            <Link href="/tools?tool=replay" className="btn btn-xs btn-ghost">
+              Day Replay
+            </Link>
+            <Link href="/tools?tool=impact" className="btn btn-xs btn-ghost">
+              Impact &amp; Anomalier
+            </Link>
+            <Link href="/tools?tool=ops" className="btn btn-xs btn-ghost">
+              Standup &amp; Ops
+            </Link>
             {isManager && (
-              <Link href="/radar?view=twin" className="btn btn-xs btn-ghost">
+              <Link href="/tools?tool=twin" className="btn btn-xs btn-ghost">
                 Digital Twin
               </Link>
             )}
-            <Link href="/radar?view=replay" className="btn btn-xs btn-ghost">
-              Day Replay
-            </Link>
-            <Link href="/radar?view=impact" className="btn btn-xs btn-ghost">
-              Impact &amp; Anomalier
-            </Link>
-            <Link href="/radar?view=ops" className="btn btn-xs btn-ghost">
-              CRM &amp; Ops Suite
-            </Link>
           </div>
         )}
       </SpotlightSurface>

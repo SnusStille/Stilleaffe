@@ -5,40 +5,20 @@ import { usePathname } from 'next/navigation';
 import { Icon } from './icons';
 import { useApp } from './app-provider';
 import { readStoredCookieConsent } from '@/lib/cookie-consent';
-import { LABEL_LAB_RADIO_PLAYLIST, LABEL_LAB_RADIO_SHARE_URL } from '@/lib/spotify-embed';
-
-type SpotifyEmbedController = {
-  togglePlay?: () => void;
-  pause?: () => void;
-  resume?: () => void;
-  restart?: () => void;
-  seek?: (seconds: number) => void;
-  next?: () => void;
-  loadUri?: (uri: string) => void;
-  destroy?: () => void;
-  addListener?: (
-    event: string,
-    cb: (ev: { data?: { isPaused?: boolean; position?: number; duration?: number } }) => void,
-  ) => void;
-};
-
-type SpotifyIframeApi = {
-  createController: (
-    element: HTMLElement,
-    options: { uri: string; width?: string | number; height?: string | number; theme?: string },
-    callback: (controller: SpotifyEmbedController) => void,
-  ) => void;
-};
-
-declare global {
-  interface Window {
-    onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
-    __llSpotifyIframeApi?: SpotifyIframeApi;
-  }
-}
+import {
+  LABEL_LAB_RADIO_PLAYLIST,
+  LABEL_LAB_RADIO_SHARE_URL,
+  RADIO_ACTIVE_KEY,
+  RADIO_EVENT,
+  parseSpotifyEmbedUrl,
+  readRadioSession,
+  setRadioSession,
+  type SpotifyEmbedController,
+  type SpotifyIframeApi,
+} from '@/lib/spotify-embed';
 
 const KEY_OPEN = 'll_radio_open_v2';
-const SPOTIFY_URI = `spotify:playlist:${LABEL_LAB_RADIO_PLAYLIST.id}`;
+const DEFAULT_SPOTIFY_URI = `spotify:playlist:${LABEL_LAB_RADIO_PLAYLIST.id}`;
 
 function canPersist(): boolean {
   const c = readStoredCookieConsent();
@@ -53,6 +33,9 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   // Keep a single Spotify embed in the app: /motivation owns its dedicated Spotify studio iframe.
   const hiddenRoute = pathname === '/motivation';
 
+  const [radioActive, setRadioActive] = useState(false);
+  const [spotifyUri, setSpotifyUri] = useState(DEFAULT_SPOTIFY_URI);
+  const [radioTitle, setRadioTitle] = useState(LABEL_LAB_RADIO_PLAYLIST.name);
   const [open, setOpen] = useState(false);
   const [showSpotifyBar, setShowSpotifyBar] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -61,6 +44,31 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
+
+  // Sync visibility strictly from whether the user has started music on /motivation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sync = () => {
+      const sess = readRadioSession();
+      setRadioActive(sess.active);
+      setSpotifyUri(sess.uri);
+      setRadioTitle(sess.title);
+      if (sess.active) setIsPlaying(true);
+      else setIsPlaying(false);
+    };
+    sync();
+
+    const onCustom = () => sync();
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === RADIO_ACTIVE_KEY) sync();
+    };
+    window.addEventListener(RADIO_EVENT, onCustom);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(RADIO_EVENT, onCustom);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !canPersist()) return;
@@ -82,13 +90,13 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     });
   }, []);
 
-  const attachController = useCallback((api: SpotifyIframeApi, el: HTMLElement) => {
+  const attachController = useCallback((api: SpotifyIframeApi, el: HTMLElement, uri: string) => {
     try {
       el.innerHTML = '';
       api.createController(
         el,
         {
-          uri: SPOTIFY_URI,
+          uri,
           width: '100%',
           height: 80,
           theme: 'dark',
@@ -112,8 +120,10 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     }
   }, []);
 
+  const shouldMount = radioActive && !hiddenRoute;
+
   useEffect(() => {
-    if (hiddenRoute) return;
+    if (!shouldMount) return;
     const host = mountRef.current;
     if (!host || typeof window === 'undefined') return;
 
@@ -121,8 +131,14 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     let fallbackTimer: number | null = null;
 
     if (window.__llSpotifyIframeApi) {
-      attachController(window.__llSpotifyIframeApi, host);
-      return;
+      attachController(window.__llSpotifyIframeApi, host, spotifyUri);
+      return () => {
+        try {
+          controllerRef.current?.destroy?.();
+        } catch {}
+        controllerRef.current = null;
+        setApiReady(false);
+      };
     }
 
     const prevReady = window.onSpotifyIframeApiReady;
@@ -132,7 +148,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         prevReady?.(api);
       } catch {}
       if (!cancelled && mountRef.current) {
-        attachController(api, mountRef.current);
+        attachController(api, mountRef.current, spotifyUri);
       }
     };
 
@@ -163,16 +179,16 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       controllerRef.current = null;
       setApiReady(false);
     };
-  }, [hiddenRoute, attachController]);
+  }, [shouldMount, spotifyUri, attachController]);
 
   const handlePlayPause = useCallback(() => {
     if (controllerRef.current?.togglePlay) {
       try {
         controllerRef.current.togglePlay();
+        return;
       } catch {}
-    } else {
-      setShowSpotifyBar(true);
     }
+    setShowSpotifyBar(true);
   }, []);
 
   const handleNext = useCallback(() => {
@@ -183,7 +199,6 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         return;
       } catch {}
     }
-    // Spotify's public IFrame API exposes track skipping via its compact player bar when not natively exposed
     setShowSpotifyBar((v) => !v);
   }, []);
 
@@ -194,10 +209,12 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     } catch {}
     setIsPlaying(false);
     setShowSpotifyBar(false);
+    setOpen(false);
+    setRadioSession({ active: false });
   }, []);
 
   useEffect(() => {
-    if (hiddenRoute) return;
+    if (!shouldMount) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
@@ -209,10 +226,14 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hiddenRoute, toggleOpen]);
+  }, [shouldMount, toggleOpen]);
 
-  if (hiddenRoute) return null;
+  // Only render Label Lab Radio when the user has started music on /motivation
+  if (!shouldMount) return null;
 
+  const targetMeta = parseSpotifyEmbedUrl(spotifyUri);
+  const embedSrc = targetMeta?.embedUrl || LABEL_LAB_RADIO_PLAYLIST.embedUrl;
+  const shareHref = targetMeta?.shareUrl || LABEL_LAB_RADIO_SHARE_URL;
   const needsCompactSpotifyVisible = open && (loadState === 'fallback' || showSpotifyBar || !apiReady);
 
   return (
@@ -230,11 +251,11 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
                 <i />
                 <i />
               </span>
-              <strong>Label Lab Radio</strong>
+              <strong>{radioTitle || 'Label Lab Radio'}</strong>
             </span>
             <div className="row" style={{ gap: 4 }}>
               <a
-                href={LABEL_LAB_RADIO_SHARE_URL}
+                href={shareHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ll-radio-icon-btn"
@@ -248,7 +269,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
                 className="ll-radio-icon-btn"
                 onClick={toggleOpen}
                 aria-label="Minimera Label Lab Radio"
-                title="Stäng meny"
+                title="Minimera"
               >
                 <Icon name="x" size={12} />
               </button>
@@ -283,7 +304,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
               className="ll-radio-ctrl"
               onClick={handleStop}
               aria-label="Stoppa"
-              title="Stoppa"
+              title="Stoppa och stäng radio"
             >
               <Icon name="square" size={12} />
               <span>Stopp</span>
@@ -292,7 +313,6 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         </div>
       )}
 
-      {/* Official Spotify Embed — silently kept alive off-layout when closed, or compact 80px bar only when needed */}
       <div
         className={needsCompactSpotifyVisible ? 'll-radio-embed-compact' : 'll-radio-embed-hidden'}
         aria-hidden={!needsCompactSpotifyVisible}
@@ -306,7 +326,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         {loadState === 'fallback' && (
           <iframe
             title="Label Lab Radio Spotify-spelare"
-            src={LABEL_LAB_RADIO_PLAYLIST.embedUrl}
+            src={embedSrc}
             width="100%"
             height={80}
             frameBorder="0"
@@ -320,7 +340,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         {loadState === 'error' && open && (
           <div className="ll-radio-error">
             <a
-              href={LABEL_LAB_RADIO_SHARE_URL}
+              href={shareHref}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-xs btn-primary"
@@ -331,7 +351,6 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         )}
       </div>
 
-      {/* Default compact pill bottom-right */}
       {!open && (
         <button
           type="button"

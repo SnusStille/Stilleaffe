@@ -71,7 +71,11 @@ afterEach(() => {
 });
 
 describe('Label Lab Next Evolution UI Suite', () => {
-  it('LabelLabRadio renders a single official Spotify embed, preserves minimize/expand without autoplay, and auto-hides on /motivation', async () => {
+  it('LabelLabRadio stays hidden until started from /motivation, then renders single Spotify dock and auto-hides on /motivation or Stop', async () => {
+    const { setRadioSession } = await import('@/lib/spotify-embed');
+    sessionStorage.clear();
+    localStorage.clear();
+
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
@@ -94,8 +98,15 @@ describe('Label Lab Next Evolution UI Suite', () => {
         <LabelLabRadio />
       </AppProvider>,
     );
+    // Hidden before user starts music on /motivation
+    expect(view.container.querySelector('.ll-radio-dock')).toBeNull();
+    expect(view.container.textContent).toBe('');
+
+    // Simulate user starting music on /motivation
+    setRadioSession({ active: true });
+
+    await waitFor(() => expect(view.container.querySelector('.ll-radio-dock.is-pill')).toBeTruthy());
     expect(view.container.textContent).toContain('Label Lab Radio');
-    expect(view.container.querySelector('.ll-radio-dock.is-pill')).toBeTruthy();
 
     // Trigger Spotify Embed IFrame API script error -> should fall back gracefully to official Spotify embed iframe
     const script = document.querySelector<HTMLScriptElement>('script[data-ll-spotify-api="1"]');
@@ -107,7 +118,7 @@ describe('Label Lab Next Evolution UI Suite', () => {
     expect(expandBtn).toBeTruthy();
     fireEvent.click(expandBtn);
     expect(view.container.querySelector('.ll-radio-dock.is-expanded')).toBeTruthy();
-    expect(view.container.textContent).toContain('Spela');
+    expect(view.container.textContent).toContain('Pausa');
     expect(view.container.textContent).toContain('Nästa');
     expect(view.container.textContent).toContain('Stopp');
     expect(view.container.querySelector('a[aria-label="Öppna spellistan i Spotify"]')).toBeTruthy();
@@ -119,7 +130,13 @@ describe('Label Lab Next Evolution UI Suite', () => {
       expect(iframe?.getAttribute('src')).not.toContain('autoplay=1');
     });
 
-    // Auto-hide on /motivation to strictly prevent duplicate Spotify embeds
+    // Clicking Stopp deactivates and hides the dock completely
+    const stopBtn = view.container.querySelector('button[aria-label="Stoppa"]') as HTMLButtonElement;
+    fireEvent.click(stopBtn);
+    await waitFor(() => expect(view.container.querySelector('.ll-radio-dock')).toBeNull());
+
+    // Even when active, auto-hide on /motivation to prevent duplicate Spotify embeds
+    setRadioSession({ active: true });
     cleanup();
     mockPathname = '/motivation';
     const motView = render(
@@ -225,8 +242,8 @@ describe('Label Lab Next Evolution UI Suite', () => {
     expect(view.container.textContent).toContain('FAKTISK DATA');
   });
 
-  it('SalesRadarPage switches cleanly across Digital Twin, Day Replay, Anomaly/Impact, and CRM Ops Suite', async () => {
-    mockPathname = '/radar';
+  it('ToolsHubPage switches cleanly across What-If Simulator, Digital Twin, Day Replay, Anomaly/Impact, and Ops Suite', async () => {
+    mockPathname = '/tools';
     const today = '2026-11-18';
     const entries = [
       makeEntry('stille', '2026-11-12', 7, 450),
@@ -252,14 +269,15 @@ describe('Label Lab Next Evolution UI Suite', () => {
       ),
     );
 
-    const { default: SalesRadarPage } = await import('@/app/(app)/radar/page');
+    const { default: ToolsHubPage } = await import('@/app/(app)/tools/page');
     const view = render(
       <AppProvider user={MANAGER_ME}>
-        <SalesRadarPage />
+        <ToolsHubPage />
       </AppProvider>,
     );
 
     await waitFor(() => expect(view.container.textContent).toContain('Team Digital Twin'));
+    expect(view.container.textContent).toContain('What-If Simulator');
     const tabBtns = [...view.container.querySelectorAll('.ll-radar-tab')];
     const clickTab = (label: string) => {
       const btn = tabBtns.find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
@@ -270,15 +288,98 @@ describe('Label Lab Next Evolution UI Suite', () => {
     clickTab('Team Digital Twin');
     await waitFor(() => expect(view.container.textContent).toContain('Simulerat scenario · Påverkar ej verklig data'));
 
-    clickTab('Day Replay');
+    clickTab('Dags-replay');
     await waitFor(() => expect(view.container.textContent).toContain('DAY REPLAY · HISTORISK TIMELINE'));
 
-    clickTab('Anomalier & Impact');
+    clickTab('Pacing & Anomalier');
     await waitFor(() => expect(view.container.textContent).toContain('ANOMALY DETECTOR'));
     expect(view.container.textContent).toContain('REVENUE IMPACT');
 
-    clickTab('CRM & Ops Suite');
+    clickTab('Standup & Operativt');
     await waitFor(() => expect(view.container.textContent).toContain('AUTOMATION & CRM INTELLIGENCE SUITE'));
     expect(view.container.textContent).toContain('Snabbare beslut & automatiserad vardagsanalys');
+  });
+
+  it('TeamChatPage supports filter pills, pinned messages, @mention autocomplete, and KPI status cards', async () => {
+    mockPathname = '/team/chat';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.startsWith('/api/chat')) {
+          return new Response(
+            JSON.stringify({
+              messages: [
+                {
+                  id: 10,
+                  sender_username: 'affe',
+                  sender_name: 'Andreen',
+                  sender_role: 'manager',
+                  body: 'Kör hårt idag @Stille!',
+                  reply_to_id: null,
+                  reactions: { '🔥': ['stille'] },
+                  pinned: true,
+                  created_at: '2026-11-18T09:00:00.000Z',
+                },
+                {
+                  id: 11,
+                  sender_username: 'stille',
+                  sender_name: 'Stille',
+                  sender_role: 'seller',
+                  body: '📊 Stille · Dagsstatus: 6/7 sälj (86%) · 2 700 kr TB',
+                  reply_to_id: null,
+                  reactions: {},
+                  pinned: false,
+                  created_at: '2026-11-18T11:00:00.000Z',
+                },
+              ],
+              presence: [
+                { username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: '2026-11-18T11:05:00Z', last_read_id: 11 },
+                { username: 'affe', display_name: 'Andreen', role: 'manager', online: true, typing: false, last_seen_at: '2026-11-18T11:06:00Z', last_read_id: 11 },
+              ],
+              unreadCount: 0,
+              lastReadId: 11,
+              muted: false,
+              pinnedIds: [10],
+            }),
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            me: SELLER_ME,
+            team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [makeEntry('stille', '2026-11-18', 6, 450)] }],
+            myEntries: [makeEntry('stille', '2026-11-18', 6, 450)],
+            monthlyGoals: [],
+            activity: [],
+            now: '2026-11-18T11:05:00.000Z',
+          }),
+        );
+      }),
+    );
+
+    const { default: TeamChatPage } = await import('@/app/(app)/team/chat/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <TeamChatPage />
+      </AppProvider>,
+    );
+
+    await waitFor(() => expect(view.container.textContent).toContain('Fästa (1)'));
+    expect(view.container.textContent).toContain('@Omnämnd (1)');
+    expect(view.container.textContent).toContain('Status & Fira (1)');
+    expect(view.container.querySelector('.chat-kpi-card.is-status')).toBeTruthy();
+    expect(view.container.querySelector('.chat-pinned-banner')).toBeTruthy();
+
+    // Test @mention autocomplete popup
+    const textarea = view.container.querySelector('textarea.chat-textarea') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Tja @an' } });
+    await waitFor(() => expect(view.container.querySelector('.chat-mention-menu')).toBeTruthy());
+    expect(view.container.querySelector('.chat-mention-menu')?.textContent).toContain('@Andreen');
+
+    // Filter to pinned messages only
+    const pinnedTab = view.getByRole('tab', { name: /Fästa/i });
+    fireEvent.click(pinnedTab);
+    expect(view.container.textContent).toContain('Kör hårt idag');
+    expect(view.container.textContent).not.toContain('2 700 kr TB');
   });
 });

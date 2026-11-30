@@ -6,6 +6,7 @@ import {
   listTeamChatSnapshot,
   sendChatMessage,
   toggleChatReaction,
+  togglePinChatMessage,
   updateChatReadCursor,
 } from '@/lib/chat-store';
 import { getUser } from '@/lib/users';
@@ -82,7 +83,7 @@ export async function POST(req: Request) {
   } else if (action === 'react') {
     if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
     if (!body?.emoji || typeof body.emoji !== 'string') return fail('Ogiltig reaktion.');
-  } else if (action === 'delete') {
+  } else if (action === 'delete' || action === 'pin') {
     if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
   } else if (action !== 'read' && action !== 'typing' && action !== 'mute') {
     return fail('Okänd chattåtgärd.');
@@ -122,6 +123,12 @@ export async function POST(req: Request) {
         username: session.username,
       });
       return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (action === 'pin') {
+      const pinnedIds = await togglePinChatMessage({
+        message_id: Number(body.message_id),
+      });
+      return NextResponse.json({ ok: true, pinnedIds }, { headers: noStore });
     }
     if (action === 'read') {
       await updateChatReadCursor({

@@ -152,8 +152,8 @@ describe('Label Lab Continuous Evolution Invariants', () => {
     expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).not.toContain('Digital Twin');
   });
 
-  it('SalesRadarPage keeps Team Digital Twin out of seller tab bar and collapses deep diagnostics behind one toggle', async () => {
-    mockPathname = '/radar';
+  it('ToolsHubPage keeps Team Digital Twin out of seller tool bar while surfacing What-If Simulator', async () => {
+    mockPathname = '/tools';
     const today = '2026-11-18';
     const entries = [makeEntry('stille', '2026-11-10', 8), makeEntry('stille', today, 6)];
     vi.stubGlobal(
@@ -175,24 +175,18 @@ describe('Label Lab Continuous Evolution Invariants', () => {
       ),
     );
 
-    const { default: SalesRadarPage } = await import('@/app/(app)/radar/page');
+    const { default: ToolsHubPage } = await import('@/app/(app)/tools/page');
     const view = render(
       <AppProvider user={SELLER_ME}>
-        <SalesRadarPage />
+        <ToolsHubPage />
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('SELLER DNA'));
-    expect(view.container.textContent).toContain('COMMAND CENTER');
+    await waitFor(() => expect(view.container.textContent).toContain('Label Lab Verktyg'));
+    expect(view.container.textContent).toContain('What-If Simulator');
     // Seller tab bar excludes manager-only Team Digital Twin
     const tabsText = [...view.container.querySelectorAll('.ll-radar-tab')].map((b) => b.textContent).join(' | ');
     expect(tabsText).not.toContain('Team Digital Twin');
-
-    // Deep DNA/Feed details stay progressively hidden until user clicks "Visa detaljer"
-    expect(view.container.textContent).not.toContain('INDIVIDUELL PRESTATIONSPROFIL');
-    fireEvent.click(view.getByRole('button', { name: /Visa detaljer/i }));
-    await waitFor(() => expect(view.container.textContent).toContain('INDIVIDUELL PRESTATIONSPROFIL'));
-    expect(view.container.textContent).toContain('COMMAND CENTER · HÄNDELSEFLÖDE');
   });
 
   it('SettingsPage puts technical HeroBase03 and System Database details inside collapsible disclosure cards', async () => {

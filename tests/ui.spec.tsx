@@ -534,14 +534,14 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(dash.container.textContent).not.toContain('Senaste registrerade dagarna');
     cleanup();
 
-    // 2. Month: simplified workspace tabs (Resultat & TB / Analys & Simulator), no duplicate Registrerade dagar table
+    // 2. Month: simplified workspace tabs (Resultat & TB / Personlig analys & DNA), no duplicate Registrerade dagar table
     const monthView = render(<AppProvider user={ME}><MonthPage /></AppProvider>);
     await waitFor(() => expect(monthView.container.textContent).toContain('Resultat & TB'));
-    expect(monthView.container.textContent).toContain('Analys & Simulator');
+    expect(monthView.container.textContent).toContain('Personlig analys & DNA');
     expect(monthView.container.textContent).not.toContain('Registrerade dagar i ');
     expect(monthView.container.querySelectorAll('a[href="/history"]').length).toBe(1);
-    fireEvent.click(monthView.getByRole('tab', { name: 'Analys & Simulator' }));
-    await waitFor(() => expect(monthView.container.textContent).toContain('What-If Simulator'));
+    fireEvent.click(monthView.getByRole('tab', { name: 'Personlig analys & DNA' }));
+    await waitFor(() => expect(monthView.container.textContent).toContain('Öppna What-If Simulator'));
     cleanup();
 
     // 3. History: clean columns (Datum, Sälj, TB, Timmar, Anteckning, Redigera), zero mood emojis, zero Historisk resultatutveckling & zero Daily Focus-arkiv
@@ -673,17 +673,19 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(mgrDash.container.textContent).not.toContain('Morgonens check-in väntar');
     cleanup();
 
-    // Team with 1 active seller: shows developed Teamöversikt bubble without Säljranking / Topplista / Teamets fokus & aktivitet
+    // Teamöversikt strictly displays whole-team metrics and excludes individual/per-seller breakdowns
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const teamView = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
     await waitFor(() => expect(teamView.container.textContent).toContain('Teamöversikt'));
     expect(teamView.container.textContent).toContain('Krav sälj / dag');
     expect(teamView.container.textContent).toContain('Snitt-TB / sälj');
-    expect(teamView.container.textContent).toContain('Säljare i teamet');
+    expect(teamView.container.textContent).toContain('Teamets arbetsvecka');
+    expect(teamView.container.textContent).not.toContain('Säljare i teamet');
     expect(teamView.container.textContent).not.toContain('Säljranking');
     expect(teamView.container.textContent).not.toContain('Topplista');
     expect(teamView.container.textContent).not.toContain('Teamets fokus & aktivitet');
     expect(teamView.container.textContent).not.toContain('Team vs Jag');
+    expect(teamView.container.textContent).not.toContain('INDIVIDUELL PRESTATIONSPROFIL');
     cleanup();
 
     // AI Coach: pure personal coaching chat, honest disconnected state when key is missing, 4 one-click starter questions, zero clutter sidebars
@@ -844,17 +846,19 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(mgrHist.container.textContent).not.toContain('Daily Focus-arkiv');
     cleanup();
 
-    // 3) Manager TeamPage shows Aktivitets- & täckningskontroll while Seller TeamPage keeps it exclusive to managers
+    // 3) Manager TeamPage shows team-only Lagets täckning while Seller TeamPage keeps it exclusive to managers & omits per-seller rows
     const mgrTeam = render(<AppProvider user={MANAGER}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(mgrTeam.container.textContent).toContain('Täckning & lågaktivitetsdagar'));
+    await waitFor(() => expect(mgrTeam.container.textContent).toContain('Lagets täckning'));
+    expect(mgrTeam.container.textContent).not.toContain('Säljare i teamet');
     cleanup();
 
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const sellerTeam = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Säljare i teamet'));
+    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Teamets arbetsvecka'));
+    expect(sellerTeam.container.textContent).not.toContain('Säljare i teamet');
     expect(sellerTeam.container.textContent).not.toContain('Säljranking');
     expect(sellerTeam.container.textContent).not.toContain('Topplista');
-    expect(sellerTeam.container.textContent).not.toContain('Täckning & lågaktivitetsdagar');
+    expect(sellerTeam.container.textContent).not.toContain('Lagets täckning');
     cleanup();
 
     vi.unstubAllGlobals();
@@ -968,7 +972,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders simplified 4-group navigation (ÖVERSIKT, ARBETE, TEAM, KONTO) in Shell and moves Shortcuts into Konto', async () => {
+  it('renders clean 5-group navigation (ÖVERSIKT, PERSONLIGT, TEAM, VERKTYG, KONTO) in Shell and moves Shortcuts into Konto', async () => {
     const { Shell } = await import('@/components/shell');
     const today = todayISO();
     vi.stubGlobal(
@@ -985,14 +989,17 @@ describe('Platinum Refinement 2.0 invariants', () => {
     const nav = view.container.querySelector('aside.sidebar nav');
     expect(nav).toBeTruthy();
     expect(nav?.textContent).toContain('ÖVERSIKT');
-    expect(nav?.textContent).toContain('ARBETE');
+    expect(nav?.textContent).toContain('PERSONLIGT');
     expect(nav?.textContent).toContain('TEAM');
+    expect(nav?.textContent).toContain('VERKTYG');
     expect(nav?.textContent).toContain('KONTO');
-    expect(nav?.textContent).not.toContain('PERSONLIGT');
-    expect(nav?.querySelectorAll('a.nav-item').length).toBe(11);
+    expect(nav?.textContent).not.toContain('ARBETE');
+    expect(nav?.querySelectorAll('a.nav-item').length).toBe(12);
     expect(nav?.querySelector('a[href="/radar"]')?.textContent).toContain('Sales Radar');
     expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mina mål');
     expect(nav?.querySelector('a[href="/motivation"]')?.textContent).toContain('Motivation');
+    expect(nav?.querySelector('a[href="/tools"]')?.textContent).toContain('Verktyg');
+    expect(nav?.querySelector('a[href="/ai-coach"]')?.textContent).toContain('AI Coach');
     expect(nav?.querySelector('a[href="/settings"]')?.textContent).toContain('Konto');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();

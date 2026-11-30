@@ -46,17 +46,18 @@ import type { Entry, Goals } from '@/lib/types';
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/': { section: 'Översikt', title: 'Dashboard' },
   '/radar': { section: 'Översikt', title: 'Sales Radar' },
-  '/month': { section: 'Arbete', title: 'Månad' },
-  '/goals': { section: 'Arbete', title: 'Mina mål' },
-  '/stats': { section: 'Arbete', title: 'Månad · Analys' },
-  '/history': { section: 'Arbete', title: 'Historik' },
-  '/ai-coach': { section: 'Konto', title: 'AI Coach' },
-  '/motivation': { section: 'Konto', title: 'Motivation' },
+  '/month': { section: 'Personligt', title: 'Månad' },
+  '/goals': { section: 'Personligt', title: 'Mina mål' },
+  '/stats': { section: 'Personligt', title: 'Månad · Analys' },
+  '/history': { section: 'Personligt', title: 'Historik' },
+  '/motivation': { section: 'Personligt', title: 'Motivation' },
+  '/advent': { section: 'Personligt', title: 'Julkalendern' },
+  '/mission': { section: 'Personligt', title: 'Julkalendern' },
   '/team': { section: 'Team', title: 'Teamöversikt' },
   '/team/stats': { section: 'Team', title: 'Teamöversikt · Analys' },
   '/team/chat': { section: 'Team', title: 'Gruppchatt' },
-  '/advent': { section: 'Arbete', title: 'Julkalendern' },
-  '/mission': { section: 'Arbete', title: 'Julkalendern' },
+  '/tools': { section: 'Verktyg', title: 'Verktyg' },
+  '/ai-coach': { section: 'Verktyg', title: 'AI Coach' },
   '/settings': { section: 'Konto', title: 'Konto' },
 };
 
@@ -150,8 +151,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   };
 
   const overviewNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'ÖVERSIKT'), []);
-  const workNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'ARBETE'), []);
+  const personalNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'PERSONLIGT'), []);
   const teamNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'TEAM'), []);
+  const toolsNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'VERKTYG'), []);
   const accountNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'KONTO'), []);
 
   const commands = useMemo(() => {
@@ -418,13 +420,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="nav-section">
-            <div className="nav-section-label">ARBETE</div>
-            <div className="nav-group">{workNav.map(renderNavLink)}</div>
+            <div className="nav-section-label">PERSONLIGT</div>
+            <div className="nav-group">{personalNav.map(renderNavLink)}</div>
           </div>
 
           <div className="nav-section">
             <div className="nav-section-label">TEAM</div>
             <div className="nav-group">{teamNav.map(renderNavLink)}</div>
+          </div>
+
+          <div className="nav-section">
+            <div className="nav-section-label">VERKTYG</div>
+            <div className="nav-group">{toolsNav.map(renderNavLink)}</div>
           </div>
 
           <div className="nav-section">
@@ -632,12 +639,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="stack" style={{ gap: 3 }}>{overviewNav.map(renderNavLink)}</div>
             </div>
             <div className="nav-section" style={{ marginBottom: 14 }}>
-              <div className="nav-section-label">ARBETE</div>
-              <div className="stack" style={{ gap: 3 }}>{workNav.map(renderNavLink)}</div>
+              <div className="nav-section-label">PERSONLIGT</div>
+              <div className="stack" style={{ gap: 3 }}>{personalNav.map(renderNavLink)}</div>
             </div>
             <div className="nav-section" style={{ marginBottom: 14 }}>
               <div className="nav-section-label">TEAM</div>
               <div className="stack" style={{ gap: 3 }}>{teamNav.map(renderNavLink)}</div>
+            </div>
+            <div className="nav-section" style={{ marginBottom: 14 }}>
+              <div className="nav-section-label">VERKTYG</div>
+              <div className="stack" style={{ gap: 3 }}>{toolsNav.map(renderNavLink)}</div>
             </div>
             <div className="nav-section">
               <div className="nav-section-label">KONTO</div>

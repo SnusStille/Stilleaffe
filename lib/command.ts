@@ -39,7 +39,7 @@ export type Command = {
   hint?: string;
 };
 
-export type NavSection = 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO';
+export type NavSection = 'ÖVERSIKT' | 'PERSONLIGT' | 'TEAM' | 'VERKTYG' | 'KONTO';
 
 export type NavItem = {
   href: string;
@@ -51,11 +51,12 @@ export type NavItem = {
 };
 
 /**
- * Simplified, clear 4-group navigation without competing or duplicate entries:
- * - ÖVERSIKT: Dashboard (idag), Sales Radar (AI Sales Intelligence, Command Center & Manager Lens)
- * - ARBETE: Månad (hur går månaden, mål, TB & analys), Mina mål, Julkalendern, Historik
- * - TEAM: Teamöversikt (teamets mål, Seller DNA & analys), Gruppchatt (kommunikation)
- * - KONTO: AI Coach, Motivation, Konto
+ * Clean 5-group navigation separating personal work, team views, and interactive tools:
+ * - ÖVERSIKT: Dashboard (idag), Sales Radar (lugn daglig överblick & takt)
+ * - PERSONLIGT: Månad, Mina mål, Julkalendern, Historik, Motivation
+ * - TEAM: Teamöversikt (strikt teamdata), Gruppchatt
+ * - VERKTYG: Verktygshubb (What-If Simulator, Snabbfråga, Dags-replay, Pacing, Standup & Digital Twin), AI Coach
+ * - KONTO: Konto & säkerhet
  */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -70,65 +71,72 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Sales Radar',
     icon: 'activity',
     section: 'ÖVERSIKT',
-    keywords: 'sales radar ai intelligence command center manager lens seller dna signaler prognos takt',
+    keywords: 'sales radar överblick signaler prognos takt',
   },
   {
     href: '/month',
     label: 'Månad',
     icon: 'month',
-    section: 'ARBETE',
-    keywords: 'månad månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet statistik analys simulator heatmap tratt',
+    section: 'PERSONLIGT',
+    keywords: 'månad månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet statistik analys heatmap tratt personligt',
   },
   {
     href: '/goals',
     label: 'Mina mål',
     icon: 'goals',
-    section: 'ARBETE',
-    keywords: 'mina mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål',
+    section: 'PERSONLIGT',
+    keywords: 'mina mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål personligt',
   },
   {
     href: '/advent',
     label: 'Julkalendern',
     icon: 'calendar',
-    section: 'ARBETE',
+    section: 'PERSONLIGT',
     keywords: 'julkalender julkalendern lucka luckor arbetstid säljmål fokusområde morgondagens arbetspass 10:00 mission',
   },
   {
     href: '/history',
     label: 'Historik',
     icon: 'history',
-    section: 'ARBETE',
+    section: 'PERSONLIGT',
     keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid anteckningar tabell',
+  },
+  {
+    href: '/motivation',
+    label: 'Motivation',
+    icon: 'flame',
+    section: 'PERSONLIGT',
+    keywords: 'motivation energi citat fokus driv disciplin försäljning mentalitet inspiration radio musik',
   },
   {
     href: '/team',
     label: 'Teamöversikt',
     icon: 'team',
     section: 'TEAM',
-    keywords: 'team säljare ranking mål chef prestation rekord milstolpar tröja streak teamstatistik produktmix',
+    keywords: 'team gemensam mål chef rekord milstolpar arbetsvecka teamstatistik produktmix täckning',
   },
   {
     href: '/team/chat',
     label: 'Gruppchatt',
     icon: 'comments',
     section: 'TEAM',
-    keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara',
+    keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara fäst omnämn',
     badge: 'chat',
+  },
+  {
+    href: '/tools',
+    label: 'Verktyg',
+    icon: 'wrench',
+    section: 'VERKTYG',
+    keywords: 'verktyg simulator what-if dagsreplay replay pacing gap operativt standup digital twin snabbfråga',
   },
   {
     href: '/ai-coach',
     label: 'AI Coach',
     icon: 'ai',
-    section: 'KONTO',
-    keywords: 'ai coach rådgivare förslag analys prompt claude konto',
+    section: 'VERKTYG',
+    keywords: 'ai coach rådgivare förslag analys prompt claude verktyg',
     badge: 'ai',
-  },
-  {
-    href: '/motivation',
-    label: 'Motivation',
-    icon: 'flame',
-    section: 'KONTO',
-    keywords: 'motivation energi citat fokus driv disciplin försäljning mentalitet inspiration',
   },
   {
     href: '/settings',
@@ -150,16 +158,49 @@ export function buildCommands(): Command[] {
       keywords: n.keywords,
     })),
     {
+      id: 'nav:/tools?tool=simulator',
+      label: 'Verktyg · What-If Simulator',
+      group: 'Navigera',
+      icon: 'sliders',
+      action: { type: 'navigate', href: '/tools?tool=simulator' },
+      keywords: 'what-if simulator simulera timmar svarsfrekvens sälj per timme scenario verktyg',
+    },
+    {
+      id: 'nav:/tools?tool=replay',
+      label: 'Verktyg · Dags-replay (Timme för timme)',
+      group: 'Navigera',
+      icon: 'play',
+      action: { type: 'navigate', href: '/tools?tool=replay' },
+      keywords: 'replay dagsreplay timmar dagsförlopp verktyg',
+    },
+    {
+      id: 'nav:/tools?tool=ops',
+      label: 'Verktyg · Standup & Operativ hubb',
+      group: 'Navigera',
+      icon: 'check-circle',
+      action: { type: 'navigate', href: '/tools?tool=ops' },
+      keywords: 'standup morgonavstämning eod närvaro konsistens verktyg',
+    },
+    {
+      id: 'nav:/tools?tool=twin',
+      label: 'Verktyg · Team Digital Twin',
+      group: 'Navigera',
+      icon: 'team',
+      role: 'manager',
+      action: { type: 'navigate', href: '/tools?tool=twin' },
+      keywords: 'digital twin team scenario kapacitet bemanning chef verktyg',
+    },
+    {
       id: 'nav:/month?view=analys',
-      label: 'Statistik, Tratt & What-If Simulator',
+      label: 'Personligt · Månadsanalys & Seller DNA',
       group: 'Navigera',
       icon: 'stats',
       action: { type: 'navigate', href: '/month?view=analys' },
-      keywords: 'statistik grafer timme samtal konvertering tratt heatmap simulator what-if veckodag herobase',
+      keywords: 'statistik grafer timme samtal konvertering tratt heatmap seller dna veckodag',
     },
     {
       id: 'nav:/team?view=analys',
-      label: 'Teamets analys & Produktmix',
+      label: 'Team · Teamets analys & Produktmix',
       group: 'Navigera',
       icon: 'bar-chart',
       action: { type: 'navigate', href: '/team?view=analys' },
@@ -196,17 +237,30 @@ export function buildDynamicPersonAndPeriodCommands(params: {
   const curMonth = (params.today || todayISO()).slice(0, 7);
   const lastMonth = shiftMonthKey(curMonth, -1);
 
-  const sellers: Command[] = params.teamMembers
-    .filter((m) => m.role === 'seller')
-    .map((m) => ({
-      id: `seller:${m.username}`,
-      label: `Säljare · ${m.display_name}`,
-      meta: `${m.entries.length} loggar`,
-      group: 'Säljare' as const,
-      icon: 'team' as const,
-      action: { type: 'navigate' as const, href: `/team?seller=${encodeURIComponent(m.username)}` },
-      keywords: `${m.display_name} ${m.username} säljare profil momentum team`,
-    }));
+  const sellers: Command[] =
+    params.role === 'seller'
+      ? [
+          {
+            id: 'personal:month-dna',
+            label: 'Min månadsprofil & Seller DNA',
+            meta: 'Personligt',
+            group: 'Period' as const,
+            icon: 'user' as const,
+            action: { type: 'navigate' as const, href: '/month?view=analys' },
+            keywords: 'seller dna min profil månadsanalys personligt',
+          },
+        ]
+      : params.teamMembers
+          .filter((m) => m.role === 'seller')
+          .map((m) => ({
+            id: `seller:${m.username}`,
+            label: `Digital Twin · ${m.display_name}`,
+            meta: `${m.entries.length} loggar`,
+            group: 'Säljare' as const,
+            icon: 'wrench' as const,
+            action: { type: 'navigate' as const, href: '/tools?tool=twin' },
+            keywords: `${m.display_name} ${m.username} digital twin säljare scenario`,
+          }));
 
   const periods: Command[] = [
     {
