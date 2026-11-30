@@ -213,7 +213,7 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
     expect(calls.some((c) => c.body?.action === 'edit' && c.body?.body === 'Uppdaterat meddelande')).toBe(true);
   });
 
-  it('Motivation switches cleanly to Spotify Embed tab and renders official Spotify iframe only after valid URL', async () => {
+  it('Motivation loads curated real Spotify playlists and updates official Spotify iframe on custom URL', async () => {
     const today = todayISO();
     const { default: MotivationPage } = await import('@/app/(app)/motivation/page');
     vi.stubGlobal(
@@ -224,14 +224,14 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
     );
 
     const view = render(<AppProvider user={ME}><MotivationPage /></AppProvider>);
-    await waitFor(() => expect(view.container.textContent).toContain('Classic House'));
+    await waitFor(() => expect(view.container.textContent).toContain('Färdiga spellistor (riktiga låtar)'));
+    expect(view.container.textContent).not.toContain('CHICAGO NIGHTS');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Spotify' }));
     const input = screen.getByLabelText('Spotify spellista eller låtlänk') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'https://open.spotify.com/playlist/37i9dQZF1DX8tZsk68tuDw' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Ladda Spotify' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ladda Spotify-länk' }));
 
-    const iframe = view.container.querySelector('iframe[title="Spotify Embed Player"]') as HTMLIFrameElement;
+    const iframe = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
     expect(iframe).toBeTruthy();
     expect(iframe.src).toBe('https://open.spotify.com/embed/playlist/37i9dQZF1DX8tZsk68tuDw?theme=0');
   });

@@ -185,6 +185,7 @@ export type DailyMissionBridge = {
   viewerRole: Role;
   missionDate: string;
   revealed: boolean;
+  openedBySellerAt?: string | null;
   unlockIsoUtc: string;
   remainingSeconds: number;
   shiftLabel: string | null;

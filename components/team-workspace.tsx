@@ -23,15 +23,17 @@ import {
   f1,
   fmt,
   fmtMoney,
-  formatPublicTeamActivity,
+  isWorkday,
   monthBounds,
   monthLabel,
   monthOptions,
   pct,
   todayISO,
+  workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
+import { requiredDailyRate } from '@/lib/simulator';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import { computeTeamRecords } from '@/lib/records';
 import { buildWeeklyDigest } from '@/lib/report';
@@ -119,19 +121,36 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     return rows.sort((a, b) => b.sales - a.sales || b.tb - a.tb);
   }, [sellers, bounds, resolvedGoals.personal]);
 
-  const teamActivity = useMemo(
-    () =>
-      (data?.activity || [])
-        .map((a) => formatPublicTeamActivity(a))
-        .filter((x): x is NonNullable<typeof x> => x !== null)
-        .slice(0, 4),
-    [data?.activity],
-  );
-
   const teamSales = sellerRows.reduce((s, r) => s + r.sales, 0);
   const teamTb = sellerRows.reduce((s, r) => s + r.tb, 0);
   const teamSalesPct = pct(teamSales, resolvedGoals.team.sales_target);
   const teamTbPct = pct(teamTb, resolvedGoals.team.tb_target);
+
+  const today = data?.now?.slice(0, 10) || todayISO();
+  const teamWorkdays = Math.max(1, workdaysInMonth(selectedMonth));
+  const teamElapsedWorkdays =
+    selectedMonth === curMonth
+      ? Math.max(1, today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today))
+      : selectedMonth < curMonth
+        ? teamWorkdays
+        : 0;
+  const teamRemainingWorkdays =
+    selectedMonth === curMonth
+      ? Math.max(0, teamWorkdays - teamElapsedWorkdays + (isWorkday(today) && today <= bounds.end ? 1 : 0))
+      : selectedMonth > curMonth
+        ? teamWorkdays
+        : 0;
+  const teamExpectedPct = pct(teamElapsedWorkdays, teamWorkdays);
+  const teamNeed = requiredDailyRate({
+    current: teamSales,
+    target: resolvedGoals.team.sales_target,
+    remainingWorkdays: teamRemainingWorkdays,
+  });
+  const teamTbNeed = requiredDailyRate({
+    current: teamTb,
+    target: resolvedGoals.team.tb_target,
+    remainingWorkdays: teamRemainingWorkdays,
+  });
 
   const compareSubject = useMemo(() => {
     if (!isManager) return me.username;
@@ -164,8 +183,6 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     for (const m of data?.team || []) nameByUser[m.username] = m.display_name;
     return computeTeamRecords(allEntries, nameByUser);
   }, [allEntries, data?.team]);
-
-  const today = data?.now?.slice(0, 10) || todayISO();
 
   async function copyWeeklyDigest() {
     if (!data) return;
@@ -370,52 +387,77 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
             </div>
           </section>
 
-          {teamVsMe.multiSeller ? (
+          {teamVsMe.multiSeller && (
             <TeamVsMeCard
               summary={teamVsMe}
               monthLabelText={monthLabel(selectedMonth)}
               targetSales={resolvedGoals.team.sales_target}
             />
-          ) : (
-            <section className="card" aria-label="Teamfokus och senaste aktivitet">
-              <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-                <div>
-                  <span className="ll-kicker ice">Teamets fokus &amp; aktivitet · {monthLabel(selectedMonth)}</span>
-                  <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>
-                    {resolvedGoals.team.goal_note || 'Gemensamt fokus och teamflöde'}
-                  </h2>
+          )}
+
+          {/* Enkel & tydlig Teamöversikt mot målen */}
+          <section className="card" aria-label="Teamets måltakt">
+            <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <span className="ll-kicker aqua">Teamets måltakt · {monthLabel(selectedMonth)}</span>
+                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>
+                  {teamNeed.done
+                    ? 'Teammålet är uppnått!'
+                    : teamNeed.perDay != null
+                      ? `Teamet behöver ${f1(teamNeed.perDay)} sälj/arbetsdag för att nå målet`
+                      : `${fmt(teamNeed.remaining)} sälj kvar till teammålet`}
+                </h2>
+              </div>
+              <Badge tone={teamSalesPct >= teamExpectedPct ? 'mint' : 'aqua'}>
+                {teamSalesPct}% sälj · idealtakt {teamExpectedPct}%
+              </Badge>
+            </div>
+
+            <div className="stack" style={{ gap: 12 }}>
+              <div>
+                <div className="row-between" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                  <span>Säljmål</span>
+                  <span className="num">
+                    <b>{fmt(teamSales)}</b> / {fmt(resolvedGoals.team.sales_target)} sälj ({teamSalesPct}%)
+                  </span>
                 </div>
-                <div className="row" style={{ gap: 8 }}>
-                  <Badge tone="ice">1 aktiv säljare med data</Badge>
-                  {(data.chatUnreadCount || 0) > 0 && (
-                    <Link href="/team/chat" className="btn btn-xs btn-primary">
-                      <Icon name="comments" size={12} /> {data.chatUnreadCount} olästa i chatten
-                    </Link>
-                  )}
+                <div className="ll-pace-bar-wrap">
+                  <Progress value={teamSalesPct} tone="aqua" />
+                  <span className="ll-pace-marker" style={{ left: `${Math.min(100, teamExpectedPct)}%` }} />
                 </div>
               </div>
 
-              {teamActivity.length > 0 ? (
-                <div className="ll-activity-list">
-                  {teamActivity.map((act) => (
-                    <div key={act.id} className="ll-activity-item">
-                      <span className="ll-activity-dot" aria-hidden="true" />
-                      <span className="ll-activity-text">
-                        <b>{act.actorName}</b> {act.summary}
-                      </span>
-                      {act.when && <span className="ll-activity-when">{act.when}</span>}
-                    </div>
-                  ))}
+              <div>
+                <div className="row-between" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                  <span>TB-mål</span>
+                  <span className="num">
+                    <b style={{ color: 'var(--aqua-2)' }}>{fmtMoney(teamTb)}</b> / {fmtMoney(resolvedGoals.team.tb_target)} ({teamTbPct}%)
+                  </span>
                 </div>
-              ) : (
-                <p style={{ fontSize: 12.5, color: 'var(--mu)' }}>
-                  {isManager
-                    ? 'Lägg till en månadsnotis via “Teammål” eller öppna Gruppchatten för att samordna teamet.'
-                    : 'Privata anteckningar och humör delas aldrig här — endast måluppfyllelse och faktiska registreringar.'}
-                </p>
-              )}
-            </section>
-          )}
+                <div className="ll-pace-bar-wrap">
+                  <Progress value={teamTbPct} tone="aqua" />
+                  <span className="ll-pace-marker" style={{ left: `${Math.min(100, teamExpectedPct)}%` }} />
+                </div>
+              </div>
+            </div>
+
+            <div className="ll-card-foot cols-3" style={{ marginTop: 14 }}>
+              <div>
+                <div className="ll-card-foot-label">Återstår sälj</div>
+                <div className="ll-card-foot-val num">{teamNeed.done ? 'Klart!' : `${fmt(teamNeed.remaining)} st`}</div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Krav TB / arbetsdag</div>
+                <div className="ll-card-foot-val num" style={{ color: 'var(--aqua-2)' }}>
+                  {teamTbNeed.done ? 'Klart!' : teamTbNeed.perDay != null ? fmtMoney(Math.round(teamTbNeed.perDay)) : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="ll-card-foot-label">Arbetsdagar kvar</div>
+                <div className="ll-card-foot-val num">{fmt(teamRemainingWorkdays)} av {fmt(teamWorkdays)}</div>
+              </div>
+            </div>
+          </section>
 
           {/* Säljranking */}
           <section aria-label="Säljranking">

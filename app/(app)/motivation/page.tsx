@@ -3,26 +3,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { AudioVisualizer } from '@/components/audio-visualizer';
-import { DriveArtwork } from '@/components/drive-artwork';
 import { Icon } from '@/components/icons';
-import {
-  MusicPlayerProvider,
-  useMusicPlayer,
-  useOptionalMusicPlayer,
-} from '@/components/music-player-provider';
-import {
-  DRIVE_ALBUM,
-  evaluateDynamicGain,
-  formatAudioTime,
-  type DriveTrack,
-} from '@/lib/drive-album';
+import { Badge, Modal } from '@/components/ui';
 import {
   MOTIVATION_CATEGORIES,
   MOTIVATION_QUOTES,
   type MotivationCategory,
   type MotivationQuote,
 } from '@/lib/motivation-quotes';
-import { parseSpotifyEmbedUrl, type SpotifyEmbedTarget } from '@/lib/spotify-embed';
+import {
+  CURATED_SPOTIFY_PLAYLISTS,
+  SPOTIFY_PKCE_CLIENT_KEY,
+  SPOTIFY_PKCE_VERIFIER_KEY,
+  SPOTIFY_TOKEN_STORAGE_KEY,
+  exchangeSpotifyPkceCode,
+  fetchSpotifyUserLibrary,
+  parseSpotifyEmbedUrl,
+  startSpotifyPkceAuth,
+  type SpotifyEmbedTarget,
+  type SpotifyUserPlaylist,
+  type SpotifyUserProfile,
+} from '@/lib/spotify-embed';
 
 type LaneDirection = 'ltr' | 'rtl' | 'diag-ltr' | 'diag-rtl';
 type LaneTier = 'lead' | 'mid' | 'whisper';
@@ -38,6 +39,12 @@ type LaneSpec = {
   mobileHidden?: boolean;
 };
 
+type SavedSpotifyItem = {
+  id: string;
+  label: string;
+  target: SpotifyEmbedTarget;
+};
+
 const LANES: readonly LaneSpec[] = [
   { id: 0, topPct: 6, direction: 'ltr', durationSec: 28, delaySec: -4, tier: 'whisper', accentAqua: false },
   { id: 1, topPct: 17, direction: 'rtl', durationSec: 23, delaySec: -11, tier: 'lead', accentAqua: true },
@@ -49,10 +56,8 @@ const LANES: readonly LaneSpec[] = [
   { id: 7, topPct: 88, direction: 'rtl', durationSec: 29, delaySec: -15, tier: 'mid', accentAqua: false, mobileHidden: true },
 ];
 
-const CALM_CATEGORIES = new Set<MotivationCategory>(['Disciplin', 'Självförtroende', 'Mentalitet']);
-const BUILD_CATEGORIES = new Set<MotivationCategory>(['Målmedvetenhet', 'Prestation']);
-const PEAK_CATEGORIES = new Set<MotivationCategory>(['Prestation', 'Försäljning']);
 const SPOTIFY_STORAGE_KEY = 'll_motivation_spotify_url_v1';
+const SPOTIFY_SAVED_LIST_KEY = 'll_motivation_spotify_saved_v1';
 
 function buildShuffledIndices(count: number, seedOffset = 0): number[] {
   const arr = Array.from({ length: count }, (_, i) => i);
@@ -65,23 +70,23 @@ function buildShuffledIndices(count: number, seedOffset = 0): number[] {
   return arr;
 }
 
-function buildDynamicCurveSvgPath(track: DriveTrack, dynamicEnabled: boolean): string {
-  const pts: string[] = [];
-  const samples = 48;
-  for (let i = 0; i <= samples; i++) {
-    const t = (i / samples) * track.durationSec;
-    const g = evaluateDynamicGain(track, t, dynamicEnabled);
-    const x = (i / samples) * 100;
-    const y = 24 - ((g - 0.35) / 0.65) * 20;
-    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${Math.max(2, Math.min(24, y)).toFixed(1)}`);
+function readSavedSpotifyList(): SavedSpotifyItem[] {
+  try {
+    const raw = localStorage.getItem(SPOTIFY_SAVED_LIST_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((x) => x && typeof x.id === 'string' && typeof x.label === 'string' && x.target?.embedUrl)
+      .slice(0, 12);
+  } catch {
+    return [];
   }
-  return pts.join(' ');
 }
 
-function MotivationStudioContent() {
+export default function MotivationPage() {
   const { motionMode, reducedMotion, toast } = useApp();
   const prefersCalm = reducedMotion || motionMode === 'quiet';
-  const player = useMusicPlayer();
 
   const [categoryFilter, setCategoryFilter] = useState<'Alla' | MotivationCategory>('Alla');
   const [calmMode, setCalmMode] = useState<boolean>(prefersCalm);
@@ -89,42 +94,106 @@ function MotivationStudioContent() {
   const [tabHidden, setTabHidden] = useState<boolean>(false);
   const [laneEpoch, setLaneEpoch] = useState<number>(0);
 
-  // Audio source mode: Classic House (local legal tracks + dynamic gain curve) vs Spotify Official Embed
-  const [audioSource, setAudioSource] = useState<'house' | 'spotify'>('house');
+  // Spotify real music state (always starts with a verified real curated Spotify playlist)
+  const [activeTitle, setActiveTitle] = useState<string>(CURATED_SPOTIFY_PLAYLISTS[0].name);
+  const [activeSub, setActiveSub] = useState<string>(CURATED_SPOTIFY_PLAYLISTS[0].tag);
+  const [spotifyTarget, setSpotifyTarget] = useState<SpotifyEmbedTarget>(CURATED_SPOTIFY_PLAYLISTS[0].target);
   const [spotifyInput, setSpotifyInput] = useState<string>('');
-  const [spotifyTarget, setSpotifyTarget] = useState<SpotifyEmbedTarget | null>(null);
   const [spotifyError, setSpotifyError] = useState<string>('');
+  const [savedLinks, setSavedLinks] = useState<SavedSpotifyItem[]>([]);
+
+  // Optional Spotify Account PKCE Connect state
+  const envClientId = (process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || '').trim();
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [customClientId, setCustomClientId] = useState(envClientId);
+  const [spotifyProfile, setSpotifyProfile] = useState<SpotifyUserProfile | null>(null);
+  const [userPlaylists, setUserPlaylists] = useState<SpotifyUserPlaylist[]>([]);
+  const [connectingSpotify, setConnectingSpotify] = useState(false);
 
   useEffect(() => {
+    setSavedLinks(readSavedSpotifyList());
     try {
-      const saved = localStorage.getItem(SPOTIFY_STORAGE_KEY);
-      if (saved) {
-        const parsed = parseSpotifyEmbedUrl(saved);
+      const savedUrl = localStorage.getItem(SPOTIFY_STORAGE_KEY);
+      if (savedUrl) {
+        const parsed = parseSpotifyEmbedUrl(savedUrl);
         if (parsed) {
-          setSpotifyInput(parsed.shareUrl);
+          const curated = CURATED_SPOTIFY_PLAYLISTS.find((c) => c.id === parsed.id);
           setSpotifyTarget(parsed);
+          setActiveTitle(curated ? curated.name : 'Egen Spotify-länk');
+          setActiveSub(curated ? curated.tag : `${parsed.type} · Din sparade spellista`);
+        }
+      }
+
+      const savedClientId = localStorage.getItem(SPOTIFY_PKCE_CLIENT_KEY);
+      if (savedClientId && !envClientId) setCustomClientId(savedClientId);
+
+      const rawSession = localStorage.getItem(SPOTIFY_TOKEN_STORAGE_KEY);
+      if (rawSession) {
+        const sess = JSON.parse(rawSession);
+        if (sess?.accessToken && Number(sess.expiresAt || 0) > Date.now() + 30_000) {
+          fetchSpotifyUserLibrary(sess.accessToken)
+            .then(({ profile, playlists }) => {
+              setSpotifyProfile(profile);
+              setUserPlaylists(playlists);
+            })
+            .catch(() => {
+              try { localStorage.removeItem(SPOTIFY_TOKEN_STORAGE_KEY); } catch {}
+            });
         }
       }
     } catch {}
-  }, []);
+  }, [envClientId]);
 
-  const energyBand: 'calm' | 'build' | 'peak' = useMemo(() => {
-    if (!player.isPlaying) return 'build';
-    if (player.dynamicMultiplier >= 0.9) return 'peak';
-    if (player.dynamicMultiplier < 0.7) return 'calm';
-    return 'build';
-  }, [player.isPlaying, player.dynamicMultiplier]);
+  // Handle Spotify PKCE OAuth redirect callback (?code=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const authErr = params.get('error');
+    if (authErr) {
+      toast('Spotify-inloggningen avbröts.', 'info');
+      window.history.replaceState({}, '', '/motivation');
+      return;
+    }
+    if (!code) return;
+
+    const verifier = sessionStorage.getItem(SPOTIFY_PKCE_VERIFIER_KEY) || '';
+    const clientId = sessionStorage.getItem(SPOTIFY_PKCE_CLIENT_KEY) || envClientId;
+    if (!verifier || !clientId) return;
+
+    setConnectingSpotify(true);
+    const redirectUri = `${window.location.origin}/motivation`;
+    exchangeSpotifyPkceCode(code, clientId, verifier, redirectUri)
+      .then(({ accessToken, expiresAt, profile, playlists }) => {
+        setSpotifyProfile(profile);
+        setUserPlaylists(playlists);
+        localStorage.setItem(
+          SPOTIFY_TOKEN_STORAGE_KEY,
+          JSON.stringify({ accessToken, expiresAt }),
+        );
+        if (playlists[0]) {
+          setSpotifyTarget(playlists[0].target);
+          setActiveTitle(playlists[0].name);
+          setActiveSub(`Din Spotify-spellista · ${playlists[0].tracksTotal} låtar`);
+        }
+        toast(`Kopplad till Spotify som ${profile.display_name}!`);
+      })
+      .catch((err: any) => {
+        toast(err?.message || 'Kunde inte koppla Spotify-kontot.', 'err');
+      })
+      .finally(() => {
+        sessionStorage.removeItem(SPOTIFY_PKCE_VERIFIER_KEY);
+        window.history.replaceState({}, '', '/motivation');
+        setConnectingSpotify(false);
+      });
+  }, [envClientId, toast]);
 
   const pool = useMemo<readonly MotivationQuote[]>(() => {
     if (categoryFilter !== 'Alla') {
       return MOTIVATION_QUOTES.filter((q) => q.category === categoryFilter);
     }
-    if (!player.isPlaying) return MOTIVATION_QUOTES;
-    const allowed =
-      energyBand === 'calm' ? CALM_CATEGORIES : energyBand === 'peak' ? PEAK_CATEGORIES : BUILD_CATEGORIES;
-    const filtered = MOTIVATION_QUOTES.filter((q) => allowed.has(q.category));
-    return filtered.length > 0 ? filtered : MOTIVATION_QUOTES;
-  }, [categoryFilter, player.isPlaying, energyBand]);
+    return MOTIVATION_QUOTES;
+  }, [categoryFilter]);
 
   const deckRef = useRef<{ indices: number[]; cursor: number }>({ indices: [], cursor: 0 });
 
@@ -207,196 +276,166 @@ function MotivationStudioContent() {
 
   useEffect(() => {
     if (!calmMode || paused || tabHidden) return;
-    const intervalMs = energyBand === 'peak' && player.isPlaying ? 6500 : 8000;
     const timer = window.setInterval(() => {
       setSpotlight(drawNextQuote(pool));
       setSpotlightKey((k) => k + 1);
-    }, intervalMs);
+    }, 8000);
     return () => window.clearInterval(timer);
-  }, [calmMode, paused, tabHidden, drawNextQuote, pool, energyBand, player.isPlaying]);
+  }, [calmMode, paused, tabHidden, drawNextQuote, pool]);
 
-  function switchSource(mode: 'house' | 'spotify') {
-    setAudioSource(mode);
-    // Avoid overlapping audio streams; never alter Spotify's stream with custom gain curves
-    if (mode === 'spotify' && player.isPlaying) {
-      player.pause();
-    }
+  function selectTarget(target: SpotifyEmbedTarget, title: string, sub: string) {
+    setSpotifyTarget(target);
+    setActiveTitle(title);
+    setActiveSub(sub);
+    setSpotifyError('');
+    try {
+      localStorage.setItem(SPOTIFY_STORAGE_KEY, target.shareUrl);
+    } catch {}
   }
 
   function applySpotifyLink(e: React.FormEvent) {
     e.preventDefault();
     const parsed = parseSpotifyEmbedUrl(spotifyInput);
     if (!parsed) {
-      setSpotifyError('Klistra in en giltig Spotify-länk till en spellista, ett album eller en låt (open.spotify.com/...).');
+      setSpotifyError('Klistra in en giltig Spotify-länk till spellista, album, artist eller låt (open.spotify.com/...).');
       return;
     }
-    setSpotifyError('');
-    setSpotifyTarget(parsed);
-    try {
-      localStorage.setItem(SPOTIFY_STORAGE_KEY, parsed.shareUrl);
-    } catch {}
-    toast('Spotify-spelaren uppdaterades.');
+    const label = `${parsed.type === 'track' ? 'Låt' : parsed.type === 'album' ? 'Album' : 'Spellista'} · ${parsed.id.slice(0, 8)}`;
+    selectTarget(parsed, label, 'Din inklistrade Spotify-länk');
+    setSavedLinks((prev) => {
+      const next: SavedSpotifyItem[] = [
+        { id: parsed.id, label, target: parsed },
+        ...prev.filter((x) => x.id !== parsed.id),
+      ].slice(0, 8);
+      try { localStorage.setItem(SPOTIFY_SAVED_LIST_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setSpotifyInput('');
+    toast('Spotify-spellistan laddades.');
   }
 
-  function clearSpotifyLink() {
-    setSpotifyTarget(null);
-    setSpotifyInput('');
-    setSpotifyError('');
+  async function connectSpotifyOAuth(e: React.FormEvent) {
+    e.preventDefault();
+    const idToUse = (customClientId || envClientId).trim();
+    if (!idToUse) {
+      toast('Fyll i ditt Spotify Client ID från developer.spotify.com för OAuth-synk.', 'info');
+      return;
+    }
     try {
-      localStorage.removeItem(SPOTIFY_STORAGE_KEY);
+      localStorage.setItem(SPOTIFY_PKCE_CLIENT_KEY, idToUse);
     } catch {}
+    try {
+      await startSpotifyPkceAuth(idToUse, `${window.location.origin}/motivation`);
+    } catch (err: any) {
+      toast(err?.message || 'Kunde inte starta Spotify-anslutningen.', 'err');
+    }
+  }
+
+  function disconnectSpotifyAccount() {
+    setSpotifyProfile(null);
+    setUserPlaylists([]);
+    try { localStorage.removeItem(SPOTIFY_TOKEN_STORAGE_KEY); } catch {}
+    toast('Spotify-kontot kopplades bort.');
   }
 
   const effectivePaused = paused || tabHidden;
-  const progressPct =
-    player.duration > 0 ? Math.min(100, Math.max(0, (player.currentTime / player.duration) * 100)) : 0;
-  const curveSvgPath = useMemo(
-    () => buildDynamicCurveSvgPath(player.currentTrack, player.dynamicCurveEnabled),
-    [player.currentTrack, player.dynamicCurveEnabled],
-  );
-
-  const manualVolPct = Math.round(player.volume * 100);
-  const effectiveVolPct = Math.round(player.effectiveGain * 100);
-  const curvePct = Math.round(player.dynamicMultiplier * 100);
 
   return (
     <div className="ll-page mot-page">
       <header className="mot-header">
         <div>
           <span className="ll-kicker aqua">
-            <span className="live-dot aqua" /> MOTIVATIONSRUMMET · {DRIVE_ALBUM.title}
+            <span className="live-dot aqua" /> MOTIVATIONSRUMMET · RIKTIG MUSIK VIA SPOTIFY
           </span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Din inställning avgör nästa steg.</h1>
         </div>
 
-        <div className="mot-filter-row" role="group" aria-label="Välj fokusområde">
-          <button
-            type="button"
-            className={`mot-chip ${categoryFilter === 'Alla' ? 'on' : ''}`}
-            onClick={() => setCategoryFilter('Alla')}
-          >
-            Alla
-          </button>
-          {MOTIVATION_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`mot-chip ${categoryFilter === cat ? 'on' : ''}`}
-              onClick={() => setCategoryFilter(cat)}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="mot-head-right">
+          <div className="mot-cat-chips" role="tablist" aria-label="Filtrera citatkategori">
+            {(['Alla', ...MOTIVATION_CATEGORIES] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={categoryFilter === cat}
+                className={`mot-cat-chip ${categoryFilter === cat ? 'on' : ''}`}
+                onClick={() => setCategoryFilter(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
-      {/* VISUELL STÄMNINGSYTA */}
+      {/* FULLBREDDS KINETISK CITAT-STAGE */}
       <section
-        className={`mot-stage ${calmMode ? 'is-calm' : 'is-stream'} ${effectivePaused ? 'is-paused' : ''}`}
-        data-energy={player.isPlaying ? energyBand : 'idle'}
-        aria-label="Motiverande flöde"
-        aria-live={calmMode ? 'polite' : 'off'}
+        className={`mot-stage ${calmMode ? 'is-calm' : ''} ${effectivePaused ? 'is-paused' : ''} ${streamFlash ? 'is-flashed' : ''}`}
+        aria-label="Motiverande citat-stage"
       >
-        <div className="mot-ambient" aria-hidden="true" />
-        <AudioVisualizer reducedMotion={prefersCalm} accentHex={player.currentTrack.accentHex} />
+        <AudioVisualizer reducedMotion={prefersCalm} accentHex="#55DDE0" />
 
-        {calmMode ? (
-          <div className="mot-calm-center">
-            <div key={spotlightKey} className="mot-calm-card">
-              <span className="mot-calm-cat">{spotlight.category}</span>
-              <blockquote className="mot-calm-quote">“{spotlight.text}”</blockquote>
-            </div>
-          </div>
-        ) : (
-          <div className="mot-lanes" key={laneEpoch}>
-            {LANES.map((lane, idx) => {
-              const quote = laneQuotes[idx] || MOTIVATION_QUOTES[idx];
-              const speedMultiplier = player.isPlaying && energyBand === 'peak' ? 0.88 : 1;
+        {!calmMode && (
+          <div className="mot-lanes" aria-hidden="true">
+            {LANES.map((lane, i) => {
+              const q = laneQuotes[i] || MOTIVATION_QUOTES[i];
               return (
                 <div
                   key={`${lane.id}-${laneEpoch}`}
-                  className={[
-                    'mot-lane',
-                    `dir-${lane.direction}`,
-                    `tier-${lane.tier}`,
-                    lane.accentAqua ? 'has-aqua' : '',
-                    lane.mobileHidden ? 'mot-hide-sm' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
+                  className={`mot-lane dir-${lane.direction} tier-${lane.tier} ${lane.accentAqua ? 'aqua' : ''} ${lane.mobileHidden ? 'hide-mob' : ''}`}
                   style={{
                     top: `${lane.topPct}%`,
-                    animationDuration: `${(lane.durationSec * speedMultiplier).toFixed(1)}s`,
-                    animationDelay: `${lane.delaySec}s`,
+                    ['--mot-dur' as string]: `${lane.durationSec}s`,
+                    ['--mot-delay' as string]: `${lane.delaySec}s`,
                   }}
-                  onAnimationIteration={() => advanceLane(idx)}
+                  onAnimationIteration={() => advanceLane(i)}
                 >
-                  <button
-                    type="button"
-                    className="mot-pill"
-                    onClick={() => {
-                      setSpotlight(quote);
-                      setSpotlightKey((k) => k + 1);
-                      setCalmMode(true);
-                    }}
-                    title={`${quote.category} — klicka för att fokusera på denna mening`}
-                  >
-                    <span className="mot-pill-text">{quote.text}</span>
-                  </button>
+                  <span className="mot-lane-quote">“{q.text}”</span>
+                  <span className="mot-lane-cat">{q.category}</span>
                 </div>
               );
             })}
           </div>
         )}
 
-        {!calmMode && streamFlash && (
-          <div className="mot-flash-overlay" key={`flash-${spotlightKey}`}>
-            <button
-              type="button"
-              className="mot-flash-card"
-              onClick={() => {
-                setStreamFlash(false);
-                setCalmMode(true);
-              }}
-              title="Klicka för att visa i lugnt fokusläge"
-            >
-              <span className="mot-calm-cat">{spotlight.category}</span>
-              <span className="mot-flash-quote">“{spotlight.text}”</span>
-            </button>
+        <div className="mot-stage-vignette" aria-hidden="true" />
+
+        <div key={spotlightKey} className="mot-spotlight">
+          <div className="mot-spotlight-pill">
+            <span className="live-dot aqua" />
+            <span>{spotlight.category}</span>
+            <span className="mot-pool-count num">
+              · {pool.length.toLocaleString('sv-SE')} citat i urval
+            </span>
           </div>
-        )}
+
+          <blockquote className="mot-spotlight-quote">
+            “{spotlight.text}”
+          </blockquote>
+        </div>
       </section>
 
-      {/* KONTROLLER FÖR MOTIVATIONSTEXT */}
-      <div className="mot-controls" aria-label="Kontroller för motivationstext">
-        <div className="mot-controls-group">
+      {/* CITATKONTROLLER */}
+      <div className="mot-controls-bar">
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={showNewQuote}>
+            <Icon name="sparkles" size={14} /> Nytt citat
+          </button>
+
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm btn-ghost"
             onClick={() => setPaused((p) => !p)}
             aria-pressed={paused}
           >
             <Icon name={paused ? 'play' : 'pause'} size={14} />
-            {calmMode
-              ? paused
-                ? 'Återuppta växling'
-                : 'Stanna vid denna'
-              : paused
-                ? 'Starta igen'
-                : 'Pausa rörelse'}
-          </button>
-
-          <button type="button" className="btn btn-sm btn-primary" onClick={showNewQuote}>
-            <Icon name="sparkles" size={14} /> Ny mening
+            {paused ? 'Fortsätt flöde' : 'Pausa flöde'}
           </button>
 
           <button
             type="button"
             className={`btn btn-sm ${calmMode ? 'on-aqua' : 'btn-ghost'}`}
-            onClick={() => {
-              setStreamFlash(false);
-              setCalmMode((c) => !c);
-            }}
+            onClick={() => setCalmMode((c) => !c)}
             aria-pressed={calmMode}
           >
             {calmMode ? 'Visa rörligt flöde' : 'Lugnt läge'}
@@ -404,289 +443,228 @@ function MotivationStudioContent() {
         </div>
 
         <span className="mot-pool-note">
-          {audioSource === 'spotify'
-            ? 'Spotify Embed · Officiell spelare'
-            : player.isPlaying
-              ? `Synkad med ${player.currentTrack.title} · ${player.phaseLabel}`
-              : prefersCalm
-                ? 'Reducerad rörelse aktiv i systemet'
-                : 'Välj Classic House eller Spotify nedan'}
+          {prefersCalm ? 'Reducerad rörelse aktiv i systemet' : `Spelar nu: ${activeTitle}`}
         </span>
       </div>
 
-      {/* STUDIO-SPELARE: CLASSIC HOUSE | SPOTIFY EMBED */}
-      <section className="card mot-player-card" aria-label="Musikspelare">
-        <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', paddingBottom: 4, borderBottom: '1px solid var(--bd)' }}>
-          <div className="segmented" role="tablist" aria-label="Välj musikkälla">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={audioSource === 'house'}
-              className={audioSource === 'house' ? 'on' : ''}
-              onClick={() => switchSource('house')}
-            >
-              Classic House
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={audioSource === 'spotify'}
-              className={audioSource === 'spotify' ? 'on' : ''}
-              onClick={() => switchSource('spotify')}
-            >
-              Spotify
-            </button>
+      {/* SPOTIFY STUDIO — Riktiga låtar, kuraterade listor & personligt Spotify-konto */}
+      <section className="card mot-player-card" aria-label="Spotify Musikstudio">
+        <div className="row-between" style={{ gap: 12, flexWrap: 'wrap', paddingBottom: 10, borderBottom: '1px solid var(--bd)' }}>
+          <div>
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="live-dot aqua" />
+              <span className="ll-kicker aqua" style={{ margin: 0 }}>SPOTIFY · RIKTIGA LÅTAR &amp; SPELLISTOR</span>
+              {spotifyProfile && (
+                <Badge tone="mint">Kopplad: {spotifyProfile.display_name}</Badge>
+              )}
+            </div>
+            <h2 className="mot-player-title" style={{ marginTop: 6 }}>{activeTitle}</h2>
+            <p className="mot-player-desc">{activeSub}</p>
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {audioSource === 'house'
-              ? `${player.tracks.length} egna house-spår · 125–128 BPM`
-              : 'Officiell Spotify Embed'}
-          </span>
+
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <a
+              href={spotifyTarget.shareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-sm btn-ghost"
+            >
+              Öppna i Spotify <Icon name="arrow-right" size={13} />
+            </a>
+            {spotifyProfile ? (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={disconnectSpotifyAccount}>
+                Koppla från ({spotifyProfile.display_name})
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => setConnectModalOpen(true)}
+                disabled={connectingSpotify}
+              >
+                <Icon name="user" size={13} />
+                {connectingSpotify ? 'Kopplar Spotify…' : 'Koppla ditt Spotify-konto'}
+              </button>
+            )}
+          </div>
         </div>
 
-        {audioSource === 'house' ? (
-          <>
-            <div className="mot-player-top">
-              <div className="mot-player-now">
-                <DriveArtwork track={player.currentTrack} size={68} playing={player.isPlaying && !player.muted} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <span className="ll-kicker aqua">
-                      SPÅR {String(player.currentTrack.number).padStart(2, '0')}/{String(player.tracks.length).padStart(2, '0')} · {player.currentTrack.genre}
-                    </span>
-                    <span className="badge aqua">{player.currentTrack.bpm} BPM</span>
-                    <span className="badge">{player.currentTrack.musicalKey}</span>
-                  </div>
-                  <h2 className="mot-player-title">{player.currentTrack.title}</h2>
-                  <p className="mot-player-desc">{player.currentTrack.subtitle}</p>
-                </div>
-              </div>
-
-              <div className="mot-player-status-box">
-                <label className="mot-track-picker-wrap">
-                  <span className="sr-only">Byt house-låt</span>
-                  <select
-                    className="mot-track-select"
-                    aria-label="Byt house-låt"
-                    value={player.currentTrack.id}
-                    onChange={(e) => void player.selectTrack(e.target.value, true)}
-                  >
-                    {player.tracks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {String(t.number).padStart(2, '0')} · {t.title} ({t.bpm} BPM)
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="mot-phase-pill">
-                  <span className={`live-dot ${player.isPlaying ? 'aqua' : ''}`} />
-                  <span>{player.phaseLabel}</span>
-                </div>
-                <div className="mot-gain-meta num">
-                  {player.muted
-                    ? 'Ljudet är mutat'
-                    : player.dynamicCurveEnabled
-                      ? `Dynamisk kurva ${curvePct}% · Utgång ${effectiveVolPct}% (max ${manualVolPct}%)`
-                      : `Jämn volym · ${manualVolPct}%`}
-                </div>
-              </div>
-            </div>
-
-            <div className="mot-scrubber-wrap">
-              <svg className="mot-curve-svg" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
-                <path d={curveSvgPath} fill="none" stroke="rgba(85, 221, 224, 0.34)" strokeWidth="1.2" />
-              </svg>
-              <div
-                className="mot-scrubber-track"
-                role="slider"
-                aria-label="Spelposition i låten"
-                aria-valuemin={0}
-                aria-valuemax={Math.round(player.duration)}
-                aria-valuenow={Math.round(player.currentTime)}
-                tabIndex={0}
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-                  player.seek(frac * player.duration);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight') player.seek(player.currentTime + 10);
-                  else if (e.key === 'ArrowLeft') player.seek(player.currentTime - 10);
-                }}
-              >
-                <div className="mot-scrubber-fill" style={{ width: `${progressPct}%` }} />
-                <div className="mot-scrubber-thumb" style={{ left: `${progressPct}%` }} />
-              </div>
-              <div className="row-between num" style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 6 }}>
-                <span>{formatAudioTime(player.currentTime)}</span>
-                <span>{formatAudioTime(player.duration)}</span>
-              </div>
-            </div>
-
-            {player.audioError && (
-              <div className="auth-alert" role="alert">
-                <Icon name="alert-circle" size={15} />
-                <span>{player.audioError}</span>
-              </div>
-            )}
-
-            <div className="mot-player-bar">
-              <div className="mot-transport">
+        {/* 1-klick kuraterade riktiga Spotify-spellistor */}
+        <div className="mot-playlist-section">
+          <span className="ll-kicker" style={{ marginBottom: 8 }}>Färdiga spellistor (riktiga låtar)</span>
+          <div className="mot-playlist-grid">
+            {CURATED_SPOTIFY_PLAYLISTS.map((pl) => {
+              const isSelected = spotifyTarget.id === pl.id;
+              return (
                 <button
+                  key={pl.id}
                   type="button"
-                  className={`icon-btn ${player.shuffle ? 'on-aqua' : ''}`}
-                  onClick={() => player.setShuffle(!player.shuffle)}
-                  aria-pressed={player.shuffle}
-                  aria-label="Blanda låtar (Shuffle)"
+                  className={`mot-playlist-chip ${isSelected ? 'on' : ''}`}
+                  onClick={() => selectTarget(pl.target, pl.name, pl.tag)}
                 >
-                  <Icon name="shuffle" size={15} />
+                  <strong>{pl.name}</strong>
+                  <span>{pl.tag}</span>
                 </button>
+              );
+            })}
+          </div>
+        </div>
 
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => void player.prevTrack()}
-                  aria-label="Föregående låt"
-                >
-                  <Icon name="skip-back" size={16} />
-                </button>
-
-                <button
-                  type="button"
-                  className="mot-play-hero"
-                  onClick={() => void player.togglePlay()}
-                  aria-label={player.isPlaying ? 'Pausa musik' : 'Spela musik'}
-                >
-                  <Icon name={player.isPlaying ? 'pause' : 'play'} size={18} />
-                </button>
-
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => void player.nextTrack()}
-                  aria-label="Nästa låt"
-                >
-                  <Icon name="skip-forward" size={16} />
-                </button>
-
-                <button
-                  type="button"
-                  className={`icon-btn mot-repeat-btn ${player.repeatMode !== 'off' ? 'on-aqua' : ''}`}
-                  onClick={player.cycleRepeat}
-                  aria-label={`Repetera: ${player.repeatMode}`}
-                >
-                  <Icon name="repeat" size={15} />
-                  {player.repeatMode === 'one' && <span className="mot-repeat-one">1</span>}
-                </button>
-              </div>
-
-              <div className="mot-sound-controls">
-                <button
-                  type="button"
-                  className={`btn btn-xs ${player.dynamicCurveEnabled ? 'on-aqua' : 'btn-ghost'}`}
-                  onClick={() => player.setDynamicCurveEnabled(!player.dynamicCurveEnabled)}
-                  aria-pressed={player.dynamicCurveEnabled}
-                >
-                  <Icon name="activity" size={13} />
-                  Dynamisk kurva: {player.dynamicCurveEnabled ? 'På' : 'Av'}
-                </button>
-
-                <div className="mot-volume-wrap">
+        {/* Användarens egna spellistor om Spotify OAuth är kopplat */}
+        {userPlaylists.length > 0 && (
+          <div className="mot-playlist-section">
+            <span className="ll-kicker aqua" style={{ marginBottom: 8 }}>
+              Dina Spotify-spellistor ({userPlaylists.length})
+            </span>
+            <div className="mot-playlist-grid">
+              {userPlaylists.map((pl) => {
+                const isSelected = spotifyTarget.id === pl.id;
+                return (
                   <button
+                    key={pl.id}
                     type="button"
-                    className="icon-btn"
-                    onClick={player.toggleMute}
-                    aria-label={player.muted ? 'Slå på ljud' : 'Mute'}
+                    className={`mot-playlist-chip ${isSelected ? 'on' : ''}`}
+                    onClick={() => selectTarget(pl.target, pl.name, `${pl.owner} · ${pl.tracksTotal} låtar`)}
                   >
-                    <Icon name={player.muted || player.volume === 0 ? 'volume-x' : 'volume'} size={16} />
+                    <strong>{pl.name}</strong>
+                    <span>{pl.tracksTotal} låtar</span>
                   </button>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={player.muted ? 0 : manualVolPct}
-                    onChange={(e) => player.setVolume(Number(e.target.value) / 100)}
-                    className="mot-vol-slider"
-                    aria-label="Manuell volym 0 till 100 procent"
-                  />
-                  <span className="mot-vol-pct num">{player.muted ? 'Mute' : `${manualVolPct}%`}</span>
-                </div>
-              </div>
+                );
+              })}
             </div>
-          </>
-        ) : (
-          <div className="mot-spotify-panel">
-            <form className="mot-spotify-form" onSubmit={applySpotifyLink}>
-              <input
-                type="url"
-                className="input"
-                value={spotifyInput}
-                onChange={(e) => {
-                  setSpotifyInput(e.target.value);
-                  if (spotifyError) setSpotifyError('');
-                }}
-                placeholder="Klistra in valfri Spotify-länk (spellista, album eller låt)…"
-                aria-label="Spotify spellista eller låtlänk"
-              />
-              <button type="submit" className="btn btn-sm btn-primary">
-                Ladda Spotify
-              </button>
-              {spotifyTarget && (
-                <button type="button" className="btn btn-sm btn-ghost" onClick={clearSpotifyLink}>
-                  Rensa
-                </button>
-              )}
-            </form>
-
-            {spotifyError && (
-              <div className="auth-alert" role="alert">
-                <Icon name="alert-circle" size={15} />
-                <span>{spotifyError}</span>
-              </div>
-            )}
-
-            {spotifyTarget ? (
-              <div className="mot-spotify-embed-wrap">
-                <iframe
-                  title="Spotify Embed Player"
-                  src={spotifyTarget.embedUrl}
-                  width="100%"
-                  height={spotifyTarget.type === 'track' ? 152 : 352}
-                  frameBorder="0"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                  style={{ borderRadius: 12 }}
-                />
-              </div>
-            ) : (
-              <div className="mot-spotify-empty">
-                <strong style={{ fontSize: 14 }}>Spela din egen Spotify-spellista direkt här</strong>
-                <p className="muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>
-                  Öppna valfri Progressive House- eller träningsspellista i Spotify → <b>Dela</b> →{' '}
-                  <b>Kopiera länk</b> och klistra in ovan. Inloggade Spotify-användare får full uppspelning via
-                  Spotifys officiella spelare.
-                </p>
-              </div>
-            )}
-
-            <p className="muted" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5 }}>
-              Spelas via Spotifys officiella Embed utan att Label Lab ändrar volymkurva eller ljudström.
-              Anpassad in-app styrning via Spotify Web Playback SDK kräver Spotify Premium samt godkännande
-              från Spotify för kommersiellt bruk (och högst 5 användare i Developer Mode).
-            </p>
           </div>
         )}
-      </section>
-    </div>
-  );
-}
 
-export default function MotivationPage() {
-  const existingPlayer = useOptionalMusicPlayer();
-  if (existingPlayer) return <MotivationStudioContent />;
-  return (
-    <MusicPlayerProvider>
-      <MotivationStudioContent />
-    </MusicPlayerProvider>
+        {/* Sparade egna länkar */}
+        {savedLinks.length > 0 && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className="muted" style={{ fontSize: 12 }}>Dina sparade:</span>
+            {savedLinks.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`cc-preset-btn ${spotifyTarget.id === item.id ? 'on' : ''}`}
+                onClick={() => selectTarget(item.target, item.label, 'Sparad Spotify-länk')}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Klistra in egen Spotify-länk */}
+        <form className="mot-spotify-form" onSubmit={applySpotifyLink}>
+          <input
+            type="url"
+            className="input"
+            value={spotifyInput}
+            onChange={(e) => {
+              setSpotifyInput(e.target.value);
+              if (spotifyError) setSpotifyError('');
+            }}
+            placeholder="Klistra in valfri Spotify-länk (spellista, album, artist eller låt)…"
+            aria-label="Spotify spellista eller låtlänk"
+          />
+          <button type="submit" className="btn btn-sm btn-primary">
+            Ladda Spotify-länk
+          </button>
+        </form>
+
+        {spotifyError && (
+          <div className="auth-alert" role="alert">
+            <Icon name="alert-circle" size={15} />
+            <span>{spotifyError}</span>
+          </div>
+        )}
+
+        {/* Live officiell Spotify-spelare */}
+        <div className="mot-spotify-embed-wrap">
+          <iframe
+            key={spotifyTarget.embedUrl}
+            title="Spotify Musikspelare"
+            src={spotifyTarget.embedUrl}
+            width="100%"
+            height={spotifyTarget.type === 'track' ? 152 : 380}
+            frameBorder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+            style={{ borderRadius: 12, display: 'block' }}
+          />
+        </div>
+
+        <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--mu)' }}>
+          <span>
+            Inloggad i Spotify i webbläsaren? Då spelas alla låtar i <b>full längd</b> direkt här.
+          </span>
+          <a
+            href="https://accounts.spotify.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--aqua-2)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+          >
+            Logga in på Spotify i webbläsaren →
+          </a>
+        </div>
+      </section>
+
+      {/* Modal: Koppla ditt Spotify-konto */}
+      <Modal
+        open={connectModalOpen}
+        onClose={() => setConnectModalOpen(false)}
+        title="Koppla ditt Spotify-konto"
+        width={540}
+      >
+        <div className="stack" style={{ gap: 16 }}>
+          <div className="ll-info-box mint" style={{ lineHeight: 1.55 }}>
+            <strong>Snabbast sättet för full uppspelning:</strong>
+            <div style={{ marginTop: 4 }}>
+              Logga in på Spotify i samma webbläsare — då spelar alla låtar i Spotify-spelaren ovan i full längd automatiskt utan extra API-konfiguration.
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <a
+                href="https://accounts.spotify.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm btn-primary"
+              >
+                Logga in på Spotify <Icon name="arrow-right" size={13} />
+              </a>
+            </div>
+          </div>
+
+          <div className="divider" />
+
+          <form onSubmit={connectSpotifyOAuth} className="stack" style={{ gap: 10 }}>
+            <div>
+              <span className="ll-kicker aqua">Valfritt · Hämta dina egna spellistor via OAuth</span>
+              <p className="muted" style={{ fontSize: 12.5, marginTop: 4, lineHeight: 1.5 }}>
+                Vill du se alla dina privata &amp; sparade Spotify-spellistor direkt som knappar här? Ange ditt{' '}
+                <b>Spotify Client ID</b> (Redirect URI:{' '}
+                <code>{typeof window !== 'undefined' ? `${window.location.origin}/motivation` : '/motivation'}</code>).
+              </p>
+            </div>
+            <div>
+              <label className="label" htmlFor="spotify-client-id">Spotify Client ID</label>
+              <input
+                id="spotify-client-id"
+                type="text"
+                className="input"
+                placeholder="t.ex. a1b2c3d4e5f6..."
+                value={customClientId}
+                onChange={(e) => setCustomClientId(e.target.value)}
+              />
+            </div>
+            <div className="row-between" style={{ marginTop: 4 }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConnectModalOpen(false)}>
+                Stäng
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={!customClientId.trim()}>
+                <Icon name="check" size={14} /> Anslut med Spotify OAuth
+              </button>
+            </div>
+          </form>
+        </div>
+      </Modal>
+    </div>
   );
 }

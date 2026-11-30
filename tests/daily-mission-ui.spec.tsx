@@ -117,8 +117,8 @@ describe('<DailyMissionView/> (Julkalendern)', () => {
 
     // Before clicking: closed door state without spoiling shift hours/sales target
     expect(screen.getByText(/Morgondagens arbetspass/i)).toBeTruthy();
-    expect(screen.getByText(/Luckan för .* är redo att öppnas/i)).toBeTruthy();
-    expect(screen.queryByText('12:00–17:00')).toBeNull();
+    expect(screen.getByText(/Lucka \d+ är redo att öppnas/i)).toBeTruthy();
+    expect(screen.queryByText(/12:00–17:00/)).toBeNull();
 
     // Click to open door
     fireEvent.click(screen.getByRole('button', { name: /Öppna lucka/i }));
@@ -128,20 +128,19 @@ describe('<DailyMissionView/> (Julkalendern)', () => {
       action: 'open_mission',
       missionDate: '2026-12-04',
     });
-    expect(screen.getByText('12:00–17:00')).toBeTruthy();
+    expect(screen.getByText(/5h · 12:00–17:00/)).toBeTruthy();
     expect(screen.getByText('3 avtal')).toBeTruthy();
     expect(screen.getAllByText('Avslut').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Hantera & 10:00-mejl/i)).toBeNull();
   });
 
-  it('renders minimalist 3-part card and Mon-Fri calendar grid when seller door is opened', () => {
+  it('renders compact hero strip and Mon-Fri calendar grid when seller door is opened', () => {
     const data = makeData();
     data.missions = [data.primaryMission!];
     render(<DailyMissionView data={data} onReload={() => {}} toast={() => {}} />);
 
     expect(screen.getAllByText(/Morgondagens arbetspass/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('5 timmar')).toBeTruthy();
-    expect(screen.getByText('12:00–17:00')).toBeTruthy();
+    expect(screen.getByText(/5h · 12:00–17:00/)).toBeTruthy();
     expect(screen.getByText('3 avtal')).toBeTruthy();
     expect(screen.getAllByText('Avslut').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Summera värdet och ställ en rak fråga/i)).toBeTruthy();

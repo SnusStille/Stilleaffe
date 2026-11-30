@@ -179,6 +179,7 @@ export async function GET(req: Request) {
         viewerRole: me.role,
         missionDate: m.primaryDate,
         revealed: Boolean(pm?.revealed),
+        openedBySellerAt: pm?.openedBySellerAt ?? null,
         unlockIsoUtc: m.unlockInfo.unlockIsoUtc,
         remainingSeconds: m.unlockInfo.remainingSeconds,
         shiftLabel: pm?.revealed ? pm.shiftLabel : null,

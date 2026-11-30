@@ -41,6 +41,9 @@ type Ctx = {
   register: RegisterRequest | null;
   openRegister: (req?: { date?: string; entry?: Entry | null }) => void;
   closeRegister: () => void;
+  dailyFocusOpen: boolean;
+  openDailyFocus: () => void;
+  closeDailyFocus: () => void;
   paletteOpen: boolean;
   setPaletteOpen: (v: boolean) => void;
   helpOpen: boolean;
@@ -66,6 +69,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
   const [motionMode, setMotionModeState] = useState<'studio' | 'quiet'>('studio');
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(false);
   const [register, setRegister] = useState<RegisterRequest | null>(null);
+  const [dailyFocusOpen, setDailyFocusOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -249,6 +253,8 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
     setRegister({ date: req?.date || null, entry: req?.entry || null });
   }, []);
   const closeRegister = useCallback(() => setRegister(null), []);
+  const openDailyFocus = useCallback(() => setDailyFocusOpen(true), []);
+  const closeDailyFocus = useCallback(() => setDailyFocusOpen(false), []);
 
   const value = useMemo<Ctx>(
     () => ({
@@ -272,6 +278,9 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       register,
       openRegister,
       closeRegister,
+      dailyFocusOpen,
+      openDailyFocus,
+      closeDailyFocus,
       paletteOpen,
       setPaletteOpen,
       helpOpen,
@@ -282,7 +291,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setChatSnapshot,
       chatStreamState,
     }),
-    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, register, openRegister, closeRegister, paletteOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
+    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, register, openRegister, closeRegister, dailyFocusOpen, openDailyFocus, closeDailyFocus, paletteOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
   );
 
   return (

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './app-provider';
 import { Icon, type IconName } from './icons';
-import { dateLabel, fmt, fmtMoney, monthBounds, monthEntries, monthOf, todayISO, workdaysBetween, workdaysInMonth } from '@/lib/calc';
+import { fmt, fmtMoney, monthBounds, monthEntries, monthOf, todayISO, workdaysBetween, workdaysInMonth } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { readStoredCookieConsent } from '@/lib/cookie-consent';
 import type { Entry, Goals } from '@/lib/types';
@@ -47,7 +47,7 @@ function writeDismissedIds(ids: Set<string>) {
 }
 
 export function NotificationCenter() {
-  const { me, data, isOffline, error, unreadChatCount, chatSnapshot, openRegister } = useApp();
+  const { me, data, isOffline, error, unreadChatCount, chatSnapshot, openRegister, openDailyFocus } = useApp();
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -124,12 +124,41 @@ export function NotificationCenter() {
         const target = monthGoals.personal[me.username];
         const monthPct = target && target.sales_target > 0 ? Math.round((monthSales / target.sales_target) * 100) : 0;
 
+        if (!data.dailyFocusToday) {
+          list.push({
+            id: `daily-focus-${today}`,
+            category: 'Mål & milstolpar',
+            priority: 1,
+            title: 'Glöm inte sätta dagens mål & fokus',
+            detail: `Starta ${today} med ett tydligt säljmål och fokusområde i Dagens Fokus.`,
+            icon: 'target',
+            actionLabel: 'Sätt dagens fokus',
+            onAction: () => {
+              setOpen(false);
+              openDailyFocus();
+            },
+          });
+        }
+
+        if (data.dailyMissionBridge?.revealed && !data.dailyMissionBridge.openedBySellerAt) {
+          list.push({
+            id: `advent-door-${data.dailyMissionBridge.missionDate}`,
+            category: 'Mål & milstolpar',
+            priority: 1,
+            title: 'Du har en lucka att öppna i Julkalendern',
+            detail: `Luckan för ${data.dailyMissionBridge.missionDate} är redo — se arbetstid, säljmål och fokus.`,
+            icon: 'sparkles',
+            href: '/advent',
+            actionLabel: 'Öppna luckan',
+          });
+        }
+
         if (!todayEntry) {
           list.push({
             id: `goal-missing-${today}`,
             category: 'Mål & milstolpar',
             priority: 2,
-            title: `Dagens siffror för ${dateLabel(today)} saknas`,
+            title: `Dagens siffror för ${today} saknas`,
             detail: `Dagsmål: ${dailyGoal} sälj. Logga dina avslut eller TB när du är redo.`,
             icon: 'plus',
             actionLabel: 'Registrera',
@@ -166,6 +195,19 @@ export function NotificationCenter() {
         }
       } else {
         // Manager notifications: real team coverage + team pace milestones only (no private notes)
+        if (data.dailyMissionBridge?.revealed) {
+          list.push({
+            id: `advent-door-mgr-${data.dailyMissionBridge.missionDate}`,
+            category: 'Mål & milstolpar',
+            priority: 2,
+            title: 'Dagens lucka i Julkalendern är upplåst',
+            detail: `Luckan för ${data.dailyMissionBridge.missionDate} är öppen för säljteamet.`,
+            icon: 'sparkles',
+            href: '/advent',
+            actionLabel: 'Visa lucka',
+          });
+        }
+
         const activeToday = sellers.filter((s) => s.entries.some((e) => e.entry_date === today && (e.sales > 0 || (e.calls || 0) > 0)));
         const bounds = monthBounds(monthKey);
         const total = Math.max(1, workdaysInMonth(monthKey));
@@ -197,17 +239,17 @@ export function NotificationCenter() {
           priority: 3,
           title: hb.configured ? 'HeroBase03 koppling aktiv' : 'HeroBase03 inväntar konfiguration',
           detail: hb.configured
-            ? `${hb.verifiedSyncedDays} verifierade synkdagar${hb.lastSyncedAt ? ` · Senast ${dateLabel(hb.lastSyncedAt.slice(0, 10))}` : ''}.`
+            ? `${hb.verifiedSyncedDays} verifierade synkdagar${hb.lastSyncedAt ? ` · Senast ${hb.lastSyncedAt.slice(0, 10)}` : ''}.`
             : 'Registrering sker manuellt tills HeroBase03-nycklar har aktiverats.',
           icon: 'activity',
-          href: '/stats',
+          href: '/month',
           actionLabel: 'Se data',
         });
       }
     }
 
     return list.sort((a, b) => a.priority - b.priority);
-  }, [data, error, isOffline, me.role, me.username, openRegister, unreadChatCount, chatSnapshot]);
+  }, [data, error, isOffline, me.role, me.username, openRegister, openDailyFocus, unreadChatCount, chatSnapshot]);
 
   const unreadItems = items.filter((n) => !readIds.has(n.id));
   const unreadCount = unreadItems.length;

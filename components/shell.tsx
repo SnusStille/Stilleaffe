@@ -10,6 +10,7 @@ import { Icon } from './icons';
 import { EntryForm } from './entry-form';
 import { Modal } from './ui';
 import { CommandPalette } from './command-palette';
+import { DailyFocusModal } from './daily-focus';
 import { ShortcutsModal } from './shortcuts';
 import { PlatinumAurora } from './platinum-backdrop';
 import { NotificationCenter } from './notification-center';
@@ -84,6 +85,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     register,
     openRegister,
     closeRegister,
+    dailyFocusOpen,
+    closeDailyFocus,
     paletteOpen,
     setPaletteOpen,
     helpOpen,
@@ -492,9 +495,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="topbar-title">{meta.title}</span>
             </div>
             <span className="topbar-sep">·</span>
-            <span className="topbar-date">
+            <span className="topbar-date num">
               <span className="topbar-live-dot" aria-hidden="true" />
-              {dateLabel(todayISO())}
+              {data?.now?.slice(0, 10) || todayISO()}
             </span>
           </div>
 
@@ -516,9 +519,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Icon name="comments" size={16} />
               {unreadChatCount > 0 && <span className="top-dot-badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
             </Link>
-            <button className="icon-btn hide-mobile" onClick={() => setHelpOpen(true)} aria-label="Kortkommandon (?)" title="Kortkommandon (?)">
-              <Icon name="keyboard" size={16} />
-            </button>
             <button className="icon-btn" onClick={() => refresh()} aria-label="Uppdatera (R)" title="Uppdatera (R)">
               <Icon name="refresh" size={16} className={refreshing ? 'spin-icon' : ''} />
             </button>
@@ -556,6 +556,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
           date={register.date}
           entry={register.entry}
           onClose={closeRegister}
+        />
+      )}
+
+      {dailyFocusOpen && (
+        <DailyFocusModal
+          focus={data?.dailyFocusToday ?? null}
+          today={data?.now?.slice(0, 10) || todayISO()}
+          defaultSalesTarget={Number(data?.team?.find((m) => m.username === me.username)?.goals?.daily_sales || 7)}
+          defaultTbTarget={Number(data?.team?.find((m) => m.username === me.username)?.goals?.daily_tb || 3000)}
+          onClose={closeDailyFocus}
+          onSaved={async () => {
+            closeDailyFocus();
+            await reload();
+          }}
         />
       )}
 

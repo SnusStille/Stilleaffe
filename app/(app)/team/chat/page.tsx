@@ -5,7 +5,6 @@ import { useApp, type ChatSnapshot } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Skeleton } from '@/components/ui';
 import { ALLOWED_CHAT_REACTIONS } from '@/lib/chat-constants';
-import { dateLabel } from '@/lib/calc';
 import type { ChatMessage } from '@/lib/types';
 
 function formatTime(iso: string): string {
@@ -560,7 +559,7 @@ export default function TeamChatPage() {
                     <div key={m.id}>
                       {showDayDivider && (
                         <div className="chat-day-divider">
-                          <span>{dateLabel(curDay)}</span>
+                          <span className="num">{curDay}</span>
                         </div>
                       )}
 
