@@ -19,9 +19,22 @@ type CoachMessage = {
   id: string;
   role: 'user' | 'assistant' | 'error';
   content: string;
-  ts: string;
+  ts?: string;
+  createdAt?: string;
   model?: string | null;
 };
+
+function formatMsgTime(m: CoachMessage): string {
+  if (m.ts) return m.ts;
+  if (m.createdAt) {
+    try {
+      return new Date(m.createdAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
 
 type CoachThread = {
   id: string;
@@ -796,7 +809,7 @@ export default function AiCoachPage() {
             ) : (
               <div className="ai-thread">
                 {messages.map((m, idx) => (
-                  <div key={m.id} className={`ai-msg ${m.role}`}>
+                  <div key={`${m.id}-${idx}`} className={`ai-msg ${m.role}`}>
                     <div className="ai-msg-meta">
                       <span>
                         {m.role === 'user'
@@ -808,7 +821,7 @@ export default function AiCoachPage() {
                       {m.role === 'assistant' && m.model && (
                         <span className="ai-model-tag">{shortModelLabel(m.model)}</span>
                       )}
-                      {m.ts && <span>{m.ts}</span>}
+                      {formatMsgTime(m) && <span>{formatMsgTime(m)}</span>}
                     </div>
 
                     <div className="ai-msg-bubble">
@@ -845,7 +858,7 @@ export default function AiCoachPage() {
                 ))}
 
                 {streaming && (
-                  <div className="ai-msg assistant">
+                  <div className="ai-msg assistant" key="streaming-turn">
                     <div className="ai-msg-meta">
                       <span>Label Lab AI Coach</span>
                       <span className="ai-typing-label">
@@ -854,12 +867,12 @@ export default function AiCoachPage() {
                     </div>
                     <div className="ai-msg-bubble">
                       {streamingText ? (
-                        <>
+                        <div key="stream-md" className="ai-stream-wrap">
                           <AiMarkdown content={streamingText} />
                           <span className="ai-stream-cursor" aria-hidden="true" />
-                        </>
+                        </div>
                       ) : (
-                        <div className="ai-thinking">
+                        <div key="stream-wait" className="ai-thinking">
                           <span className="ai-typing-dot" />
                           <span>Läser verifierade siffror för {coachContext.scopeLabel}…</span>
                         </div>

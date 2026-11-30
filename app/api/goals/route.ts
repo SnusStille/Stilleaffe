@@ -37,9 +37,16 @@ export async function POST(req: Request) {
   if (!Number.isInteger(goals.monthly_sales) || goals.monthly_sales < 0) return err('Ogiltigt månadsmål.');
   if (goals.daily_tb < 0 || goals.weekly_tb < 0 || goals.monthly_tb < 0) return err('Ogiltigt TB-mål.');
 
-  const { error } = await admin()
+  let sb: ReturnType<typeof admin>;
+  try {
+    sb = admin();
+  } catch (e: any) {
+    return err('Databasen är inte konfigurerad: ' + (e?.message || 'okänt fel'), 503);
+  }
+
+  const { error } = await sb
     .from('user_goals')
-    .upsert({ username: targetUsername, ...goals, updated_at: new Date().toISOString() });
+    .upsert({ username: targetUsername, ...goals, updated_at: new Date().toISOString() }, { onConflict: 'username' });
   if (error) return err('Kunde inte spara mål: ' + error.message, 500);
   return NextResponse.json({ ok: true, username: targetUsername, goals }, { headers: privateHeaders });
 }

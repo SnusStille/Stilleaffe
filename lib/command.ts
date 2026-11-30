@@ -65,6 +65,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: 'månad månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet statistik analys simulator heatmap tratt',
   },
   {
+    href: '/goals',
+    label: 'Mål',
+    icon: 'goals',
+    section: 'ARBETE',
+    keywords: 'mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål',
+  },
+  {
     href: '/advent',
     label: 'Julkalendern',
     icon: 'calendar',

@@ -46,7 +46,9 @@ export function AiCoachPrism({ quiet = false }: { quiet?: boolean }) {
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(size, size);
         renderer.domElement.className = 'ai-prism-canvas';
-        host.innerHTML = '';
+        while (host.firstChild) {
+          host.removeChild(host.firstChild);
+        }
         host.appendChild(renderer.domElement);
         setWebglReady(true);
 
@@ -100,6 +102,9 @@ export function AiCoachPrism({ quiet = false }: { quiet?: boolean }) {
           ringGeo.dispose();
           ringMat.dispose();
           renderer.dispose();
+          if (renderer.domElement.parentNode === host) {
+            host.removeChild(renderer.domElement);
+          }
         };
       })
       .catch(() => {});
@@ -114,8 +119,13 @@ export function AiCoachPrism({ quiet = false }: { quiet?: boolean }) {
   return (
     <div className="ai-prism-wrap" aria-hidden="true">
       <div className="ai-prism-halo" />
-      <div ref={hostRef} className="ai-prism-host">
-        {!webglReady && (
+      <div
+        ref={hostRef}
+        className="ai-prism-host"
+        style={{ display: webglReady ? 'grid' : 'none' }}
+      />
+      {!webglReady && (
+        <div className="ai-prism-host">
           <svg viewBox="0 0 120 120" width="108" height="108" className="ai-prism-svg">
             <defs>
               <linearGradient id="prismGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -127,8 +137,8 @@ export function AiCoachPrism({ quiet = false }: { quiet?: boolean }) {
             <polygon points="60,18 96,42 84,88 36,88 24,42" fill="rgba(85,221,224,0.08)" stroke="url(#prismGrad)" strokeWidth="1.4" />
             <polygon points="60,32 82,58 60,86 38,58" fill="rgba(120,240,237,0.1)" stroke="#55DDE0" strokeWidth="1.1" />
           </svg>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

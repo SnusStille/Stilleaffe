@@ -51,9 +51,8 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if a
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== Platinum 10 pages render for stille (plus /goals & /mission redirects) =="
-for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
-C=$(code "$STILLE" /goals); check "GET /goals → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+echo "== Platinum 11 pages render for stille (plus /mission redirect) =="
+for p in / /month /goals /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 
 echo "== Julkalendern RBAC, Click-to-Open & Cron Security =="
@@ -114,6 +113,7 @@ echo "== entries, monthly goals & herobase permissions =="
 R=$(api "$STILLE" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":5,"tb_sek":2500,"calls":45,"contacts":16,"avg_call_minutes":3.5,"hours":7.5,"brandkollen_sales":2,"konsumentkollen_sales":3}'); echo "$R" | grep -q '"ok":true'; check "seller upsert ok" $?
 R=$(api "$STILLE" POST /api/monthly-goals '{"month_key":"2026-11","scope":"team","sales_target":300,"tb_target":120000}'); echo "$R" | grep -q 'Bara chefer'; check "seller cannot set team monthly goal (403)" $?
 R=$(api "$STILLE" POST /api/monthly-goals '{"month_key":"2026-11","scope":"personal","sales_target":155,"tb_target":65000,"goal_note":"Fokus"}'); echo "$R" | grep -q '"ok":true'; check "seller can set personal monthly goal" $?
+RG=$(api "$STILLE" POST /api/goals '{"daily_sales":8,"daily_tb":3500,"weekly_sales":40,"weekly_tb":17500,"monthly_sales":155,"monthly_tb":65000}'); echo "$RG" | grep -q '"ok":true'; check "seller can set day/week/month goals on /api/goals" $?
 C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/herobase/status" -H "cookie: ll_session=$STILLE"); check "seller herobase status → 403" $([ "$C" = "403" ] && echo 0 || echo 1) "$C"
 
 A=$(cookie_of affe 'AffeTest2026!')

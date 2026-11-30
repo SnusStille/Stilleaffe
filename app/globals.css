@@ -5336,6 +5336,151 @@ button.ll-rhythm-day:hover:not(:disabled) {
   .ll-cal-essentials { grid-template-columns: 1fr; }
 }
 
+/* ---------- Dashboard Month Hero & Goals Page ---------- */
+.ll-month-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: linear-gradient(155deg, rgba(85, 221, 224, 0.065), rgba(14, 19, 27, 0.96) 52%);
+  border-color: rgba(85, 221, 224, 0.24);
+}
+.ll-month-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ll-month-hero-card {
+  padding: 16px 18px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: rgba(8, 11, 16, 0.72);
+}
+.ll-month-hero-val {
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin-bottom: 10px;
+}
+.ll-month-hero-denom {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--mu);
+}
+.ll-pace-bar-wrap {
+  position: relative;
+}
+.ll-pace-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.ll-quick-period-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.ll-week-dots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ll-week-dot {
+  padding: 6px 4px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 11, 16, 0.68);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ll-week-dot.today {
+  border-color: rgba(85, 221, 224, 0.48);
+  background: rgba(85, 221, 224, 0.08);
+}
+.ll-week-dot.hit .ll-week-dot-val {
+  color: var(--tx);
+}
+.ll-week-dot-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mu);
+}
+.ll-week-dot-val {
+  font-size: 14px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  color: var(--mu);
+}
+
+.ll-goal-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ll-goal-big-num {
+  font-size: clamp(22px, 2.4vw, 27px);
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.ll-goal-denom {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--mu);
+}
+.ll-goal-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ll-goal-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ll-goal-subbox {
+  padding: 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: rgba(8, 11, 16, 0.65);
+}
+.ll-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  background: rgba(85, 221, 224, 0.1);
+  border: 1px solid rgba(85, 221, 224, 0.28);
+}
+.ll-info-box {
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(85, 221, 224, 0.2);
+  background: rgba(85, 221, 224, 0.05);
+  color: var(--tx-2);
+}
+
+
 
 
 

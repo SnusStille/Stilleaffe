@@ -399,6 +399,9 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               Analys &amp; Simulator
             </button>
           </div>
+          <Link href="/goals" className="btn btn-sm btn-ghost">
+            <Icon name="goals" size={14} /> Mål
+          </Link>
           <Link href="/history" className="btn btn-sm btn-ghost">
             <Icon name="history" size={14} /> Historik
           </Link>
