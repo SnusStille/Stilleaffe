@@ -3,7 +3,7 @@ import { sessionFromRequest } from '@/lib/auth';
 import { getUsers } from '@/lib/users';
 import {
   classifyAnthropicError,
-  getConfiguredAnthropicModel,
+  getAnthropicModelCandidates,
   getKeys,
   getServerAiCoachStatus,
   loadVerifiedAiCoachContext,
@@ -11,6 +11,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+export const maxDuration = 60;
 
 const hits = new Map<string, number[]>();
 
@@ -33,17 +34,17 @@ function parseMessages(body: any): ChatTurn[] {
           typeof m?.content === 'string' &&
           m.content.trim().length > 0,
       )
-      .slice(-12)
+      .slice(-14)
       .map((m: any) => ({
         role: m.role as 'user' | 'assistant',
-        content: m.content.trim().slice(0, 2000),
+        content: m.content.trim().slice(0, 2400),
       }));
     while (clean.length && clean[0].role !== 'user') clean.shift();
     if (clean.length && clean[clean.length - 1].role === 'user') return clean;
   }
 
   if (typeof body?.prompt === 'string' && body.prompt.trim().length > 0) {
-    return [{ role: 'user', content: body.prompt.trim().slice(0, 2000) }];
+    return [{ role: 'user', content: body.prompt.trim().slice(0, 2400) }];
   }
 
   return [];
@@ -56,6 +57,12 @@ async function isActiveSessionUser(username: string): Promise<boolean> {
   } catch {
     return username !== 'kvist';
   }
+}
+
+function isModelNotFoundResponse(status: number, detail: string, errType: string): boolean {
+  if (status === 404) return true;
+  if (status === 400 && (errType === 'not_found_error' || /\bmodel\b/i.test(detail))) return true;
+  return false;
 }
 
 export async function GET(req: Request) {
@@ -100,7 +107,7 @@ export async function POST(req: Request) {
         provider: 'Anthropic Claude',
         model: null,
         error:
-          'AI Coach saknar ANTHROPIC_API_KEY i den här miljön. Lägg in nyckeln i .env.local eller aktivera den för miljön i Vercel.',
+          'AI Coach saknar ANTHROPIC_API_KEY i den här miljön. Lägg in nyckeln i .env.local eller aktivera den för miljön (Production/Preview) i Vercel.',
       },
       503,
     );
@@ -128,7 +135,7 @@ export async function POST(req: Request) {
     return jsonReply({ connected: true, error: ctx.error }, ctx.status);
   }
 
-  const model = getConfiguredAnthropicModel();
+  const modelCandidates = getAnthropicModelCandidates();
   const wantsStream =
     body?.stream === true ||
     (body?.stream !== false && (req.headers.get('accept') || '').includes('text/event-stream'));
@@ -142,42 +149,80 @@ export async function POST(req: Request) {
       : m,
   );
 
-  const payload = JSON.stringify({
-    model,
-    max_tokens: 1400,
-    stream: wantsStream,
-    system: ctx.systemPrompt,
-    messages: modelMessages,
-  });
-
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   req.signal?.addEventListener('abort', onAbort, { once: true });
-  const timeoutId = setTimeout(() => controller.abort(), 55_000);
+  const timeoutId = setTimeout(() => controller.abort(), 56_000);
 
   try {
-    let response!: Response;
-    for (const key of keys) {
-      response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
-        },
-        body: payload,
-        signal: controller.signal,
+    let response: Response | null = null;
+    let activeModel = modelCandidates[0];
+    let lastErrorDetail = '';
+
+    modelLoop: for (let mi = 0; mi < modelCandidates.length; mi++) {
+      const candidate = modelCandidates[mi];
+      activeModel = candidate;
+      const payload = JSON.stringify({
+        model: candidate,
+        max_tokens: 1500,
+        stream: wantsStream,
+        system: ctx.systemPrompt,
+        messages: modelMessages,
       });
-      if (response.status !== 401) break;
+
+      for (const key of keys) {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+          },
+          body: payload,
+          signal: controller.signal,
+        });
+        response = res;
+        if (res.status === 401) {
+          // Try next configured key if multiple exist
+          continue;
+        }
+        if (res.ok) {
+          break modelLoop;
+        }
+
+        let detail = '';
+        let errType = '';
+        try {
+          const errBody = await res.json();
+          detail = String(errBody?.error?.message || '').slice(0, 220);
+          errType = String(errBody?.error?.type || '');
+        } catch {}
+        lastErrorDetail = detail;
+
+        if (isModelNotFoundResponse(res.status, detail, errType) && mi < modelCandidates.length - 1) {
+          // Automatically fall back to next verified Claude model
+          break;
+        }
+        break modelLoop;
+      }
+
+      if (response && response.status === 401) {
+        break modelLoop;
+      }
+    }
+
+    if (!response) {
+      return jsonReply({ connected: false, error: 'Kunde inte nå Anthropic API.' }, 502);
     }
 
     if (!response.ok) {
-      let detail = '';
-      try {
-        const errBody = await response.json();
-        detail = String(errBody?.error?.message || '').slice(0, 180);
-      } catch {}
-      const classified = classifyAnthropicError(response.status, detail, model);
+      if (!lastErrorDetail) {
+        try {
+          const errBody = await response.json();
+          lastErrorDetail = String(errBody?.error?.message || '').slice(0, 220);
+        } catch {}
+      }
+      const classified = classifyAnthropicError(response.status, lastErrorDetail, activeModel);
       return jsonReply({ connected: true, error: classified.message }, classified.status);
     }
 
@@ -192,7 +237,7 @@ export async function POST(req: Request) {
       return jsonReply({
         connected: true,
         provider: 'Anthropic Claude',
-        model: result?.model || model,
+        model: result?.model || activeModel,
         text,
       });
     }
@@ -209,46 +254,55 @@ export async function POST(req: Request) {
       async start(streamCtrl) {
         const reader = upstream.getReader();
         let buffer = '';
-        let resolvedModel = model;
+        let resolvedModel = activeModel;
 
         const sendEvent = (obj: Record<string, unknown>) => {
           streamCtrl.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
         };
 
+        const processFrame = (frame: string) => {
+          const dataLines = frame
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).replace(/^ /, ''));
+          if (!dataLines.length) return;
+
+          const raw = dataLines.join('\n').trim();
+          if (!raw || raw === '[DONE]') return;
+
+          let evt: any;
+          try {
+            evt = JSON.parse(raw);
+          } catch {
+            return;
+          }
+
+          if (evt?.type === 'message_start' && evt?.message?.model) {
+            resolvedModel = String(evt.message.model);
+          } else if (evt?.type === 'content_block_delta' && evt?.delta?.type === 'text_delta' && typeof evt.delta.text === 'string') {
+            sendEvent({ type: 'delta', text: evt.delta.text });
+          } else if (evt?.type === 'error') {
+            sendEvent({ type: 'error', error: String(evt?.error?.message || 'Strömningsfel från AI-tjänsten.') });
+          }
+        };
+
         try {
-          sendEvent({ type: 'start', model });
+          sendEvent({ type: 'start', model: activeModel });
           while (true) {
             const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
+            buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+            buffer = buffer.replace(/\r\n/g, '\n');
 
-            const frames = buffer.split('\n\n');
-            buffer = frames.pop() || '';
+            let sep: number;
+            while ((sep = buffer.indexOf('\n\n')) !== -1) {
+              const frame = buffer.slice(0, sep);
+              buffer = buffer.slice(sep + 2);
+              processFrame(frame);
+            }
 
-            for (const frame of frames) {
-              const dataLines = frame
-                .split('\n')
-                .filter((line) => line.startsWith('data:'))
-                .map((line) => line.slice(5).trim());
-              if (!dataLines.length) continue;
-
-              const raw = dataLines.join('\n');
-              if (raw === '[DONE]') continue;
-
-              let evt: any;
-              try {
-                evt = JSON.parse(raw);
-              } catch {
-                continue;
-              }
-
-              if (evt?.type === 'message_start' && evt?.message?.model) {
-                resolvedModel = String(evt.message.model);
-              } else if (evt?.type === 'content_block_delta' && evt?.delta?.type === 'text_delta' && typeof evt.delta.text === 'string') {
-                sendEvent({ type: 'delta', text: evt.delta.text });
-              } else if (evt?.type === 'error') {
-                sendEvent({ type: 'error', error: String(evt?.error?.message || 'Strömningsfel från AI-tjänsten.') });
-              }
+            if (done) {
+              if (buffer.trim()) processFrame(buffer);
+              break;
             }
           }
 

@@ -56,11 +56,16 @@ for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent
 C=$(code "$STILLE" /goals); check "GET /goals → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 
-echo "== Daily Mission RBAC & Cron Security =="
+echo "== Julkalendern RBAC, Click-to-Open & Cron Security =="
 DM_S=$(api "$STILLE" GET /api/advent)
 echo "$DM_S" | python3 -c "import json,sys; d=json.load(sys.stdin); m=d.get('missionData',{}); sys.exit(0 if m.get('viewerRole')=='seller' and m.get('admin') is None and m.get('primaryMission',{}).get('revealed') is True else 1)"; check "Seller /api/advent returns revealed next-workday mission and null admin" $?
+PDATE=$(echo "$DM_S" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('missionData',{}).get('primaryDate',''))")
+DM_OPEN=$(api "$STILLE" POST /api/advent "{\"action\":\"open_mission\",\"missionDate\":\"$PDATE\"}")
+echo "$DM_OPEN" | grep -q '"ok":true'; check "Seller can open tomorrow Julkalender door (open_mission)" $?
+DM_S2=$(api "$STILLE" GET /api/advent)
+echo "$DM_S2" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('missionData',{}).get('primaryMission',{}).get('openedBySellerAt') else 1)"; check "Julkalendern openedBySellerAt persists on reload" $?
 DM_S_EDIT=$(api "$STILLE" POST /api/advent '{"action":"update_mission","missionDate":"2026-12-03","workHours":5,"salesTarget":3,"focusKey":"avslut"}')
-echo "$DM_S_EDIT" | grep -q 'Endast chefer'; check "Seller cannot modify Daily Mission (403)" $?
+echo "$DM_S_EDIT" | grep -q 'Endast chefer'; check "Seller cannot modify Julkalendern (403)" $?
 CRON_ANON=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/missions/cron")
 check "POST /api/missions/cron without secret → 401" $([ "$CRON_ANON" = "401" ] && echo 0 || echo 1) "$CRON_ANON"
 HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
@@ -81,6 +86,11 @@ check "Team Chat anonymous → 401" $([ "$CHAT_ANON" = "401" ] && echo 0 || echo
 
 AI_GET=$(api "$STILLE" GET /api/ai-coach)
 echo "$AI_GET" | grep -q '"provider":"Anthropic Claude"'; check "AI Coach GET reports Anthropic Claude provider" $?
+echo "$AI_GET" | grep -q '"connected":false' && echo "$AI_GET" | grep -q '"model":null'; check "AI Coach GET reports honest disconnected state when API key is absent" $?
+AI_THREADS_ANON=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ai-coach/threads")
+check "AI Coach threads anonymous → 401" $([ "$AI_THREADS_ANON" = "401" ] && echo 0 || echo 1) "$AI_THREADS_ANON"
+AI_THREAD_CREATE=$(api "$STILLE" POST /api/ai-coach/threads '{"threadId":"thread-e2e-1","title":"E2E Tråd"}')
+echo "$AI_THREAD_CREATE" | grep -q '"ok":true'; check "AI Coach thread creation ok" $?
 AI_RES=$(curl -s -o /tmp/ai.json -w '%{http_code}' -X POST "$BASE/api/ai-coach" -H "cookie: ll_session=$STILLE" -H 'content-type: application/json' --data '{"prompt":"Analysera min månad"}')
 check "AI Coach returns honest 503 when ANTHROPIC_API_KEY is absent locally" $([ "$AI_RES" = "503" ] && grep -q '"connected":false' /tmp/ai.json && echo 0 || echo 1) "$AI_RES"
 

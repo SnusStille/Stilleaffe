@@ -483,6 +483,44 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
       mission: activeDb.daily_missions[0] as StoredMissionRow,
       isTestSample: false,
     });
-    expect(sampleHtml).toContain('Öppna The Daily Mission i Label Lab');
+    expect(sampleHtml).toContain('Öppna Julkalendern i Label Lab');
+    expect(sampleHtml).toContain('JULKALENDERN');
+    expect(sampleHtml).toContain('#080B10');
+    expect(sampleHtml).toContain('#55DDE0');
+  });
+
+  it('Scenario 16: Seller click-to-open persists opened_by_seller_at and hides it from managers', async () => {
+    const thurs = new Date(stockholmLocalToEpochMs('2026-12-03', 8, 30, 0));
+    const { markMissionOpenedBySeller } = await import('@/lib/mission');
+
+    // Initial state: seller sees tomorrow (2026-12-04) ready to open, openedBySellerAt = null
+    const beforeOpen = await getMissionDashboardPayload({
+      role: 'seller',
+      username: 'stille',
+      now: thurs,
+    });
+    expect(beforeOpen.primaryDate).toBe('2026-12-04');
+    expect(beforeOpen.primaryMission?.openedBySellerAt).toBeNull();
+
+    // Seller clicks "Öppna lucka" -> persists opened_by_seller_at
+    const opened = await markMissionOpenedBySeller({ missionDate: '2026-12-04', sellerUsername: 'stille', now: thurs });
+    expect(opened.openedAt).toBeTruthy();
+
+    // Reloading confirms persisted opened_by_seller_at
+    const afterOpen = await getMissionDashboardPayload({
+      role: 'seller',
+      username: 'stille',
+      now: thurs,
+    });
+    expect(afterOpen.primaryMission?.openedBySellerAt).toBe(opened.openedAt);
+
+    // Managers at 10:00 on 2026-12-04 still do not receive seller-only openedBySellerAt metadata
+    const fridayAt10 = new Date(stockholmLocalToEpochMs('2026-12-04', 10, 5, 0));
+    const managerView = await getMissionDashboardPayload({
+      role: 'manager',
+      username: 'affe',
+      now: fridayAt10,
+    });
+    expect(managerView.primaryMission?.openedBySellerAt).toBeNull();
   });
 });

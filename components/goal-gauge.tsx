@@ -42,9 +42,9 @@ export function GoalGauge({
       <svg viewBox="0 0 200 112" className="goal-gauge-svg" role="img" aria-label={`${label}: ${pct}%`}>
         <defs>
           <linearGradient id={`gg-${id}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#22d3ee" />
-            <stop offset="60%" stopColor="#38bdf8" />
-            <stop offset="100%" stopColor="#34d399" />
+            <stop offset="0%" stopColor="#78F0ED" />
+            <stop offset="55%" stopColor="#55DDE0" />
+            <stop offset="100%" stopColor="#20BFC7" />
           </linearGradient>
         </defs>
         <path

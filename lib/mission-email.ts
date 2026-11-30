@@ -12,7 +12,7 @@ import {
 import { isMondayToFriday, type MonthlyPaceAnalysis } from './mission-pace';
 import { admin } from './secrets';
 
-export const DAILY_MISSION_EMAIL_SUBJECT = 'Label Lab — Dagens Daily Mission';
+export const DAILY_MISSION_EMAIL_SUBJECT = 'Label Lab — Dagens Julkalenderlucka';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/i;
 
@@ -114,7 +114,7 @@ export async function dispatchDailyMissionCronEmail(options?: {
       recipientEmail: null,
       providerMessageId: null,
       attempts: 0,
-      message: `Helg (${missionDate}) — inget Daily Mission skickas lördag eller söndag.`,
+      message: `Helg (${missionDate}) — ingen lucka skickas lördag eller söndag.`,
     };
   }
 
@@ -280,7 +280,7 @@ export async function dispatchDailyMissionCronEmail(options?: {
     providerMessageId: messageId,
     attempts,
     message: messageId
-      ? `Dagens Daily Mission skickades till ${recipient.email} (ID ${messageId}).`
+      ? `Dagens Julkalenderlucka skickades till ${recipient.email} (ID ${messageId}).`
       : `Utskick misslyckades efter ${attempts} försök: ${lastErr}`,
   };
 }

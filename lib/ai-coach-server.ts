@@ -7,8 +7,9 @@ import { addDays, monthBounds, monthOf, todayISO, workdaysBetween } from '@/lib/
 import {
   buildAiCoachContext,
   buildAiCoachSystemPrompt,
-  DEFAULT_ANTHROPIC_MODEL,
   formatAiCoachStatus,
+  resolveAnthropicModelCandidates,
+  sanitizeAnthropicModel,
 } from '@/lib/ai-coach';
 import type {
   AiCoachStatus,
@@ -16,6 +17,7 @@ import type {
   Entry,
   Goals,
   HeroBaseVerificationStatus,
+  HourlyMap,
   MonthlyGoalRow,
   PublicEntry,
   Role,
@@ -23,7 +25,11 @@ import type {
 } from '@/lib/types';
 
 export function getConfiguredAnthropicModel(): string {
-  return (process.env.ANTHROPIC_MODEL || '').trim() || DEFAULT_ANTHROPIC_MODEL;
+  return sanitizeAnthropicModel(process.env.ANTHROPIC_MODEL);
+}
+
+export function getAnthropicModelCandidates(): string[] {
+  return resolveAnthropicModelCandidates(process.env.ANTHROPIC_MODEL);
 }
 
 export async function getServerAiCoachStatus(): Promise<AiCoachStatus> {
@@ -33,6 +39,23 @@ export async function getServerAiCoachStatus(): Promise<AiCoachStatus> {
     model: getConfiguredAnthropicModel(),
     source: status.source,
   });
+}
+
+function parseHourlyMap(raw: unknown): HourlyMap | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: HourlyMap = {};
+  for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{1,2}$/.test(k) || !val || typeof val !== 'object') continue;
+    const h = Number(k);
+    if (h < 0 || h > 23) continue;
+    const v = val as Record<string, unknown>;
+    out[String(h).padStart(2, '0')] = {
+      calls: Math.max(0, Number(v.calls || 0)),
+      contacts: Math.max(0, Number(v.contacts || 0)),
+      sales: Math.max(0, Number(v.sales || 0)),
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 function toEntry(row: any): Entry {
@@ -51,7 +74,7 @@ function toEntry(row: any): Entry {
     pause_minutes: row.pause_minutes == null ? null : Number(row.pause_minutes),
     answered_calls: row.answered_calls == null ? null : Number(row.answered_calls),
     unanswered_calls: row.unanswered_calls == null ? null : Number(row.unanswered_calls),
-    hourly_sales: null,
+    hourly_sales: parseHourlyMap(row.hourly_sales),
     herobase_synced_at: row.herobase_synced_at ?? null,
     note: row.note ?? null,
     rating: row.rating == null ? null : Number(row.rating),
@@ -80,7 +103,7 @@ function toPublicEntry(e: Entry): PublicEntry {
     pause_minutes: e.pause_minutes ?? null,
     answered_calls: e.answered_calls ?? null,
     unanswered_calls: e.unanswered_calls ?? null,
-    hourly_sales: null,
+    hourly_sales: e.hourly_sales ?? null,
     herobase_synced_at: e.herobase_synced_at ?? null,
     brandkollen_sales: e.brandkollen_sales,
     konsumentkollen_sales: e.konsumentkollen_sales,
@@ -169,7 +192,7 @@ export async function loadVerifiedAiCoachContext(params: {
     const heroBaseStatus: HeroBaseVerificationStatus = {
       configured: hbConfigured,
       verifiedSyncedDays: new Set(syncedDates.map((e) => `${e.seller_username}:${e.entry_date}`)).size,
-      hasHourlyData: false,
+      hasHourlyData: allEntries.some((e) => Boolean(e.hourly_sales)),
       lastSyncedAt: syncedDates.map((e) => e.herobase_synced_at as string).sort().pop() || null,
     };
 

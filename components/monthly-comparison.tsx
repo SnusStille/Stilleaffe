@@ -149,8 +149,8 @@ export function MonthlyComparisonCard({
                     <stop offset="100%" stopColor="#10b981" stopOpacity={0.62} />
                   </linearGradient>
                   <linearGradient id="llMcSel" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#67e8f9" stopOpacity={0.95} />
-                    <stop offset="100%" stopColor="#0891b2" stopOpacity={0.68} />
+                    <stop offset="0%" stopColor="#78F0ED" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#20BFC7" stopOpacity={0.72} />
                   </linearGradient>
                   <linearGradient id="llMcIdle" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="rgba(148, 163, 184, 0.36)" />
@@ -262,7 +262,7 @@ export function MonthlyComparisonCard({
                   key={row.monthKey}
                   style={
                     active
-                      ? { background: 'rgba(34, 211, 238, 0.08)', boxShadow: 'inset 3px 0 0 var(--aqua)' }
+                      ? { background: 'rgba(85, 221, 224, 0.08)', boxShadow: 'inset 3px 0 0 var(--aqua)' }
                       : undefined
                   }
                 >

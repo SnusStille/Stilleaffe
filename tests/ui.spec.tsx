@@ -162,10 +162,10 @@ describe('<CommandPalette/>', () => {
     const commands = commandsFor(buildCommands(), 'seller');
     render(<CommandPalette open onClose={() => {}} commands={commands} onRun={onRun} />);
     const input = screen.getByLabelText('Sök kommandon') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'daily mission' } });
+    fireEvent.change(input, { target: { value: 'julkalender' } });
     const options = screen.getAllByRole('option');
     expect(options.length).toBeGreaterThanOrEqual(1);
-    expect(options[0].textContent).toContain('Daily Mission');
+    expect(options[0].textContent).toContain('Julkalendern');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onRun).toHaveBeenCalledWith(expect.objectContaining({ action: expect.objectContaining({ type: 'navigate', href: '/advent' }) }));
     cleanup();
@@ -682,12 +682,18 @@ describe('Platinum Refinement 2.0 invariants', () => {
           JSON.stringify({
             connected: true,
             provider: 'Anthropic Claude',
-            model: 'claude-sonnet-5-5',
+            model: 'claude-sonnet-4-5-20250929',
             source: 'env',
-            reason: 'Anthropic Claude (claude-sonnet-5-5) är ansluten och redo.',
+            reason: 'Anthropic Claude (claude-sonnet-4-5-20250929) är ansluten och redo.',
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
+      }
+      if (url.startsWith('/api/ai-coach/threads')) {
+        return new Response(JSON.stringify({ ok: true, threads: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
       }
       if (url === '/api/ai-coach' && init?.method === 'POST') {
         const encoder = new TextEncoder();
@@ -695,7 +701,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
           start(controller) {
             controller.enqueue(encoder.encode('data: {"type":"delta","text":"**Fokus idag:** "}\n\n'));
             controller.enqueue(encoder.encode('data: {"type":"delta","text":"Kör 15 kalla samtal före lunch."}\n\n'));
-            controller.enqueue(encoder.encode('data: {"type":"done","model":"claude-sonnet-5-5","usage":{"input_tokens":100,"output_tokens":20}}\n\n'));
+            controller.enqueue(encoder.encode('data: {"type":"done","model":"claude-sonnet-4-5-20250929","usage":{"input_tokens":100,"output_tokens":20}}\n\n'));
             controller.close();
           },
         });
@@ -708,7 +714,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     });
 
     const aiLive = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
-    await waitFor(() => expect(aiLive.container.textContent).toContain('claude-sonnet-5-5'));
+    await waitFor(() => expect(aiLive.container.textContent).toContain('Ansluten · claude-sonnet-4-5'));
     const aiInput = aiLive.container.querySelector('.ai-textarea') as HTMLTextAreaElement;
     expect(aiInput).toBeTruthy();
     expect(aiInput.disabled).toBe(false);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_ANTHROPIC_MODEL,
   buildAiCoachContext,
   buildAiCoachSystemPrompt,
   formatAiCoachStatus,
@@ -91,10 +92,10 @@ describe('buildAiCoachContext, status & prompts', () => {
     expect(s.model).toBeNull();
     expect(s.reason).toContain('ANTHROPIC_API_KEY');
 
-    const live = formatAiCoachStatus({ configured: true, model: 'claude-sonnet-5-5', source: 'env' });
+    const live = formatAiCoachStatus({ configured: true, model: DEFAULT_ANTHROPIC_MODEL, source: 'env' });
     expect(live.connected).toBe(true);
     expect(live.provider).toBe('Anthropic Claude');
-    expect(live.model).toBe('claude-sonnet-5-5');
+    expect(live.model).toBe('claude-sonnet-4-5-20250929');
   });
 
   it('includes personal focus and accurate metrics for seller', () => {

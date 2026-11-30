@@ -66,10 +66,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/advent',
-    label: 'Daily Mission',
+    label: 'Julkalendern',
     icon: 'calendar',
     section: 'ARBETE',
-    keywords: 'daily mission uppdrag arbetstid månadstakt förbered dig schema 10:00 julkalender decemberluckor',
+    keywords: 'julkalender julkalendern lucka luckor arbetstid säljmål fokusområde morgondagens arbetspass 10:00 mission',
   },
   {
     href: '/history',

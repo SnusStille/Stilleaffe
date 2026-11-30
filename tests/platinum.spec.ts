@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET as dailyFocusGet, POST as dailyFocusPost, PATCH as dailyFocusPatch } from '@/app/api/daily-focus/route';
 import { GET as chatGet, POST as chatPost } from '@/app/api/chat/route';
 import { GET as aiCoachGet, POST as aiCoachPost } from '@/app/api/ai-coach/route';
+import { GET as aiThreadsGet, POST as aiThreadsPost } from '@/app/api/ai-coach/threads/route';
 import { POST as passwordPost } from '@/app/api/account/password/route';
 import { buildDailyFocusReminder, isWorkdayISO } from '@/lib/daily-focus-helpers';
 import { computeUnreadCount, toggleReactionMap } from '@/lib/chat-store';
@@ -162,6 +163,7 @@ describe('AI Coach status, live Anthropic integration & RBAC', () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.supabase.co';
     process.env.SUPABASE_SECRET_KEY = 'mock-secret';
     process.env.ANTHROPIC_API_KEY = 'sk-ant-test-key';
+    // Even if an old/broken alias like claude-sonnet-5-5 is lingering in env, server sanitizes it to claude-sonnet-4-5-20250929
     process.env.ANTHROPIC_MODEL = 'claude-sonnet-5-5';
 
     const capturedAnthropicBodies: any[] = [];
@@ -242,7 +244,7 @@ describe('AI Coach status, live Anthropic integration & RBAC', () => {
         }
         return new Response(
           JSON.stringify({
-            model: 'claude-sonnet-5-5',
+            model: body.model || 'claude-sonnet-4-5-20250929',
             content: [{ type: 'text', text: '**Rekommendation:** Fokusera på öppningen.' }],
             usage: { input_tokens: 120, output_tokens: 45 },
           }),
@@ -258,7 +260,13 @@ describe('AI Coach status, live Anthropic integration & RBAC', () => {
     const statusJson = await statusRes.json();
     expect(statusJson.connected).toBe(true);
     expect(statusJson.provider).toBe('Anthropic Claude');
-    expect(statusJson.model).toBe('claude-sonnet-5-5');
+    expect(statusJson.model).toBe('claude-sonnet-4-5-20250929');
+
+    // Threads endpoint RBAC & validation check
+    expect((await aiThreadsGet(req('/api/ai-coach/threads'))).status).toBe(401);
+    expect((await aiThreadsGet(req('/api/ai-coach/threads', { headers: as('kvist', 'seller') }))).status).toBe(403);
+    expect((await aiThreadsPost(req('/api/ai-coach/threads', { method: 'POST', headers: as('stille', 'seller'), body: { title: 'saknar id' } }))).status).toBe(400);
+    expect((await aiThreadsPost(req('/api/ai-coach/threads', { method: 'POST', headers: as('stille', 'seller'), body: { threadId: 'thread-test-1', title: 'Testsession' } }))).status).toBe(200);
 
     // 1. JSON mode for seller (receives own daily focus)
     const jsonRes = await aiCoachPost(
@@ -271,6 +279,8 @@ describe('AI Coach status, live Anthropic integration & RBAC', () => {
     expect(jsonRes.status).toBe(200);
     const jsonPayload = await jsonRes.json();
     expect(jsonPayload.connected).toBe(true);
+    expect(jsonPayload.model).toBe('claude-sonnet-4-5-20250929');
+    expect(capturedAnthropicBodies[0].model).toBe('claude-sonnet-4-5-20250929');
     expect(jsonPayload.text).toContain('Fokusera på öppningen');
     expect(JSON.stringify(capturedAnthropicBodies[0])).toContain('PRIVAT_FOKUSOMRADE');
 

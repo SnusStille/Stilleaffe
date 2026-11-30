@@ -19,11 +19,17 @@ export const admin = () => {
  * stored in app_settings is still read so existing installations keep working,
  * but it can no longer be written from the UI.
  */
+const cleanSecret = (raw: unknown): string =>
+  String(raw ?? '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+
 export async function keyStatus(): Promise<{ configured: boolean; source: 'env' | 'db' | null }> {
-  if ((process.env.ANTHROPIC_API_KEY || '').trim()) return { configured: true, source: 'env' };
+  if (cleanSecret(process.env.ANTHROPIC_API_KEY)) return { configured: true, source: 'env' };
   try {
     const { data } = await admin().from('app_settings').select('value').eq('key', 'anthropic_api_key').maybeSingle();
-    return data?.value ? { configured: true, source: 'db' } : { configured: false, source: null };
+    return cleanSecret(data?.value) ? { configured: true, source: 'db' } : { configured: false, source: null };
   } catch {
     return { configured: false, source: null };
   }
@@ -31,11 +37,11 @@ export async function keyStatus(): Promise<{ configured: boolean; source: 'env' 
 
 export async function getKeys(): Promise<string[]> {
   const out: string[] = [];
-  const env = (process.env.ANTHROPIC_API_KEY || '').trim();
+  const env = cleanSecret(process.env.ANTHROPIC_API_KEY);
   if (env) out.push(env);
   try {
     const { data } = await admin().from('app_settings').select('value').eq('key', 'anthropic_api_key').maybeSingle();
-    const db = (data?.value || '').trim();
+    const db = cleanSecret(data?.value);
     if (db && !out.includes(db)) out.push(db);
   } catch {}
   return out;

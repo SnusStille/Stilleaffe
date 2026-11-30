@@ -46,8 +46,8 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/team': { section: 'Team', title: 'Teamöversikt' },
   '/team/stats': { section: 'Team', title: 'Teamöversikt · Analys' },
   '/team/chat': { section: 'Team', title: 'Gruppchatt' },
-  '/advent': { section: 'Arbete', title: 'Daily Mission' },
-  '/mission': { section: 'Arbete', title: 'Daily Mission' },
+  '/advent': { section: 'Arbete', title: 'Julkalendern' },
+  '/mission': { section: 'Arbete', title: 'Julkalendern' },
   '/settings': { section: 'Konto', title: 'Mina inställningar' },
 };
 
@@ -606,7 +606,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         <Link href="/advent" className={`mobile-dock-item ${active('/advent') ? 'on' : ''}`}>
           <Icon name="calendar" size={17} />
-          <span>Mission</span>
+          <span>Kalender</span>
         </Link>
         {isSeller ? (
           <button type="button" className="mobile-dock-item cta" onClick={() => openRegister()}>
