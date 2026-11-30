@@ -212,7 +212,7 @@ export async function loadVerifiedAiCoachContext(params: {
       ? dailyFocusHistory.find((f) => f.focus_date === td) || null
       : null;
 
-    const subject = me.role === 'manager' ? requestedSubject || 'team' : me.username;
+    const subject = isSeller ? me.username : requestedSubject || 'team';
     const summary = buildAiCoachContext({
       viewerRole: me.role,
       viewerUsername: me.username,

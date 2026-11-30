@@ -66,10 +66,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/goals',
-    label: 'Mål',
+    label: 'Mina mål',
     icon: 'goals',
     section: 'ARBETE',
-    keywords: 'mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål',
+    keywords: 'mina mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål',
   },
   {
     href: '/advent',
@@ -117,7 +117,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/settings',
-    label: 'Mina inställningar',
+    label: 'Konto',
     icon: 'settings',
     section: 'KONTO',
     keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk inställningar',

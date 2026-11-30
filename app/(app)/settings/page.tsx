@@ -276,7 +276,7 @@ export default function SettingsPage() {
       <header className="ll-header">
         <div>
           <span className="ll-kicker aqua">KONTO · SÄKERHET &amp; SYSTEM</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Mina inställningar</h1>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Konto</h1>
           <p className="ll-subtitle">
             Hantera lösenord, ljud och notiser{isManager ? ', samt HeroBase03-synk och systemstatus' : ''}.
           </p>

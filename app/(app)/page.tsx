@@ -275,7 +275,7 @@ export default function DashboardPage() {
 
         <div className="ll-actions">
           <Link href="/goals" className="btn btn-ghost">
-            <Icon name="goals" size={15} /> Mål
+            <Icon name="goals" size={15} /> Mina mål
           </Link>
           {!isManager && (
             <>

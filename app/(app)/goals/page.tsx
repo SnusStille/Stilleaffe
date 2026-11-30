@@ -8,13 +8,13 @@ import { Badge, Progress, Skeleton } from '@/components/ui';
 import {
   addDays,
   currentMonthKey,
-  dateLabel,
   f1,
   fmt,
   fmtMoney,
   isWorkday,
   monthBounds,
   monthLabel,
+  monthOptions,
   pct,
   todayISO,
   weekMonday,
@@ -54,6 +54,19 @@ export default function GoalsPage() {
     [data?.team, activeSellerUsername, sellers],
   );
 
+  const subjectEntries = useMemo<Entry[]>(() => {
+    if (!data) return [];
+    if (!isManager) return (data.myEntries || []) as Entry[];
+    return (activeSeller?.entries || []) as Entry[];
+  }, [data, isManager, activeSeller?.entries]);
+
+  const selectableMonths = useMemo(() => {
+    const past = monthOptions(subjectEntries, curMonth);
+    const set = new Set<string>([...past, curMonth, upcomingMonth]);
+    for (const mg of data?.monthlyGoals || []) set.add(mg.month_key);
+    return [...set].sort().reverse();
+  }, [subjectEntries, curMonth, upcomingMonth, data?.monthlyGoals]);
+
   const baselineByUser = useMemo(() => {
     const map: Record<string, Goals> = {};
     for (const m of data?.team || []) map[m.username] = m.goals;
@@ -76,11 +89,7 @@ export default function GoalsPage() {
     goal_note: '',
   };
 
-  // State för formulär: Månad, Vecka & Dag
-  const [teamMonthSales, setTeamMonthSales] = useState('');
-  const [teamMonthTb, setTeamMonthTb] = useState('');
-  const [teamMonthNote, setTeamMonthNote] = useState('');
-
+  // Unified Mina mål form state
   const [monthSales, setMonthSales] = useState('');
   const [monthTb, setMonthTb] = useState('');
   const [monthNote, setMonthNote] = useState('');
@@ -93,10 +102,15 @@ export default function GoalsPage() {
   const [dayGoalText, setDayGoalText] = useState('');
   const [dayFocusArea, setDayFocusArea] = useState('');
 
-  const [savingAll, setSavingAll] = useState(false);
-  const [savingSection, setSavingSection] = useState<'month' | 'team' | 'week-day' | null>(null);
+  // Manager team target state
+  const [teamMonthSales, setTeamMonthSales] = useState('');
+  const [teamMonthTb, setTeamMonthTb] = useState('');
+  const [teamMonthNote, setTeamMonthNote] = useState('');
 
-  // Synka formulären när data / vald månad / vald säljare ändras
+  const [savingAll, setSavingAll] = useState(false);
+  const [savingTeam, setSavingTeam] = useState(false);
+
+  // Sync monthly goal fields when selectedMonth or seller changes (strictly isolated per month)
   useEffect(() => {
     setTeamMonthSales(String(resolvedGoals.team.sales_target ?? 140));
     setTeamMonthTb(String(resolvedGoals.team.tb_target ?? 60000));
@@ -116,6 +130,7 @@ export default function GoalsPage() {
     personalMonthGoal.goal_note,
   ]);
 
+  // Sync week & day targets
   useEffect(() => {
     const g = activeSeller?.goals || {
       daily_sales: 7,
@@ -139,13 +154,7 @@ export default function GoalsPage() {
     if (data?.dailyFocusToday?.tb_target) setDayTb(String(data.dailyFocusToday.tb_target));
   }, [isManager, data?.dailyFocusToday]);
 
-  // Verkliga siffror för Månad, Vecka & Idag
-  const subjectEntries = useMemo<Entry[]>(() => {
-    if (!data) return [];
-    if (!isManager) return (data.myEntries || []) as Entry[];
-    return (activeSeller?.entries || []) as Entry[];
-  }, [data, isManager, activeSeller?.entries]);
-
+  // Actual performance math for Smart måltakt
   const selBounds = useMemo(() => monthBounds(selectedMonth), [selectedMonth]);
   const monthEntriesList = useMemo(
     () => subjectEntries.filter((e) => e.entry_date >= selBounds.start && e.entry_date <= selBounds.end),
@@ -153,6 +162,12 @@ export default function GoalsPage() {
   );
   const actualMonthSales = monthEntriesList.reduce((s, e) => s + Number(e.sales || 0), 0);
   const actualMonthTb = monthEntriesList.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const loggedDays = monthEntriesList.length;
+
+  const monthHoursRows = monthEntriesList.filter((e) => e.hours != null && Number(e.hours) > 0);
+  const loggedHours = monthHoursRows.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const salesWithHours = monthHoursRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const salesPerHour = loggedHours > 0 ? salesWithHours / loggedHours : null;
 
   const mon = weekMonday(today);
   const sun = addDays(mon, 6);
@@ -171,10 +186,20 @@ export default function GoalsPage() {
   const actualDayTb = todayEntriesList.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
 
   const workdays = Math.max(1, workdaysInMonth(selectedMonth));
-  const curBounds = useMemo(() => monthBounds(curMonth), [curMonth]);
-  const curWorkdays = Math.max(1, workdaysInMonth(curMonth));
-  const curElapsed = today < curBounds.start ? 0 : workdaysBetween(curBounds.start, today > curBounds.end ? curBounds.end : today);
-  const curRemaining = Math.max(0, curWorkdays - curElapsed + (isWorkday(today) && today <= curBounds.end ? 1 : 0));
+  const isCurrent = selectedMonth === curMonth;
+  const isFuture = selectedMonth > curMonth;
+  const isPast = selectedMonth < curMonth;
+
+  const elapsedWorkdays = isCurrent
+    ? Math.max(1, today < selBounds.start ? 0 : workdaysBetween(selBounds.start, today > selBounds.end ? selBounds.end : today))
+    : isPast
+      ? workdays
+      : 0;
+  const remainingWorkdays = isCurrent
+    ? Math.max(0, workdays - elapsedWorkdays + (isWorkday(today) && today <= selBounds.end ? 1 : 0))
+    : isFuture
+      ? workdays
+      : 0;
 
   const parsedMonthSales = Math.max(0, Math.round(Number(monthSales) || 0));
   const parsedMonthTb = Math.max(0, Math.round(Number(monthTb) || 0));
@@ -186,11 +211,133 @@ export default function GoalsPage() {
   const monthPacePct = pct(actualMonthSales, parsedMonthSales);
   const weekPacePct = pct(actualWeekSales, parsedWeekSales);
   const dayPacePct = pct(actualDaySales, parsedDaySales);
-  const expectedCurMonthPct = selectedMonth === curMonth ? pct(curElapsed, curWorkdays) : 0;
+  const expectedPacePct = isCurrent ? pct(elapsedWorkdays, workdays) : isPast ? 100 : 0;
 
-  const needPerDay = selectedMonth === curMonth
-    ? requiredDailyRate({ current: actualMonthSales, target: parsedMonthSales, remainingWorkdays: curRemaining })
+  const needPerDay = isCurrent || isFuture
+    ? requiredDailyRate({
+        current: actualMonthSales,
+        target: parsedMonthSales,
+        remainingWorkdays: Math.max(1, remainingWorkdays),
+      })
     : null;
+
+  const needTbPerDay =
+    (isCurrent || isFuture) && remainingWorkdays > 0
+      ? Math.max(0, parsedMonthTb - actualMonthTb) / remainingWorkdays
+      : null;
+
+  // Smart måltakt — computed strictly from actual logged days & workdays
+  const smartPace = useMemo(() => {
+    const actualAvgPerLoggedDay = loggedDays > 0 ? actualMonthSales / loggedDays : null;
+    const actualTbPerLoggedDay = loggedDays > 0 ? actualMonthTb / loggedDays : null;
+
+    if (isFuture) {
+      const targetPerDay = parsedMonthSales / workdays;
+      return {
+        tone: 'ice' as const,
+        badge: 'Kommande månad',
+        headline: `${workdays} arbetsdagar planerade i ${monthLabel(selectedMonth, 'short')}.`,
+        advice: `För att nå ${fmt(parsedMonthSales)} sälj krävs ${f1(targetPerDay)} sälj/dag (${fmtMoney(parsedMonthTb / workdays)} TB/dag).`,
+        actualAvgPerLoggedDay,
+        actualTbPerLoggedDay,
+      };
+    }
+
+    if (isPast) {
+      const hit = actualMonthSales >= parsedMonthSales && parsedMonthSales > 0;
+      return {
+        tone: (hit ? 'mint' : 'default') as 'mint' | 'default',
+        badge: hit ? 'Mål nått' : 'Avslutad månad',
+        headline: `${fmt(actualMonthSales)} av ${fmt(parsedMonthSales)} sälj på ${loggedDays} loggade dagar.`,
+        advice:
+          actualAvgPerLoggedDay != null
+            ? `Ditt faktiska snitt var ${f1(actualAvgPerLoggedDay)} sälj/dag och ${fmtMoney(actualTbPerLoggedDay || 0)} TB/dag.`
+            : 'Inga loggade dagar registrerades den här månaden.',
+        actualAvgPerLoggedDay,
+        actualTbPerLoggedDay,
+      };
+    }
+
+    if (parsedMonthSales > 0 && actualMonthSales >= parsedMonthSales) {
+      return {
+        tone: 'mint' as const,
+        badge: 'Mål nått',
+        headline: `Du har redan nått månadsmålet (${fmt(actualMonthSales)} / ${fmt(parsedMonthSales)} sälj).`,
+        advice:
+          actualAvgPerLoggedDay != null
+            ? `Fortsätt på ditt snitt (${f1(actualAvgPerLoggedDay)} sälj/dag) för att bygga ett nytt rekord.`
+            : 'Stark månad! Sätt gärna ett nytt delmål för slutspurten.',
+        actualAvgPerLoggedDay,
+        actualTbPerLoggedDay,
+      };
+    }
+
+    const diffVsExpected = monthPacePct - expectedPacePct;
+    const req = needPerDay?.perDay ?? null;
+
+    if (loggedDays === 0) {
+      return {
+        tone: 'ice' as const,
+        badge: 'Redo att starta',
+        headline: `${remainingWorkdays} arbetsdagar kvar i ${monthLabel(selectedMonth, 'short')}.`,
+        advice:
+          req != null
+            ? `Sikta på ${f1(req)} sälj/dag för att nå ${fmt(parsedMonthSales)} sälj i månaden.`
+            : 'Registrera din första dag så beräknas din smarta måltakt automatiskt.',
+        actualAvgPerLoggedDay,
+        actualTbPerLoggedDay,
+      };
+    }
+
+    if (diffVsExpected >= 6) {
+      return {
+        tone: 'mint' as const,
+        badge: 'Före mål',
+        headline: `Du ligger +${diffVsExpected}% före förväntad takt i ${monthLabel(selectedMonth, 'short')}.`,
+        advice: `Ditt snitt är ${f1(actualAvgPerLoggedDay || 0)} sälj/dag över ${loggedDays} loggade dagar. Behåll ${req != null ? `${f1(req)} sälj/dag` : 'takten'} under kvarvarande ${remainingWorkdays} arbetsdagar så går du förbi målet.`,
+        actualAvgPerLoggedDay,
+        actualTbPerLoggedDay,
+      };
+    }
+
+    if (diffVsExpected >= -8) {
+      return {
+        tone: 'aqua' as const,
+        badge: 'I fas med mål',
+        headline: `Du följer målkurvan (${monthPacePct}% nått vs ${expectedPacePct}% av månaden).`,
+        advice: `Snitt hittills: ${f1(actualAvgPerLoggedDay || 0)} sälj/dag (${loggedDays} dgr). Krav kvar: ${req != null ? `${f1(req)} sälj/dag` : '—'} de sista ${remainingWorkdays} arbetsdagarna.`,
+        actualAvgPerLoggedDay,
+        actualTbPerLoggedDay,
+      };
+    }
+
+    const gapPerDay = req != null && actualAvgPerLoggedDay != null ? req - actualAvgPerLoggedDay : null;
+    return {
+      tone: 'gold' as const,
+      badge: 'Behöver öka takten',
+      headline: `Behöver ${req != null ? `${f1(req)} sälj/dag` : `${fmt(parsedMonthSales - actualMonthSales)} sälj`} för att nå målet.`,
+      advice:
+        gapPerDay != null && gapPerDay > 0
+          ? `Ditt snitt är ${f1(actualAvgPerLoggedDay || 0)} sälj/dag på ${loggedDays} loggade dagar — öka med ${f1(gapPerDay)} sälj/dag över ${remainingWorkdays} kvarvarande arbetsdagar.`
+          : `Fokusera på fler kundkontakter de ${remainingWorkdays} kvarvarande arbetsdagarna.`,
+      actualAvgPerLoggedDay,
+      actualTbPerLoggedDay,
+    };
+  }, [
+    loggedDays,
+    actualMonthSales,
+    actualMonthTb,
+    isFuture,
+    isPast,
+    parsedMonthSales,
+    parsedMonthTb,
+    workdays,
+    selectedMonth,
+    monthPacePct,
+    expectedPacePct,
+    needPerDay?.perDay,
+    remainingWorkdays,
+  ]);
 
   function applySuggestedBreakdown() {
     const ms = Math.max(0, Math.round(Number(monthSales) || 0));
@@ -211,8 +358,8 @@ export default function GoalsPage() {
     toast(`Föreslog ${perWeekS} sälj/vecka och ${perDayS} sälj/dag utifrån ${workdays} arbetsdagar.`);
   }
 
-  async function saveTeamMonthGoal(e?: React.FormEvent) {
-    e?.preventDefault();
+  async function saveTeamMonthGoal(e: React.FormEvent) {
+    e.preventDefault();
     if (!isManager) return;
     const s = Number(teamMonthSales);
     const tb = Number(teamMonthTb);
@@ -220,7 +367,7 @@ export default function GoalsPage() {
       toast('Ange giltiga heltal ≥ 0 för teammålet.', 'err');
       return;
     }
-    setSavingSection('team');
+    setSavingTeam(true);
     try {
       const res = await fetch('/api/monthly-goals', {
         method: 'POST',
@@ -241,108 +388,12 @@ export default function GoalsPage() {
     } catch (err: any) {
       toast(err?.message || 'Kunde inte spara teammålet.', 'err');
     } finally {
-      setSavingSection(null);
+      setSavingTeam(false);
     }
   }
 
-  async function savePersonalMonthOnly(e?: React.FormEvent) {
-    e?.preventDefault();
-    const s = Number(monthSales);
-    const tb = Number(monthTb);
-    if (!Number.isInteger(s) || s < 0 || !Number.isFinite(tb) || tb < 0) {
-      toast('Försäljningsmål och TB-mål måste vara ≥ 0.', 'err');
-      return;
-    }
-    setSavingSection('month');
-    try {
-      const res = await fetch('/api/monthly-goals', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          month_key: selectedMonth,
-          scope: 'personal',
-          username: activeSellerUsername,
-          sales_target: s,
-          tb_target: tb,
-          goal_note: monthNote.trim(),
-        }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j?.error || 'Kunde inte spara månadsmålet.');
-      await reload();
-      toast(`Månadsmålet för ${monthLabel(selectedMonth)} sparades.`);
-    } catch (err: any) {
-      toast(err?.message || 'Kunde inte spara månadsmålet.', 'err');
-    } finally {
-      setSavingSection(null);
-    }
-  }
-
-  async function saveWeekAndDayGoals(e?: React.FormEvent) {
-    e?.preventDefault();
-    const ds = Number(daySales);
-    const dt = Number(dayTb);
-    const ws = Number(weekSales);
-    const wt = Number(weekTb);
-    const ms = Number(monthSales) || curResolved.personal[activeSellerUsername]?.sales_target || 140;
-    const mt = Number(monthTb) || curResolved.personal[activeSellerUsername]?.tb_target || 60000;
-
-    if (
-      !Number.isInteger(ds) || ds < 0 ||
-      !Number.isInteger(ws) || ws < 0 ||
-      !Number.isFinite(dt) || dt < 0 ||
-      !Number.isFinite(wt) || wt < 0
-    ) {
-      toast('Ange giltiga siffror (≥ 0) för vecko- och dagsmål.', 'err');
-      return;
-    }
-
-    setSavingSection('week-day');
-    try {
-      const res = await fetch('/api/goals', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          target_username: activeSellerUsername,
-          daily_sales: ds,
-          daily_tb: dt,
-          weekly_sales: ws,
-          weekly_tb: wt,
-          monthly_sales: Math.max(0, Math.round(ms)),
-          monthly_tb: Math.max(0, Math.round(mt)),
-        }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j?.error || 'Kunde inte spara vecko- och dagsmål.');
-
-      if (!isManager && (dayGoalText.trim() || dayFocusArea.trim() || ds > 0)) {
-        await fetch('/api/daily-focus', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            focus_date: today,
-            sales_target: ds,
-            tb_target: dt,
-            goal_text: dayGoalText.trim(),
-            focus_area: dayFocusArea.trim(),
-          }),
-        }).catch(() => {});
-      }
-
-      await reload();
-      toast('Vecko- och dagsmålen sparades.');
-    } catch (err: any) {
-      toast(err?.message || 'Kunde inte spara målen.', 'err');
-    } finally {
-      setSavingSection(null);
-    }
-  }
-
-  async function saveAllGoals() {
-    if (savingAll) return;
+  async function saveAll(e: React.FormEvent) {
+    e.preventDefault();
     const ms = Number(monthSales);
     const mt = Number(monthTb);
     const ws = Number(weekSales);
@@ -351,20 +402,28 @@ export default function GoalsPage() {
     const dt = Number(dayTb);
 
     if (
-      !Number.isInteger(ms) || ms < 0 ||
-      !Number.isInteger(ws) || ws < 0 ||
-      !Number.isInteger(ds) || ds < 0 ||
-      !Number.isFinite(mt) || mt < 0 ||
-      !Number.isFinite(wt) || wt < 0 ||
-      !Number.isFinite(dt) || dt < 0
+      ![ms, mt, ws, wt, ds, dt].every((n) => Number.isFinite(n) && n >= 0) ||
+      !Number.isInteger(ms) ||
+      !Number.isInteger(ws) ||
+      !Number.isInteger(ds)
     ) {
-      toast('Kontrollera att alla mål har giltiga värden (≥ 0).', 'err');
+      toast('Kontrollera att alla mål är giltiga heltal ≥ 0.', 'err');
       return;
     }
 
+    // Preserve active month's user_goals baseline when editing a past/future month
+    const baselineMonthSales =
+      selectedMonth === curMonth
+        ? ms
+        : curResolved.personal[activeSellerUsername]?.sales_target ?? activeSeller?.goals.monthly_sales ?? ms;
+    const baselineMonthTb =
+      selectedMonth === curMonth
+        ? mt
+        : curResolved.personal[activeSellerUsername]?.tb_target ?? activeSeller?.goals.monthly_tb ?? mt;
+
     setSavingAll(true);
     try {
-      const reqs: Promise<Response>[] = [
+      const calls: Promise<Response>[] = [
         fetch('/api/monthly-goals', {
           method: 'POST',
           credentials: 'same-origin',
@@ -383,38 +442,19 @@ export default function GoalsPage() {
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            target_username: activeSellerUsername,
+            username: activeSellerUsername,
             daily_sales: ds,
             daily_tb: dt,
             weekly_sales: ws,
             weekly_tb: wt,
-            monthly_sales: ms,
-            monthly_tb: mt,
+            monthly_sales: baselineMonthSales,
+            monthly_tb: baselineMonthTb,
           }),
         }),
       ];
 
-      if (isManager) {
-        const ts = Number(teamMonthSales);
-        const tt = Number(teamMonthTb);
-        if (Number.isInteger(ts) && ts >= 0 && Number.isFinite(tt) && tt >= 0) {
-          reqs.push(
-            fetch('/api/monthly-goals', {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                month_key: selectedMonth,
-                scope: 'team',
-                sales_target: ts,
-                tb_target: tt,
-                goal_note: teamMonthNote.trim(),
-              }),
-            }),
-          );
-        }
-      } else if (dayGoalText.trim() || dayFocusArea.trim() || ds > 0) {
-        reqs.push(
+      if (!isManager) {
+        calls.push(
           fetch('/api/daily-focus', {
             method: 'POST',
             credentials: 'same-origin',
@@ -423,24 +463,25 @@ export default function GoalsPage() {
               focus_date: today,
               sales_target: ds,
               tb_target: dt,
+              focus_area: dayFocusArea.trim() || 'Dagens fokus',
               goal_text: dayGoalText.trim(),
-              focus_area: dayFocusArea.trim(),
             }),
           }),
         );
       }
 
-      const results = await Promise.all(reqs);
-      for (const r of results) {
+      const responses = await Promise.all(calls);
+      for (const r of responses) {
         if (!r.ok) {
           const j = await r.json().catch(() => ({}));
-          throw new Error(j?.error || 'Ett av målen kunde inte sparas.');
+          throw new Error(j?.error || 'Kunde inte spara alla mål.');
         }
       }
+
       await reload();
-      toast('Alla mål för månad, vecka och dag är sparade!');
+      toast('Mina mål sparades.');
     } catch (err: any) {
-      toast(err?.message || 'Kunde inte spara alla mål.', 'err');
+      toast(err?.message || 'Kunde inte spara målen.', 'err');
     } finally {
       setSavingAll(false);
     }
@@ -449,13 +490,9 @@ export default function GoalsPage() {
   if (loading) {
     return (
       <div className="ll-page">
-        <Skeleton height={64} />
-        <div className="grid g-3">
-          <Skeleton height={130} />
-          <Skeleton height={130} />
-          <Skeleton height={130} />
-        </div>
-        <Skeleton height={280} />
+        <Skeleton height={56} />
+        <Skeleton height={300} />
+        <Skeleton height={180} />
       </div>
     );
   }
@@ -465,25 +502,26 @@ export default function GoalsPage() {
       <header className="ll-header">
         <div>
           <span className="ll-kicker aqua">ARBETE · MÅLSTYRNING</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Mål för månad, vecka &amp; dag</h1>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Mina mål</h1>
           <p className="ll-subtitle">
-            Bestäm vad ni siktar mot på alla tre nivåer. Ändringar syns direkt på Dashboard, Månad och i AI Coachen.
+            Planera din månad, vecka och arbetsdag på ett ställe.
           </p>
         </div>
 
         <div className="ll-actions">
-          <div className="seg" role="group" aria-label="Välj månad för månadsmål">
-            {[curMonth, upcomingMonth].map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={selectedMonth === m ? 'on' : ''}
-                onClick={() => setSelectedMonth(m)}
-              >
-                {monthLabel(m, 'short')}
-              </button>
+          <select
+            className="select"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            aria-label="Välj månad för mål"
+          >
+            {selectableMonths.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+                {m === curMonth ? ' (nu)' : ''}
+              </option>
             ))}
-          </div>
+          </select>
 
           {isManager && sellers.length > 0 && (
             <select
@@ -500,106 +538,38 @@ export default function GoalsPage() {
             </select>
           )}
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => void saveAllGoals()}
-            disabled={savingAll}
-          >
-            <Icon name="save" size={15} /> {savingAll ? 'Sparar allt…' : 'Spara alla mål'}
-          </button>
+          <Link href="/month" className="btn btn-sm btn-ghost">
+            Öppna Månad <Icon name="arrow-right" size={13} />
+          </Link>
         </div>
       </header>
 
-      {/* Steg 0: Live-överblick Månad / Vecka / Dag */}
-      <section className="grid g-3" aria-label="Live-status mot dina tre mål">
-        <div className="card ll-goal-summary-card">
-          <div className="row-between">
-            <span className="ll-kicker aqua">Månad · {monthLabel(selectedMonth, 'short')}</span>
-            <Badge tone={monthPacePct >= expectedCurMonthPct ? 'mint' : 'ice'}>{monthPacePct}%</Badge>
-          </div>
-          <div className="ll-goal-big-num">
-            {fmt(actualMonthSales)} <span className="ll-goal-denom">/ {fmt(parsedMonthSales)} sälj</span>
-          </div>
-          <Progress value={monthPacePct} tone={monthPacePct >= expectedCurMonthPct ? 'aqua' : 'ice'} />
-          <div className="row-between" style={{ fontSize: 12, color: 'var(--mu)', marginTop: 4 }}>
-            <span>TB: <b style={{ color: 'var(--tx)' }}>{fmtMoney(actualMonthTb)}</b> / {fmtMoney(parsedMonthTb)}</span>
-            <span>
-              {needPerDay
-                ? needPerDay.done
-                  ? 'Målet nått!'
-                  : needPerDay.perDay != null
-                    ? `${f1(needPerDay.perDay)}/dag kvar`
-                    : `${fmt(needPerDay.remaining)} kvar`
-                : `${workdays} arbetsdagar`}
-            </span>
-          </div>
-        </div>
-
-        <div className="card ll-goal-summary-card">
-          <div className="row-between">
-            <span className="ll-kicker ice">Denna vecka (Mån–Sön)</span>
-            <Badge tone={weekPacePct >= 100 ? 'mint' : 'default'}>{weekPacePct}%</Badge>
-          </div>
-          <div className="ll-goal-big-num">
-            {fmt(actualWeekSales)} <span className="ll-goal-denom">/ {fmt(parsedWeekSales)} sälj</span>
-          </div>
-          <Progress value={weekPacePct} tone={weekPacePct >= 100 ? 'aqua' : 'ice'} />
-          <div className="row-between" style={{ fontSize: 12, color: 'var(--mu)', marginTop: 4 }}>
-            <span>TB: <b style={{ color: 'var(--tx)' }}>{fmtMoney(actualWeekTb)}</b> / {fmtMoney(parsedWeekTb)}</span>
-            <span>{Math.max(0, parsedWeekSales - actualWeekSales)} kvar i veckan</span>
-          </div>
-        </div>
-
-        <div className="card ll-goal-summary-card">
-          <div className="row-between">
-            <span className="ll-kicker mint">Idag · {dateLabel(today)}</span>
-            <Badge tone={dayPacePct >= 100 ? 'mint' : 'default'}>{dayPacePct}%</Badge>
-          </div>
-          <div className="ll-goal-big-num">
-            {fmt(actualDaySales)} <span className="ll-goal-denom">/ {fmt(parsedDaySales)} sälj</span>
-          </div>
-          <Progress value={dayPacePct} tone="aqua" />
-          <div className="row-between" style={{ fontSize: 12, color: 'var(--mu)', marginTop: 4 }}>
-            <span>TB: <b style={{ color: 'var(--tx)' }}>{fmtMoney(actualDayTb)}</b> / {fmtMoney(parsedDayTb)}</span>
-            <span>{Math.max(0, parsedDaySales - actualDaySales)} kvar idag</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Steg 1: Månadsmål */}
-      <section className="card ll-goal-editor" aria-label="Steg 1 Månadsmål">
-        <div className="ll-goal-editor-head">
+      {/* Samlad panel: Månad, Vecka & Dag */}
+      <form className="card goals-unified-card" onSubmit={saveAll}>
+        <div className="row-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
           <div>
-            <span className="ll-step-pill">STEG 1 · MÅNAD</span>
-            <h2 style={{ fontSize: 19, fontWeight: 700, marginTop: 8 }}>
-              Månadsmål för {monthLabel(selectedMonth)}
+            <span className="ll-kicker aqua">
+              {isManager ? activeSeller?.display_name || 'Säljare' : 'Personliga mål'} · {monthLabel(selectedMonth)}
+            </span>
+            <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4 }}>
+              Månad, vecka &amp; dag
             </h2>
-            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              Sparas isolerat per månad så att tidigare månaders mål aldrig skrivs över.
-            </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={applySuggestedBreakdown}
-            title="Räknar ut lagom vecko- och dagsmål utifrån månadsmålet och månadens arbetsdagar"
-          >
-            <Icon name="sparkles" size={14} /> Föreslå vecko- &amp; dagsmål
+          <button type="button" className="btn btn-sm btn-ghost" onClick={applySuggestedBreakdown}>
+            <Icon name="zap" size={13} /> Räkna ut vecka &amp; dag från månadsmål
           </button>
         </div>
 
-        <div className={isManager ? 'grid g-2' : 'stack'} style={{ gap: 18 }}>
-          <form onSubmit={savePersonalMonthOnly} className="ll-goal-subbox">
+        <div className="goals-unified-grid">
+          {/* Månadsmål */}
+          <div className="goals-col">
             <div className="row-between" style={{ marginBottom: 10 }}>
-              <div style={{ fontWeight: 650, fontSize: 15 }}>
-                {isManager ? `${activeSeller?.display_name || 'Säljare'} · Personligt månadsmål` : 'Mitt månadsmål'}
-              </div>
-              <Badge tone="ice">{workdays} arbetsdagar</Badge>
+              <strong style={{ fontSize: 14 }}>Månadsmål</strong>
+              <Badge tone="aqua">{workdays} dgr</Badge>
             </div>
-            <div className="grid g-2" style={{ gap: 12 }}>
-              <label className="field">
-                <span className="field-label">Antal sälj i månaden</span>
+            <div className="stack" style={{ gap: 10 }}>
+              <div>
+                <label className="label" htmlFor="goal-month-sales">Säljmål ({monthLabel(selectedMonth, 'short')})</label>
                 <input
                   id="goal-month-sales"
                   type="number"
@@ -609,9 +579,9 @@ export default function GoalsPage() {
                   value={monthSales}
                   onChange={(e) => setMonthSales(e.target.value)}
                 />
-              </label>
-              <label className="field">
-                <span className="field-label">TB-mål i månaden (kr)</span>
+              </div>
+              <div>
+                <label className="label" htmlFor="goal-month-tb">TB-mål (kr)</label>
                 <input
                   id="goal-month-tb"
                   type="number"
@@ -621,231 +591,277 @@ export default function GoalsPage() {
                   value={monthTb}
                   onChange={(e) => setMonthTb(e.target.value)}
                 />
-              </label>
-            </div>
-            <label className="field" style={{ marginTop: 10 }}>
-              <span className="field-label">Månadens målsättning / kommentar (valfritt)</span>
-              <input
-                type="text"
-                maxLength={300}
-                className="input"
-                placeholder="T.ex. Hålla minst 7 sälj/dag och högt snitt-TB"
-                value={monthNote}
-                onChange={(e) => setMonthNote(e.target.value)}
-              />
-            </label>
-            <div className="row-between" style={{ marginTop: 12, gap: 10, flexWrap: 'wrap' }}>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Snittbehov: ~{f1(parsedMonthSales / workdays)} sälj/dag · {fmtMoney(Math.round(parsedMonthTb / workdays))}/dag
-              </span>
-              <button
-                type="submit"
-                className="btn btn-sm btn-primary"
-                disabled={savingSection === 'month' || savingAll}
-              >
-                <Icon name="save" size={13} /> {savingSection === 'month' ? 'Sparar…' : 'Spara månadsmål'}
-              </button>
-            </div>
-          </form>
-
-          {isManager && (
-            <form onSubmit={saveTeamMonthGoal} className="ll-goal-subbox">
-              <div className="row-between" style={{ marginBottom: 10 }}>
-                <div style={{ fontWeight: 650, fontSize: 15 }}>Teamets månadsmål (Chefsinställning)</div>
-                <Badge tone="aqua">Team</Badge>
               </div>
-              <div className="grid g-2" style={{ gap: 12 }}>
-                <label className="field">
-                  <span className="field-label">Teamets sälj i månaden</span>
-                  <input
-                    id="goal-team-sales"
-                    type="number"
-                    min={0}
-                    step={1}
-                    className="input"
-                    value={teamMonthSales}
-                    onChange={(e) => setTeamMonthSales(e.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  <span className="field-label">Teamets TB-mål (kr)</span>
-                  <input
-                    id="goal-team-tb"
-                    type="number"
-                    min={0}
-                    step={500}
-                    className="input"
-                    value={teamMonthTb}
-                    onChange={(e) => setTeamMonthTb(e.target.value)}
-                  />
-                </label>
-              </div>
-              <label className="field" style={{ marginTop: 10 }}>
-                <span className="field-label">Teamets gemensamma fokus</span>
+              <div>
+                <label className="label" htmlFor="goal-month-note">Månadsfokus (valfritt)</label>
                 <input
+                  id="goal-month-note"
                   type="text"
-                  maxLength={300}
+                  maxLength={160}
                   className="input"
-                  placeholder="T.ex. Kvalitet i varje avslut"
-                  value={teamMonthNote}
-                  onChange={(e) => setTeamMonthNote(e.target.value)}
+                  placeholder="T.ex. Hög svarsfrekvens på förmiddagar"
+                  value={monthNote}
+                  onChange={(e) => setMonthNote(e.target.value)}
                 />
-              </label>
-              <div className="row-between" style={{ marginTop: 12, gap: 10, flexWrap: 'wrap' }}>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  Visas på Teamöversikten &amp; Månadsöversikten
-                </span>
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-primary"
-                  disabled={savingSection === 'team' || savingAll}
-                >
-                  <Icon name="save" size={13} /> {savingSection === 'team' ? 'Sparar…' : 'Spara teammål'}
-                </button>
               </div>
-            </form>
-          )}
+            </div>
+          </div>
+
+          {/* Veckomål */}
+          <div className="goals-col">
+            <div className="row-between" style={{ marginBottom: 10 }}>
+              <strong style={{ fontSize: 14 }}>Veckomål</strong>
+              <span className="muted" style={{ fontSize: 12 }}>Mån–Fre</span>
+            </div>
+            <div className="stack" style={{ gap: 10 }}>
+              <div>
+                <label className="label" htmlFor="goal-week-sales">Säljmål / vecka</label>
+                <input
+                  id="goal-week-sales"
+                  type="number"
+                  min={0}
+                  step={1}
+                  className="input"
+                  value={weekSales}
+                  onChange={(e) => setWeekSales(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="goal-week-tb">TB-mål / vecka (kr)</label>
+                <input
+                  id="goal-week-tb"
+                  type="number"
+                  min={0}
+                  step={500}
+                  className="input"
+                  value={weekTb}
+                  onChange={(e) => setWeekTb(e.target.value)}
+                />
+              </div>
+              <div className="goals-hint-box">
+                <span className="muted" style={{ fontSize: 12 }}>
+                  Denna vecka: <b>{fmt(actualWeekSales)}</b> / {fmt(parsedWeekSales)} sälj ({fmtMoney(actualWeekTb)})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Dagsmål */}
+          <div className="goals-col">
+            <div className="row-between" style={{ marginBottom: 10 }}>
+              <strong style={{ fontSize: 14 }}>Dagsmål</strong>
+              <span className="muted" style={{ fontSize: 12 }}>Per arbetsdag</span>
+            </div>
+            <div className="stack" style={{ gap: 10 }}>
+              <div>
+                <label className="label" htmlFor="goal-day-sales">Säljmål / dag</label>
+                <input
+                  id="goal-day-sales"
+                  type="number"
+                  min={0}
+                  step={1}
+                  className="input"
+                  value={daySales}
+                  onChange={(e) => setDaySales(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="goal-day-tb">TB-mål / dag (kr)</label>
+                <input
+                  id="goal-day-tb"
+                  type="number"
+                  min={0}
+                  step={100}
+                  className="input"
+                  value={dayTb}
+                  onChange={(e) => setDayTb(e.target.value)}
+                />
+              </div>
+              {!isManager && (
+                <div>
+                  <label className="label" htmlFor="goal-day-focus">Fokusområde idag</label>
+                  <input
+                    id="goal-day-focus"
+                    type="text"
+                    maxLength={80}
+                    className="input"
+                    placeholder="T.ex. Avslutsfrekvens"
+                    value={dayFocusArea}
+                    onChange={(e) => setDayFocusArea(e.target.value)}
+                  />
+                  <div className="goals-chip-row">
+                    {FOCUS_AREA_SUGGESTIONS.slice(0, 4).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className={`cc-preset-btn ${dayFocusArea === s ? 'on' : ''}`}
+                        onClick={() => setDayFocusArea(s)}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {!isManager && (
+          <div style={{ marginTop: 14 }}>
+            <label className="label" htmlFor="goal-day-text">Dagens målanteckning (valfritt)</label>
+            <input
+              id="goal-day-text"
+              type="text"
+              maxLength={140}
+              className="input"
+              placeholder="T.ex. Boka 25 beslutsmöten före 14:30"
+              value={dayGoalText}
+              onChange={(e) => setDayGoalText(e.target.value)}
+            />
+          </div>
+        )}
+
+        <div className="goals-form-foot">
+          <span className="muted" style={{ fontSize: 12 }}>
+            Månadsmålet sparas isolerat för {monthLabel(selectedMonth)} och påverkar inte tidigare månader.
+          </span>
+          <button type="submit" className="btn btn-primary" disabled={savingAll}>
+            <Icon name="check" size={15} /> {savingAll ? 'Sparar…' : 'Spara Mina mål'}
+          </button>
+        </div>
+      </form>
+
+      {/* Smart måltakt — verklighetsbaserad rekommendation utan grafstapling */}
+      <section className="card smart-pace-card" aria-label="Smart måltakt">
+        <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+          <div>
+            <span className="ll-kicker ice">Smart måltakt · Verkliga data</span>
+            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>{smartPace.headline}</h2>
+          </div>
+          <Badge tone={smartPace.tone}>{smartPace.badge}</Badge>
+        </div>
+
+        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
+          {smartPace.advice}
+        </p>
+
+        <div className="ll-strip" style={{ marginTop: 16 }}>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Faktiskt snitt</span>
+            <span className="ll-strip-val">
+              {smartPace.actualAvgPerLoggedDay != null ? `${f1(smartPace.actualAvgPerLoggedDay)}/dag` : '—'}
+            </span>
+            <span className="ll-strip-sub">
+              {loggedDays} loggade {loggedDays === 1 ? 'dag' : 'dagar'} i {monthLabel(selectedMonth, 'short')}
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Krävs per arbetsdag</span>
+            <span className="ll-strip-val" style={{ color: 'var(--aqua-2)' }}>
+              {needPerDay?.done
+                ? 'Klart!'
+                : needPerDay?.perDay != null
+                  ? `${f1(needPerDay.perDay)}/dag`
+                  : '—'}
+            </span>
+            <span className="ll-strip-sub">
+              {needTbPerDay != null ? `${fmtMoney(needTbPerDay)} TB/dag · ${remainingWorkdays} dgr kvar` : `${workdays} arbetsdagar`}
+            </span>
+          </div>
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">Effektivitet</span>
+            <span className="ll-strip-val">{salesPerHour != null ? `${f1(salesPerHour)}/h` : '—'}</span>
+            <span className="ll-strip-sub">
+              {loggedHours > 0 ? `${f1(loggedHours)} arbetade timmar` : 'Logga timmar för sälj/h'}
+            </span>
+          </div>
+        </div>
+
+        {/* Enkel översikt för Månad, Vecka & Idag */}
+        <div className="goals-progress-list">
+          <div className="goals-progress-row">
+            <div className="row-between" style={{ fontSize: 12.5 }}>
+              <span>Månad ({monthLabel(selectedMonth, 'short')})</span>
+              <span>
+                <b>{fmt(actualMonthSales)}</b> / {fmt(parsedMonthSales)} sälj · {fmtMoney(actualMonthTb)}
+              </span>
+            </div>
+            <Progress value={monthPacePct} tone="aqua" />
+          </div>
+          <div className="goals-progress-row">
+            <div className="row-between" style={{ fontSize: 12.5 }}>
+              <span>Denna vecka</span>
+              <span>
+                <b>{fmt(actualWeekSales)}</b> / {fmt(parsedWeekSales)} sälj · {fmtMoney(actualWeekTb)}
+              </span>
+            </div>
+            <Progress value={weekPacePct} tone="ice" />
+          </div>
+          <div className="goals-progress-row">
+            <div className="row-between" style={{ fontSize: 12.5 }}>
+              <span>Idag</span>
+              <span>
+                <b>{fmt(actualDaySales)}</b> / {fmt(parsedDaySales)} sälj · {fmtMoney(actualDayTb)}
+              </span>
+            </div>
+            <Progress value={dayPacePct} tone="aqua" />
+          </div>
         </div>
       </section>
 
-      {/* Steg 2 & 3: Veckomål & Dagsmål */}
-      <form onSubmit={saveWeekAndDayGoals} className="grid g-2" style={{ gap: 18 }}>
-        <section className="card ll-goal-editor" aria-label="Steg 2 Veckomål">
-          <div>
-            <span className="ll-step-pill">STEG 2 · VECKA</span>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>Veckomål (Mån–Fre)</h2>
-            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              Används för Veckosprinten på startsidan så ni ser tempot varje måndag till fredag.
-            </p>
+      {/* Chef: gemensamt teammål för vald månad */}
+      {isManager && (
+        <form className="card" onSubmit={saveTeamMonthGoal}>
+          <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+            <div>
+              <span className="ll-kicker">Chef · Teammål</span>
+              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
+                Gemensamt teammål för {monthLabel(selectedMonth)}
+              </h2>
+            </div>
+            <button type="submit" className="btn btn-sm btn-primary" disabled={savingTeam}>
+              {savingTeam ? 'Sparar…' : 'Spara teammål'}
+            </button>
           </div>
-
-          <div className="grid g-2" style={{ gap: 12 }}>
-            <label className="field">
-              <span className="field-label">Antal sälj / vecka</span>
+          <div className="grid g-3">
+            <div>
+              <label className="label" htmlFor="team-month-sales">Teamets säljmål</label>
               <input
-                id="goal-week-sales"
+                id="team-month-sales"
                 type="number"
                 min={0}
-                step={1}
                 className="input"
-                value={weekSales}
-                onChange={(e) => setWeekSales(e.target.value)}
+                value={teamMonthSales}
+                onChange={(e) => setTeamMonthSales(e.target.value)}
               />
-            </label>
-            <label className="field">
-              <span className="field-label">TB-mål / vecka (kr)</span>
+            </div>
+            <div>
+              <label className="label" htmlFor="team-month-tb">Teamets TB-mål (kr)</label>
               <input
-                id="goal-week-tb"
+                id="team-month-tb"
                 type="number"
                 min={0}
                 step={500}
                 className="input"
-                value={weekTb}
-                onChange={(e) => setWeekTb(e.target.value)}
+                value={teamMonthTb}
+                onChange={(e) => setTeamMonthTb(e.target.value)}
               />
-            </label>
-          </div>
-
-          <div className="ll-info-box" style={{ fontSize: 12.5 }}>
-            Motsvarar <b>~{f1(parsedWeekSales / 5)} sälj</b> och <b>{fmtMoney(Math.round(parsedWeekTb / 5))} TB</b> per arbetsdag (5 dagars vecka).
-          </div>
-        </section>
-
-        <section className="card ll-goal-editor" aria-label="Steg 3 Dagsmål">
-          <div>
-            <span className="ll-step-pill">STEG 3 · DAG</span>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>
-              {isManager ? `${activeSeller?.display_name || 'Säljare'} · Dagsmål` : 'Dagsmål & Dagens Fokus'}
-            </h2>
-            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              {isManager
-                ? 'Säljarens standardmål per arbetsdag på Dashboarden.'
-                : 'Ditt standard dagsmål varje arbetsdag — plus vad du fokuserar på just idag.'}
-            </p>
-          </div>
-
-          <div className="grid g-2" style={{ gap: 12 }}>
-            <label className="field">
-              <span className="field-label">Antal sälj / dag</span>
-              <input
-                id="goal-day-sales"
-                type="number"
-                min={0}
-                step={1}
-                className="input"
-                value={daySales}
-                onChange={(e) => setDaySales(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">TB-mål / dag (kr)</span>
-              <input
-                id="goal-day-tb"
-                type="number"
-                min={0}
-                step={250}
-                className="input"
-                value={dayTb}
-                onChange={(e) => setDayTb(e.target.value)}
-              />
-            </label>
-          </div>
-
-          {!isManager && (
-            <div className="stack" style={{ gap: 10 }}>
-              <label className="field">
-                <span className="field-label">Dagens fokusområde (valfritt)</span>
-                <input
-                  id="goal-day-focus"
-                  type="text"
-                  maxLength={140}
-                  className="input"
-                  placeholder="T.ex. Avslutsfrekvens eller Tydligare värde"
-                  value={dayFocusArea}
-                  onChange={(e) => setDayFocusArea(e.target.value)}
-                />
-              </label>
-              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                {FOCUS_AREA_SUGGESTIONS.slice(0, 4).map((area) => (
-                  <button
-                    key={area}
-                    type="button"
-                    className={`cc-preset-btn ${dayFocusArea === area ? 'on' : ''}`}
-                    onClick={() => setDayFocusArea(area)}
-                  >
-                    {area}
-                  </button>
-                ))}
-              </div>
-              <label className="field">
-                <span className="field-label">Dagens personliga målsättning</span>
-                <input
-                  id="goal-day-note"
-                  type="text"
-                  maxLength={220}
-                  className="input"
-                  placeholder="T.ex. 4 avslut redan före lunch"
-                  value={dayGoalText}
-                  onChange={(e) => setDayGoalText(e.target.value)}
-                />
-              </label>
             </div>
-          )}
-
-          <div className="row-between" style={{ marginTop: 'auto', paddingTop: 6, gap: 10, flexWrap: 'wrap' }}>
-            <Link href="/" className="btn btn-sm btn-ghost">
-              Till Dashboard <Icon name="arrow-right" size={13} />
-            </Link>
-            <button
-              type="submit"
-              className="btn btn-sm btn-primary"
-              disabled={savingSection === 'week-day' || savingAll}
-            >
-              <Icon name="save" size={13} /> {savingSection === 'week-day' ? 'Sparar…' : 'Spara vecko- & dagsmål'}
-            </button>
+            <div>
+              <label className="label" htmlFor="team-month-note">Teamfokus</label>
+              <input
+                id="team-month-note"
+                type="text"
+                maxLength={160}
+                className="input"
+                value={teamMonthNote}
+                onChange={(e) => setTeamMonthNote(e.target.value)}
+              />
+            </div>
           </div>
-        </section>
-      </form>
+        </form>
+      )}
     </div>
   );
 }

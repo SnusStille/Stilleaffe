@@ -12,7 +12,7 @@ const CHAT_FALLBACK_PREFIX = 'team_chat_msg:';
 const READ_FALLBACK_PREFIX = 'team_chat_read:';
 
 type ChatEventPayload = {
-  type: 'message' | 'reaction' | 'delete' | 'presence' | 'read';
+  type: 'message' | 'reaction' | 'edit' | 'delete' | 'presence' | 'read';
   ts: string;
 };
 
@@ -70,33 +70,51 @@ export function toggleReactionMap(
   return next;
 }
 
-export async function listTeamChatSnapshot(viewerUsername: string, limit = 80): Promise<{
+export async function listTeamChatSnapshot(
+  viewerUsername: string,
+  limit = 80,
+  beforeId?: number | null,
+): Promise<{
   messages: ChatMessage[];
   presence: ChatMemberPresence[];
   unreadCount: number;
   lastReadId: number;
   muted: boolean;
+  hasMore: boolean;
 }> {
   const sb = admin();
   const users = await getUsers();
   const userMap = new Map(users.map((u) => [u.username, u]));
 
+  const safeLimit = Math.min(120, Math.max(10, Math.round(limit)));
+  let msgQuery = sb
+    .from('team_chat_messages')
+    .select('*')
+    .order('id', { ascending: false })
+    .limit(safeLimit + 1);
+
+  if (beforeId && Number.isSafeInteger(beforeId) && beforeId > 0) {
+    msgQuery = msgQuery.lt('id', beforeId);
+  }
+
   let rawMsgs: any[] = [];
   let rawReads: any[] = [];
+  let hasMore = false;
   let useFallback = false;
 
-  const [msgRes, readRes] = await Promise.all([
-    sb.from('team_chat_messages').select('*').order('id', { ascending: false }).limit(limit),
-    sb.from('team_chat_reads').select('*'),
-  ]);
+  const [msgRes, readRes] = await Promise.all([msgQuery, sb.from('team_chat_reads').select('*')]);
 
   if (msgRes.error && isMissingTable(msgRes.error)) {
     useFallback = true;
   } else if (msgRes.error) {
     throw new Error(msgRes.error.message);
   } else {
-    rawMsgs = (msgRes.data || []).reverse();
+    const fetched = msgRes.data || [];
+    hasMore = fetched.length > safeLimit;
+    rawMsgs = fetched.slice(0, safeLimit).reverse();
   }
+
+  const allFallbackById = new Map<number, any>();
 
   if (!useFallback) {
     if (readRes.error && !isMissingTable(readRes.error)) throw new Error(readRes.error.message);
@@ -109,7 +127,9 @@ export async function listTeamChatSnapshot(viewerUsername: string, limit = 80): 
       const k = String(row.key || '');
       if (k.startsWith(CHAT_FALLBACK_PREFIX)) {
         try {
-          msgs.push(JSON.parse(String(row.value)));
+          const parsed = JSON.parse(String(row.value));
+          msgs.push(parsed);
+          allFallbackById.set(Number(parsed.id), parsed);
         } catch {}
       } else if (k.startsWith(READ_FALLBACK_PREFIX)) {
         try {
@@ -117,11 +137,33 @@ export async function listTeamChatSnapshot(viewerUsername: string, limit = 80): 
         } catch {}
       }
     }
-    rawMsgs = msgs.sort((a, b) => Number(a.id) - Number(b.id)).slice(-limit);
+    const sorted = msgs.sort((a, b) => Number(a.id) - Number(b.id));
+    const filtered = beforeId ? sorted.filter((m) => Number(m.id) < beforeId) : sorted;
+    hasMore = filtered.length > safeLimit;
+    rawMsgs = filtered.slice(-safeLimit);
     rawReads = reads;
   }
 
   const byId = new Map<number, any>(rawMsgs.map((m) => [Number(m.id), m]));
+  // Ensure reply_to parents from older pages still show previews
+  if (!useFallback) {
+    const missingParents = [
+      ...new Set(
+        rawMsgs
+          .map((m) => (m.reply_to_id ? Number(m.reply_to_id) : 0))
+          .filter((pid) => pid > 0 && !byId.has(pid)),
+      ),
+    ];
+    if (missingParents.length > 0) {
+      const { data: parents } = await sb.from('team_chat_messages').select('*').in('id', missingParents);
+      for (const p of parents || []) byId.set(Number(p.id), p);
+    }
+  } else {
+    for (const [id, p] of allFallbackById.entries()) {
+      if (!byId.has(id)) byId.set(id, p);
+    }
+  }
+
   const messages: ChatMessage[] = rawMsgs.map((m) => {
     const sender = userMap.get(m.sender_username);
     const parent = m.reply_to_id ? byId.get(Number(m.reply_to_id)) : null;
@@ -174,6 +216,7 @@ export async function listTeamChatSnapshot(viewerUsername: string, limit = 80): 
     unreadCount,
     lastReadId,
     muted: Boolean(myRead?.muted),
+    hasMore,
   };
 }
 
@@ -190,11 +233,13 @@ export async function sendChatMessage(params: {
   const sender = users.find((u) => u.username === params.sender_username);
   if (!sender) throw new Error('Behörig användare saknas.');
 
+  const nowIso = new Date().toISOString();
   const insertPayload: Record<string, unknown> = {
     sender_username: params.sender_username,
     body: clean,
     reply_to_id: params.reply_to_id || null,
     reactions: {},
+    created_at: nowIso,
   };
 
   const { data, error } = await sb.from('team_chat_messages').insert(insertPayload).select('*').maybeSingle();
@@ -206,7 +251,7 @@ export async function sendChatMessage(params: {
     throw new Error(error.message);
   } else {
     const id = Date.now();
-    created = { ...insertPayload, id, edited_at: null, deleted_at: null, created_at: new Date().toISOString() };
+    created = { ...insertPayload, id, edited_at: null, deleted_at: null, created_at: nowIso };
     await sb.from('app_settings').upsert(
       {
         key: `${CHAT_FALLBACK_PREFIX}${String(id).padStart(16, '0')}`,
@@ -228,8 +273,53 @@ export async function sendChatMessage(params: {
     body: String(created.body),
     reply_to_id: created.reply_to_id ? Number(created.reply_to_id) : null,
     reactions: created.reactions || {},
-    created_at: String(created.created_at),
+    created_at: String(created.created_at || nowIso),
   };
+}
+
+export async function editChatMessage(params: {
+  message_id: number;
+  body: string;
+  username: string;
+}): Promise<{ id: number; body: string; edited_at: string }> {
+  const clean = params.body.trim().slice(0, 2000);
+  if (!clean) throw new Error('Meddelandet kan inte vara tomt.');
+
+  const sb = admin();
+  const { data: row, error } = await sb
+    .from('team_chat_messages')
+    .select('id,sender_username,deleted_at')
+    .eq('id', params.message_id)
+    .maybeSingle();
+
+  const editedAt = new Date().toISOString();
+
+  if (!error) {
+    if (!row) throw new Error('Meddelandet hittades inte.');
+    if (row.sender_username !== params.username) throw new Error('Du kan bara redigera dina egna meddelanden.');
+    if (row.deleted_at) throw new Error('Borttaget meddelande kan inte redigeras.');
+    const { error: upErr } = await sb
+      .from('team_chat_messages')
+      .update({ body: clean, edited_at: editedAt })
+      .eq('id', params.message_id);
+    if (upErr) throw new Error(upErr.message);
+    emitChatEvent({ type: 'edit', ts: editedAt });
+    return { id: params.message_id, body: clean, edited_at: editedAt };
+  }
+
+  if (!isMissingTable(error)) throw new Error(error.message);
+
+  const key = `${CHAT_FALLBACK_PREFIX}${String(params.message_id).padStart(16, '0')}`;
+  const { data: s } = await sb.from('app_settings').select('value').eq('key', key).maybeSingle();
+  if (!s?.value) throw new Error('Meddelandet hittades inte.');
+  const msg = JSON.parse(String(s.value));
+  if (msg.sender_username !== params.username) throw new Error('Du kan bara redigera dina egna meddelanden.');
+  if (msg.deleted_at) throw new Error('Borttaget meddelande kan inte redigeras.');
+  msg.body = clean;
+  msg.edited_at = editedAt;
+  await sb.from('app_settings').upsert({ key, value: JSON.stringify(msg), updated_at: editedAt }, { onConflict: 'key' });
+  emitChatEvent({ type: 'edit', ts: editedAt });
+  return { id: params.message_id, body: clean, edited_at: editedAt };
 }
 
 export async function toggleChatReaction(params: {
