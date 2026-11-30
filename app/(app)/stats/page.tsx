@@ -315,6 +315,9 @@ export default function StatsPage() {
           dailyGoalSales={subject.goals.monthly_sales / workdays}
           dailyGoalTb={subject.goals.monthly_tb / workdays}
           windowLabel={periodFilter === 'all' ? 'All historik' : monthLabel(selectedMonth)}
+          title="Daglig resultatutveckling"
+          defaultMetric="tb"
+          allowedMetrics={['tb', 'sales', 'conv']}
         />
         <ProductMixPro
           brandSales={metrics.brandSales}

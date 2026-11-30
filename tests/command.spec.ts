@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCommands, commandsFor, fold, scoreCommand, searchCommands, type Command } from '@/lib/command';
+import { NAV_ITEMS, buildCommands, commandsFor, fold, scoreCommand, searchCommands, type Command } from '@/lib/command';
 
 const c = (id: string, label: string, keywords = ''): Command => ({
   id,
@@ -75,5 +75,13 @@ describe('command palette search', () => {
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
     expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);
     expect(searchCommands('avstämning', all).some((x) => x.action.type === 'copy-day')).toBe(true);
+  });
+
+  it('places AI Coach and Julkalendern under KONTO and keeps PERSONLIGT/TEAM strictly focused', () => {
+    const bySection = (sec: 'PERSONLIGT' | 'TEAM' | 'KONTO') =>
+      NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
+    expect(bySection('PERSONLIGT')).toEqual(['/', '/month', '/stats', '/history']);
+    expect(bySection('TEAM')).toEqual(['/team', '/team/stats', '/team/chat']);
+    expect(bySection('KONTO')).toEqual(['/ai-coach', '/advent', '/settings']);
   });
 });

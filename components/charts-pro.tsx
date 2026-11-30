@@ -30,19 +30,33 @@ function useCanChart() {
 
 type TrendMetric = 'tb' | 'sales' | 'cum' | 'conv';
 
+const TREND_TAB_LABELS: Record<TrendMetric, string> = {
+  tb: 'TB (kr)',
+  sales: 'Sälj',
+  cum: 'Månadsloppet',
+  conv: 'Konv.%',
+};
+
 export function SalesTrendPro({
   series,
   dailyGoalSales,
   dailyGoalTb,
   windowLabel,
+  title = 'Resultatutveckling',
+  defaultMetric = 'tb',
+  allowedMetrics = ['tb', 'sales', 'cum', 'conv'],
 }: {
   series: SeriesPoint[];
   dailyGoalSales: number;
   dailyGoalTb: number;
   windowLabel: string;
+  title?: string;
+  defaultMetric?: TrendMetric;
+  allowedMetrics?: TrendMetric[];
 }) {
   const canChart = useCanChart();
-  const [metric, setMetric] = useState<TrendMetric>('tb');
+  const initialMetric = allowedMetrics.includes(defaultMetric) ? defaultMetric : allowedMetrics[0] || 'tb';
+  const [metric, setMetric] = useState<TrendMetric>(initialMetric);
   const [cumMode, setCumMode] = useState<'sales' | 'tb'>('sales');
   const [showMa, setShowMa] = useState(true);
 
@@ -78,7 +92,7 @@ export function SalesTrendPro({
     <div className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div>
-          <div className="sa-label">Resultatutveckling · {windowLabel}</div>
+          <div className="sa-label">{title} · {windowLabel}</div>
           <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>
             {metric === 'tb'
               ? 'Täckningsbidrag (TB)'
@@ -110,20 +124,15 @@ export function SalesTrendPro({
               Visa: {cumMode === 'sales' ? 'Sälj' : 'TB (kr)'}
             </button>
           )}
-          <div className="sa-segmented" role="tablist" aria-label="Diagrammått">
-            <button type="button" data-active={metric === 'tb'} onClick={() => setMetric('tb')}>
-              TB (kr)
-            </button>
-            <button type="button" data-active={metric === 'sales'} onClick={() => setMetric('sales')}>
-              Sälj
-            </button>
-            <button type="button" data-active={metric === 'cum'} onClick={() => setMetric('cum')}>
-              Månadsloppet
-            </button>
-            <button type="button" data-active={metric === 'conv'} onClick={() => setMetric('conv')}>
-              Konv.%
-            </button>
-          </div>
+          {allowedMetrics.length > 1 && (
+            <div className="sa-segmented" role="tablist" aria-label="Diagrammått">
+              {allowedMetrics.map((m) => (
+                <button key={m} type="button" data-active={metric === m} onClick={() => setMetric(m)}>
+                  {TREND_TAB_LABELS[m]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

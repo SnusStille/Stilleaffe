@@ -40,14 +40,14 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Min Dashboard', icon: 'overview', section: 'PERSONLIGT', keywords: 'hem översikt start idag ring behov daily focus morgonmål' },
-  { href: '/month', label: 'Min Månad', icon: 'month', section: 'PERSONLIGT', keywords: 'månadsöversikt mål tb resultat prognos csv kalkyl' },
+  { href: '/month', label: 'Min Månad', icon: 'month', section: 'PERSONLIGT', keywords: 'månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet' },
   { href: '/stats', label: 'Min Statistik', icon: 'stats', section: 'PERSONLIGT', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if veckodag' },
-  { href: '/history', label: 'Min Historik', icon: 'history', section: 'PERSONLIGT', keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid' },
-  { href: '/ai-coach', label: 'AI Coach', icon: 'ai', section: 'PERSONLIGT', keywords: 'ai coach rådgivare förslag analys prompt', badge: 'ai' },
+  { href: '/history', label: 'Min Historik', icon: 'history', section: 'PERSONLIGT', keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid anteckningar' },
   { href: '/team', label: 'Team Dashboard', icon: 'team', section: 'TEAM', keywords: 'team säljare ranking mål chef prestation rekord milstolpar tröja streak' },
   { href: '/team/stats', label: 'Teamets Statistik', icon: 'bar-chart', section: 'TEAM', keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap' },
   { href: '/team/chat', label: 'Team Chat', icon: 'comments', section: 'TEAM', keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara', badge: 'chat' },
-  { href: '/advent', label: 'Julkalendern', icon: 'calendar', section: 'TEAM', keywords: 'julkalender luckor december' },
+  { href: '/ai-coach', label: 'AI Coach', icon: 'ai', section: 'KONTO', keywords: 'ai coach rådgivare förslag analys prompt konto', badge: 'ai' },
+  { href: '/advent', label: 'Julkalendern', icon: 'calendar', section: 'KONTO', keywords: 'julkalender luckor december konto' },
   { href: '/settings', label: 'Inställningar', icon: 'settings', section: 'KONTO', keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk' },
 ];
 

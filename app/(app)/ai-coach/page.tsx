@@ -92,7 +92,7 @@ export default function AiCoachPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker ice">PERSONLIGT · AI COACH</span>
+          <span className="ll-kicker ice">KONTO · AI COACH</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Label Lab AI Coach</h1>
           <p className="ll-subtitle">
             Personlig säljcoachning kopplad till dina riktiga mål, samtalstakter och dagliga fokusområden.

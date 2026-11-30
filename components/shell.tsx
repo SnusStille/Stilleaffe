@@ -57,6 +57,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMenuOpen(false);
+    if (typeof document !== 'undefined') {
+      document.title = `${TITLES[pathname] || 'Label Lab'} — Label Lab`;
+    }
   }, [pathname]);
 
   useEffect(() => {

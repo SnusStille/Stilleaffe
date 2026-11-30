@@ -21,7 +21,6 @@ import {
   isWorkday,
   monthBounds,
   monthLabel,
-  MOOD_EMOJI,
   pct,
   todayISO,
   workdaysBetween,
@@ -146,11 +145,6 @@ export default function DashboardPage() {
   const todayRingPct = Math.min(100, pct(todaySales, dailyTarget));
   const ringCircumference = 2 * Math.PI * 18;
   const ringDashOffset = ringCircumference * (1 - todayRingPct / 100);
-
-  const recentEntries = useMemo(() => {
-    const src = isManager ? teamMonthEntries : data?.myEntries || [];
-    return src.slice().sort((a, b) => b.entry_date.localeCompare(a.entry_date)).slice(0, 5);
-  }, [isManager, teamMonthEntries, data?.myEntries]);
 
   const missingDays = useMemo(
     () => (isManager ? [] : openWorkdays((data?.myEntries || []) as Entry[], today, 5)),
@@ -457,68 +451,6 @@ export default function DashboardPage() {
             ))}
           </div>
         </div>
-      )}
-
-      {recentEntries.length > 0 && (
-        <section className="card" aria-label="Senaste registreringar">
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <div>
-              <span className="ll-kicker">Senaste puls</span>
-              <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>Senaste registrerade dagarna</h2>
-            </div>
-            <Link href="/month" className="btn btn-sm btn-ghost">
-              Hela månaden <Icon name="arrow-right" size={13} />
-            </Link>
-          </div>
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Datum</th>
-                  {isManager && <th>Säljare</th>}
-                  <th className="r">Sälj</th>
-                  <th className="r">Timmar</th>
-                  <th className="r">Samtal</th>
-                  {!isManager && <th className="r">Åtgärd</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {recentEntries.map((e) => {
-                  const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
-                  const moodIcon = e.mood ? MOOD_EMOJI[e.mood] : '';
-                  const tagText = Array.isArray(e.tags) && e.tags.length > 0 ? `#${e.tags[0]}` : '';
-                  return (
-                    <tr key={e.id}>
-                      <td>
-                        <div className="nowrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {moodIcon && <span title={`Humör: ${e.mood}`}>{moodIcon}</span>}
-                          <span>{dateLabel(e.entry_date)}</span>
-                          {tagText && <span className="ll-tag-chip">{tagText}</span>}
-                        </div>
-                        {e.note && (
-                          <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.note}>
-                            {e.note}
-                          </div>
-                        )}
-                      </td>
-                      {isManager && <td>{sellerName}</td>}
-                      <td className="r num"><b>{fmt(e.sales)}</b></td>
-                      <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
-                      <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
-                      {!isManager && (
-                        <td className="r">
-                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => openRegister({ date: e.entry_date, entry: e })}>
-                            Redigera
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
       )}
     </div>
   );

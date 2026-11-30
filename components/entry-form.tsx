@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import type { Entry, Mood } from '@/lib/types';
-import { MOOD_EMOJI, MOOD_LABEL, todayISO, pct } from '@/lib/calc';
+import { MOOD_LABEL, todayISO, pct } from '@/lib/calc';
 import { beep, chime, confetti, haptic } from '@/lib/audio';
 import { useApp } from './app-provider';
 import { Icon } from './icons';
@@ -166,7 +166,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         if (sound) beep(660, 0.08, 'triangle', 0.04);
         if (haptics) haptic(12);
       }
-      toast(reached ? `Målet är nått för ${date === todayISO() ? 'idag' : 'dagen'} — ${salesN} sälj 🎯` : initial ? 'Registreringen är uppdaterad.' : 'Dagens siffror är sparade.');
+      toast(reached ? `Målet är nått för ${date === todayISO() ? 'idag' : 'dagen'} — ${salesN} sälj` : initial ? 'Registreringen är uppdaterad.' : 'Dagens siffror är sparade.');
       onSaved?.();
     } catch (err: any) {
       setError(err?.message || 'Kunde inte spara.');
@@ -361,7 +361,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         <div className="row" role="group" aria-label="Dagens humör">
           {(['fire', 'great', 'ok', 'tired', 'bad'] as Mood[]).map((m) => (
             <button key={m} type="button" className={`btn btn-sm mood-btn ${mood === m ? 'btn-primary' : ''}`} onClick={() => setMood(mood === m ? null : m)} title={MOOD_LABEL[m!]} aria-pressed={mood === m}>
-              <span className="mood-emoji">{MOOD_EMOJI[m!]}</span> {MOOD_LABEL[m!]}
+              <span className={`mood-dot mood-${m}`} aria-hidden="true" /> {MOOD_LABEL[m!]}
             </button>
           ))}
         </div>

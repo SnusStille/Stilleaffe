@@ -27,6 +27,7 @@ C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/herobase/status"); check "
 C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/month"); check "/month anonymous → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 R=$(curl -s -X POST "$BASE/api/login" -H 'content-type: application/json' --data '{"username":"affe","password":"nope","role":"manager"}'); echo "$R" | grep -q '"error"'; check "login with role in body cannot authenticate" $(echo "$R" | grep -q '"user"' && echo 1 || echo 0) "$R"
 L=$(curl -s "$BASE/login"); echo "$L" | grep -q 'Label Lab'; check "login page renders Label Lab" $?
+echo "$L" | grep -q 'Fredland' && echo "$L" | grep -q 'Stille' && echo "$L" | grep -q 'Andreen' && ! echo "$L" | grep -q 'id="username"'; check "login renders click-only Fredland/Stille/Andreen account selectors without typed username field" $?
 echo "$L" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$L" | grep -q 'Cookie-inställningar' && echo "$L" | grep -q 'https://stilledev.se/'; check "login footer renders policy, cookie settings & Stilledev attribution" $?
 
 echo "== deactivated kvist blocked =="
@@ -46,6 +47,7 @@ D=$(api "$STILLE" GET /api/data)
 echo "$D" | grep -q '"username":"stille"'; check "/api/data me=stille" $?
 echo "$D" | grep -q '"role":"seller"'; check "stille role = seller" $?
 echo "$D" | grep -q '"monthlyGoals"'; check "/api/data includes monthlyGoals" $?
+echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(t['username']=='affe' and t['display_name']=='Andreen' for t in d['team']) else 1)"; check "affe displays as Andreen in /api/data team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 

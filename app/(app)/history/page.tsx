@@ -19,7 +19,7 @@ import {
   monthBounds,
   monthLabel,
   monthOptions,
-  MOOD_EMOJI,
+  MOOD_LABEL,
   pct,
   previousMonthKey,
   todayISO,
@@ -39,6 +39,9 @@ export default function HistoryPage() {
   const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data]);
   const [scope, setScope] = useState<string>(isManager ? 'team' : me.username);
   const [selectedMonth, setSelectedMonth] = useState<string>(defaultPast);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlyWithNotes, setOnlyWithNotes] = useState(false);
+  const [sortBy, setSortBy] = useState<'date_desc' | 'sales_desc'>('date_desc');
 
   const allEntries = useMemo<Entry[]>(() => {
     if (!data) return [];
@@ -68,6 +71,10 @@ export default function HistoryPage() {
     return pastMonths[0] || defaultPast;
   }, [pastMonths, selectedMonth, defaultPast]);
 
+  const monthIdx = pastMonths.indexOf(effectiveMonth);
+  const olderMonth = monthIdx >= 0 && monthIdx < pastMonths.length - 1 ? pastMonths[monthIdx + 1] : null;
+  const newerMonth = monthIdx > 0 ? pastMonths[monthIdx - 1] : null;
+
   const bounds = useMemo(() => monthBounds(effectiveMonth), [effectiveMonth]);
   const baselineByUser = useMemo(() => {
     const map: Record<string, Goals> = {};
@@ -87,8 +94,29 @@ export default function HistoryPage() {
         : (isManager
             ? allEntries.filter((e) => e.seller_username === effectiveScope)
             : ((data?.myEntries || []) as Entry[]));
-    return base.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end).sort((a, b) => b.entry_date.localeCompare(a.entry_date));
+    return base
+      .filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end)
+      .sort((a, b) => b.entry_date.localeCompare(a.entry_date));
   }, [effectiveScope, allEntries, isManager, data?.myEntries, bounds]);
+
+  const filteredEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = scopedEntries.filter((e) => {
+      if (onlyWithNotes && !(e.note && e.note.trim())) return false;
+      if (!q) return true;
+      const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+      const tagStr = Array.isArray(e.tags) ? e.tags.join(' ') : '';
+      const moodStr = e.mood ? MOOD_LABEL[e.mood] || '' : '';
+      return [dateLabel(e.entry_date), e.entry_date, e.note || '', tagStr, moodStr, sellerName]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+    if (sortBy === 'sales_desc') {
+      return list.slice().sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0) || b.entry_date.localeCompare(a.entry_date));
+    }
+    return list;
+  }, [scopedEntries, searchQuery, onlyWithNotes, sortBy, sellers]);
 
   const monthSales = scopedEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const monthTb = scopedEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
@@ -151,8 +179,8 @@ export default function HistoryPage() {
     return (
       <div className="ll-page">
         <Skeleton height={64} />
-        <Skeleton height={110} />
-        <Skeleton height={260} />
+        <Skeleton height={130} />
+        <Skeleton height={280} />
       </div>
     );
   }
@@ -171,7 +199,7 @@ export default function HistoryPage() {
           <span className="ll-kicker aqua">Historik &amp; Jämförelser</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Tidigare Månader &amp; Utfall</h1>
           <p className="ll-subtitle">
-            All historik över tidigare månader, gamla mål, TB-utfall och sparade dagliga fokusmål — samlad på ett ställe.
+            Registrerade dagar, anteckningar, målsättningar och historiska trender samlade i en sammanhållen översikt.
           </p>
         </div>
 
@@ -193,27 +221,49 @@ export default function HistoryPage() {
               ))}
           </div>
 
-          <select
-            className="select"
-            value={selectedYear}
-            onChange={(e) => {
-              const yr = e.target.value;
-              const match = pastMonths.find((m) => m.startsWith(yr));
-              if (match) setSelectedMonth(match);
-            }}
-            aria-label="Välj historiskt år"
-          >
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
+          <div className="history-month-nav" role="group" aria-label="Bläddra månad">
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              disabled={!olderMonth}
+              onClick={() => olderMonth && setSelectedMonth(olderMonth)}
+              title="Föregående månad"
+              aria-label="Föregående månad"
+            >
+              <Icon name="chevron-left" size={14} />
+            </button>
+            <select
+              className="select"
+              value={selectedYear}
+              onChange={(e) => {
+                const yr = e.target.value;
+                const match = pastMonths.find((m) => m.startsWith(yr));
+                if (match) setSelectedMonth(match);
+              }}
+              aria-label="Välj historiskt år"
+            >
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
 
-          <select
-            className="select"
-            value={effectiveMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            aria-label="Välj historisk månad"
-          >
-            {monthsInYear.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-          </select>
+            <select
+              className="select"
+              value={effectiveMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="Välj historisk månad"
+            >
+              {monthsInYear.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+            </select>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              disabled={!newerMonth}
+              onClick={() => newerMonth && setSelectedMonth(newerMonth)}
+              title="Nästa månad"
+              aria-label="Nästa månad"
+            >
+              <Icon name="chevron-right" size={14} />
+            </button>
+          </div>
 
           <button type="button" className="btn btn-sm btn-ghost" onClick={exportHistoryCsv}>
             <Icon name="download" size={14} /> CSV
@@ -221,103 +271,310 @@ export default function HistoryPage() {
         </div>
       </header>
 
-      {/* Historisk KPI Strip */}
-      <section className="ll-strip" aria-label="Historiska nyckeltal">
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Försäljningar ({monthLabel(effectiveMonth, 'short')})</span>
-          <span className="ll-strip-val">
-            <AnimatedNumber value={monthSales} />{' '}
-            <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(goalForScope.sales_target)}</small>
-          </span>
-          <span className="ll-strip-sub">{salesPct}% av dåvarande mål</span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Historisk TB</span>
-          <span className="ll-strip-val" style={{ color: 'var(--mint)' }}>
-            <AnimatedNumber value={monthTb} format={(n) => fmtMoney(n)} />
-          </span>
-          <span className="ll-strip-sub">{tbPct}% av {fmtMoney(goalForScope.tb_target)}</span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Snitt-TB / affär</span>
-          <span className="ll-strip-val">{monthSales > 0 ? fmtMoney(monthTb / monthSales) : '—'}</span>
-          <span className="ll-strip-sub">{scopedEntries.length} loggade dagar</span>
-        </div>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">Sälj / timme</span>
-          <span className="ll-strip-val">{monthHours > 0 ? f1(monthSales / monthHours) : '—'}</span>
-          <span className="ll-strip-sub">{monthHours > 0 ? `${f1(monthHours)} h arbetade` : 'Ingen tid loggad'}</span>
-        </div>
-      </section>
-
-      {/* Dåvarande målsättning vs Utfall */}
-      <section className="card" aria-label="Historiska mål vs resultat">
-        <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+      {/* Enhetlig Månadssammanfattning (KPI + måluppfyllelse i ett kort utan dubletter) */}
+      <section className="card history-summary-card" aria-label="Månadssammanfattning och mål">
+        <div className="row-between" style={{ marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <span className="ll-kicker mint">Måluppfyllelse · {monthLabel(effectiveMonth)}</span>
-            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>Målsättning vs utfall</h2>
+            <span className="ll-kicker mint">Månadssammanfattning · {monthLabel(effectiveMonth)}</span>
+            <h2 style={{ fontSize: 17.5, fontWeight: 650, marginTop: 4 }}>Utfall mot uppsatta mål</h2>
           </div>
           <Link href="/month" className="btn btn-sm btn-ghost">
-            Till aktuell månad →
+            Till aktuell månad <Icon name="arrow-right" size={13} />
           </Link>
         </div>
 
-        <div className="grid g-2" style={{ gap: 18 }}>
-          <div>
-            <div className="row-between" style={{ marginBottom: 6 }}>
-              <span className="muted" style={{ fontSize: 12.5 }}>Säljmål</span>
-              <span className="num" style={{ fontSize: 12.5, fontWeight: 650 }}>
-                {fmt(monthSales)} / {fmt(goalForScope.sales_target)} ({salesPct}%)
+        <div className="history-summary-grid">
+          <div className="history-kpi-block">
+            <div className="row-between" style={{ marginBottom: 4 }}>
+              <span className="ll-strip-label">Försäljningar</span>
+              <span className="num" style={{ fontSize: 12, fontWeight: 650, color: salesPct >= 100 ? 'var(--mint)' : 'var(--ice)' }}>
+                {salesPct}%
               </span>
+            </div>
+            <div className="ll-strip-val" style={{ marginBottom: 8 }}>
+              <AnimatedNumber value={monthSales} />{' '}
+              <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(goalForScope.sales_target)} st</small>
             </div>
             <Progress value={salesPct} tone="ice" />
           </div>
-          <div>
-            <div className="row-between" style={{ marginBottom: 6 }}>
-              <span className="muted" style={{ fontSize: 12.5 }}>TB-mål</span>
-              <span className="num" style={{ fontSize: 12.5, fontWeight: 650 }}>
-                {fmtMoney(monthTb)} / {fmtMoney(goalForScope.tb_target)} ({tbPct}%)
+
+          <div className="history-kpi-block">
+            <div className="row-between" style={{ marginBottom: 4 }}>
+              <span className="ll-strip-label">Total TB</span>
+              <span className="num" style={{ fontSize: 12, fontWeight: 650, color: tbPct >= 100 ? 'var(--mint)' : 'var(--tx-2)' }}>
+                {tbPct}%
               </span>
+            </div>
+            <div className="ll-strip-val" style={{ color: 'var(--mint)', marginBottom: 8 }}>
+              <AnimatedNumber value={monthTb} format={(n) => fmtMoney(n)} />{' '}
+              <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(goalForScope.tb_target)}</small>
             </div>
             <Progress value={tbPct} />
           </div>
+
+          <div className="history-kpi-block compact">
+            <span className="ll-strip-label">Snitt-TB / affär</span>
+            <div className="ll-strip-val">{monthSales > 0 ? fmtMoney(monthTb / monthSales) : '—'}</div>
+            <span className="ll-strip-sub">{scopedEntries.length} loggade dagar</span>
+          </div>
+
+          <div className="history-kpi-block compact">
+            <span className="ll-strip-label">Sälj / timme</span>
+            <div className="ll-strip-val">{monthHours > 0 ? f1(monthSales / monthHours) : '—'}</div>
+            <span className="ll-strip-sub">{monthHours > 0 ? `${f1(monthHours)} h arbetade` : 'Ingen tid loggad'}</span>
+          </div>
         </div>
+
         {goalForScope.goal_note && (
-          <p className="muted" style={{ fontSize: 12.5, marginTop: 12, marginBottom: 0 }}>
-            <strong>Sparad målnotis:</strong> {goalForScope.goal_note}
-          </p>
+          <div className="history-goal-note">
+            <span style={{ color: 'var(--aqua)', fontWeight: 650 }}>Sparad målnotis:</span> {goalForScope.goal_note}
+          </div>
         )}
       </section>
 
-      {/* Månadsjämförelse över tid */}
+      {/* Historisk dagstabell (ren typografi, statusfärger utan emojis, generös anteckningskolumn + mobilanpassade kort) */}
+      <section className="card" aria-label="Historisk dagstabell">
+        <div className="history-table-head">
+          <div>
+            <span className="ll-kicker">Detaljerat arkiv</span>
+            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
+              Registrerade dagar i {monthLabel(effectiveMonth)}
+            </h2>
+          </div>
+
+          <div className="history-toolbar">
+            {scopedEntries.length > 0 && (
+              <>
+                <div className="history-search-wrap">
+                  <Icon name="search" size={13} />
+                  <input
+                    type="search"
+                    className="input history-search-input"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Sök anteckning eller tagg…"
+                    aria-label="Sök i registrerade dagar"
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={`cc-preset-btn ${onlyWithNotes ? 'on' : ''}`}
+                  onClick={() => setOnlyWithNotes((v) => !v)}
+                >
+                  Med anteckning
+                </button>
+                <div className="segmented" aria-label="Sortera dagar">
+                  <button type="button" className={sortBy === 'date_desc' ? 'on' : ''} onClick={() => setSortBy('date_desc')}>
+                    Nyast
+                  </button>
+                  <button type="button" className={sortBy === 'sales_desc' ? 'on' : ''} onClick={() => setSortBy('sales_desc')}>
+                    Högst sälj
+                  </button>
+                </div>
+              </>
+            )}
+            <Badge>{filteredEntries.length} dagar</Badge>
+          </div>
+        </div>
+
+        {scopedEntries.length === 0 ? (
+          <div className="ll-discreet-empty" style={{ marginTop: 6 }}>
+            <span>Inga registrerade dagar under {monthLabel(effectiveMonth)}.</span>
+            {olderMonth && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelectedMonth(olderMonth)}>
+                Visa {monthLabel(olderMonth, 'short')} →
+              </button>
+            )}
+          </div>
+        ) : filteredEntries.length === 0 ? (
+          <div className="ll-discreet-empty" style={{ marginTop: 6 }}>
+            <span>Inga dagar matchar ditt filter.</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                setSearchQuery('');
+                setOnlyWithNotes(false);
+              }}
+            >
+              Rensa filter
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Desktop & Tablet Table */}
+            <div className="table-wrap history-table-desktop">
+              <table className="tbl tbl-history">
+                <thead>
+                  <tr>
+                    <th>Datum</th>
+                    {effectiveScope === 'team' && <th>Säljare</th>}
+                    <th className="r">Sälj</th>
+                    <th className="r">TB</th>
+                    <th className="r">Timmar</th>
+                    <th className="r">Samtal</th>
+                    <th>Anteckning</th>
+                    {!isManager && <th className="r">Åtgärder</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredEntries.map((e) => {
+                    const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+                    const moodLabel = e.mood ? MOOD_LABEL[e.mood] : '';
+                    const tagList = Array.isArray(e.tags) ? e.tags.slice(0, 2) : [];
+                    return (
+                      <tr key={e.id} className="history-row">
+                        <td className="history-col-date">
+                          <div className="nowrap" style={{ fontWeight: 600, color: 'var(--tx)' }}>
+                            {dateLabel(e.entry_date)}
+                          </div>
+                          {(moodLabel || tagList.length > 0) && (
+                            <div className="history-sub-meta">
+                              {moodLabel && (
+                                <span className="history-mood-pill" title={`Status: ${moodLabel}`}>
+                                  <span className={`mood-dot mood-${e.mood}`} aria-hidden="true" />
+                                  {moodLabel}
+                                </span>
+                              )}
+                              {tagList.map((t) => (
+                                <span key={t} className="ll-tag-chip">#{t}</span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        {effectiveScope === 'team' && <td className="nowrap">{sellerName}</td>}
+                        <td className="r num"><b>{fmt(e.sales)}</b></td>
+                        <td className="r num" style={{ color: 'var(--mint)' }}>{fmtMoney(e.tb_sek)}</td>
+                        <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
+                        <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
+                        <td className="history-col-note">
+                          {e.note ? (
+                            <span className="history-note-text">{e.note}</span>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
+                        {!isManager && (
+                          <td className="r nowrap">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-ghost history-edit-btn"
+                              onClick={() => openRegister({ date: e.entry_date, entry: e })}
+                            >
+                              <Icon name="edit" size={13} /> Redigera
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Responsive Mobile Card List */}
+            <div className="history-cards-mobile" aria-label="Registrerade dagar mobilvy">
+              {filteredEntries.map((e) => {
+                const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
+                const moodLabel = e.mood ? MOOD_LABEL[e.mood] : '';
+                const tagList = Array.isArray(e.tags) ? e.tags.slice(0, 2) : [];
+                return (
+                  <article key={e.id} className="history-mobile-card">
+                    <div className="row-between" style={{ gap: 8 }}>
+                      <div>
+                        <div style={{ fontWeight: 650, fontSize: 14, color: 'var(--tx)' }}>
+                          {dateLabel(e.entry_date)}
+                          {effectiveScope === 'team' && (
+                            <span style={{ fontWeight: 500, color: 'var(--mu)', marginLeft: 8 }}>{sellerName}</span>
+                          )}
+                        </div>
+                        {(moodLabel || tagList.length > 0) && (
+                          <div className="history-sub-meta">
+                            {moodLabel && (
+                              <span className="history-mood-pill">
+                                <span className={`mood-dot mood-${e.mood}`} aria-hidden="true" />
+                                {moodLabel}
+                              </span>
+                            )}
+                            {tagList.map((t) => (
+                              <span key={t} className="ll-tag-chip">#{t}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>{fmt(e.sales)} sälj</div>
+                        <div className="num" style={{ fontSize: 12.5, color: 'var(--mint)' }}>{fmtMoney(e.tb_sek)}</div>
+                      </div>
+                    </div>
+
+                    <div className="history-mobile-metrics">
+                      <span>Timmar: <b>{e.hours != null ? `${f1(e.hours)} h` : '—'}</b></span>
+                      <span>Samtal: <b>{e.calls != null ? fmt(e.calls) : '—'}</b></span>
+                    </div>
+
+                    {e.note && <p className="history-mobile-note">{e.note}</p>}
+
+                    {!isManager && (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => openRegister({ date: e.entry_date, entry: e })}
+                        >
+                          <Icon name="edit" size={13} /> Redigera
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Historisk resultatutveckling (endast när data finns i månaden, med ärliga luckor) */}
+      {scopedEntries.length > 0 && (
+        <SalesTrendPro
+          series={trendSeries}
+          dailyGoalSales={goalForScope.sales_target / workdays}
+          dailyGoalTb={goalForScope.tb_target / workdays}
+          windowLabel={monthLabel(effectiveMonth)}
+          title="Historisk resultatutveckling"
+          defaultMetric="tb"
+          allowedMetrics={['tb', 'sales', 'conv']}
+        />
+      )}
+
+      {/* Månadsjämförelse över tid (utan upprepad månadssummering) */}
       <MonthlyComparisonCard
         comparison={monthlyComparison}
         selectedMonth={effectiveMonth}
         onSelectMonth={(mk) => setSelectedMonth(mk)}
+        showSelectedSummary={false}
       />
 
-      {/* Trend över vald historisk månad */}
-      <SalesTrendPro
-        series={trendSeries}
-        dailyGoalSales={goalForScope.sales_target / workdays}
-        dailyGoalTb={goalForScope.tb_target / workdays}
-        windowLabel={monthLabel(effectiveMonth)}
-      />
-
-      {/* Arkiv över dagliga fokus-mål */}
-      <section className="card" aria-label="Historik för dagliga fokusmål">
-        <div className="row-between" style={{ marginBottom: 14 }}>
-          <div>
+      {/* Streamlined Daily Focus-arkiv (kompakt & diskret när tomt, full tabell när loggar finns) */}
+      {dailyFocusHistory.length === 0 ? (
+        <section className="ll-discreet-empty" aria-label="Historik för dagliga fokusmål">
+          <div className="row" style={{ gap: 8 }}>
             <span className="ll-kicker">Daily Focus-arkiv</span>
-            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Mina tidigare dagliga mål &amp; fokusområden</h2>
+            <span className="muted" style={{ fontSize: 12.5 }}>
+              0 sparade dagar — morgonens fokusmål från Dashboard sparas automatiskt här.
+            </span>
           </div>
-          <Badge>{dailyFocusHistory.length} dagar sparade</Badge>
-        </div>
-        {dailyFocusHistory.length === 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>
-            Inga sparade Daily Focus-loggar ännu. När du fyller i morgonens mål på Dashboard sparas de automatiskt här.
-          </p>
-        ) : (
+          <Badge>0 sparade</Badge>
+        </section>
+      ) : (
+        <section className="card" aria-label="Historik för dagliga fokusmål">
+          <div className="row-between" style={{ marginBottom: 14 }}>
+            <div>
+              <span className="ll-kicker">Daily Focus-arkiv</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Mina tidigare dagliga mål &amp; fokusområden</h2>
+            </div>
+            <Badge>{dailyFocusHistory.length} dagar sparade</Badge>
+          </div>
           <div className="table-wrap">
             <table className="tbl">
               <thead>
@@ -342,70 +599,8 @@ export default function HistoryPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </section>
-
-      {/* Historisk dagstabell */}
-      <section className="card" aria-label="Historisk dagstabell">
-        <div className="row-between" style={{ marginBottom: 14 }}>
-          <div>
-            <span className="ll-kicker">Detaljerat arkiv</span>
-            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
-              Registrerade dagar i {monthLabel(effectiveMonth)}
-            </h2>
-          </div>
-          <Badge>{scopedEntries.length} dagar</Badge>
-        </div>
-
-        {scopedEntries.length === 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>Inga registrerade dagar under denna period.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Datum</th>
-                  {effectiveScope === 'team' && <th>Säljare</th>}
-                  <th className="r">Sälj</th>
-                  <th className="r">TB</th>
-                  <th className="r">Timmar</th>
-                  <th className="r">Samtal</th>
-                  {!isManager && <th className="r">Åtgärd</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {scopedEntries.map((e) => {
-                  const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
-                  const moodIcon = e.mood ? MOOD_EMOJI[e.mood] : '';
-                  return (
-                    <tr key={e.id}>
-                      <td>
-                        <div className="nowrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {moodIcon && <span>{moodIcon}</span>}
-                          <span>{dateLabel(e.entry_date)}</span>
-                        </div>
-                        {e.note && <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2 }}>{e.note}</div>}
-                      </td>
-                      {effectiveScope === 'team' && <td>{sellerName}</td>}
-                      <td className="r num"><b>{fmt(e.sales)}</b></td>
-                      <td className="r num">{fmtMoney(e.tb_sek)}</td>
-                      <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
-                      <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
-                      {!isManager && (
-                        <td className="r">
-                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => openRegister({ date: e.entry_date, entry: e })}>
-                            Redigera
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

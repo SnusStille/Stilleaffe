@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
-import { Badge, Progress, Skeleton } from '@/components/ui';
+import { Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
@@ -22,7 +22,6 @@ import {
   isWorkday,
   monthBounds,
   monthLabel,
-  MOOD_EMOJI,
   pct,
   todayISO,
   workdaysBetween,
@@ -277,8 +276,6 @@ export default function MonthPage() {
     return <div className="ll-page"><div className="card"><h3>Kunde inte ladda månadsöversikten</h3></div></div>;
   }
 
-  const tableRows = isManager ? teamMonthEntries.slice().reverse() : personalEntries;
-
   return (
     <div className="ll-page">
       {/* Open Header */}
@@ -525,93 +522,16 @@ export default function MonthPage() {
         />
       )}
 
-      {/* Monthly Trend Chart */}
+      {/* Monthly Trend / Månadsloppet */}
       <SalesTrendPro
         series={monthSeries}
         dailyGoalSales={isManager ? teamDailyGoalSales : personalDailyGoalSales}
         dailyGoalTb={teamDailyGoalTb}
         windowLabel={monthLabel(selectedMonth)}
+        title="Månadsloppet & måltakt"
+        defaultMetric="cum"
+        allowedMetrics={['cum', 'sales', 'tb']}
       />
-
-      {/* Registered Days Table */}
-      <section className="card" aria-label="Månadens registrerade dagar">
-        <div className="row-between" style={{ marginBottom: 14 }}>
-          <div>
-            <span className="ll-kicker">Månadens dagar</span>
-            <h3 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>
-              Registrerade dagar i {monthLabel(selectedMonth)}
-            </h3>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <Badge>{tableRows.length} dagar</Badge>
-            <Link href="/history" className="btn btn-sm btn-ghost">
-              Tidigare månader →
-            </Link>
-          </div>
-        </div>
-
-        {tableRows.length === 0 ? (
-          <div style={{ padding: '26px 12px', textAlign: 'center', color: 'var(--mu)', fontSize: 13.5 }}>
-            Inga registrerade dagar i {monthLabel(selectedMonth)} ännu.
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Datum</th>
-                  {isManager && <th>Säljare</th>}
-                  <th className="r">Sälj</th>
-                  <th className="r">TB</th>
-                  <th className="r">Timmar</th>
-                  <th className="r">Sälj/h</th>
-                  <th className="r">Samtal</th>
-                  <th className="r">Kontakter</th>
-                  {!isManager && <th className="r">Åtgärd</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {tableRows.map((e) => {
-                  const sph = e.hours && Number(e.hours) > 0 ? f1(Number(e.sales) / Number(e.hours)) : '—';
-                  const sellerName = sellers.find((s) => s.username === e.seller_username)?.display_name || e.seller_username;
-                  const moodIcon = e.mood ? MOOD_EMOJI[e.mood] : '';
-                  const tagText = Array.isArray(e.tags) && e.tags.length > 0 ? `#${e.tags[0]}` : '';
-                  return (
-                    <tr key={e.id}>
-                      <td>
-                        <div className="nowrap" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {moodIcon && <span title={`Humör: ${e.mood}`}>{moodIcon}</span>}
-                          <span>{dateLabel(e.entry_date)}</span>
-                          {tagText && <span className="ll-tag-chip">{tagText}</span>}
-                        </div>
-                        {e.note && (
-                          <div style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 2, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.note}>
-                            {e.note}
-                          </div>
-                        )}
-                      </td>
-                      {isManager && <td>{sellerName}</td>}
-                      <td className="r num"><b>{fmt(e.sales)}</b></td>
-                      <td className="r num">{fmtMoney(e.tb_sek)}</td>
-                      <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
-                      <td className="r num">{sph}</td>
-                      <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
-                      <td className="r num">{e.contacts != null ? fmt(e.contacts) : '—'}</td>
-                      {!isManager && (
-                        <td className="r">
-                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => openRegister({ date: e.entry_date, entry: e })}>
-                            Redigera
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
       {goalModal && (
         <MonthlyGoalModal

@@ -18,13 +18,20 @@ import TeamPage from '@/app/(app)/team/page';
 import TeamStatsPage from '@/app/(app)/team/stats/page';
 import TeamChatPage from '@/app/(app)/team/chat/page';
 import SettingsPage from '@/app/(app)/settings/page';
+import LoginPage from '@/app/login/page';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { MonthlyForecastCard } from '@/components/monthly-forecast';
 import { TeamVsMeCard } from '@/components/team-vs-me';
 import { SwedenJerseysStage } from '@/components/three/sweden-jerseys';
 import { computeAdaptiveFunnel, computeMonthlyForecast, computeTeamVsMe } from '@/lib/analytics';
 import { buildCommands, commandsFor } from '@/lib/command';
+import { FALLBACK_USERS } from '@/lib/users';
 import { todayISO, type Entry, type Goals } from '@/lib/calc';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
+  usePathname: () => '/',
+}));
 
 const GOALS: Goals = { daily_sales: 7, daily_tb: 3000, weekly_sales: 35, weekly_tb: 15000, monthly_sales: 140, monthly_tb: 60000 };
 const ME = { username: 'stille', display_name: 'Stille', role: 'seller' as const };
@@ -173,8 +180,8 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     render(<SwedenJerseysStage selectedUser="stille" onSelectUser={onSelectUser} />);
     expect(screen.getByLabelText('Välj FREDLAND')).toBeTruthy();
     expect(screen.getByLabelText('Välj STILLE')).toBeTruthy();
-    expect(screen.getByLabelText('Välj AFFE')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Välj AFFE'));
+    expect(screen.getByLabelText('Välj ANDREEN')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Välj ANDREEN'));
     expect(onSelectUser).toHaveBeenCalledWith('affe');
     fireEvent.click(screen.getByText('Vänd fram'));
     expect(screen.getByText('Visa rygg')).toBeTruthy();
@@ -383,7 +390,7 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       me: ME,
       team: [
         { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [entry(today, 5, { calls: 40, contacts: 14, hours: 6 })] },
-        { username: 'affe', display_name: 'Affe', role: 'manager', goals: GOALS, entries: [] },
+        { username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] },
       ],
       myEntries: [entry(today, 5, { calls: 40, contacts: 14, hours: 6 })],
       monthlyGoals: [{ month_key: curMonth, scope: 'team', username: '', sales_target: 140, tb_target: 60000, goal_note: 'Kör hårt' }],
@@ -408,7 +415,7 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       json: async () => {
         if (url === '/api/chat') {
           return {
-            messages: [{ id: 1, sender_username: 'affe', sender_name: 'Affe', sender_role: 'manager', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: new Date().toISOString() }],
+            messages: [{ id: 1, sender_username: 'affe', sender_name: 'Andreen', sender_role: 'manager', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: new Date().toISOString() }],
             presence: [{ username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: new Date().toISOString(), last_read_id: 0 }],
             unreadCount: 1,
             lastReadId: 0,
@@ -440,6 +447,105 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       );
       await waitFor(() => expect(container.textContent?.length, label).toBeGreaterThan(20));
       cleanup();
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('Platinum Refinement 2.0 invariants', () => {
+  it('uses Andreen as display name for affe in fallback users', () => {
+    expect(FALLBACK_USERS.find((u) => u.username === 'affe')?.display_name).toBe('Andreen');
+  });
+
+  it('<LoginPage/> uses click-only account selection without a typed username input and submits affe when Andreen is clicked', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { username: 'affe', display_name: 'Andreen', role: 'manager' } }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<LoginPage />);
+    expect(container.querySelector('input#username')).toBeNull();
+    expect(screen.getByRole('radio', { name: /Fredland/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Stille/ })).toBeTruthy();
+    const andreenBtn = screen.getByRole('radio', { name: /Andreen/ });
+    expect(andreenBtn).toBeTruthy();
+    await act(async () => { fireEvent.click(andreenBtn); });
+    const pwInput = screen.getByLabelText(/Lösenord/) as HTMLInputElement;
+    fireEvent.change(pwInput, { target: { value: 'Secret123!' } });
+    await act(async () => {
+      fireEvent.submit(pwInput.closest('form')!);
+    });
+    const loginCall = fetchMock.mock.calls.find(([u]) => u === '/api/login');
+    expect(loginCall).toBeTruthy();
+    expect(JSON.parse((loginCall![1] as RequestInit).body as string)).toEqual({
+      username: 'affe',
+      password: 'Secret123!',
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('Dashboard omits Senaste puls, Month omits duplicate Registrerade dagar table, and History renders clean emoji-free rows with dedicated Anteckning column and discreet empty Daily Focus archive', async () => {
+    const today = todayISO();
+    const curMonth = today.slice(0, 7);
+    const prevD = new Date(`${curMonth}-15T12:00:00Z`);
+    prevD.setUTCMonth(prevD.getUTCMonth() - 1);
+    const prevMonth = prevD.toISOString().slice(0, 7);
+    const histDate = `${prevMonth}-10`;
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        me: ME,
+        team: [
+          {
+            username: 'stille',
+            display_name: 'Stille',
+            role: 'seller',
+            goals: GOALS,
+            entries: [
+              entry(today, 4, { mood: 'fire', note: 'Idag text' }),
+              entry(histDate, 6, { mood: 'fire', note: 'Kanonbra kundsamtal med tydligt avslut', hours: 7, calls: 38 }),
+            ],
+          },
+          { username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] },
+        ],
+        myEntries: [
+          entry(today, 4, { mood: 'fire', note: 'Idag text' }),
+          entry(histDate, 6, { mood: 'fire', note: 'Kanonbra kundsamtal med tydligt avslut', hours: 7, calls: 38 }),
+        ],
+        monthlyGoals: [],
+        activity: [],
+        dailyFocusToday: null,
+        dailyFocusHistory: [],
+        now: today,
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 1. Dashboard: no Senaste puls
+    const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
+    await waitFor(() => expect(dash.container.textContent).toContain('Idag'));
+    expect(dash.container.textContent).not.toContain('Senaste puls');
+    expect(dash.container.textContent).not.toContain('Senaste registrerade dagarna');
+    cleanup();
+
+    // 2. Month: no duplicate Registrerade dagar table or repeated Tidigare månader link
+    const monthView = render(<AppProvider user={ME}><MonthPage /></AppProvider>);
+    await waitFor(() => expect(monthView.container.textContent).toContain('Månadsöversikt'));
+    expect(monthView.container.textContent).not.toContain('Registrerade dagar i ');
+    expect(monthView.container.querySelectorAll('a[href="/history"]').length).toBe(1);
+    cleanup();
+
+    // 3. History: clean Anteckning column, no mood emojis, discreet empty Daily Focus-arkiv
+    const histView = render(<AppProvider user={ME}><HistoryPage /></AppProvider>);
+    await waitFor(() => expect(histView.container.textContent).toContain('Kanonbra kundsamtal med tydligt avslut'));
+    expect(histView.container.textContent).toContain('Månadssammanfattning');
+    expect(histView.container.textContent).toContain('På topp');
+    expect(histView.container.textContent).toContain('0 sparade dagar');
+    for (const emoji of ['🔥', '🙂', '😐', '😴', '😫']) {
+      expect(histView.container.textContent).not.toContain(emoji);
     }
     vi.unstubAllGlobals();
   });

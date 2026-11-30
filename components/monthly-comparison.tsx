@@ -31,6 +31,7 @@ export function MonthlyComparisonCard({
   scopeOptions,
   scopeValue,
   onScopeChange,
+  showSelectedSummary = true,
 }: {
   comparison: MonthlyComparisonSummary;
   selectedMonth: string;
@@ -38,6 +39,7 @@ export function MonthlyComparisonCard({
   scopeOptions?: { value: string; label: string }[];
   scopeValue?: string;
   onScopeChange?: (val: string) => void;
+  showSelectedSummary?: boolean;
 }) {
   const canChart = useCanChart();
   const [chartMetric, setChartMetric] = useState<'sales' | 'tb'>('sales');
@@ -77,17 +79,19 @@ export function MonthlyComparisonCard({
         </div>
       </div>
 
-      {/* Concise 3-column summary: Selected vs Previous vs Historical Avg */}
-      <div className="ll-strip" style={{ marginBottom: 18 }}>
-        <div className="ll-strip-item">
-          <span className="ll-strip-label">{selected.label}</span>
-          <span className="ll-strip-val">
-            {chartMetric === 'sales' ? `${fmt(selected.sales)} st` : fmtMoney(selected.tb)}
-          </span>
-          <span className="ll-strip-sub">
-            {selected.loggedDays} loggade dgr · {selected.salesGoalPct}% av mål
-          </span>
-        </div>
+      {/* Concise comparison summary: omits repeated selected-month totals when parent summary strip is shown */}
+      <div className={`ll-strip ${showSelectedSummary ? '' : 'll-strip-2'}`} style={{ marginBottom: 18 }}>
+        {showSelectedSummary && (
+          <div className="ll-strip-item">
+            <span className="ll-strip-label">{selected.label}</span>
+            <span className="ll-strip-val">
+              {chartMetric === 'sales' ? `${fmt(selected.sales)} st` : fmtMoney(selected.tb)}
+            </span>
+            <span className="ll-strip-sub">
+              {selected.loggedDays} loggade dgr · {selected.salesGoalPct}% av mål
+            </span>
+          </div>
+        )}
 
         <div className="ll-strip-item">
           <span className="ll-strip-label">Föregående ({previous ? previous.shortLabel : 'saknas'})</span>

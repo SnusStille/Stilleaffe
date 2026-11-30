@@ -99,7 +99,7 @@ export default function AdventCalendarPage() {
 
       <header className="ll-header">
         <div>
-          <span className="ll-kicker gold">1–24 December 2026</span>
+          <span className="ll-kicker gold">KONTO · 1–24 December 2026</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Label Lab Julkalender</h1>
           <p className="ll-subtitle">
             24 luckor med säljuppdrag, quiz och gemensamma team-bonusar.
