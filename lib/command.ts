@@ -1,6 +1,12 @@
 import type { IconName } from '@/components/icons';
-import { addDays, dateLabel, fmt, fmtMoney, todayISO } from './calc';
+import { addDays, dateLabel, fmt, fmtMoney, monthLabel, todayISO } from './calc';
 import type { Entry, Role, TeamMember } from './types';
+
+function shiftMonthKey(monthKey: string, deltaMonths: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1, 12, 0, 0));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
 
 export type CommandAction =
   | { type: 'navigate'; href: string }
@@ -19,7 +25,7 @@ export type CommandAction =
   | { type: 'shortcuts' }
   | { type: 'logout' };
 
-export type CommandGroup = 'Navigera' | 'Åtgärder' | 'Registreringar' | 'Inställningar';
+export type CommandGroup = 'Navigera' | 'Säljare' | 'Period' | 'Åtgärder' | 'Registreringar' | 'Inställningar';
 
 export type Command = {
   id: string;
@@ -177,6 +183,76 @@ export function buildCommands(): Command[] {
     { id: 'act:logout', label: 'Logga ut', group: 'Inställningar', icon: 'logout', action: { type: 'logout' }, keywords: 'logga ut session stäng' },
   ];
   return [...actions.slice(0, 3), ...nav, ...actions.slice(3)];
+}
+
+/**
+ * Dynamic Command Center additions: seller quick-jump + period switches (RBAC-safe).
+ */
+export function buildDynamicPersonAndPeriodCommands(params: {
+  role: Role;
+  teamMembers: TeamMember[];
+  today?: string;
+}): Command[] {
+  const curMonth = (params.today || todayISO()).slice(0, 7);
+  const lastMonth = shiftMonthKey(curMonth, -1);
+
+  const sellers: Command[] = params.teamMembers
+    .filter((m) => m.role === 'seller')
+    .map((m) => ({
+      id: `seller:${m.username}`,
+      label: `Säljare · ${m.display_name}`,
+      meta: `${m.entries.length} loggar`,
+      group: 'Säljare' as const,
+      icon: 'team' as const,
+      action: { type: 'navigate' as const, href: `/team?seller=${encodeURIComponent(m.username)}` },
+      keywords: `${m.display_name} ${m.username} säljare profil momentum team`,
+    }));
+
+  const periods: Command[] = [
+    {
+      id: `period:month-cur`,
+      label: `Statistikperiod · ${monthLabel(curMonth)}`,
+      meta: 'Denna månad',
+      group: 'Period' as const,
+      icon: 'month' as const,
+      action: { type: 'navigate' as const, href: `/month?month=${curMonth}&view=analys` },
+      keywords: `period denna månad ${monthLabel(curMonth)} ${curMonth} statistik gap prognos`,
+    },
+    {
+      id: `period:month-prev`,
+      label: `Statistikperiod · ${monthLabel(lastMonth)}`,
+      meta: 'Föregående månad',
+      group: 'Period' as const,
+      icon: 'calendar' as const,
+      action: { type: 'navigate' as const, href: `/month?month=${lastMonth}&view=analys` },
+      keywords: `period förra föregående månad ${monthLabel(lastMonth)} ${lastMonth} jämför`,
+    },
+    {
+      id: `period:all-history`,
+      label: `Statistikperiod · All historik`,
+      meta: 'Över tid',
+      group: 'Period' as const,
+      icon: 'history' as const,
+      action: { type: 'navigate' as const, href: '/history' },
+      keywords: `period all historik totalt månader`,
+    },
+  ];
+
+  // Managers and sellers can both jump to team overview & periods,
+  // while seller personal planner is only shown for sellers.
+  if (params.role === 'seller') {
+    periods.push({
+      id: 'act:smart-day-planner',
+      label: 'Smart Day Planner · Planera resten av dagen',
+      meta: 'Dashboard',
+      group: 'Åtgärder' as const,
+      icon: 'clock' as const,
+      action: { type: 'navigate' as const, href: '/#day-planner' },
+      keywords: 'smart day planner dagsplan arbetstimmar takt planering idag',
+    });
+  }
+
+  return [...sellers, ...periods];
 }
 
 /**

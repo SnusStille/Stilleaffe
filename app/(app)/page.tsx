@@ -5,9 +5,12 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { FocusModeView } from '@/components/focus-mode';
+import { DailyBrainCard } from '@/components/daily-brain-card';
+import { SmartDayPlannerCard } from '@/components/smart-day-planner';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { useQuickPlus } from '@/components/use-quick-plus';
+import { buildDailyBrain } from '@/lib/ascension';
 import {
   buildBenchmarks,
   computeMonthlyForecast,
@@ -31,7 +34,7 @@ import {
 } from '@/lib/calc';
 import { buildWeeklySprint } from '@/lib/compass';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
-import { buildAiSalesIntelligence, buildSalesRadarData } from '@/lib/evolution-engine';
+import { buildAiSalesIntelligence, buildSalesRadarData, computeHoursIntegrityLedger } from '@/lib/evolution-engine';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
@@ -338,6 +341,37 @@ export default function DashboardPage() {
     return list[0] || null;
   }, [isManager, me.username, me.display_name, curMonth, allEntries, sellers, mySourceEntries, dashRadar.smartGoal, today]);
 
+  const dailyBrain = useMemo(
+    () =>
+      buildDailyBrain({
+        viewerRole: me.role,
+        viewerUsername: me.username,
+        sellers,
+        myEntries: data?.myEntries as Entry[] | undefined,
+        monthlyGoals: data?.monthlyGoals || [],
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [me.role, me.username, sellers, data?.myEntries, data?.monthlyGoals, data?.heroBaseStatus, today],
+  );
+
+  const personalHoursLedger = useMemo(
+    () => computeHoursIntegrityLedger(mySourceEntries, data?.heroBaseStatus),
+    [mySourceEntries, data?.heroBaseStatus],
+  );
+  const personalAvgTb = useMemo(() => {
+    const totS = mySourceEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
+    const totTb = mySourceEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+    return totS > 0 ? Math.round(totTb / totS) : null;
+  }, [mySourceEntries]);
+  const personalCallsPerSale = useMemo(() => {
+    const callEntries = mySourceEntries.filter((e) => Number(e.calls || 0) > 0 && Number(e.sales || 0) > 0);
+    if (!callEntries.length) return null;
+    const calls = callEntries.reduce((s, e) => s + Number(e.calls || 0), 0);
+    const sales = callEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
+    return sales > 0 ? calls / sales : null;
+  }, [mySourceEntries]);
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -381,6 +415,9 @@ export default function DashboardPage() {
           hoursSourceLabel={dashRadar.smartGoal.hoursLedger.sourceLabel}
           monthlyRemainingDays={remainingDays}
           monthlyNeedPerDay={heroNeed.perDay}
+          historicalSalesPerHour={personalHoursLedger.salesPerHour}
+          historicalCallsPerSale={personalCallsPerSale}
+          historicalAvgTb={personalAvgTb}
           quietMotion={motionMode === 'quiet' || reducedMotion}
           soundEnabled={sound}
           plussing={plussing}
@@ -507,6 +544,22 @@ export default function DashboardPage() {
           </div>
         </div>
       </SpotlightSurface>
+
+      {/* 1B. SMART DAY PLANNER — Stödjande dagsplanering (progressivt kompakt för säljare) */}
+      {!isManager && (
+        <div id="day-planner">
+          <SmartDayPlannerCard
+            dailySalesGoal={dailyTarget}
+            dailyTbGoal={dailyTbTarget}
+            todaySales={todaySales}
+            todayTb={todayTb}
+            historicalSalesPerHour={personalHoursLedger.salesPerHour}
+            historicalCallsPerSale={personalCallsPerSale}
+            historicalAvgTb={personalAvgTb}
+            compact
+          />
+        </div>
+      )}
 
       {/* 2. VECKA & MÅNAD — Snabb målstatus utan upprepning av detaljanalys */}
       <section className="grid g-2" aria-label="Vecka och månad i korthet">
@@ -704,21 +757,19 @@ export default function DashboardPage() {
         )}
       </section>
 
-      {/* 4. SALES RADAR & AI SIGNAL — Kompakt direktlänk till /radar */}
+      {/* 4. THE DAILY BRAIN & SALES RADAR — Max 3 datastödda insikter + snabbåtgärder */}
+      <DailyBrainCard report={dailyBrain} />
+
       <SpotlightSurface className="card dash-radar-pulse" ariaLabel="Sales Radar snabbpuls">
         <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 240 }}>
-            <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-              <span className="ll-kicker aqua">SALES RADAR &amp; AI INTELLIGENCE</span>
-              <Badge tone="aqua">Radarindex {dashRadar.overallScore}/100</Badge>
+            <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
+              <span className="ll-kicker aqua">SALES RADAR &amp; FÖRDJUPNING</span>
               {topAiSignal && <Badge tone="default">{topAiSignal.dataKind}</Badge>}
             </div>
-            <strong style={{ fontSize: 15, display: 'block' }}>
-              {topAiSignal ? topAiSignal.title : `${dashRadar.displayName} · ${dashRadar.smartGoal.statusLabel}`}
-            </strong>
-            <p className="muted" style={{ fontSize: 12.5, marginTop: 3, lineHeight: 1.5 }}>
+            <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
               {topAiSignal
-                ? `${topAiSignal.detected} ${topAiSignal.recommendation}`
+                ? `${topAiSignal.title} — ${topAiSignal.recommendation}`
                 : dashRadar.smartGoal.hoursLedger.dataQualityNote}
             </p>
           </div>

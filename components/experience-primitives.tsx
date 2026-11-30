@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { useApp } from './app-provider';
+import { useOptionalApp } from './app-provider';
 
 /**
  * SpotlightSurface (React Bits-inspired Studio Container)
@@ -22,8 +22,8 @@ export function SpotlightSurface({
   glowColor?: string;
   ariaLabel?: string;
 }) {
-  const { motionMode, reducedMotion } = useApp();
-  const quiet = motionMode === 'quiet' || reducedMotion;
+  const app = useOptionalApp();
+  const quiet = !app || app.motionMode === 'quiet' || app.reducedMotion;
   const boxRef = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState<{ x: number; y: number; active: boolean }>({ x: 50, y: 50, active: false });
 
