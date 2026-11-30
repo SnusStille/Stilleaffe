@@ -70,7 +70,9 @@ export default function SettingsPage() {
   const [pwError, setPwError] = useState('');
   const [pwSuccess, setPwSuccess] = useState('');
   const [andreenEmail, setAndreenEmail] = useState('');
+  const [stilleEmail, setStilleEmail] = useState('');
   const [andreenEmailSaving, setAndreenEmailSaving] = useState(false);
+  const [stilleEmailSaving, setStilleEmailSaving] = useState(false);
 
   const strength = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);
   const remindersOn = !(data?.dailyFocusToday?.reminders_muted);
@@ -104,35 +106,44 @@ export default function SettingsPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (j) setSecurityInfo(j); })
       .catch(() => {});
-    if (isManager) {
-      fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => {
+    fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (isManager) {
           const affe = (j?.users || []).find((u: any) => u.username === 'affe');
+          const stille = (j?.users || []).find((u: any) => u.username === 'stille');
           if (affe?.email) setAndreenEmail(affe.email);
-        })
-        .catch(() => {});
-    }
+          if (stille?.email) setStilleEmail(stille.email);
+        } else if (j?.myEmail) {
+          setStilleEmail(j.myEmail);
+        }
+      })
+      .catch(() => {});
     if (isManager) loadHero(false);
   }, [isManager, loadHero]);
 
-  async function saveAndreenEmail(e: React.FormEvent) {
+  async function saveRecipientEmail(username: 'affe' | 'stille', value: string, e: React.FormEvent) {
     e.preventDefault();
-    setAndreenEmailSaving(true);
+    if (username === 'affe') setAndreenEmailSaving(true);
+    else setStilleEmailSaving(true);
     try {
       const res = await fetch('/api/settings', {
         method: 'PATCH',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: 'affe', email: andreenEmail.trim() || null }),
+        body: JSON.stringify({ username, email: value.trim() || null }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Kunde inte spara');
-      toast('Andreens e-postadress sparades.', 'ok');
+      toast(
+        username === 'affe' ? 'Andreens e-postadress sparades.' : 'Stilles e-postadress sparades.',
+        'ok',
+      );
     } catch (err: any) {
       toast(err?.message || 'Kunde inte spara e-post.', 'err');
     } finally {
-      setAndreenEmailSaving(false);
+      if (username === 'affe') setAndreenEmailSaving(false);
+      else setStilleEmailSaving(false);
     }
   }
 
@@ -496,31 +507,46 @@ export default function SettingsPage() {
                 <div className="row-between">
                   <div>
                     <span className="ll-kicker aqua">Julkalendern · Mejlnotis</span>
-                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Andreens morgonmejl (10:00 mån–fre)</h2>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Andreen &amp; Stilles morgonmejl (10:00 mån–fre)</h2>
                   </div>
-                  <Badge tone={andreenEmail ? 'green' : 'gold'}>
-                    {andreenEmail ? 'Adress sparad' : 'E-post saknas'}
+                  <Badge tone={andreenEmail && stilleEmail ? 'green' : andreenEmail || stilleEmail ? 'mint' : 'gold'}>
+                    {andreenEmail && stilleEmail ? 'Båda sparade' : andreenEmail || stilleEmail ? 'Delvis angiven' : 'E-post saknas'}
                   </Badge>
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
-                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta lucka i Julkalendern automatiskt till Andreen (Fredland får inget utskick).
+                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta lucka i Julkalendern automatiskt till både Andreen och Stille (Fredland får inget utskick).
                 </p>
-                <form onSubmit={saveAndreenEmail} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <form onSubmit={(e) => void saveRecipientEmail('affe', andreenEmail, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <input
                     type="email"
                     className="input"
                     style={{ flex: 1, minWidth: 220 }}
-                    placeholder="andreen@exempel.se"
+                    placeholder="Andreen · andreen@exempel.se"
                     value={andreenEmail}
                     onChange={(e) => setAndreenEmail(e.target.value)}
                   />
                   <button type="submit" className="btn btn-sm btn-primary" disabled={andreenEmailSaving}>
-                    {andreenEmailSaving ? 'Sparar…' : 'Spara e-post'}
+                    {andreenEmailSaving ? 'Sparar…' : 'Spara Andreen'}
                   </button>
+                </form>
+                <form onSubmit={(e) => void saveRecipientEmail('stille', stilleEmail, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="email"
+                    className="input"
+                    style={{ flex: 1, minWidth: 220 }}
+                    placeholder="Stille · stille@exempel.se"
+                    value={stilleEmail}
+                    onChange={(e) => setStilleEmail(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-sm btn-primary" disabled={stilleEmailSaving}>
+                    {stilleEmailSaving ? 'Sparar…' : 'Spara Stille'}
+                  </button>
+                </form>
+                <div>
                   <Link href="/advent" className="btn btn-sm btn-ghost">
                     Öppna Julkalendern
                   </Link>
-                </form>
+                </div>
               </section>
 
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -683,7 +709,39 @@ export default function SettingsPage() {
               </section>
             </>
           ) : (
-            <section className="card">
+            <>
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="row-between">
+                  <div>
+                    <span className="ll-kicker aqua">Julkalendern · Mejlnotis</span>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Mitt morgonmejl (10:00 mån–fre)</h2>
+                  </div>
+                  <Badge tone={stilleEmail ? 'green' : 'gold'}>
+                    {stilleEmail ? 'Adress sparad' : 'E-post saknas'}
+                  </Badge>
+                </div>
+                <p style={{ fontSize: 12.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
+                  Varje vardag kl 10:00 svensk tid skickas dagens lucka i Julkalendern automatiskt till din mejl med arbetstid, säljmål och fokusområde.
+                </p>
+                <form onSubmit={(e) => void saveRecipientEmail(me.username as 'stille', stilleEmail, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="email"
+                    className="input"
+                    style={{ flex: 1, minWidth: 220 }}
+                    placeholder="stille@exempel.se"
+                    value={stilleEmail}
+                    onChange={(e) => setStilleEmail(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-sm btn-primary" disabled={stilleEmailSaving}>
+                    {stilleEmailSaving ? 'Sparar…' : 'Spara min e-post'}
+                  </button>
+                  <Link href="/advent" className="btn btn-sm btn-ghost">
+                    Öppna Julkalendern
+                  </Link>
+                </form>
+              </section>
+
+              <section className="card">
               <span className="ll-kicker aqua">Integritet &amp; Data</span>
               <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; cookie-samtycke</h2>
               <p style={{ fontSize: 13, color: 'var(--tx-2)', marginTop: 8, lineHeight: 1.6 }}>
@@ -708,6 +766,7 @@ export default function SettingsPage() {
                 </a>
               </div>
             </section>
+            </>
           )}
         </div>
       </div>

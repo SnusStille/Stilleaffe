@@ -237,7 +237,7 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     expect(payloadUnlocked.primaryMission?.salesTarget).toBeGreaterThanOrEqual(2);
   });
 
-  it('Scenario 4 & 5: Weekday 10:00 email goes ONLY to Andreen (from app_users.email), matches dashboard & prevents duplicates', async () => {
+  it('Scenario 4 & 5: Weekday 10:00 email goes to Andreen (never Fredland), matches dashboard & prevents duplicates', async () => {
     const sentPayloads: any[] = [];
     const mockResend: ResendSendClient = {
       emails: {
@@ -254,7 +254,7 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     expect(early.status).toBe('skipped_before_10');
     expect(sentPayloads).toHaveLength(0);
 
-    // Kl 10:00:01 skickas mejl till Andreen
+    // Kl 10:00:01 skickas mejl till Andreen (aldrig till Fredland)
     const at1000 = new Date(stockholmLocalToEpochMs('2026-12-03', 10, 0, 1));
     const first = await dispatchDailyMissionCronEmail({ now: at1000, resendClient: mockResend });
     expect(first.ok).toBe(true);
@@ -262,6 +262,7 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     expect(first.recipientEmail).toBe('andreen@example.com');
     expect(sentPayloads).toHaveLength(1);
     expect(sentPayloads[0].payload.to).toBe('andreen@example.com');
+    expect(sentPayloads.some((p) => p.payload.to === 'fredland@example.com')).toBe(false);
     expect(sentPayloads[0].payload.subject).toBe(DAILY_MISSION_EMAIL_SUBJECT);
     expect(sentPayloads[0].opts.idempotencyKey).toBe('daily-mission-2026-12-03');
 
@@ -522,5 +523,63 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
       now: fridayAt10,
     });
     expect(managerView.primaryMission?.openedBySellerAt).toBeNull();
+  });
+
+  it('Scenario 17: Multi-recipient 10:00 email delivers tailored emails to BOTH Andreen & Stille (never Fredland) with per-recipient idempotency', async () => {
+    activeDb.app_users[0].email = 'stille@example.com'; // Stille har angett mejl
+    activeDb.app_users[1].email = 'andreen@example.com';
+
+    const sent: Array<{ to: string; html: string; idempotencyKey?: string }> = [];
+    const mockResend: ResendSendClient = {
+      emails: {
+        send: async (payload, opts) => {
+          sent.push({ to: payload.to, html: payload.html, idempotencyKey: opts?.idempotencyKey });
+          return { data: { id: `multi_${sent.length}` }, error: null };
+        },
+      },
+    };
+
+    const at10 = new Date(stockholmLocalToEpochMs('2026-12-03', 10, 1, 0));
+    const first = await dispatchDailyMissionCronEmail({ now: at10, resendClient: mockResend });
+    expect(first.ok).toBe(true);
+    expect(first.status).toBe('sent');
+    expect(sent.map((s) => s.to)).toEqual(['andreen@example.com', 'stille@example.com']);
+    expect(sent.some((s) => s.to === 'fredland@example.com')).toBe(false);
+
+    // Per-recipient idempotency keys & role-specific greeting/copy
+    expect(sent[0].idempotencyKey).toBe('daily-mission-2026-12-03');
+    expect(sent[0].html).toContain('Hej Andreen');
+    expect(sent[0].html).toContain('Dagens lucka i Julkalendern är öppen');
+    expect(sent[0].html).toContain('Säljare: Stille');
+
+    expect(sent[1].idempotencyKey).toBe('daily-mission-2026-12-03-stille');
+    expect(sent[1].html).toContain('Hej Stille');
+    expect(sent[1].html).toContain('God morgon — dagens lucka i Julkalendern');
+    expect(sent[1].html).toContain('Ditt arbetspass idag');
+
+    // Second run same day sends ZERO duplicates
+    const second = await dispatchDailyMissionCronEmail({ now: at10, resendClient: mockResend });
+    expect(second.status).toBe('skipped_already_sent');
+    expect(sent).toHaveLength(2);
+
+    // If only affe had been sent earlier, adding Stille later sends ONLY to Stille without resending to affe
+    activeDb.mission_email_logs = [
+      {
+        id: 99,
+        mission_date: '2026-12-04',
+        delivery_kind: 'daily_cron',
+        recipient_username: 'affe',
+        recipient_email: 'andreen@example.com',
+        status: 'sent',
+        attempt_count: 1,
+        provider_message_id: 'msg_affe_already',
+      },
+    ];
+    const nextDayAt10 = new Date(stockholmLocalToEpochMs('2026-12-04', 10, 1, 0));
+    const catchup = await dispatchDailyMissionCronEmail({ now: nextDayAt10, resendClient: mockResend });
+    expect(catchup.ok).toBe(true);
+    expect(sent).toHaveLength(3);
+    expect(sent[2].to).toBe('stille@example.com');
+    expect(sent[2].idempotencyKey).toBe('daily-mission-2026-12-04-stille');
   });
 });

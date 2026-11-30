@@ -41,6 +41,8 @@ export type ClientMission = {
 export type MissionDashboardData = {
   viewerRole: 'seller' | 'manager';
   viewerUsername: string;
+  viewerEmail?: string | null;
+  emailConfigured?: boolean;
   stockholmNow: {
     isoDate: string;
     hour: number;
@@ -65,6 +67,7 @@ export type MissionDashboardData = {
   pace: MonthlyPaceAnalysis;
   admin: {
     andreenEmail: string | null;
+    stilleEmail?: string | null;
     emailConfigured: boolean;
     hasResendKey: boolean;
     hasFromEmail: boolean;
@@ -146,6 +149,7 @@ export function DailyMissionView({
 
   const [inspectMission, setInspectMission] = useState<ClientMission | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [sellerEmailOpen, setSellerEmailOpen] = useState(false);
   const [openingDoor, setOpeningDoor] = useState(false);
   const [openedDates, setOpenedDates] = useState<Record<string, boolean>>({});
 
@@ -191,12 +195,18 @@ export function DailyMissionView({
   const [savingMission, setSavingMission] = useState(false);
 
   const [emailInput, setEmailInput] = useState<string>(data.admin?.andreenEmail || '');
+  const [stilleEmailInput, setStilleEmailInput] = useState<string>(
+    data.admin?.stilleEmail || (isSeller ? data.viewerEmail || '' : ''),
+  );
   const [savingEmail, setSavingEmail] = useState(false);
+  const [savingStilleEmail, setSavingStilleEmail] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
 
   useEffect(() => {
     if (data.admin?.andreenEmail) setEmailInput(data.admin.andreenEmail);
-  }, [data.admin?.andreenEmail]);
+    if (data.admin?.stilleEmail) setStilleEmailInput(data.admin.stilleEmail);
+    else if (isSeller && data.viewerEmail) setStilleEmailInput(data.viewerEmail);
+  }, [data.admin?.andreenEmail, data.admin?.stilleEmail, isSeller, data.viewerEmail]);
 
   const missionMap = useMemo(() => {
     const m = new Map<string, ClientMission>();
@@ -296,35 +306,40 @@ export function DailyMissionView({
     }
   }
 
-  async function saveAndreenEmail(e: React.FormEvent) {
+  async function saveRecipientEmail(username: 'affe' | 'stille', value: string, e: React.FormEvent) {
     e.preventDefault();
-    setSavingEmail(true);
+    if (username === 'affe') setSavingEmail(true);
+    else setSavingStilleEmail(true);
     try {
       const res = await fetch('/api/advent', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'save_andreen_email', email: emailInput }),
+        body: JSON.stringify({ action: 'save_recipient_email', username, email: value.trim() }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Kunde inte spara e-post');
-      toast('Andreens e-postadress sparad.', 'ok');
+      toast(
+        username === 'affe' ? 'Andreens e-postadress sparad.' : 'Stilles e-postadress sparad.',
+        'ok',
+      );
       await onReload();
     } catch (err: any) {
       toast(err?.message || 'Ogiltig e-postadress.', 'err');
     } finally {
-      setSavingEmail(false);
+      if (username === 'affe') setSavingEmail(false);
+      else setSavingStilleEmail(false);
     }
   }
 
-  async function triggerTestEmail() {
+  async function triggerTestEmail(targetUsername: 'affe' | 'stille' | 'all' = 'all') {
     setSendingTest(true);
     try {
       const res = await fetch('/api/advent', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'send_test_email' }),
+        body: JSON.stringify({ action: 'send_test_email', targetUsername }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.message || j.error || 'Testmejl misslyckades');
@@ -361,6 +376,16 @@ export function DailyMissionView({
             </span>
           )}
         </div>
+
+        {isSeller && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => setSellerEmailOpen(true)}
+          >
+            <Icon name="mail" size={14} /> {data.viewerEmail ? 'Mitt 10:00-mejl' : 'Aktivera 10:00-mejl'}
+          </button>
+        )}
 
         {isManager && data.admin && (
           <button
@@ -641,6 +666,46 @@ export function DailyMissionView({
         )}
       </Modal>
 
+      {/* DISKRET SÄLJAR-MODAL FÖR EGET 10:00-MEJL */}
+      {isSeller && (
+        <Modal
+          open={sellerEmailOpen}
+          onClose={() => setSellerEmailOpen(false)}
+          title="Mitt 10:00-morgonmejl"
+        >
+          <div className="stack" style={{ gap: 14 }}>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
+              Varje vardag kl 10:00 svensk tid skickas dagens lucka i Julkalendern (arbetstid, säljmål &amp; fokusområde) automatiskt till din mejl.
+            </p>
+            <form onSubmit={(e) => void saveRecipientEmail('stille', stilleEmailInput, e)} className="stack" style={{ gap: 10 }}>
+              <label className="field">
+                <span className="field-label">Din e-postadress (Stille)</span>
+                <input
+                  type="email"
+                  className="input"
+                  placeholder="stille@exempel.se"
+                  value={stilleEmailInput}
+                  onChange={(e) => setStilleEmailInput(e.target.value)}
+                />
+              </label>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button type="submit" className="btn btn-sm btn-primary" disabled={savingStilleEmail}>
+                  {savingStilleEmail ? 'Sparar…' : 'Spara min mejl'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => void triggerTestEmail('stille')}
+                  disabled={sendingTest || !data.emailConfigured || !data.viewerEmail}
+                >
+                  {sendingTest ? 'Skickar…' : 'Skicka testmejl'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </Modal>
+      )}
+
       {/* DISKRET CHEFSHANTERING & 10:00-MEJL MODAL */}
       {isManager && data.admin && (
         <Modal
@@ -649,12 +714,14 @@ export function DailyMissionView({
           title="Julkalendern · Hantering & 10:00-mejl"
         >
           <div className="stack" style={{ gap: 18 }}>
-            <div className="stack" style={{ gap: 10 }}>
+            <div className="stack" style={{ gap: 12 }}>
               <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="ll-kicker aqua">Automatiskt 10:00-mejl till Andreen</div>
-                  <div style={{ fontSize: 13.5, marginTop: 4 }}>
-                    Mottagare: <b>{data.admin.andreenEmail || 'Ej angiven'}</b>
+                  <div className="ll-kicker aqua">Automatiskt 10:00-mejl (Andreen &amp; Stille)</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 4 }}>
+                    Andreen: <b style={{ color: 'var(--tx)' }}>{data.admin.andreenEmail || 'Ej angiven'}</b>
+                    {' · '}
+                    Stille: <b style={{ color: 'var(--tx)' }}>{data.admin.stilleEmail || 'Ej angiven'}</b>
                   </div>
                 </div>
                 <Badge tone={data.admin.emailConfigured ? 'mint' : 'gold'}>
@@ -662,7 +729,7 @@ export function DailyMissionView({
                 </Badge>
               </div>
 
-              <form onSubmit={saveAndreenEmail} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <form onSubmit={(e) => void saveRecipientEmail('affe', emailInput, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="email"
                   className="input"
@@ -670,20 +737,36 @@ export function DailyMissionView({
                   placeholder="Ange Andreens riktiga e-postadress"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  required
                 />
                 <button type="submit" className="btn btn-sm btn-primary" disabled={savingEmail}>
-                  {savingEmail ? 'Sparar…' : 'Spara mejl'}
+                  {savingEmail ? 'Sparar…' : 'Spara Andreen'}
                 </button>
+              </form>
+
+              <form onSubmit={(e) => void saveRecipientEmail('stille', stilleEmailInput, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  type="email"
+                  className="input"
+                  style={{ flex: 1, minWidth: 210 }}
+                  placeholder="Ange Stilles riktiga e-postadress"
+                  value={stilleEmailInput}
+                  onChange={(e) => setStilleEmailInput(e.target.value)}
+                />
+                <button type="submit" className="btn btn-sm btn-primary" disabled={savingStilleEmail}>
+                  {savingStilleEmail ? 'Sparar…' : 'Spara Stille'}
+                </button>
+              </form>
+
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  onClick={() => void triggerTestEmail()}
+                  onClick={() => void triggerTestEmail('all')}
                   disabled={sendingTest || !data.admin.emailConfigured}
                 >
-                  {sendingTest ? 'Skickar…' : 'Testmejl'}
+                  {sendingTest ? 'Skickar…' : 'Testmejl till sparade mottagare'}
                 </button>
-              </form>
+              </div>
             </div>
 
             <div className="divider" />

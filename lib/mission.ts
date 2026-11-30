@@ -940,7 +940,7 @@ export async function getMissionDashboardPayload(params: {
       : Promise.resolve({ data: [] }),
     params.role === 'manager'
       ? db.from('app_users').select('username,display_name,role,email')
-      : Promise.resolve({ data: [] }),
+      : db.from('app_users').select('username,email').eq('username', params.username).limit(1),
   ]);
 
   const storedRows = (rowsRes.data || []) as StoredMissionRow[];
@@ -961,15 +961,28 @@ export async function getMissionDashboardPayload(params: {
 
   const unlockInfo = nextManagerUnlockInfo(now);
 
-  // Hitta Andreens e-postadress för admin-status (exponeras aldrig för säljare)
-  const andreenUser = ((usersRes.data || []) as { username: string; email?: string | null }[]).find(
-    (u) => u.username === 'affe',
-  );
+  const userRows = (usersRes.data || []) as { username: string; email?: string | null }[];
+  const selfUser = userRows.find((u) => u.username === params.username);
+  const viewerEmail =
+    selfUser?.email ||
+    (params.username === 'stille'
+      ? process.env.STILLE_EMAIL || null
+      : params.username === 'affe'
+        ? process.env.ANDREEN_EMAIL || null
+        : null);
+
+  // Hitta mottagaradresser för admin-status (exponeras aldrig för säljare)
+  const andreenUser = userRows.find((u) => u.username === 'affe');
+  const stilleUser = userRows.find((u) => u.username === 'stille');
   const andreenEmail = andreenUser?.email || process.env.ANDREEN_EMAIL || null;
+  const stilleEmail = stilleUser?.email || process.env.STILLE_EMAIL || null;
+  const emailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
 
   return {
     viewerRole: params.role,
     viewerUsername: params.username,
+    viewerEmail,
+    emailConfigured,
     stockholmNow: parts,
     unlockInfo,
     primaryDate,
@@ -981,7 +994,8 @@ export async function getMissionDashboardPayload(params: {
       params.role === 'manager'
         ? {
             andreenEmail,
-            emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+            stilleEmail,
+            emailConfigured,
             hasResendKey: Boolean(process.env.RESEND_API_KEY),
             hasFromEmail: Boolean(process.env.RESEND_FROM_EMAIL),
             hasCronSecret: Boolean(process.env.CRON_SECRET),
