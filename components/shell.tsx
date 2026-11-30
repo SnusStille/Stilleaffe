@@ -16,7 +16,6 @@ import { PlatinumAurora, studioSceneModeForPath } from './platinum-backdrop';
 import { NotificationCenter } from './notification-center';
 import { MiniMusicPlayer } from './mini-player';
 import { LabelLabRadio } from './label-lab-radio';
-import { AskLabelLabFloating } from './ask-label-lab';
 import { PageTransition } from './page-transition';
 import { useQuickPlus } from './use-quick-plus';
 import { buildCommands, buildDynamicEntryCommands, buildDynamicPersonAndPeriodCommands, commandsFor, NAV_ITEMS, type Command, type NavItem } from '@/lib/command';
@@ -38,20 +37,19 @@ import type { Entry, Goals } from '@/lib/types';
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/': { section: 'Översikt', title: 'Dashboard' },
-  '/radar': { section: 'Översikt', title: 'Sales Radar' },
+  '/radar': { section: 'Översikt', title: 'Radar' },
   '/month': { section: 'Personligt', title: 'Månad' },
-  '/goals': { section: 'Personligt', title: 'Mina mål' },
+  '/goals': { section: 'Personligt', title: 'Mål' },
   '/stats': { section: 'Personligt', title: 'Månad · Analys' },
   '/history': { section: 'Personligt', title: 'Historik' },
   '/motivation': { section: 'Personligt', title: 'Motivation' },
-  '/advent': { section: 'Översikt', title: 'Julkalendern' },
-  '/mission': { section: 'Översikt', title: 'Julkalendern' },
-  '/team': { section: 'Team', title: 'Teamöversikt' },
-  '/team/stats': { section: 'Team', title: 'Teamöversikt · Analys' },
-  '/team/chat': { section: 'Team', title: 'Gruppchatt' },
+  '/advent': { section: 'Översikt', title: 'Kalender' },
+  '/mission': { section: 'Översikt', title: 'Kalender' },
+  '/team': { section: 'Team', title: 'Team' },
+  '/team/stats': { section: 'Team', title: 'Team · Analys' },
+  '/team/chat': { section: 'Team', title: 'Chatt' },
   '/tools': { section: 'Verktyg', title: 'Verktyg' },
-  '/ai-coach': { section: 'Verktyg', title: 'AI Coach' },
-  '/settings': { section: 'Konto', title: 'Konto' },
+  '/settings': { section: 'Konto', title: 'Inställningar' },
 };
 
 function isTypingTarget(el: EventTarget | null) {
@@ -76,8 +74,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setMotionMode,
     sidebarCollapsed,
     setSidebarCollapsed,
-    focusMode,
-    setFocusMode,
     register,
     openRegister,
     closeRegister,
@@ -85,8 +81,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     closeDailyFocus,
     paletteOpen,
     setPaletteOpen,
-    askOpen,
-    setAskOpen,
     helpOpen,
     setHelpOpen,
     unreadChatCount,
@@ -95,31 +89,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const shellRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
-  const rafMoveRef = useRef<number>(0);
-  const prevPathRef = useRef<string>(pathname);
   const { plus } = useQuickPlus();
 
   const meta = ROUTE_META[pathname] || { section: 'Label Lab', title: 'Label Lab' };
 
   useEffect(() => {
-    if (prevPathRef.current === '/' && pathname !== '/' && focusMode) {
-      setFocusMode(false);
-    }
-    prevPathRef.current = pathname;
     setMenuOpen(false);
     setAccountMenuOpen(false);
     if (typeof document !== 'undefined') {
       document.title = `${meta.title} — Label Lab`;
     }
-  }, [pathname, meta.title, focusMode, setFocusMode]);
-
-  useEffect(() => {
-    return () => {
-      if (rafMoveRef.current) window.cancelAnimationFrame(rafMoveRef.current);
-    };
-  }, []);
+  }, [pathname, meta.title]);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -129,17 +110,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener('mousedown', onDown);
     return () => window.removeEventListener('mousedown', onDown);
   }, [accountMenuOpen]);
-
-  function onShellPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (motionMode === 'quiet' || e.pointerType !== 'mouse' || !shellRef.current) return;
-    const x = Math.round(e.clientX);
-    const y = Math.round(e.clientY);
-    if (rafMoveRef.current) window.cancelAnimationFrame(rafMoveRef.current);
-    rafMoveRef.current = window.requestAnimationFrame(() => {
-      shellRef.current?.style.setProperty('--sx', `${x}px`);
-      shellRef.current?.style.setProperty('--sy', `${y}px`);
-    });
-  }
 
   const isSeller = me.role === 'seller';
   const active = (href: string) => {
@@ -330,22 +300,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       case 'toggle-motion': {
         const next = motionMode === 'studio' ? 'quiet' : 'studio';
         setMotionMode(next);
-        return toast(next === 'studio' ? 'Studio-läge: 3D-bakgrund & full rörelse.' : 'Tyst läge: minimal rörelse.', 'info');
+        return toast(next === 'studio' ? 'Studio-läge aktivt.' : 'Tyst läge: statisk bakgrund.', 'info');
       }
       case 'toggle-sidebar': {
         const next = !sidebarCollapsed;
         setSidebarCollapsed(next);
         return toast(next ? 'Kompakt sidomeny aktiverad.' : 'Expanderad sidomeny aktiverad.', 'info');
       }
-      case 'toggle-focus': {
-        const next = !focusMode;
-        setFocusMode(next);
-        if (next && pathname !== '/') router.push('/');
-        return toast(next ? 'Focus Mode aktiverat.' : 'Återgick till vanlig vy.', 'info');
-      }
-      case 'ask-ai':
-        setAskOpen(true);
-        return;
       case 'shortcuts': return setHelpOpen(true);
       case 'logout': return logout();
     }
@@ -367,7 +328,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       }
       if (e.key === 'Escape') {
         setPaletteOpen(false);
-        setAskOpen(false);
         setHelpOpen(false);
         setMenuOpen(false);
         setAccountMenuOpen(false);
@@ -377,9 +337,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault();
         setHelpOpen(!helpOpen);
-      } else if (e.key === 'a' || e.key === 'A') {
-        e.preventDefault();
-        setAskOpen(!askOpen);
       } else if (e.key === 'n' || e.key === 'N') {
         if (isSeller) { e.preventDefault(); openRegister(); }
       } else if (e.key === 'r' || e.key === 'R') {
@@ -388,17 +345,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
       } else if (e.key === '[') {
         e.preventDefault();
         setSidebarCollapsed(!sidebarCollapsed);
-      } else if (e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        const next = !focusMode;
-        setFocusMode(next);
-        if (next && pathname !== '/') router.push('/');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSeller, openRegister, setPaletteOpen, setAskOpen, askOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed, focusMode, setFocusMode, pathname]);
+  }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed, pathname]);
+
+  const hbConfigured = Boolean(data?.heroBaseStatus?.configured);
+  const hbDays = data?.heroBaseStatus?.verifiedSyncedDays ?? 0;
+  const hbTitle = hbConfigured
+    ? `HeroBase03 ansluten${hbDays > 0 ? ` · ${hbDays} verifierade synkdagar` : ''}`
+    : 'HeroBase03 ej konfigurerad ännu';
 
   function renderNavLink(item: NavItem) {
     const isOn = active(item.href);
@@ -423,16 +381,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      ref={shellRef}
-      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}${focusMode && pathname === '/' ? ' is-focus-mode' : ''}`}
+      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}`}
       data-motion={motionMode}
-      onPointerMove={onShellPointerMove}
     >
       <PlatinumAurora
         active={motionMode === 'studio'}
         mode={studioSceneModeForPath(pathname)}
       />
-      <div className="shell-lantern" aria-hidden="true" />
 
       <aside className={`sidebar${sidebarCollapsed ? ' collapsed' : ''}`} aria-label="Huvudnavigation">
         <div className="sidebar_brand">
@@ -504,10 +459,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {accountMenuOpen && (
               <div className="sidebar-account-pop" role="menu">
                 <Link href="/settings" className="account-pop-item" onClick={() => setAccountMenuOpen(false)}>
-                  <Icon name="settings" size={14} /> Mina inställningar
-                </Link>
-                <Link href="/ai-coach" className="account-pop-item" onClick={() => setAccountMenuOpen(false)}>
-                  <Icon name="ai" size={14} /> AI Coach
+                  <Icon name="settings" size={14} /> Inställningar
                 </Link>
                 <button
                   type="button"
@@ -599,34 +551,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="topbar-right">
-            <button
-              type="button"
-              className={`ll-topbar-focus-btn${focusMode && pathname === '/' ? ' on' : ''}`}
-              onClick={() => {
-                if (pathname !== '/') {
-                  setFocusMode(true);
-                  router.push('/');
-                } else {
-                  setFocusMode(!focusMode);
-                }
-              }}
-              aria-label={focusMode && pathname === '/' ? 'Lämna Focus Mode' : 'Aktivera Focus Mode'}
-              title="Focus Mode (F)"
-            >
-              <Icon name={focusMode && pathname === '/' ? 'minimize' : 'maximize'} size={13} />
-              <span className="hide-mobile">Focus Mode</span>
-            </button>
-
-            <button
-              type="button"
-              className={`ll-topbar-ask-btn${askOpen ? ' on' : ''}`}
-              onClick={() => setAskOpen(!askOpen)}
-              aria-label="Öppna Ask Label Lab AI-assistent"
-              title="Ask Label Lab AI (A)"
-            >
-              <Icon name="sparkles" size={14} />
-              <span className="hide-mobile">Ask AI</span>
-            </button>
+            {data && (
+              isSeller ? (
+                <span
+                  className={`topbar-hb-pill ${hbConfigured ? 'is-connected' : 'is-disconnected'}`}
+                  title={hbTitle}
+                  aria-label={hbConfigured ? 'HEROBASE03 · CONNECTED' : 'HEROBASE03 · NOT CONNECTED'}
+                >
+                  <span className="topbar-hb-dot" aria-hidden="true" />
+                  <span className="topbar-hb-text">
+                    HEROBASE03 · {hbConfigured ? 'CONNECTED' : 'NOT CONNECTED'}
+                  </span>
+                </span>
+              ) : (
+                <Link
+                  href="/settings#herobase"
+                  className={`topbar-hb-pill ${hbConfigured ? 'is-connected' : 'is-disconnected'}`}
+                  title={hbTitle}
+                  aria-label={hbConfigured ? 'HEROBASE03 · CONNECTED' : 'HEROBASE03 · NOT CONNECTED'}
+                >
+                  <span className="topbar-hb-dot" aria-hidden="true" />
+                  <span className="topbar-hb-text">
+                    HEROBASE03 · {hbConfigured ? 'CONNECTED' : 'NOT CONNECTED'}
+                  </span>
+                </Link>
+              )
+            )}
 
             <button
               type="button"
@@ -640,7 +590,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
             <NotificationCenter />
 
-            <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Gruppchatt" title="Gruppchatt">
+            <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Chatt" title="Chatt">
               <Icon name="comments" size={16} />
               {unreadChatCount > 0 && <span className="top-dot-badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
             </Link>
@@ -673,8 +623,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <PageTransition motionMode={motionMode}>{children}</PageTransition>
         </main>
         <MiniMusicPlayer />
-        <LabelLabRadio inFocusMode={focusMode} />
-        {!focusMode && <AskLabelLabFloating />}
+        <LabelLabRadio inFocusMode={false} />
         <SiteFooter />
       </div>
 
@@ -756,7 +705,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <nav className="mobile-dock" aria-label="Snabbmeny mobil">
         <Link href="/" className={`mobile-dock-item ${active('/') ? 'on' : ''}`}>
           <Icon name="overview" size={17} />
-          <span>Översikt</span>
+          <span>Dashboard</span>
         </Link>
         <Link href="/advent" className={`mobile-dock-item ${active('/advent') ? 'on' : ''}`}>
           <Icon name="calendar" size={17} />

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { Icon, type IconName } from '@/components/icons';
@@ -10,7 +9,6 @@ import { SpotlightSurface } from '@/components/experience-primitives';
 import { Badge, Skeleton } from '@/components/ui';
 import { WhatIfSimulator } from '@/components/what-if-simulator';
 import { SmartDayPlannerCard } from '@/components/smart-day-planner';
-import { AskLabelLabWorkspace } from '@/components/ask-label-lab';
 import { TeamDigitalTwinPanel } from '@/components/team-digital-twin';
 import { DayReplayPanel } from '@/components/day-replay';
 import { AnomalyDetectorPanel } from '@/components/anomaly-detector';
@@ -25,7 +23,7 @@ import { currentMonthKey, isWorkday, monthBounds, monthLabel, monthOptions, toda
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import type { Entry, Goals } from '@/lib/types';
 
-type ToolTabId = 'simulator' | 'planner' | 'ask' | 'replay' | 'impact' | 'ops' | 'twin';
+type ToolTabId = 'simulator' | 'planner' | 'replay' | 'impact' | 'ops' | 'twin';
 
 const TOOL_TABS: {
   id: ToolTabId;
@@ -37,7 +35,6 @@ const TOOL_TABS: {
 }[] = [
   { id: 'simulator', label: 'What-If Simulator', sub: 'Simulera timmar, svarsfrekvens och TB', icon: 'sliders' },
   { id: 'planner', label: 'Dagsplanerare', sub: 'Planera kvarvarande arbetstimmar och ringbehov idag', icon: 'clock' },
-  { id: 'ask', label: 'Snabbfråga (AI)', sub: 'Ställ frågor om siffror och takt', icon: 'sparkles', badge: 'AI' },
   { id: 'replay', label: 'Dags-replay', sub: 'Timme-för-timme puls för vald dag', icon: 'play' },
   { id: 'impact', label: 'Pacing & Anomalier', sub: 'Avvikelser och TB-påverkan', icon: 'activity' },
   { id: 'ops', label: 'Standup & Operativt', sub: 'Morgonavstämning till chatt & EOD', icon: 'check-circle' },
@@ -45,8 +42,7 @@ const TOOL_TABS: {
 ];
 
 export default function ToolsHubPage() {
-  const router = useRouter();
-  const { me, data, loading, toast, setFocusMode, motionMode, reducedMotion } = useApp();
+  const { me, data, loading, toast, motionMode, reducedMotion } = useApp();
   const quiet = motionMode === 'quiet' || reducedMotion;
   const today = data?.now?.slice(0, 10) || todayISO();
   const isManager = me.role === 'manager';
@@ -63,7 +59,7 @@ export default function ToolsHubPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const q = (params.get('tool') || params.get('view') || params.get('tab') || '').toLowerCase();
-    if (q === 'simulator' || q === 'planner' || q === 'ask' || q === 'replay' || q === 'impact' || q === 'ops' || q === 'twin') {
+    if (q === 'simulator' || q === 'planner' || q === 'replay' || q === 'impact' || q === 'ops' || q === 'twin') {
       if (q === 'twin' && !isManager) {
         setActiveTool('simulator');
       } else {
@@ -248,11 +244,6 @@ export default function ToolsHubPage() {
 
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTool) || visibleTabs[0];
 
-  function launchFocusMode() {
-    setFocusMode(true);
-    router.push('/');
-  }
-
   return (
     <div className="ll-page">
       <SpotlightSurface className="card" ariaLabel="Verktygshubb" beam>
@@ -262,10 +253,10 @@ export default function ToolsHubPage() {
               <Icon name="wrench" size={12} /> VERKTYG &amp; SIMULATORER
             </span>
             <h1 className="ll-title" style={{ marginTop: 6 }}>
-              Label Lab Verktyg
+              Verktyg
             </h1>
             <p className="ll-subtitle" style={{ marginTop: 4, maxWidth: 620 }}>
-              Alla interaktiva simulatorer, snabbfrågor, dags-replay och operativa hjälpmedel samlade på en ren arbetsyta.
+              Interaktiva simulatorer, dagsplanerare, dags-replay och operativa hjälpmedel på en ren arbetsyta.
             </p>
           </div>
 
@@ -296,13 +287,6 @@ export default function ToolsHubPage() {
                 </option>
               ))}
             </select>
-
-            <button type="button" className="btn btn-sm btn-ghost" onClick={launchFocusMode}>
-              <Icon name="maximize" size={14} /> Fokusläge
-            </button>
-            <Link href="/ai-coach" className="btn btn-sm btn-ghost">
-              <Icon name="ai" size={14} /> AI Coach
-            </Link>
           </div>
         </div>
       </SpotlightSurface>
@@ -375,34 +359,18 @@ export default function ToolsHubPage() {
             historicalCallsPerSale={plannerCallsPerSale}
             historicalAvgTb={avgTbPerSale}
           />
-          <section className="card" aria-label="Relaterade arbetsverktyg">
-            <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
-              <div>
-                <span className="ll-kicker aqua">KOPPLAT HJÄLPMEDEL</span>
-                <div style={{ fontSize: 15, fontWeight: 650, marginTop: 3 }}>
-                  Redo för fokuserat ringpass?
-                </div>
-                <p className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
-                  Starta Fokusläge med samtalstimer, live-takt och 3D-kommandozon — eller justera dina dagsmål.
-                </p>
-              </div>
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm btn-primary" onClick={launchFocusMode}>
-                  <Icon name="maximize" size={14} /> Starta Fokusläge
-                </button>
-                <Link href="/goals" className="btn btn-sm btn-ghost">
-                  <Icon name="goals" size={14} /> Mina mål
-                </Link>
+          <div className="row-between card" style={{ padding: '14px 18px', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <span className="ll-kicker aqua">MÅLSTYRNING</span>
+              <div style={{ fontSize: 14.5, fontWeight: 620, marginTop: 2 }}>
+                Behöver du justera dagens eller månadens säljmål?
               </div>
             </div>
-          </section>
+            <Link href="/goals" className="btn btn-sm btn-ghost">
+              <Icon name="goals" size={14} /> Mål
+            </Link>
+          </div>
         </div>
-      )}
-
-      {activeTool === 'ask' && (
-        <section className="card" style={{ padding: '20px 22px' }}>
-          <AskLabelLabWorkspace monthKey={selectedMonth} />
-        </section>
       )}
 
       {activeTool === 'replay' && (

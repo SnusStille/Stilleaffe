@@ -388,9 +388,9 @@ export default function GoalsPage() {
         <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
           <div>
             <span className="ll-kicker aqua">
-              {isManager ? 'MÅLSTYRNING · CHEF' : 'PERSONLIGT · MÅLSTYRNING'}
+              {isManager ? 'MÅL · CHEF' : 'PERSONLIGT · MÅL'}
             </span>
-            <h1 className="ll-title" style={{ marginTop: 6 }}>Mina mål</h1>
+            <h1 className="ll-title" style={{ marginTop: 6 }}>Mål</h1>
             <p className="ll-subtitle" style={{ marginTop: 4 }}>
               Planera din månad, vecka och arbetsdag på ett ställe.
             </p>
@@ -428,7 +428,7 @@ export default function GoalsPage() {
 
             {isManager && (
               <Link href="/team" className="btn btn-sm btn-ghost">
-                Teamöversikt <Icon name="arrow-right" size={13} />
+                Team <Icon name="arrow-right" size={13} />
               </Link>
             )}
             <Link href="/month" className="btn btn-sm btn-ghost">

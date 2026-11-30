@@ -20,8 +20,6 @@ export type CommandAction =
   | { type: 'toggle-sound' }
   | { type: 'toggle-motion' }
   | { type: 'toggle-sidebar' }
-  | { type: 'toggle-focus' }
-  | { type: 'ask-ai' }
   | { type: 'shortcuts' }
   | { type: 'logout' };
 
@@ -47,16 +45,16 @@ export type NavItem = {
   icon: IconName;
   section: NavSection;
   keywords: string;
-  badge?: 'chat' | 'ai';
+  badge?: 'chat';
 };
 
 /**
- * Clean 5-group navigation separating personal work, team views, and interactive tools:
- * - ÖVERSIKT: Dashboard (idag), Sales Radar (lugn daglig överblick & takt)
- * - PERSONLIGT: Månad, Mina mål, Julkalendern, Historik, Motivation
- * - TEAM: Teamöversikt (strikt teamdata), Gruppchatt
- * - VERKTYG: Verktygshubb (What-If Simulator, Snabbfråga, Dags-replay, Pacing, Standup & Digital Twin), AI Coach
- * - KONTO: Konto & säkerhet
+ * Clean 5-group navigation with strict one-word labels:
+ * - ÖVERSIKT: Dashboard, Radar, Kalender
+ * - PERSONLIGT: Månad, Mål, Historik, Motivation
+ * - TEAM: Team, Chatt
+ * - VERKTYG: Verktyg
+ * - KONTO: Inställningar
  */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -68,17 +66,17 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/radar',
-    label: 'Sales Radar',
+    label: 'Radar',
     icon: 'activity',
     section: 'ÖVERSIKT',
     keywords: 'sales radar överblick signaler prognos takt',
   },
   {
     href: '/advent',
-    label: 'Julkalendern',
+    label: 'Kalender',
     icon: 'calendar',
     section: 'ÖVERSIKT',
-    keywords: 'julkalender julkalendern lucka luckor arbetstid säljmål fokusområde morgondagens arbetspass 10:00 mission',
+    keywords: 'julkalender julkalendern kalender lucka luckor arbetstid säljmål fokusområde morgondagens arbetspass 10:00 mission',
   },
   {
     href: '/month',
@@ -89,7 +87,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/goals',
-    label: 'Mina mål',
+    label: 'Mål',
     icon: 'goals',
     section: 'PERSONLIGT',
     keywords: 'mina mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål personligt',
@@ -110,14 +108,14 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/team',
-    label: 'Teamöversikt',
+    label: 'Team',
     icon: 'team',
     section: 'TEAM',
-    keywords: 'team gemensam mål chef rekord milstolpar arbetsvecka teamstatistik produktmix täckning',
+    keywords: 'team teamöversikt gemensam mål chef rekord milstolpar arbetsvecka teamstatistik produktmix ranking',
   },
   {
     href: '/team/chat',
-    label: 'Gruppchatt',
+    label: 'Chatt',
     icon: 'comments',
     section: 'TEAM',
     keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara fäst omnämn',
@@ -128,19 +126,11 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Verktyg',
     icon: 'wrench',
     section: 'VERKTYG',
-    keywords: 'verktyg simulator what-if dagsreplay replay pacing gap operativt standup digital twin snabbfråga',
-  },
-  {
-    href: '/ai-coach',
-    label: 'AI Coach',
-    icon: 'ai',
-    section: 'VERKTYG',
-    keywords: 'ai coach rådgivare förslag analys prompt claude verktyg',
-    badge: 'ai',
+    keywords: 'verktyg simulator what-if dagsreplay replay pacing gap operativt standup digital twin dagsplanerare',
   },
   {
     href: '/settings',
-    label: 'Konto',
+    label: 'Inställningar',
     icon: 'settings',
     section: 'KONTO',
     keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk inställningar',
@@ -172,14 +162,6 @@ export function buildCommands(): Command[] {
       icon: 'clock',
       action: { type: 'navigate', href: '/tools?tool=planner' },
       keywords: 'dagsplanerare smart day planner timmar samtal takt idag verktyg',
-    },
-    {
-      id: 'nav:/tools?tool=ask',
-      label: 'Verktyg · Snabbfråga (AI)',
-      group: 'Navigera',
-      icon: 'sparkles',
-      action: { type: 'navigate', href: '/tools?tool=ask' },
-      keywords: 'ask label lab snabbfråga ai siffror verktyg',
     },
     {
       id: 'nav:/tools?tool=replay',
@@ -240,11 +222,9 @@ export function buildCommands(): Command[] {
     { id: 'act:copy-report', label: 'Kopiera månadsrapport', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-report' }, keywords: 'dela whatsapp sammanfattning text rapport' },
     { id: 'act:copy-weekly', label: 'Kopiera veckobrev', group: 'Åtgärder', icon: 'mail', action: { type: 'copy-weekly' }, keywords: 'veckobrev fokus sammanfattning veckorapport' },
     { id: 'act:shortcuts', label: 'Visa kortkommandon', group: 'Åtgärder', icon: 'keyboard', action: { type: 'shortcuts' }, keywords: 'hjälp tangentbord shortcuts', hint: '?' },
-    { id: 'act:ask-ai', label: 'Öppna Ask Label Lab (Snabb AI-analys)', group: 'Åtgärder', icon: 'sparkles', action: { type: 'ask-ai' }, keywords: 'ask ai fråga statistik prognos trend svar', hint: 'A' },
-    { id: 'act:focus-mode', label: 'Växla Fokusläge (Focus Mode)', group: 'Åtgärder', icon: 'maximize', action: { type: 'toggle-focus' }, keywords: 'fokus focus mode arbetsstation dagens mål radio', hint: 'F' },
     { id: 'set:sidebar', label: 'Växla kompakt sidomeny', group: 'Inställningar', icon: 'panel-left', action: { type: 'toggle-sidebar' }, keywords: 'sidomeny sidebar kollaps rail fokus', hint: '[' },
     { id: 'set:sound', label: 'Slå av/på ljud', group: 'Inställningar', icon: 'volume', action: { type: 'toggle-sound' }, keywords: 'ljud effekt ping notis tyst' },
-    { id: 'set:motion', label: 'Växla rörelse (Studio/Tyst)', group: 'Inställningar', icon: 'sparkles', action: { type: 'toggle-motion' }, keywords: 'animation 3d effekt tyst' },
+    { id: 'set:motion', label: 'Växla rörelse (Studio/Tyst)', group: 'Inställningar', icon: 'sparkles', action: { type: 'toggle-motion' }, keywords: 'animation effekt tyst' },
     { id: 'act:logout', label: 'Logga ut', group: 'Inställningar', icon: 'logout', action: { type: 'logout' }, keywords: 'logga ut session stäng' },
   ];
   return [...actions.slice(0, 3), ...nav, ...actions.slice(3)];

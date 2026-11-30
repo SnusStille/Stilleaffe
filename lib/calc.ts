@@ -20,11 +20,11 @@ export const DEFAULT_GOALS: Goals = {
 };
 
 export const MOOD_EMOJI: Record<string, string> = {
-  fire: '🔥',
-  great: '😄',
-  ok: '🙂',
-  tired: '😴',
-  bad: '😩',
+  fire: 'Toppform',
+  great: 'Bra',
+  ok: 'Okej',
+  tired: 'Trött',
+  bad: 'Tungt',
 };
 
 export const MOOD_LABEL: Record<string, string> = {
@@ -786,38 +786,38 @@ export function weekTotalsAll(entries: { entry_date: string; sales: number }[]):
 }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
-  { key: 'first_entry', name: 'Första steget', emoji: '🌱', desc: 'Du registrerade din första dag.', cond: (r) => r.length >= 1 },
-  { key: 'first_goal', name: 'Dagsmål nått', emoji: '🎯', desc: 'Du nådde dagsmålet en dag.', cond: (r, g) => g.daily_sales > 0 && r.some((x) => x.sales >= g.daily_sales) },
-  { key: 'entries_10', name: '10 dagar', emoji: '📅', desc: '10 registrerade dagar.', cond: (r) => r.length >= 10 },
-  { key: 'entries_25', name: 'Raster', emoji: '🗓️', desc: '25 registrerade dagar.', cond: (r) => r.length >= 25 },
-  { key: 'entries_50', name: 'Disciplin', emoji: '📚', desc: '50 registrerade dagar.', cond: (r) => r.length >= 50 },
+  { key: 'first_entry', name: 'Första steget', emoji: '01', desc: 'Du registrerade din första dag.', cond: (r) => r.length >= 1 },
+  { key: 'first_goal', name: 'Dagsmål nått', emoji: '02', desc: 'Du nådde dagsmålet en dag.', cond: (r, g) => g.daily_sales > 0 && r.some((x) => x.sales >= g.daily_sales) },
+  { key: 'entries_10', name: '10 dagar', emoji: '10', desc: '10 registrerade dagar.', cond: (r) => r.length >= 10 },
+  { key: 'entries_25', name: 'Raster', emoji: '25', desc: '25 registrerade dagar.', cond: (r) => r.length >= 25 },
+  { key: 'entries_50', name: 'Disciplin', emoji: '50', desc: '50 registrerade dagar.', cond: (r) => r.length >= 50 },
   {
     key: 'week_goal',
     name: 'Veckomål nått',
-    emoji: '📈',
+    emoji: 'WK',
     desc: 'En vecka (minst 3 registrerade dagar) där veckomålet nåddes.',
     cond: (r, g) => g.weekly_sales > 0 && weekTotalsAll(r).some((w) => w.days >= 3 && w.sales >= g.weekly_sales),
   },
   {
     key: 'perfect_week',
     name: 'Perfekt vecka',
-    emoji: '🌟',
+    emoji: '5D',
     desc: 'Fem arbetsdagar i rad där dagsmålet nåddes.',
     cond: (r, g) => bestGoalStreak(r, g) >= 5,
   },
-  { key: 'sales_100', name: 'Hundraklubben', emoji: '💯', desc: '100 sälj totalt.', cond: (r) => r.reduce((s, x) => s + Number(x.sales || 0), 0) >= 100 },
-  { key: 'sales_500', name: 'Femhundraklubben', emoji: '🎖️', desc: '500 sälj totalt.', cond: (r) => r.reduce((s, x) => s + Number(x.sales || 0), 0) >= 500 },
-  { key: 'streak_3', name: 'I form', emoji: '🔥', desc: '3 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 3 },
-  { key: 'streak_7', name: 'En hel vecka', emoji: '💪', desc: '7 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 7 },
-  { key: 'streak_14', name: 'Två veckor', emoji: '🏅', desc: '14 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 14 },
-  { key: 'streak_30', name: 'Månadens kung', emoji: '👑', desc: '30 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 30 },
-  { key: 'ten_sales', name: 'Dubbel siffra', emoji: '🚀', desc: 'En dag med 10+ sälj.', cond: (r) => r.some((x) => x.sales >= 10) },
-  { key: 'fifteen_sales', name: 'Monsterdag', emoji: '💎', desc: 'En dag med 15+ sälj.', cond: (r) => r.some((x) => x.sales >= 15) },
-  { key: 'twenty_sales', name: 'Legendarisk', emoji: '⚡', desc: 'En dag med 20+ sälj.', cond: (r) => r.some((x) => x.sales >= 20) },
+  { key: 'sales_100', name: 'Hundraklubben', emoji: '100', desc: '100 sälj totalt.', cond: (r) => r.reduce((s, x) => s + Number(x.sales || 0), 0) >= 100 },
+  { key: 'sales_500', name: 'Femhundraklubben', emoji: '500', desc: '500 sälj totalt.', cond: (r) => r.reduce((s, x) => s + Number(x.sales || 0), 0) >= 500 },
+  { key: 'streak_3', name: 'I form', emoji: '3D', desc: '3 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 3 },
+  { key: 'streak_7', name: 'En hel vecka', emoji: '7D', desc: '7 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 7 },
+  { key: 'streak_14', name: 'Två veckor', emoji: '14D', desc: '14 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 14 },
+  { key: 'streak_30', name: 'Månadens kung', emoji: '30D', desc: '30 arbetsdagar i rad med mål.', cond: (r, g) => bestGoalStreak(r, g) >= 30 },
+  { key: 'ten_sales', name: 'Dubbel siffra', emoji: '10+', desc: 'En dag med 10+ sälj.', cond: (r) => r.some((x) => x.sales >= 10) },
+  { key: 'fifteen_sales', name: 'Monsterdag', emoji: '15+', desc: 'En dag med 15+ sälj.', cond: (r) => r.some((x) => x.sales >= 15) },
+  { key: 'twenty_sales', name: 'Legendarisk', emoji: '20+', desc: 'En dag med 20+ sälj.', cond: (r) => r.some((x) => x.sales >= 20) },
   {
     key: 'month_goal',
     name: 'Månadsmästare',
-    emoji: '🏆',
+    emoji: 'M1',
     desc: 'Du nådde månadsmålet.',
     cond: (r, g) => {
       if (!(g.monthly_sales > 0)) return false;
@@ -828,7 +828,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     key: 'tb_100k_month',
     name: 'Sexsiffrigt',
-    emoji: '💰',
+    emoji: '100K',
     desc: 'Över 100 000 kr TB på en månad.',
     cond: (r) => {
       const byMonth = new Map<string, number>();

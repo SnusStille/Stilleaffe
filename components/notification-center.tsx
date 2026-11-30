@@ -5,12 +5,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './app-provider';
 import { Icon, type IconName } from './icons';
 import { openWorkdays } from '@/lib/analysis';
-import { fmt, fmtMoney, monthBounds, monthEntries, monthOf, todayISO, workdaysBetween, workdaysInMonth } from '@/lib/calc';
+import { f1, fmt, fmtMoney, isWorkday, monthBounds, monthEntries, monthOf, todayISO, workdaysBetween, workdaysInMonth } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { readStoredCookieConsent } from '@/lib/cookie-consent';
 import type { Entry, Goals } from '@/lib/types';
 
-type NotificationCategory = 'Teamchatt' | 'Mål & milstolpar' | 'System & synk';
+type NotificationCategory = 'Takt & förslag' | 'Teamchatt' | 'Mål & milstolpar' | 'System & synk';
 
 export type StudioNotification = {
   id: string;
@@ -115,6 +115,12 @@ export function NotificationCenter() {
       for (const m of data.team) baselineByUser[m.username] = m.goals;
       const monthGoals = resolveMonthGoals(data.monthlyGoals || [], monthKey, data.team || [], baselineByUser);
 
+      const bounds = monthBounds(monthKey);
+      const totalWorkdays = Math.max(1, workdaysInMonth(monthKey));
+      const elapsedWorkdays = today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today);
+      const remainingWorkdays = Math.max(1, totalWorkdays - elapsedWorkdays + (isWorkday(today) && today <= bounds.end ? 1 : 0));
+      const expectedPacePct = Math.round((elapsedWorkdays / totalWorkdays) * 100);
+
       if (me.role === 'seller') {
         const todayEntry = data.myEntries.find((e) => e.entry_date === today);
         const myTeam = sellers.find((s) => s.username === me.username);
@@ -123,7 +129,24 @@ export function NotificationCenter() {
         const monthSales = myMonthEntries.reduce((s, e) => s + e.sales, 0);
         const monthTb = myMonthEntries.reduce((s, e) => s + e.tb_sek, 0);
         const target = monthGoals.personal[me.username];
-        const monthPct = target && target.sales_target > 0 ? Math.round((monthSales / target.sales_target) * 100) : 0;
+        const monthTarget = target?.sales_target || 140;
+        const monthPct = monthTarget > 0 ? Math.round((monthSales / monthTarget) * 100) : 0;
+        const paceDiffPct = monthPct - expectedPacePct;
+        const remainingSales = Math.max(0, monthTarget - monthSales);
+        const needPerDay = remainingSales / remainingWorkdays;
+
+        if (elapsedWorkdays >= 2 && paceDiffPct <= -4 && remainingSales > 0) {
+          list.push({
+            id: `pace-nudge-${monthKey}-${today}`,
+            category: 'Takt & förslag',
+            priority: 1,
+            title: `Under måltakt (${paceDiffPct}%) — lägg in ett fokuspass`,
+            detail: `Du behöver ${f1(needPerDay)} sälj/dag resterande ${remainingWorkdays} arbetsdagar för att nå ${fmt(monthTarget)} sälj.`,
+            icon: 'trend',
+            href: '/tools?tool=planner',
+            actionLabel: 'Planera dagen',
+          });
+        }
 
         if (!data.dailyFocusToday) {
           list.push({
@@ -131,7 +154,7 @@ export function NotificationCenter() {
             category: 'Mål & milstolpar',
             priority: 1,
             title: 'Glöm inte sätta dagens mål & fokus',
-            detail: `Starta ${today} med ett tydligt säljmål och fokusområde i Dagens Fokus.`,
+            detail: `Starta ${today} med ett tydligt säljmål och fokusområde.`,
             icon: 'target',
             actionLabel: 'Sätt dagens fokus',
             onAction: () => {
@@ -146,9 +169,9 @@ export function NotificationCenter() {
             id: `advent-door-${data.dailyMissionBridge.missionDate}`,
             category: 'Mål & milstolpar',
             priority: 1,
-            title: 'Du har en lucka att öppna i Julkalendern',
+            title: 'Ny lucka redo i Kalender',
             detail: `Luckan för ${data.dailyMissionBridge.missionDate} är redo — se arbetstid, säljmål och fokus.`,
-            icon: 'sparkles',
+            icon: 'calendar',
             href: '/advent',
             actionLabel: 'Öppna luckan',
           });
@@ -179,6 +202,17 @@ export function NotificationCenter() {
             href: '/',
             actionLabel: 'Visa översikt',
           });
+        } else if (todayEntry.sales < dailyGoal && paceDiffPct < 0) {
+          list.push({
+            id: `daily-gap-${today}-${todayEntry.sales}`,
+            category: 'Takt & förslag',
+            priority: 2,
+            title: `${fmt(dailyGoal - todayEntry.sales)} sälj kvar till dagens mål`,
+            detail: `Kör en snabb simulering eller planera nästa ringtimme för att komma ikapp dagsmålet.`,
+            icon: 'clock',
+            href: '/tools?tool=simulator',
+            actionLabel: 'Simulera pass',
+          });
         }
 
         const missingWorkdays = openWorkdays(data.myEntries as Entry[], today, 5).filter((d) => d !== today);
@@ -208,44 +242,56 @@ export function NotificationCenter() {
             detail: `${fmt(monthSales)} sälj och ${fmtMoney(monthTb)} i TB hittills denna månad.`,
             icon: 'target',
             href: '/month',
-            actionLabel: 'Månadsplan',
+            actionLabel: 'Visa månad',
           });
         }
       } else {
-        // Manager notifications: real team coverage + team pace milestones only (no private notes)
-        if (data.dailyMissionBridge?.revealed) {
-          list.push({
-            id: `advent-door-mgr-${data.dailyMissionBridge.missionDate}`,
-            category: 'Mål & milstolpar',
-            priority: 2,
-            title: 'Dagens lucka i Julkalendern är upplåst',
-            detail: `Luckan för ${data.dailyMissionBridge.missionDate} är öppen för säljteamet.`,
-            icon: 'sparkles',
-            href: '/advent',
-            actionLabel: 'Visa lucka',
-          });
-        }
-
+        // Manager notifications: real team coverage + team pace nudges
         const activeToday = sellers.filter((s) => s.entries.some((e) => e.entry_date === today && (e.sales > 0 || (e.calls || 0) > 0)));
-        const bounds = monthBounds(monthKey);
-        const total = Math.max(1, workdaysInMonth(monthKey));
-        const elapsed = today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today);
         const teamSales = sellers.reduce(
           (sum, s) => sum + s.entries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end).reduce((x, e) => x + e.sales, 0),
           0,
         );
         const teamTarget = monthGoals.team.sales_target;
         const teamPct = teamTarget > 0 ? Math.round((teamSales / teamTarget) * 100) : 0;
+        const teamPaceDiff = teamPct - expectedPacePct;
+        const teamNeed = Math.max(0, teamTarget - teamSales) / remainingWorkdays;
+
+        if (elapsedWorkdays >= 2 && teamPaceDiff <= -4 && teamSales < teamTarget) {
+          list.push({
+            id: `team-pace-nudge-${monthKey}-${today}`,
+            category: 'Takt & förslag',
+            priority: 1,
+            title: `Teamet ligger ${Math.abs(teamPaceDiff)}% under måltakt`,
+            detail: `Krävs ${f1(teamNeed)} sälj/dag i snitt för att nå teammålet på ${fmt(teamTarget)} sälj.`,
+            icon: 'trend',
+            href: '/tools?tool=impact',
+            actionLabel: 'Se Pacing & Avvikelser',
+          });
+        }
+
+        if (data.dailyMissionBridge?.revealed) {
+          list.push({
+            id: `advent-door-mgr-${data.dailyMissionBridge.missionDate}`,
+            category: 'Mål & milstolpar',
+            priority: 2,
+            title: 'Dagens lucka i Kalender är upplåst',
+            detail: `Luckan för ${data.dailyMissionBridge.missionDate} är öppen för säljteamet.`,
+            icon: 'calendar',
+            href: '/advent',
+            actionLabel: 'Visa lucka',
+          });
+        }
 
         list.push({
           id: `team-today-${today}-${activeToday.length}`,
           category: 'Mål & milstolpar',
           priority: 2,
           title: `${activeToday.length} av ${sellers.length} säljare loggade idag`,
-          detail: `Teamet ligger på ${fmt(teamSales)} / ${fmt(teamTarget)} sälj (${teamPct}%) efter ${elapsed}/${total} arbetsdagar.`,
+          detail: `Teamet ligger på ${fmt(teamSales)} / ${fmt(teamTarget)} sälj (${teamPct}%) efter ${elapsedWorkdays}/${totalWorkdays} arbetsdagar.`,
           icon: 'team',
           href: '/team',
-          actionLabel: 'Teamöversikt',
+          actionLabel: 'Öppna Team',
         });
       }
 
@@ -286,7 +332,7 @@ export function NotificationCenter() {
     writeDismissedIds(next);
   };
 
-  const categories: NotificationCategory[] = ['Teamchatt', 'Mål & milstolpar', 'System & synk'];
+  const categories: NotificationCategory[] = ['Takt & förslag', 'Teamchatt', 'Mål & milstolpar', 'System & synk'];
 
   return (
     <div className="notif-wrap" ref={wrapRef}>

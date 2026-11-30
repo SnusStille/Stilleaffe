@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
 import { Shell } from '@/components/shell';
-import { FocusModeView } from '@/components/focus-mode';
 import type { AuthUser, Entry, Goals } from '@/lib/types';
 
 let mockPathname = '/';
@@ -72,7 +71,7 @@ afterEach(() => {
 });
 
 describe('Label Lab Continuous Evolution Invariants', () => {
-  it('Shell houses Ask AI & Command trigger in topbar without any floating bottom-left FAB obstacle', async () => {
+  it('Shell topbar houses HeroBase03 status pill & Command trigger without Ask AI, Focus Mode or floating FAB', async () => {
     const today = '2026-11-18';
     vi.stubGlobal(
       'fetch',
@@ -84,6 +83,7 @@ describe('Label Lab Continuous Evolution Invariants', () => {
             myEntries: [makeEntry('stille', today, 4)],
             monthlyGoals: [],
             activity: [],
+            heroBaseStatus: { configured: false, verifiedSyncedDays: 0, hasHourlyData: false, lastSyncedAt: null },
             now: `${today}T12:00:00Z`,
           }),
         ),
@@ -98,22 +98,21 @@ describe('Label Lab Continuous Evolution Invariants', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.querySelector('.ll-topbar-ask-btn')).toBeTruthy());
-    // Zero bottom-left floating obstacle
+    await waitFor(() => expect(view.container.querySelector('.topbar-hb-pill')).toBeTruthy());
+    expect(view.container.querySelector('.topbar-hb-pill')?.textContent).toContain('HEROBASE03 · NOT CONNECTED');
     expect(view.container.querySelector('.ll-ask-fab')).toBeNull();
-    // Clean topbar Command trigger without .topbar-cmd-pill legacy text
+    expect(view.container.querySelector('.ll-topbar-ask-btn')).toBeNull();
+    expect(view.container.querySelector('.ll-topbar-focus-btn')).toBeNull();
     expect(view.container.querySelector('button[aria-label="Globalt kommandocenter (⌘K)"]')).toBeTruthy();
 
-    // Clicking Topbar Ask AI opens the verified AI drawer
-    fireEvent.click(view.container.querySelector('.ll-topbar-ask-btn')!);
-    await waitFor(() => expect(view.container.textContent).toContain('ASK LABEL LAB · VERIFIERAD AI'));
-
-    // Esc closes the drawer cleanly
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(view.container.querySelector('.ll-ask-drawer')).toBeNull());
+    // Pressing F or A never traps Shell in focus mode or opens legacy AI drawer
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(view.container.querySelector('.app-shell')?.classList.contains('is-focus-mode')).toBe(false);
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(view.container.querySelector('.ll-ask-drawer')).toBeNull();
   });
 
-  it('Dashboard removes SALES RADAR & FÖRDJUPNING and organizes overview into Verktyg-style clickable tabs', async () => {
+  it('Dashboard renders an immediate control center answering personal progress, team pace, daily requirement, remaining target, and leader', async () => {
     const today = '2026-11-18';
     const entries = [makeEntry('stille', '2026-11-12', 7), makeEntry('stille', today, 5)];
     vi.stubGlobal(
@@ -142,22 +141,18 @@ describe('Label Lab Continuous Evolution Invariants', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('Översikt'));
+    await waitFor(() => expect(view.container.textContent).toContain('KONTROLLCENTRAL'));
+    expect(view.container.textContent).toContain('TEAMETS DAGSMÅL');
+    expect(view.container.textContent).toContain('HUR LIGGER JAG TILL');
+    expect(view.container.textContent).toContain('HUR LIGGER TEAMET TILL');
+    expect(view.container.textContent).toContain('VAD BEHÖVS PER DAG');
+    expect(view.container.textContent).toContain('ÅTERSTÅR & PROGNOS');
+    expect(view.container.textContent).toContain('Leaderboard');
     expect(view.container.textContent).not.toContain('SALES RADAR & FÖRDJUPNING');
-    expect(view.container.textContent).not.toContain('Öppna Sales Radar');
-    expect(view.container.textContent).not.toContain('SMART DAY PLANNER');
-    expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeNull();
-
-    // Switch to Säljare & Händelser tab
-    fireEvent.click(view.getByRole('tab', { name: /Säljare & Händelser/i }));
-    await waitFor(() => expect(view.container.textContent).toContain('Säljarnas månadsstatus'));
-
-    // Switch to Dagens prioriteringar tab
-    fireEvent.click(view.getByRole('tab', { name: /Dagens prioriteringar/i }));
-    await waitFor(() => expect(view.container.textContent).toContain('Dagens prioriteringar'));
+    expect(view.container.textContent).not.toContain('Totalt idag');
   });
 
-  it('ToolsHubPage keeps Team Digital Twin out of seller tool bar while surfacing What-If Simulator, Dagsplanerare & Fokusläge', async () => {
+  it('ToolsHubPage keeps Team Digital Twin out of seller tool bar and removes Focus Mode / Ask AI tabs', async () => {
     mockPathname = '/tools';
     const today = '2026-11-18';
     const entries = [makeEntry('stille', '2026-11-10', 8), makeEntry('stille', today, 6)];
@@ -187,11 +182,12 @@ describe('Label Lab Continuous Evolution Invariants', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('Label Lab Verktyg'));
+    await waitFor(() => expect(view.container.textContent).toContain('Verktyg'));
     expect(view.container.textContent).toContain('What-If Simulator');
     expect(view.container.textContent).toContain('Dagsplanerare');
-    expect(view.container.textContent).toContain('Fokusläge');
-    // Seller tab bar excludes manager-only Team Digital Twin
+    expect(view.container.textContent).not.toContain('Fokusläge');
+    expect(view.container.textContent).not.toContain('Fråga Label Lab AI');
+
     const tabsText = [...view.container.querySelectorAll('.ll-radar-tab')].map((b) => b.textContent).join(' | ');
     expect(tabsText).not.toContain('Team Digital Twin');
 
@@ -237,90 +233,6 @@ describe('Label Lab Continuous Evolution Invariants', () => {
     const disclosures = [...view.container.querySelectorAll('details.ll-disclosure')];
     expect(disclosures.length).toBe(2);
     expect(disclosures.every((d) => !d.hasAttribute('open'))).toBe(true);
-  });
-
-  it('FocusModeView renders live avg TB per sale cue, fits 68px CommandOrb3D, and guards Esc against open modals', () => {
-    const onExit = vi.fn();
-    const view = render(
-      <FocusModeView
-        displayName="Stille"
-        today="2026-11-18"
-        isSeller
-        dailySalesTarget={7}
-        dailyTbTarget={3000}
-        todaySales={4}
-        todayTb={2000}
-        todayHours={4}
-        plannedTodayHours={7.5}
-        monthWorkedHours={48}
-        monthPlannedHours={120}
-        monthRemainingPlannedHours={72}
-        hoursSourceLabel="Manuell"
-        monthlyRemainingDays={8}
-        monthlyNeedPerDay={5.5}
-        quietMotion
-        soundEnabled={false}
-        onExit={onExit}
-      />,
-    );
-    expect(view.container.textContent).toContain('Snitt-TB idag:');
-    expect(view.container.textContent).toContain('500');
-    const orb = view.container.querySelector('.command-orb-wrap') as HTMLElement;
-    expect(orb?.style.width).toBe('68px');
-    expect(orb?.style.height).toBe('68px');
-
-    // Esc does not close Focus Mode when a modal is open
-    const modal = document.createElement('div');
-    modal.className = 'modal-backdrop';
-    document.body.appendChild(modal);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onExit).not.toHaveBeenCalled();
-
-    modal.remove();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onExit).toHaveBeenCalledTimes(1);
-  });
-
-  it('Shell gates .is-focus-mode strictly to Dashboard route (/) and resets focus mode when leaving /', async () => {
-    mockPathname = '/';
-    const today = '2026-11-18';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            me: SELLER_ME,
-            team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
-            myEntries: [],
-            monthlyGoals: [],
-            activity: [],
-            now: `${today}T12:00:00Z`,
-          }),
-        ),
-      ),
-    );
-
-    const view = render(
-      <AppProvider user={SELLER_ME}>
-        <Shell>
-          <div>Dashboard body</div>
-        </Shell>
-      </AppProvider>,
-    );
-
-    // Toggle focus mode via F key on /
-    fireEvent.keyDown(window, { key: 'f' });
-    await waitFor(() => expect(view.container.querySelector('.app-shell')?.classList.contains('is-focus-mode')).toBe(true));
-
-    // Navigating away from / ensures navigation is never trapped hidden
-    mockPathname = '/tools';
-    view.rerender(
-      <AppProvider user={SELLER_ME}>
-        <Shell>
-          <div>Tools body</div>
-        </Shell>
-      </AppProvider>,
-    );
-    await waitFor(() => expect(view.container.querySelector('.app-shell')?.classList.contains('is-focus-mode')).toBe(false));
+    expect(view.container.querySelector('#herobase')).toBeTruthy();
   });
 });

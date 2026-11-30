@@ -39,13 +39,12 @@ describe('command palette search', () => {
     expect(searchCommands('kopiera månad', list).map((x) => x.id)).toEqual(['a']);
   });
 
-  it('built-in commands cover the 5-group navigation plus tool/analysis deep links and respect roles', () => {
+  it('built-in commands cover the 5-group one-word navigation plus tool/analysis deep links and respect roles', () => {
     const all = buildCommands();
     const hrefs = all.filter((x) => x.action.type === 'navigate').map((x) => (x.action as { href: string }).href);
     expect(hrefs.sort()).toEqual([
       '/',
       '/advent',
-      '/ai-coach',
       '/goals',
       '/history',
       '/month',
@@ -57,7 +56,6 @@ describe('command palette search', () => {
       '/team/chat',
       '/team?view=analys',
       '/tools',
-      '/tools?tool=ask',
       '/tools?tool=impact',
       '/tools?tool=ops',
       '/tools?tool=planner',
@@ -75,14 +73,13 @@ describe('command palette search', () => {
     expect(manager.some((x) => x.id === 'nav:/tools?tool=twin')).toBe(true);
   });
 
-  it('search finds register, month goals, history, ai coach, chat, calendar, heatmap, simulator, records, tools, and settings by synonym', () => {
+  it('search finds register, month goals, history, chat, calendar, heatmap, simulator, records, tools, and settings by synonym', () => {
     const all = commandsFor(buildCommands(), 'seller');
     expect(searchCommands('spara', all).some((x) => x.action.type === 'register')).toBe(true);
     expect(searchCommands('ljud', all).some((x) => x.action.type === 'toggle-sound')).toBe(true);
     expect(searchCommands('mål', all).some((x) => x.id === 'nav:/goals')).toBe(true);
     expect(searchCommands('mål', all).some((x) => x.id === 'nav:/month')).toBe(true);
     expect(searchCommands('historik', all).some((x) => x.id === 'nav:/history')).toBe(true);
-    expect(searchCommands('ai coach', all).some((x) => x.id === 'nav:/ai-coach')).toBe(true);
     expect(searchCommands('chat', all).some((x) => x.id === 'nav:/team/chat')).toBe(true);
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('lucka', all).some((x) => x.id === 'nav:/advent')).toBe(true);
@@ -96,14 +93,17 @@ describe('command palette search', () => {
     expect(searchCommands('motivation', all).some((x) => x.id === 'nav:/motivation')).toBe(true);
   });
 
-  it('organizes sidebar cleanly into ÖVERSIKT, PERSONLIGT, TEAM, VERKTYG, and KONTO without competing items', () => {
+  it('organizes sidebar cleanly into ÖVERSIKT, PERSONLIGT, TEAM, VERKTYG, and KONTO with strict 1-word labels', () => {
     const bySection = (sec: 'ÖVERSIKT' | 'PERSONLIGT' | 'TEAM' | 'VERKTYG' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
     expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar', '/advent']);
     expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/history', '/motivation']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
-    expect(bySection('VERKTYG')).toEqual(['/tools', '/ai-coach']);
+    expect(bySection('VERKTYG')).toEqual(['/tools']);
     expect(bySection('KONTO')).toEqual(['/settings']);
+    for (const item of NAV_ITEMS) {
+      expect(item.label.trim().includes(' ')).toBe(false);
+    }
   });
 
   it('buildDynamicEntryCommands searches personal entries for sellers and public team entries for managers without private notes', () => {

@@ -181,16 +181,23 @@ describe('V3 Overhaul — Chat channels, AI Sales Bot, Status, Daily Goal Badge 
     expect(view.container.textContent).toContain('Stille loggade +2 sälj idag');
     expect(view.container.textContent).not.toContain('God morgon teamet!');
 
-    // Member can change availability status to Stör ej
-    const select = view.container.querySelector('select[aria-label="Min chattstatus"]') as HTMLSelectElement;
-    expect(select).toBeTruthy();
-    fireEvent.change(select, { target: { value: 'dnd' } });
+    // Member opens clean Status popover and switches status to Stör ej; composer only exposes Dela status & Takt
+    expect(view.container.textContent).toContain('Dela status');
+    expect(view.container.textContent).toContain('Takt');
+    expect(view.container.textContent).not.toContain('Fira');
+    expect(view.container.querySelector('select[aria-label="Min chattstatus"]')).toBeNull();
+
+    const statusTrigger = view.container.querySelector('button[aria-label="Ändra min status"]') as HTMLButtonElement;
+    expect(statusTrigger).toBeTruthy();
+    fireEvent.click(statusTrigger);
+    const dndBtn = view.getByRole('button', { name: 'Stör ej' });
+    fireEvent.click(dndBtn);
     await waitFor(() =>
       expect(postedBodies.some((p) => p.action === 'status' && p.status === 'dnd')).toBe(true),
     );
   });
 
-  it('Shell sidebar includes Julkalendern under ÖVERSIKT, daily goal badge on Stille profile, and Focus Mode in topbar', async () => {
+  it('Shell sidebar includes Kalender under ÖVERSIKT, daily goal badge on Stille profile, and HeroBase03 status in topbar without Focus/Ask AI', async () => {
     mockPathname = '/';
     const today = '2026-11-29';
     const entries = [{ id: 1, seller_username: 'stille', entry_date: today, sales: 5, tb_sek: 2250, hours: 5 }];
@@ -204,6 +211,7 @@ describe('V3 Overhaul — Chat channels, AI Sales Bot, Status, Daily Goal Badge 
             myEntries: entries,
             monthlyGoals: [],
             activity: [],
+            heroBaseStatus: { configured: true, verifiedSyncedDays: 2, hasHourlyData: true, lastSyncedAt: `${today}T10:00:00Z` },
             now: `${today}T10:20:00Z`,
           }),
         ),
@@ -220,10 +228,12 @@ describe('V3 Overhaul — Chat channels, AI Sales Bot, Status, Daily Goal Badge 
 
     await waitFor(() => expect(view.container.querySelector('.sidebar-user-goal')?.textContent).toBe('5/7'));
     expect(view.container.querySelector('.sidebar-footer')).toBeTruthy();
-    expect(view.container.querySelector('.topbar .ll-topbar-focus-btn')).toBeTruthy();
+    expect(view.container.querySelector('.topbar .topbar-hb-pill.is-connected')?.textContent).toContain('HEROBASE03 · CONNECTED');
+    expect(view.container.querySelector('.topbar .ll-topbar-focus-btn')).toBeNull();
+    expect(view.container.querySelector('.topbar .ll-topbar-ask-btn')).toBeNull();
 
     const overviewSection = view.container.querySelectorAll('.nav-section')[0];
     expect(overviewSection?.textContent).toContain('ÖVERSIKT');
-    expect(overviewSection?.textContent).toContain('Julkalendern');
+    expect(overviewSection?.textContent).toContain('Kalender');
   });
 });

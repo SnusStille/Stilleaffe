@@ -394,7 +394,7 @@ export default function SettingsPage() {
                     <div className="row-between" style={{ fontSize: 11.5, marginTop: 4 }}>
                       <span className="muted">Styrka: <strong>{strength.label}</strong></span>
                       <span className="muted">
-                        {strength.checks.minLength ? '✓ 10+ tecken' : 'Min 8 tecken'} · {strength.checks.hasUpper && strength.checks.hasLower ? '✓ A/a' : 'A/a'} · {strength.checks.hasDigitOrSymbol ? '✓ 0–9/!' : '0–9/!'}
+                        {strength.checks.minLength ? 'OK 10+ tecken' : 'Min 8 tecken'} · {strength.checks.hasUpper && strength.checks.hasLower ? 'OK A/a' : 'A/a'} · {strength.checks.hasDigitOrSymbol ? 'OK 0–9/!' : '0–9/!'}
                       </span>
                     </div>
                   </div>
@@ -511,7 +511,7 @@ export default function SettingsPage() {
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="row-between">
                   <div>
-                    <span className="ll-kicker aqua">Julkalendern · Mejlnotis</span>
+                    <span className="ll-kicker aqua">Kalender · Mejlnotis</span>
                     <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Andreen &amp; Stilles morgonmejl (10:00 mån–fre)</h2>
                   </div>
                   <Badge tone={andreenEmail && stilleEmail ? 'green' : andreenEmail || stilleEmail ? 'mint' : 'gold'}>
@@ -519,7 +519,7 @@ export default function SettingsPage() {
                   </Badge>
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
-                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta lucka i Julkalendern automatiskt till både Andreen och Stille (Fredland får inget utskick).
+                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta lucka i Kalender automatiskt till både Andreen och Stille (Fredland får inget utskick).
                 </p>
                 <form onSubmit={(e) => void saveRecipientEmail('affe', andreenEmail, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <input
@@ -549,7 +549,7 @@ export default function SettingsPage() {
                 </form>
                 <div>
                   <Link href="/advent" className="btn btn-sm btn-ghost">
-                    Öppna Julkalendern
+                    Öppna Kalender
                   </Link>
                 </div>
               </section>
@@ -579,7 +579,7 @@ export default function SettingsPage() {
                 </div>
               </section>
 
-              <details className="card ll-disclosure">
+              <details id="herobase" className="card ll-disclosure">
                 <summary className="ll-disclosure-summary">
                   <div>
                     <span className="ll-kicker ice">HeroBase03 · Outbound API</span>
@@ -759,7 +759,7 @@ export default function SettingsPage() {
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="row-between">
                   <div>
-                    <span className="ll-kicker aqua">Julkalendern · Mejlnotis</span>
+                    <span className="ll-kicker aqua">Kalender · Mejlnotis</span>
                     <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Mitt morgonmejl (10:00 mån–fre)</h2>
                   </div>
                   <Badge tone={stilleEmail ? 'green' : 'gold'}>
@@ -767,7 +767,7 @@ export default function SettingsPage() {
                   </Badge>
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
-                  Varje vardag kl 10:00 svensk tid skickas dagens lucka i Julkalendern automatiskt till din mejl med arbetstid, säljmål och fokusområde.
+                  Varje vardag kl 10:00 svensk tid skickas dagens lucka i Kalender automatiskt till din mejl med arbetstid, säljmål och fokusområde.
                 </p>
                 <form onSubmit={(e) => void saveRecipientEmail(me.username as 'stille', stilleEmail, e)} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <input
@@ -782,7 +782,7 @@ export default function SettingsPage() {
                     {stilleEmailSaving ? 'Sparar…' : 'Spara min e-post'}
                   </button>
                   <Link href="/advent" className="btn btn-sm btn-ghost">
-                    Öppna Julkalendern
+                    Öppna Kalender
                   </Link>
                 </form>
               </section>

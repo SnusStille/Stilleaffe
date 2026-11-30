@@ -3,7 +3,7 @@ import { weekDuel, weekRangeLabel } from './analysis';
 
 type Member = { username: string; display_name: string; role: string; goals: Goals; entries: Entry[] };
 
-const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDALS = ['1.', '2.', '3.'];
 const RULE = '━━━━━━━━━━━━━━━━━━━━';
 
 /**
@@ -16,7 +16,7 @@ export function buildShareText(monthKey: string, members: Member[], me: AuthUser
   const team = teamStats(members, monthKey, today);
   const isCurrent = monthKey === today.slice(0, 7);
 
-  const lines: string[] = [`📊 LABEL LAB — ${monthLabel(monthKey)}`, RULE];
+  const lines: string[] = [`LABEL LAB — ${monthLabel(monthKey)}`, RULE];
 
   if (!board.length) {
     lines.push('Inga säljare hittills.');
@@ -54,7 +54,7 @@ const WEEK_RULE = '━━━━━━━━━━━━━━━━━━━━'
 export function buildWeeklyDigest(members: Member[], me: AuthUser, today = todayISO()): string {
   const sellers = members.filter((m) => m.role === 'seller');
   const monday = weekMonday(today);
-  const lines: string[] = [`📬 LABEL LAB — veckobrev ${isoWeek(today)} (${weekRangeLabel(monday)})`, WEEK_RULE];
+  const lines: string[] = [`LABEL LAB — veckobrev ${isoWeek(today)} (${weekRangeLabel(monday)})`, WEEK_RULE];
   if (!sellers.length) {
     lines.push('Inga säljare hittills.');
     lines.push(WEEK_RULE, `Skickad av ${me.display_name} · Label Lab`);
@@ -84,13 +84,13 @@ export function buildWeeklyDigest(members: Member[], me: AuthUser, today = today
   if (!top.sales) {
     lines.push('Inga registreringar denna vecka ännu.');
   } else if (tied.length > 1) {
-    lines.push(`🤝 Oavgjort i toppen: ${tied.map((r) => r.m.display_name).join(' & ')} — ${fmt(top.sales)} sälj`);
+    lines.push(`Oavgjort i toppen: ${tied.map((r) => r.m.display_name).join(' & ')} — ${fmt(top.sales)} sälj`);
   } else {
-    lines.push(`🏆 Veckans ledare: ${top.m.display_name} — ${fmt(top.sales)} sälj · ${fmtMoney(top.tb)} TB`);
+    lines.push(`1. Veckans ledare: ${top.m.display_name} — ${fmt(top.sales)} sälj · ${fmtMoney(top.tb)} TB`);
   }
   rows.slice(top.sales && tied.length <= 1 ? 1 : 0).forEach((r, i) => {
     if (!top.sales) return;
-    const mark = i === 0 && tied.length <= 1 ? '🥈' : '•';
+    const mark = i === 0 && tied.length <= 1 ? '2.' : '•';
     lines.push(`${mark} ${r.m.display_name} — ${fmt(r.sales)} sälj · ${fmtMoney(r.tb)} TB · ${r.registered}/${elapsed} dagar`);
   });
 
@@ -122,7 +122,7 @@ export function buildWeeklyDigest(members: Member[], me: AuthUser, today = today
   else if (split.b + split.k > 0 && split.k / (split.b + split.k) < 0.3) focus = `Lägg Konsumentkollen på fler kunder – andelen av de uppdelade säljen är ${Math.round((split.k / (split.b + split.k)) * 100)} %.`;
   else focus = 'Håll takten – veckomålet är inom räckhåll.';
 
-  lines.push(`💡 Fokus nästa vecka: ${focus}`);
+  lines.push(`Fokus nästa vecka: ${focus}`);
   lines.push(WEEK_RULE);
   lines.push(`Skickad av ${me.display_name} · Label Lab`);
   return lines.join('\n');
@@ -158,7 +158,7 @@ export function buildDayStandupText(
   const monthPct = args.monthTarget > 0 ? Math.round((args.monthSales / args.monthTarget) * 100) : 0;
 
   const lines: string[] = [
-    `⚡ Dagens avstämning — ${args.displayName} (${stamp})`,
+    `Dagens avstämning — ${args.displayName} (${stamp})`,
     RULE,
     `Idag: ${fmt(args.todaySales)} / ${fmt(args.dailyTarget)} sälj (${dayPct} %) · ${fmtMoney(args.todayTb)} TB`,
   ];

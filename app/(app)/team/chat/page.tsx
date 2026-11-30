@@ -7,7 +7,6 @@ import { useApp, type ChatSnapshot } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import {
-  ALLOWED_CHAT_REACTIONS,
   CHAT_CHANNELS,
   getMemberStatusDef,
   MEMBER_STATUSES,
@@ -16,7 +15,17 @@ import {
   type ChatChannelId,
   type MemberAvailabilityStatus,
 } from '@/lib/chat-constants';
-import { f1, fmt, fmtMoney, monthBounds, monthOf, pct, todayISO, workdaysInMonth } from '@/lib/calc';
+import {
+  f1,
+  fmt,
+  fmtMoney,
+  monthBounds,
+  monthOf,
+  pct,
+  todayISO,
+  workdaysBetween,
+  workdaysInMonth,
+} from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import type { ChatMessage, Entry, Goals } from '@/lib/types';
 
@@ -71,8 +80,18 @@ function roleLabel(role: 'seller' | 'manager'): string {
 
 function isStatusCardBody(body: string): 'status' | 'celebrate' | null {
   const trimmed = body.trim();
-  if (trimmed.startsWith('📊')) return 'status';
-  if (trimmed.startsWith('🎉') || trimmed.startsWith('🏆')) return 'celebrate';
+  if (trimmed.startsWith('STATUS ·') || trimmed.startsWith('TEAMTAKT ·') || trimmed.startsWith('📊')) {
+    return 'status';
+  }
+  if (
+    trimmed.startsWith('DAGSMÅL NÅTT:') ||
+    trimmed.startsWith('NYTT SÄLJ:') ||
+    trimmed.startsWith('REKORD ·') ||
+    trimmed.startsWith('🎉') ||
+    trimmed.startsWith('🏆')
+  ) {
+    return 'celebrate';
+  }
   return null;
 }
 
@@ -127,7 +146,6 @@ export default function TeamChatPage() {
   const [activeChannel, setActiveChannel] = useState<ChatChannelId>('allmant');
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const [askingBot, setAskingBot] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingBody, setEditingBody] = useState<string>('');
@@ -135,8 +153,8 @@ export default function TeamChatPage() {
   const [statusNoteInput, setStatusNoteInput] = useState<string>('');
   const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
 
-  const [reactOpenFor, setReactOpenFor] = useState<number | null>(null);
-  const [composerEmojiOpen, setComposerEmojiOpen] = useState<boolean>(false);
+  const [statusMenuOpen, setStatusMenuOpen] = useState<boolean>(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterMode, setFilterMode] = useState<ChatFilter>('all');
@@ -151,6 +169,8 @@ export default function TeamChatPage() {
   const listRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const lastReadSentRef = useRef<number>(0);
   const typingTimerRef = useRef<number>(0);
   const isAtBottomRef = useRef<boolean>(true);
@@ -164,6 +184,21 @@ export default function TeamChatPage() {
       setNotifPerm(window.Notification.permission);
     }
   }, []);
+
+  useEffect(() => {
+    if (!statusMenuOpen && !moreMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (statusMenuOpen && statusMenuRef.current && !statusMenuRef.current.contains(target)) {
+        setStatusMenuOpen(false);
+      }
+      if (moreMenuOpen && moreMenuRef.current && !moreMenuRef.current.contains(target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [statusMenuOpen, moreMenuOpen]);
 
   const syncReadCursor = useCallback(
     async (maxId: number) => {
@@ -182,7 +217,6 @@ export default function TeamChatPage() {
     [setUnreadChatCount],
   );
 
-  // Sync live SSE snapshots pushed via AppProvider
   useEffect(() => {
     if (!chatSnapshot || !Array.isArray(chatSnapshot.messages)) return;
     setSnap(chatSnapshot);
@@ -280,9 +314,7 @@ export default function TeamChatPage() {
       pepp: 0,
     };
     for (const m of allMessages) {
-      if (!m.deleted_at) {
-        counts[normalizeChatChannel(m.channel)]++;
-      }
+      if (!m.deleted_at) counts[normalizeChatChannel(m.channel)]++;
     }
     return counts;
   }, [allMessages]);
@@ -300,7 +332,7 @@ export default function TeamChatPage() {
       online: p.online,
     }));
     base.push({ handle: 'team', username: 'team', role: 'Hela laget', online: true });
-    base.push({ handle: 'AI', username: 'ai', role: 'Label Lab AI', online: true });
+    base.push({ handle: 'AI', username: 'ai', role: 'Taktikstöd', online: true });
     return base;
   }, [snap?.presence]);
 
@@ -357,7 +389,6 @@ export default function TeamChatPage() {
     );
   }, [channelMessages, filterMode, searchQuery, isMentionedIn]);
 
-  // Real daily goal stats per user for profile badges (e.g. "5/7") + team scoreboard
   const dailyGoalsByUser = useMemo(() => {
     const out: Record<string, { todaySales: number; dailyTarget: number; badge: string }> = {};
     if (!data) return out;
@@ -427,7 +458,11 @@ export default function TeamChatPage() {
     const teamTodaySales = todayRows.reduce((s, e) => s + Number(e.sales || 0), 0);
     const teamTodayTb = todayRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
     const teamMonthSales = monthRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+    const teamMonthTb = monthRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
     const workdays = Math.max(1, workdaysInMonth(monthKey));
+    const elapsed = Math.max(1, workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today));
+    const expectedPacePct = pct(elapsed, workdays);
+    const projectedMonthSales = elapsed > 0 ? Math.round((teamMonthSales / elapsed) * workdays) : teamMonthSales;
     const sellerDailySum = sellers.reduce((sum, s) => sum + Number(s.goals?.daily_sales || 0), 0);
     const teamDailyTarget = sellerDailySum > 0 ? sellerDailySum : Math.max(1, Math.round(resolved.team.sales_target / workdays));
 
@@ -444,8 +479,11 @@ export default function TeamChatPage() {
       teamTodayTb,
       teamDailyTarget,
       teamMonthSales,
+      teamMonthTb,
       teamMonthTarget: resolved.team.sales_target,
       teamMonthPct: pct(teamMonthSales, resolved.team.sales_target),
+      expectedPacePct,
+      projectedMonthSales,
       myTodaySales,
       myTodayTb,
       myTodayCalls,
@@ -488,6 +526,7 @@ export default function TeamChatPage() {
       }
       await fetchSnapshot();
       toast(`Status uppdaterad: ${getMemberStatusDef(nextStatus).label}`);
+      setStatusMenuOpen(false);
     } catch (e: any) {
       toast(e?.message || 'Kunde inte uppdatera status.', 'err');
     } finally {
@@ -539,16 +578,6 @@ export default function TeamChatPage() {
       }
     }
   }, [lastMsgId, activeChannel, searchQuery, filterMode]);
-
-  useEffect(() => {
-    if (reactOpenFor === null && !composerEmojiOpen) return;
-    const onDocClick = () => {
-      setReactOpenFor(null);
-      setComposerEmojiOpen(false);
-    };
-    window.addEventListener('click', onDocClick);
-    return () => window.removeEventListener('click', onDocClick);
-  }, [reactOpenFor, composerEmojiOpen]);
 
   function onScrollFeed() {
     const el = listRef.current;
@@ -655,33 +684,6 @@ export default function TeamChatPage() {
     }
   }
 
-  async function askBotInChannel(customPrompt?: string) {
-    if (askingBot) return;
-    setAskingBot(true);
-    isAtBottomRef.current = true;
-    try {
-      const prompt = (customPrompt || text).trim();
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          action: 'ask_bot',
-          channel: activeChannel,
-          prompt,
-        }),
-      });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j?.error || 'Kunde inte hämta AI-svar.');
-      if (customPrompt === undefined && text.trim()) setText('');
-      await fetchSnapshot();
-    } catch (err: any) {
-      toast(err?.message || 'Kunde inte kontakta Label Lab AI.', 'err');
-    } finally {
-      setAskingBot(false);
-    }
-  }
-
   async function sendMessage(e?: React.FormEvent) {
     e?.preventDefault();
     const clean = text.trim();
@@ -735,25 +737,6 @@ export default function TeamChatPage() {
       toast(err?.message || 'Kunde inte redigera meddelandet.', 'err');
     } finally {
       setSavingEdit(false);
-    }
-  }
-
-  async function toggleReaction(messageId: number, emoji: string) {
-    setReactOpenFor(null);
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'react', message_id: messageId, emoji }),
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j?.error || 'Reaktion misslyckades');
-      }
-      await fetchSnapshot();
-    } catch (err: any) {
-      toast(err?.message || 'Kunde inte spara reaktion.', 'err');
     }
   }
 
@@ -813,7 +796,7 @@ export default function TeamChatPage() {
     try {
       const perm = await window.Notification.requestPermission();
       setNotifPerm(perm);
-      if (perm === 'granted') toast('Skrivbordsnotiser aktiverade för Teamchatt.');
+      if (perm === 'granted') toast('Skrivbordsnotiser aktiverade för Chatt.');
     } catch {}
   }
 
@@ -821,7 +804,7 @@ export default function TeamChatPage() {
     if (!teamPulseSummary) return;
     const p = teamPulseSummary;
     const isTeamView = me.role === 'manager';
-    const label = isTeamView ? 'Teamstatus idag' : `${me.display_name} · Dagsstatus`;
+    const label = isTeamView ? `${me.display_name} (Chef · team)` : me.display_name;
     const sales = isTeamView ? p.teamTodaySales : p.myTodaySales;
     const tb = isTeamView ? p.teamTodayTb : p.myTodayTb;
     const target = isTeamView ? p.teamDailyTarget : p.myDailyTarget;
@@ -831,20 +814,16 @@ export default function TeamChatPage() {
         : !isTeamView && p.myTodayCalls > 0
           ? ` · ${fmt(p.myTodayCalls)} samtal`
           : '';
-    const msg = `📊 ${label}: ${fmt(sales)}/${fmt(target)} sälj (${pct(sales, target)}%) · ${fmtMoney(tb)} TB${rateLine}`;
+    const msg = `STATUS · ${label}: ${fmt(sales)}/${fmt(target)} sälj (${pct(sales, target)}%) · ${fmtMoney(tb)} TB idag${rateLine}`;
     void postQuickMessage(msg, activeChannel);
   }
 
-  function shareCelebration() {
+  function shareTeamPace() {
     if (!teamPulseSummary) return;
     const p = teamPulseSummary;
-    const sales = me.role === 'manager' ? p.teamTodaySales : p.myTodaySales;
-    const tb = me.role === 'manager' ? p.teamTodayTb : p.myTodayTb;
-    const msg =
-      sales > 0
-        ? `🎉 Milstolpe! ${me.display_name} firar dagens resultat: ${fmt(sales)} sälj och ${fmtMoney(tb)} TB — nu kör vi vidare @team!`
-        : `🎉 @team nu höjer vi tempot tillsammans — heja oss idag!`;
-    void postQuickMessage(msg, activeChannel === 'allmant' ? 'allmant' : 'pepp');
+    const todayPct = pct(p.teamTodaySales, p.teamDailyTarget);
+    const msg = `TEAMTAKT · Idag: ${fmt(p.teamTodaySales)}/${fmt(p.teamDailyTarget)} sälj (${todayPct}%) · Månad: ${fmt(p.teamMonthSales)}/${fmt(p.teamMonthTarget)} sälj (${p.teamMonthPct}%, idealtakt ${p.expectedPacePct}%) · ${fmtMoney(p.teamMonthTb)} TB · Prognos ~${fmt(p.projectedMonthSales)} sälj`;
+    void postQuickMessage(msg, activeChannel);
   }
 
   const activeChannelDef = CHAT_CHANNELS.find((c) => c.id === activeChannel) || CHAT_CHANNELS[0];
@@ -870,7 +849,7 @@ export default function TeamChatPage() {
 
   return (
     <div className="ll-page chat-slack-page">
-      {/* Verktyg-liknande kanalväljare högst upp */}
+      {/* Kanalväljare högst upp */}
       <nav className="ll-radar-tabs chat-channel-tabs" role="tablist" aria-label="Välj chattkanal">
         {CHAT_CHANNELS.map((ch) => {
           const isOn = activeChannel === ch.id;
@@ -907,8 +886,8 @@ export default function TeamChatPage() {
       </nav>
 
       <div className={`chat-studio-grid ${sidebarOpen ? 'with-rail' : 'no-rail'}`}>
-        <section className="chat-slack-shell" aria-label="Gruppchatt">
-          {/* Channel Header */}
+        <section className="chat-slack-shell" aria-label="Chatt">
+          {/* Header — ren utan knapprader, med EN Status-popover och EN Alternativ-popover */}
           <header className="chat-slack-header">
             <div className="chat-slack-title-wrap">
               <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -916,19 +895,28 @@ export default function TeamChatPage() {
                 <h1 style={{ fontSize: 16.5, fontWeight: 720, margin: 0, letterSpacing: '-0.02em' }}>
                   {activeChannelDef.label}
                 </h1>
-                <Badge tone="aqua">{activeChannelDef.aiFeature}</Badge>
                 <Badge tone={chatStreamState === 'live' ? 'mint' : 'gold'}>
                   {chatStreamState === 'live' ? 'Live' : 'Återansluter'}
                 </Badge>
                 <span className="muted num" style={{ fontSize: 11.5 }}>
                   {onlineCount}/{(snap?.presence || []).length || 3} online
                 </span>
+                {filterMode !== 'all' && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    onClick={() => setFilterMode('all')}
+                    title="Rensa filter"
+                  >
+                    Filter: {filterMode === 'pinned' ? 'Fästa' : filterMode === 'mentions' ? '@Omnämnd' : 'Status & Takt'} · Rensa
+                  </button>
+                )}
               </div>
               <p className="muted" style={{ margin: '2px 0 0', fontSize: 11.5 }}>
                 {activeChannelDef.description}
               </p>
 
-              {/* Presence + Status + Dagsmål-siffra bredvid varje profil */}
+              {/* Kompakt närvarolistning */}
               <div className="chat-presence-inline">
                 {(snap?.presence || []).map((p) => {
                   const st = getMemberStatusDef(p.status);
@@ -960,104 +948,164 @@ export default function TeamChatPage() {
               </div>
             </div>
 
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <select
-                className={`select chat-status-select tone-${myStatusDef.tone}`}
-                value={myStatus}
-                onChange={(e) => void updateMyStatus(normalizeMemberStatus(e.target.value))}
-                aria-label="Min chattstatus"
-                disabled={updatingStatus}
-                title="Sätt din status i chatten (t.ex. Stör ej om du är upptagen)"
-              >
-                {MEMBER_STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    Status: {s.label}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                className={`btn btn-xs ${searchOpen ? 'btn-primary' : 'btn-ghost'}`}
-                onClick={() => {
-                  setSearchOpen((v) => !v);
-                  if (searchOpen) setSearchQuery('');
-                }}
-                aria-label="Sök i chatten"
-              >
-                <Icon name="search" size={13} /> Sök
-              </button>
-
-              {notifPerm === 'default' && (
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              {/* EN knapp: Status -> fäller ut alla statusalternativ */}
+              <div ref={statusMenuRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  className="btn btn-xs btn-ghost"
-                  onClick={() => void enableDesktopNotifications()}
+                  className="btn btn-xs btn-ghost chat-status-trigger"
+                  onClick={() => {
+                    setStatusMenuOpen((v) => !v);
+                    setMoreMenuOpen(false);
+                  }}
+                  aria-expanded={statusMenuOpen}
+                  aria-label="Ändra min status"
                 >
-                  <Icon name="bell" size={13} /> Notiser
+                  <span className={`chat-dot tone-${myStatusDef.tone} on`} aria-hidden="true" />
+                  <span>Status: {myStatusDef.label}</span>
+                  <Icon name="chevron-down" size={12} />
                 </button>
-              )}
 
-              <button
-                type="button"
-                className="btn btn-xs btn-ghost"
-                onClick={() => void toggleMute()}
-                title={snap?.muted ? 'Aktivera notiser' : 'Tysta notiser'}
-              >
-                <Icon name={snap?.muted ? 'bell-off' : 'bell'} size={13} />
-                <span className="hide-mobile">{snap?.muted ? 'Tystad' : 'Ljud på'}</span>
-              </button>
+                {statusMenuOpen && (
+                  <div className="ll-popover-menu chat-status-popover" role="dialog" aria-label="Välj status">
+                    <span className="ll-popover-head">Min status</span>
+                    <div className="chat-status-popover-list">
+                      {MEMBER_STATUSES.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`ll-popover-item ${myStatus === s.id ? 'on' : ''}`}
+                          onClick={() => void updateMyStatus(s.id)}
+                          disabled={updatingStatus}
+                        >
+                          <span className={`chat-dot tone-${s.tone} on`} aria-hidden="true" />
+                          <span>{s.label}</span>
+                          {myStatus === s.id && <Icon name="check" size={13} />}
+                        </button>
+                      ))}
+                    </div>
+                    <form
+                      className="chat-status-note-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void updateMyStatus(myStatus, statusNoteInput.trim());
+                      }}
+                    >
+                      <input
+                        type="text"
+                        className="input"
+                        maxLength={80}
+                        value={statusNoteInput}
+                        onChange={(e) => setStatusNoteInput(e.target.value)}
+                        placeholder="Valfri statustext (max 80 tkn)…"
+                        aria-label="Egen statustext"
+                      />
+                      <button type="submit" className="btn btn-xs btn-primary" disabled={updatingStatus}>
+                        Spara
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
 
-              <button
-                type="button"
-                className={`btn btn-xs ${sidebarOpen ? 'btn-primary' : 'btn-ghost'} hide-mobile`}
-                onClick={() => setSidebarOpen((v) => !v)}
-                aria-label="Visa eller dölj chattpanel"
-              >
-                <Icon name="panel-left" size={13} /> Studio-panel
-              </button>
+              {/* EN knapp: Alternativ / Filter / Sök */}
+              <div ref={moreMenuRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`btn btn-xs ${moreMenuOpen || searchOpen || filterMode !== 'all' ? 'btn-primary' : 'btn-ghost'}`}
+                  onClick={() => {
+                    setMoreMenuOpen((v) => !v);
+                    setStatusMenuOpen(false);
+                  }}
+                  aria-expanded={moreMenuOpen}
+                  aria-label="Visa filter och alternativ"
+                >
+                  <Icon name="sliders" size={13} /> Alternativ
+                </button>
+
+                {moreMenuOpen && (
+                  <div className="ll-popover-menu" role="menu">
+                    <span className="ll-popover-head">Filtrera flöde</span>
+                    <button
+                      type="button"
+                      className={`ll-popover-item ${filterMode === 'all' ? 'on' : ''}`}
+                      onClick={() => { setFilterMode('all'); setMoreMenuOpen(false); }}
+                    >
+                      <span>Alla ({channelMessages.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`ll-popover-item ${filterMode === 'pinned' ? 'on' : ''}`}
+                      onClick={() => { setFilterMode('pinned'); setMoreMenuOpen(false); }}
+                    >
+                      <Icon name="pin" size={13} /> <span>Fästa ({pinnedMessages.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`ll-popover-item ${filterMode === 'mentions' ? 'on' : ''}`}
+                      onClick={() => { setFilterMode('mentions'); setMoreMenuOpen(false); }}
+                    >
+                      <span>@Omnämnd ({mentionsCount})</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`ll-popover-item ${filterMode === 'highlights' ? 'on' : ''}`}
+                      onClick={() => { setFilterMode('highlights'); setMoreMenuOpen(false); }}
+                    >
+                      <span>Status &amp; Takt ({highlightsCount})</span>
+                    </button>
+
+                    <div className="ll-popover-sep" />
+                    <button
+                      type="button"
+                      className="ll-popover-item"
+                      onClick={() => {
+                        setSearchOpen((v) => !v);
+                        if (searchOpen) setSearchQuery('');
+                        setMoreMenuOpen(false);
+                      }}
+                    >
+                      <Icon name="search" size={13} /> <span>{searchOpen ? 'Dölj sökfält' : 'Sök i kanalen'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ll-popover-item"
+                      onClick={() => {
+                        void toggleMute();
+                        setMoreMenuOpen(false);
+                      }}
+                    >
+                      <Icon name={snap?.muted ? 'bell' : 'bell-off'} size={13} />
+                      <span>{snap?.muted ? 'Aktivera notiser' : 'Tysta notiser'}</span>
+                    </button>
+                    {notifPerm === 'default' && (
+                      <button
+                        type="button"
+                        className="ll-popover-item"
+                        onClick={() => {
+                          void enableDesktopNotifications();
+                          setMoreMenuOpen(false);
+                        }}
+                      >
+                        <Icon name="bell" size={13} /> <span>Aktivera skrivbordsnotis</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="ll-popover-item hide-mobile"
+                      onClick={() => {
+                        setSidebarOpen((v) => !v);
+                        setMoreMenuOpen(false);
+                      }}
+                    >
+                      <Icon name="panel-left" size={13} />
+                      <span>{sidebarOpen ? 'Dölj högerpanel' : 'Visa högerpanel'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </header>
-
-          {/* Filter Pills + Search */}
-          <div className="chat-filter-bar" role="tablist" aria-label="Filtrera chattflöde">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterMode === 'all'}
-              className={`chat-filter-pill ${filterMode === 'all' ? 'on' : ''}`}
-              onClick={() => setFilterMode('all')}
-            >
-              Alla ({channelMessages.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterMode === 'pinned'}
-              className={`chat-filter-pill ${filterMode === 'pinned' ? 'on' : ''}`}
-              onClick={() => setFilterMode('pinned')}
-            >
-              <Icon name="pin" size={11} /> Fästa ({pinnedMessages.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterMode === 'mentions'}
-              className={`chat-filter-pill ${filterMode === 'mentions' ? 'on' : ''}`}
-              onClick={() => setFilterMode('mentions')}
-            >
-              @Omnämnd ({mentionsCount})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterMode === 'highlights'}
-              className={`chat-filter-pill ${filterMode === 'highlights' ? 'on' : ''}`}
-              onClick={() => setFilterMode('highlights')}
-            >
-              Status &amp; Fira ({highlightsCount})
-            </button>
-          </div>
 
           {searchOpen && (
             <div className="chat-slack-searchbar">
@@ -1143,21 +1191,13 @@ export default function TeamChatPage() {
                             : filterMode === 'mentions'
                               ? 'Inga omnämnanden i kanalen'
                               : filterMode === 'highlights'
-                                ? 'Inga AI-inlägg, statuskort eller firanden här än'
-                                : activeChannel === 'salj'
-                                  ? 'Redo för live sälj-feed i #sälj!'
-                                  : `Inga meddelanden i ${activeChannelDef.hash} ännu`}
+                                ? 'Inga status- eller taktinlägg här än'
+                                : `Inga meddelanden i ${activeChannelDef.hash} ännu`}
                       </strong>
                       <span className="muted" style={{ fontSize: 13, maxWidth: 360 }}>
-                        {activeChannel === 'salj'
-                          ? 'Varje gång ett nytt sälj registreras postar Sälj-AI en automatisk live-uppdatering här!'
-                          : activeChannel === 'taktik'
-                            ? 'Diskutera invändningar och pitch — eller klicka "Fråga Label Lab AI" nedan.'
-                            : activeChannel === 'mal'
-                              ? 'Mål-AI firar här när dagsmål nås. Du kan också dela status eller skriva mål.'
-                              : filterMode !== 'all'
-                                ? 'Växla tillbaka till Alla för att se hela konversationen.'
-                                : 'Säg hej till teamet eller klicka på "Dela status" nedan.'}
+                        {filterMode !== 'all'
+                          ? 'Växla tillbaka till Alla för att se hela konversationen.'
+                          : 'Skriv ett meddelande eller tryck på "Dela status" / "Takt" nedan.'}
                       </span>
                     </div>
                   ) : (
@@ -1198,224 +1238,170 @@ export default function TeamChatPage() {
                       return (
                         <div key={m.id}>
                           {showDayDivider && (
-                            <div className="chat-day-divider">
+                            <div className="chat-day-divider" role="separator">
                               <span>{swedishDayTitle(curDay, today)}</span>
                             </div>
                           )}
 
                           {showUnreadDivider && (
-                            <div className="chat-unread-divider">
+                            <div className="chat-unread-divider" role="separator">
                               <span>Nya meddelanden</span>
                             </div>
                           )}
 
                           <article
                             id={`chat-msg-${m.id}`}
-                            className={`chat-slack-row ${isBot ? 'is-bot' : ''} ${canGroup ? 'is-grouped' : ''} ${highlightId === m.id ? 'is-highlighted' : ''} ${mentionedMe ? 'is-mentioned' : ''} ${m.pinned ? 'is-pinned' : ''}`}
+                            className={`chat-slack-row ${canGroup ? 'grouped' : ''} ${isMine ? 'is-mine' : ''} ${isBot ? 'is-bot' : ''} ${m.pinned ? 'is-pinned' : ''} ${mentionedMe ? 'is-mentioned' : ''} ${highlightId === m.id ? 'is-highlighted' : ''} ${cardKind ? `is-card-${cardKind}` : ''}`}
                           >
-                            <div className="chat-slack-gutter">
-                              {canGroup ? (
-                                <span className="chat-gutter-time">{formatTime(m.created_at)}</span>
-                              ) : isBot ? (
-                                <div className="chat-bot-avatar" aria-hidden="true">
-                                  <Icon name="sparkles" size={14} />
-                                </div>
-                              ) : (
-                                <Avatar name={m.sender_name} role={m.sender_role} size="sm" />
-                              )}
-                            </div>
+                            {!canGroup ? (
+                              <div className="chat-slack-avatar">
+                                <Avatar
+                                  name={isBot ? m.bot_name || 'AI' : m.sender_name}
+                                  role={isBot ? 'manager' : m.sender_role}
+                                  size="sm"
+                                />
+                              </div>
+                            ) : (
+                              <span className="chat-slack-hover-time num">{formatTime(m.created_at)}</span>
+                            )}
 
                             <div className="chat-slack-content">
                               {!canGroup && (
-                                <div className="chat-slack-meta">
-                                  <strong className="chat-slack-author">{m.sender_name}</strong>
-                                  {isBot ? (
-                                    <span className="chat-slack-role is-bot">AI</span>
-                                  ) : (
-                                    <>
-                                      <span className={`chat-slack-role ${m.sender_role === 'manager' ? 'is-manager' : ''}`}>
-                                        {roleLabel(m.sender_role)}
-                                      </span>
-                                      {authorGoal && (
-                                        <span className="chat-profile-goal num" title="Dagens sälj / dagsmål">
-                                          {authorGoal.badge}
-                                        </span>
-                                      )}
-                                    </>
-                                  )}
-                                  <time className="chat-slack-time" dateTime={m.created_at}>
-                                    {formatTime(m.created_at)}
-                                  </time>
-                                  {m.pinned && (
-                                    <span className="chat-pin-badge">
-                                      <Icon name="pin" size={10} /> Fäst
+                                <div className="chat-slack-author">
+                                  <strong>{isBot ? m.bot_name : m.sender_name}</strong>
+                                  <span className={`chat-role-tag ${isBot ? 'bot' : m.sender_role}`}>
+                                    {isBot ? 'SYSTEM' : roleLabel(m.sender_role)}
+                                  </span>
+                                  {authorGoal && (
+                                    <span className="chat-author-goal-pill num" title="Dagens sälj / dagsmål">
+                                      {authorGoal.badge}
                                     </span>
+                                  )}
+                                  {m.pinned && (
+                                    <span className="chat-pin-tag">
+                                      <Icon name="pin" size={11} /> Fäst
+                                    </span>
+                                  )}
+                                  <time className="chat-slack-time num">{formatTime(m.created_at)}</time>
+                                  {m.edited_at && !m.deleted_at && (
+                                    <span className="chat-edited-tag">(redigerat)</span>
                                   )}
                                 </div>
                               )}
 
-                              {m.reply_preview && (
+                              {m.reply_preview && !m.deleted_at && (
                                 <button
                                   type="button"
-                                  className="chat-slack-reply-quote"
-                                  onClick={() => scrollToMessage(m.reply_preview!.id)}
+                                  className="chat-slack-reply"
+                                  onClick={() => m.reply_to_id && scrollToMessage(m.reply_to_id)}
                                 >
-                                  <strong>{m.reply_preview.sender_name}</strong>
+                                  <Icon name="reply" size={12} />
+                                  <b>{m.reply_preview.sender_name}:</b>
                                   <span>{m.reply_preview.body}</span>
                                 </button>
                               )}
 
-                              {isEditingThis ? (
-                                <div className="chat-edit-box">
+                              {m.deleted_at ? (
+                                <p className="chat-slack-deleted">Meddelandet togs bort.</p>
+                              ) : isEditingThis ? (
+                                <form
+                                  className="chat-edit-form"
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    void saveEdit(m.id);
+                                  }}
+                                >
                                   <textarea
-                                    className="input chat-edit-input"
+                                    className="textarea chat-edit-input"
                                     rows={2}
                                     value={editingBody}
                                     onChange={(e) => setEditingBody(e.target.value)}
                                     onKeyDown={(e) => {
-                                      if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        void saveEdit(m.id);
-                                      } else if (e.key === 'Escape') {
+                                      if (e.key === 'Escape') {
                                         setEditingId(null);
+                                        setEditingBody('');
                                       }
                                     }}
                                     autoFocus
                                   />
                                   <div className="row" style={{ gap: 6, marginTop: 6 }}>
-                                    <button
-                                      type="button"
-                                      className="btn btn-xs btn-primary"
-                                      disabled={savingEdit || !editingBody.trim()}
-                                      onClick={() => void saveEdit(m.id)}
-                                    >
-                                      {savingEdit ? 'Sparar…' : 'Spara'}
+                                    <button type="submit" className="btn btn-xs btn-primary" disabled={savingEdit || !editingBody.trim()}>
+                                      {savingEdit ? 'Sparar…' : 'Spara ändring'}
                                     </button>
                                     <button
                                       type="button"
                                       className="btn btn-xs btn-ghost"
-                                      onClick={() => setEditingId(null)}
+                                      onClick={() => {
+                                        setEditingId(null);
+                                        setEditingBody('');
+                                      }}
                                     >
                                       Avbryt
                                     </button>
                                   </div>
-                                </div>
-                              ) : cardKind ? (
-                                <div className={`chat-kpi-card is-${cardKind} ${isBot ? 'is-bot-card' : ''}`}>
-                                  <div className="chat-kpi-card-body">
-                                    {renderRichMessageBody(m.body, allMentionTokens, myMentionNames)}
-                                  </div>
-                                  {m.edited_at && <span className="chat-edited-tag"> (redigerad)</span>}
-                                </div>
+                                </form>
                               ) : (
-                                <div className={`chat-slack-body ${m.deleted_at ? 'is-deleted' : ''} ${isBot ? 'is-bot-body' : ''}`}>
-                                  {m.deleted_at
-                                    ? m.body
-                                    : renderRichMessageBody(m.body, allMentionTokens, myMentionNames)}
-                                  {m.edited_at && !m.deleted_at && (
-                                    <span className="chat-edited-tag"> (redigerad)</span>
-                                  )}
-                                </div>
+                                <p className="chat-slack-body">
+                                  {renderRichMessageBody(m.body, allMentionTokens, myMentionNames)}
+                                </p>
                               )}
 
                               {reactionEntries.length > 0 && !m.deleted_at && (
-                                <div className="chat-slack-reactions">
-                                  {reactionEntries.map(([emoji, users]) => {
-                                    const reactedByMe = users.includes(me.username);
-                                    return (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        className={`chat-react-chip ${reactedByMe ? 'on' : ''}`}
-                                        onClick={() => void toggleReaction(m.id, emoji)}
-                                        title={users.join(', ')}
-                                      >
-                                        <span>{emoji}</span>
-                                        <b>{users.length}</b>
-                                      </button>
-                                    );
-                                  })}
+                                <div className="chat-reaction-bar">
+                                  {reactionEntries.map(([emoji, users]) => (
+                                    <span key={emoji} className="chat-reaction-pill">
+                                      <span>{emoji}</span>
+                                      <span className="num">{users.length}</span>
+                                    </span>
+                                  ))}
                                 </div>
                               )}
                             </div>
 
+                            {/* Ren hover action bar utan emojis */}
                             {!m.deleted_at && !isEditingThis && (
-                              <div className="chat-hover-bar" onClick={(e) => e.stopPropagation()}>
-                                {['🔥', '🎯', '👍'].map((quick) => (
-                                  <button
-                                    key={quick}
-                                    type="button"
-                                    className="chat-hover-btn"
-                                    title={`Reagera ${quick}`}
-                                    onClick={() => void toggleReaction(m.id, quick)}
-                                  >
-                                    {quick}
-                                  </button>
-                                ))}
+                              <div className="chat-hover-bar">
                                 <button
                                   type="button"
                                   className="chat-hover-btn"
-                                  title="Fler emojis"
-                                  onClick={() => setReactOpenFor(reactOpenFor === m.id ? null : m.id)}
-                                >
-                                  😊
-                                </button>
-                                <button
-                                  type="button"
-                                  className="chat-hover-btn"
-                                  title="Svara"
                                   onClick={() => {
                                     setReplyTo(m);
                                     composerRef.current?.focus();
                                   }}
+                                  title="Svara på meddelandet"
                                 >
-                                  <Icon name="reply" size={13} />
+                                  <Icon name="reply" size={14} />
                                 </button>
                                 <button
                                   type="button"
-                                  className={`chat-hover-btn ${m.pinned ? 'is-active' : ''}`}
-                                  title={m.pinned ? 'Avfäst meddelande' : 'Fäst i kanalen'}
+                                  className={`chat-hover-btn ${m.pinned ? 'on' : ''}`}
                                   onClick={() => void togglePin(m.id, Boolean(m.pinned))}
+                                  title={m.pinned ? 'Avfäst meddelande' : 'Fäst meddelande'}
                                 >
-                                  <Icon name="pin" size={13} />
+                                  <Icon name="pin" size={14} />
                                 </button>
                                 {isMine && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className="chat-hover-btn"
-                                      title="Redigera"
-                                      onClick={() => {
-                                        setEditingId(m.id);
-                                        setEditingBody(m.body);
-                                      }}
-                                    >
-                                      <Icon name="edit" size={13} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="chat-hover-btn danger"
-                                      title="Ta bort"
-                                      onClick={() => void removeMessage(m.id)}
-                                    >
-                                      <Icon name="trash" size={13} />
-                                    </button>
-                                  </>
+                                  <button
+                                    type="button"
+                                    className="chat-hover-btn"
+                                    onClick={() => {
+                                      setEditingId(m.id);
+                                      setEditingBody(m.body);
+                                    }}
+                                    title="Redigera meddelande"
+                                  >
+                                    <Icon name="edit" size={14} />
+                                  </button>
                                 )}
-
-                                {reactOpenFor === m.id && (
-                                  <div className="chat-react-popover">
-                                    {ALLOWED_CHAT_REACTIONS.map((emoji) => (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        className="chat-react-pick"
-                                        onClick={() => void toggleReaction(m.id, emoji)}
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                  </div>
+                                {isMine && (
+                                  <button
+                                    type="button"
+                                    className="chat-hover-btn danger"
+                                    onClick={() => void removeMessage(m.id)}
+                                    title="Ta bort meddelande"
+                                  >
+                                    <Icon name="trash" size={14} />
+                                  </button>
                                 )}
                               </div>
                             )}
@@ -1424,83 +1410,89 @@ export default function TeamChatPage() {
                       );
                     })
                   )}
-
-                  {latestReaders.length > 0 && (
-                    <div className="chat-read-receipts">
-                      Läst av {latestReaders.map((r) => r.display_name).join(', ')}
-                    </div>
-                  )}
-                  <div ref={bottomRef} />
                 </>
               )}
+              <div ref={bottomRef} />
             </div>
 
             {showJumpToBottom && (
               <button
                 type="button"
-                className="chat-jump-latest-btn"
+                className="chat-jump-bottom"
                 onClick={jumpToBottom}
               >
-                <Icon name="chevron-down" size={13} /> Hoppa till senaste
+                <Icon name="arrow-down" size={14} /> Gå till senaste
               </button>
             )}
           </div>
 
-          {/* Typing + Reply + Smart Studio Composer */}
-          <footer className="chat-slack-footer">
-            {othersTyping.length > 0 && (
-              <div className="chat-typing-bar">
-                <span className="chat-typing-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
+          {/* Typing + Read status */}
+          {(othersTyping.length > 0 || latestReaders.length > 0) && (
+            <div className="chat-meta-bar">
+              <span className="chat-typing">
+                {othersTyping.length > 0 && (
+                  <>
+                    <span className="chat-typing-dots" aria-hidden="true">
+                      <i /><i /><i />
+                    </span>
+                    {othersTyping.map((p) => p.display_name).join(', ')} skriver…
+                  </>
+                )}
+              </span>
+              {latestReaders.length > 0 && (
+                <span className="muted" style={{ fontSize: 11 }}>
+                  Sett av {latestReaders.map((r) => r.display_name).join(', ')}
                 </span>
-                <span>{othersTyping.map((p) => p.display_name).join(', ')} skriver…</span>
-              </div>
-            )}
-
-            {replyTo && (
-              <div className="chat-reply-banner">
-                <div>
-                  <span className="muted">Svarar till </span>
-                  <strong>{replyTo.sender_name}:</strong>{' '}
-                  <span className="muted">{replyTo.body.slice(0, 72)}</span>
-                </div>
-                <button type="button" className="btn btn-xs btn-ghost" onClick={() => setReplyTo(null)}>
-                  ✕
-                </button>
-              </div>
-            )}
-
-            <form className="chat-slack-composer" onSubmit={sendMessage}>
-              {mentionQuery !== null && mentionCandidates.length > 0 && (
-                <div className="chat-mention-menu" role="listbox" aria-label="Omnämn medlem">
-                  {mentionCandidates.map((cand, idx) => (
-                    <button
-                      key={cand.username}
-                      type="button"
-                      className={`chat-mention-opt ${idx === mentionIdx ? 'on' : ''}`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        insertMention(cand.handle);
-                      }}
-                    >
-                      <span className={`chat-dot ${cand.online ? 'on' : ''}`} aria-hidden="true" />
-                      <strong>@{cand.handle}</strong>
-                      <span className="muted" style={{ fontSize: 11.5 }}>{cand.role}</span>
-                    </button>
-                  ))}
-                </div>
               )}
+            </div>
+          )}
 
+          {/* Reply Bar */}
+          {replyTo && (
+            <div className="chat-reply-banner">
+              <div className="row" style={{ gap: 8, minWidth: 0 }}>
+                <Icon name="reply" size={13} />
+                <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  Svarar till <b>{replyTo.sender_name}</b>: {replyTo.body}
+                </span>
+              </div>
+              <button type="button" className="btn btn-xs btn-ghost" onClick={() => setReplyTo(null)}>
+                Avbryt
+              </button>
+            </div>
+          )}
+
+          {/* Composer — ENBART "Dela status" och "Takt" under inmatningen, zero emoji-knappar */}
+          <form className="chat-slack-composer" onSubmit={sendMessage}>
+            {mentionCandidates.length > 0 && (
+              <div className="chat-mention-menu" role="listbox" aria-label="Omnämn medlem">
+                {mentionCandidates.map((m, i) => (
+                  <button
+                    key={m.username}
+                    type="button"
+                    className={`chat-mention-item ${i === mentionIdx ? 'on' : ''}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      insertMention(m.handle);
+                    }}
+                  >
+                    <span className={`chat-dot ${m.online ? 'on' : ''}`} aria-hidden="true" />
+                    <strong>@{m.handle}</strong>
+                    <span className="muted" style={{ fontSize: 11 }}>{m.role}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="chat-composer-input-wrap">
               <textarea
                 ref={composerRef}
-                className="chat-textarea"
-                rows={2}
+                className="chat-slack-textarea"
+                rows={1}
                 value={text}
                 onChange={(e) => handleTextChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (mentionQuery !== null && mentionCandidates.length > 0) {
+                  if (mentionCandidates.length > 0) {
                     if (e.key === 'ArrowDown') {
                       e.preventDefault();
                       setMentionIdx((i) => (i + 1) % mentionCandidates.length);
@@ -1513,11 +1505,10 @@ export default function TeamChatPage() {
                     }
                     if (e.key === 'Enter' || e.key === 'Tab') {
                       e.preventDefault();
-                      insertMention(mentionCandidates[mentionIdx]?.handle || mentionCandidates[0].handle);
+                      insertMention(mentionCandidates[mentionIdx].handle);
                       return;
                     }
                     if (e.key === 'Escape') {
-                      e.preventDefault();
                       setMentionQuery(null);
                       return;
                     }
@@ -1527,276 +1518,129 @@ export default function TeamChatPage() {
                     void sendMessage();
                   }
                 }}
-                placeholder={`Skriv till ${activeChannelDef.hash}… Tips: skriv @AI för direkt AI-svar eller @ för att omnämna`}
-                maxLength={2000}
-                aria-label="Skriv meddelande i gruppchatten"
+                placeholder={`Skriv i ${activeChannelDef.hash}… (Enter skickar · @ för att omnämna)`}
+                aria-label={`Meddelande till ${activeChannelDef.label}`}
+                disabled={sending}
               />
-              <div className="chat-composer-bar">
-                <div className="row" style={{ gap: 6, flexWrap: 'wrap', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-ghost"
-                    onClick={() => setComposerEmojiOpen((v) => !v)}
-                    title="Infoga reaktion/emoji"
-                  >
-                    😊 Emoji
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-ghost"
-                    onClick={() => handleTextChange(`${text}${text && !text.endsWith(' ') ? ' ' : ''}@`)}
-                    title="Omnämn kollega"
-                  >
-                    @ Omnämn
-                  </button>
-                  {teamPulseSummary && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-ghost"
-                        onClick={shareMyStatus}
-                        disabled={sending}
-                        title="Dela dagens siffror direkt i chatten"
-                      >
-                        📊 Dela status
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-ghost"
-                        onClick={shareCelebration}
-                        disabled={sending}
-                        title="Fira en milstolpe med teamet"
-                      >
-                        🎉 Fira
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-ghost chat-ai-trigger-btn"
-                    onClick={() => void askBotInChannel()}
-                    disabled={askingBot}
-                    title="Få snabb datadriven analys eller taktikråd från Label Lab AI i kanalen"
-                  >
-                    <Icon name="sparkles" size={12} /> {askingBot ? 'AI tänker…' : 'Fråga AI'}
-                  </button>
-
-                  {composerEmojiOpen && (
-                    <div className="chat-react-popover is-composer">
-                      {ALLOWED_CHAT_REACTIONS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          className="chat-react-pick"
-                          onClick={() => {
-                            setText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${emoji} `);
-                            setComposerEmojiOpen(false);
-                            composerRef.current?.focus();
-                          }}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <button type="submit" className="btn btn-sm btn-primary" disabled={sending || !text.trim()}>
-                  {sending ? 'Skickar…' : 'Skicka'} <Icon name="arrow-right" size={13} />
-                </button>
-              </div>
-            </form>
-          </footer>
-        </section>
-
-        {/* Right Studio Collaboration Rail */}
-        {sidebarOpen && (
-          <aside className="chat-studio-rail" aria-label="Teamchatt Studio-panel">
-            {/* Min Status & Stör ej */}
-            <div className="chat-rail-card">
-              <div className="row-between" style={{ marginBottom: 8 }}>
-                <span className="ll-kicker aqua" style={{ margin: 0 }}>MIN STATUS</span>
-                <span className={`chat-status-pill tone-${myStatusDef.tone}`}>
-                  <span className={`chat-dot tone-${myStatusDef.tone} on`} aria-hidden="true" />
-                  {myStatusDef.label}
-                </span>
-              </div>
-              <div className="chat-status-grid" role="group" aria-label="Välj chattstatus">
-                {MEMBER_STATUSES.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`chat-status-chip ${myStatus === st.id ? 'on' : ''} tone-${st.tone}`}
-                    onClick={() => void updateMyStatus(st.id)}
-                    disabled={updatingStatus}
-                  >
-                    <span className={`chat-dot tone-${st.tone} on`} aria-hidden="true" />
-                    {st.shortLabel}
-                  </button>
-                ))}
-              </div>
-              <form
-                className="row"
-                style={{ gap: 6, marginTop: 8 }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void updateMyStatus(myStatus, statusNoteInput);
-                }}
-              >
-                <input
-                  type="text"
-                  className="input"
-                  style={{ height: 30, fontSize: 12 }}
-                  value={statusNoteInput}
-                  onChange={(e) => setStatusNoteInput(e.target.value)}
-                  maxLength={60}
-                  placeholder="Kort statustext (t.ex. I samtal till 15:00)"
-                  aria-label="Kort statustext"
-                />
-                <button type="submit" className="btn btn-xs btn-ghost" disabled={updatingStatus} aria-label="Uppdatera statustext">
-                  Uppdatera
-                </button>
-              </form>
             </div>
 
-            {/* Team Live Scoreboard */}
+            <div className="chat-composer-bar">
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="chat-tool-btn"
+                  onClick={shareMyStatus}
+                  disabled={!teamPulseSummary || sending}
+                  title="Dela din aktuella dagsstatus direkt i chatten"
+                >
+                  <Icon name="user" size={12} /> Dela status
+                </button>
+                <button
+                  type="button"
+                  className="chat-tool-btn"
+                  onClick={shareTeamPace}
+                  disabled={!teamPulseSummary || sending}
+                  title="Dela teamets aktuella månadstakt och prognos i chatten"
+                >
+                  <Icon name="trend" size={12} /> Takt
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={sending || !text.trim()}
+              >
+                <Icon name="send" size={13} /> {sending ? 'Skickar…' : 'Skicka'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Högerpanel — ren utan statusknapp-grid & utan emoji-checkins */}
+        {sidebarOpen && (
+          <aside className="chat-studio-rail" aria-label="Teamets läge och fästa meddelanden">
             {teamPulseSummary && (
-              <div className="chat-rail-card">
+              <div className="card chat-rail-card">
                 <div className="row-between" style={{ marginBottom: 8 }}>
-                  <span className="ll-kicker aqua" style={{ margin: 0 }}>LAGETS DAGSPULS</span>
-                  <Badge tone="aqua">{teamPulseSummary.teamMonthPct}% mån</Badge>
+                  <span className="ll-kicker aqua">LAGETS DAGSPULS</span>
+                  <Link href="/team" className="muted" style={{ fontSize: 11.5 }}>
+                    Öppna Team →
+                  </Link>
                 </div>
-                <div className="row-between num" style={{ fontSize: 13, marginBottom: 6 }}>
-                  <span>
-                    Idag: <b>{fmt(teamPulseSummary.teamTodaySales)}</b> / {fmt(teamPulseSummary.teamDailyTarget)} sälj
-                  </span>
-                  <span style={{ color: 'var(--aqua-2)', fontWeight: 650 }}>
-                    {fmtMoney(teamPulseSummary.teamTodayTb)}
+                <div className="row-between" style={{ alignItems: 'baseline', marginBottom: 4 }}>
+                  <strong className="num" style={{ fontSize: 18 }}>
+                    {fmt(teamPulseSummary.teamTodaySales)} / {fmt(teamPulseSummary.teamDailyTarget)} sälj
+                  </strong>
+                  <span className="num muted" style={{ fontSize: 12 }}>
+                    {fmtMoney(teamPulseSummary.teamTodayTb)} TB idag
                   </span>
                 </div>
                 <Progress value={pct(teamPulseSummary.teamTodaySales, teamPulseSummary.teamDailyTarget)} tone="aqua" />
-                <div className="row-between" style={{ marginTop: 10 }}>
-                  <Link href="/team" className="btn btn-xs btn-ghost">
-                    Teamöversikt <Icon name="arrow-right" size={11} />
-                  </Link>
-                  <Link href="/tools?tool=ops" className="btn btn-xs btn-ghost">
-                    Standup-verktyg
-                  </Link>
+                <div className="row-between num" style={{ marginTop: 8, fontSize: 11.5, color: 'var(--mu)' }}>
+                  <span>Månad: {fmt(teamPulseSummary.teamMonthSales)}/{fmt(teamPulseSummary.teamMonthTarget)}</span>
+                  <span>{teamPulseSummary.teamMonthPct}% (takt {teamPulseSummary.expectedPacePct}%)</span>
                 </div>
               </div>
             )}
 
-            {/* Members & Presence + Dagsmål bredvid varje profil */}
-            <div className="chat-rail-card">
-              <div className="row-between" style={{ marginBottom: 10 }}>
-                <span className="ll-kicker ice" style={{ margin: 0 }}>MEDLEMMAR ({(snap?.presence || []).length})</span>
+            <div className="card chat-rail-card">
+              <div className="row-between" style={{ marginBottom: 8 }}>
+                <span className="ll-kicker">MEDLEMMAR</span>
                 <span className="muted num" style={{ fontSize: 11 }}>{onlineCount} online</span>
               </div>
-              <div className="stack" style={{ gap: 7 }}>
+              <div className="chat-rail-members">
                 {(snap?.presence || []).map((p) => {
                   const st = getMemberStatusDef(p.status);
                   const goalStat = dailyGoalsByUser[p.username];
                   return (
-                    <button
-                      key={p.username}
-                      type="button"
-                      className="chat-rail-member"
-                      onClick={() => {
-                        setText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@${p.display_name} `);
-                        composerRef.current?.focus();
-                      }}
-                      title={`Skicka till @${p.display_name} (${st.label})`}
-                    >
-                      <div className="row" style={{ gap: 8, minWidth: 0, flex: 1 }}>
-                        <Avatar name={p.display_name} role={p.role} size="sm" />
-                        <div style={{ minWidth: 0, textAlign: 'left', flex: 1 }}>
-                          <div className="row" style={{ gap: 6, alignItems: 'center' }}>
-                            <strong style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {p.display_name}
-                            </strong>
-                            {goalStat && (
-                              <span className="chat-profile-goal num" title="Dagens sälj / dagsmål">
-                                {goalStat.badge}
-                              </span>
-                            )}
-                          </div>
-                          <span className="muted" style={{ fontSize: 11, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {p.typing
-                              ? 'Skriver…'
-                              : p.status_text
-                                ? `${st.shortLabel} · ${p.status_text}`
-                                : st.id !== 'available'
-                                  ? st.label
-                                  : p.online
-                                    ? 'Aktiv nu'
-                                    : roleLabel(p.role)}
-                          </span>
+                    <div key={p.username} className="chat-rail-member">
+                      <Avatar name={p.display_name} role={p.role} size="xs" />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+                          <span className="chat-rail-name">{p.display_name}</span>
+                          <span className={`chat-dot tone-${st.tone} ${p.online ? 'on' : ''}`} aria-hidden="true" />
                         </div>
+                        <span className="muted" style={{ fontSize: 11, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {st.label}{p.status_text ? ` · ${p.status_text}` : ''}
+                        </span>
                       </div>
-                      <span className={`chat-dot tone-${st.tone} ${p.online ? 'on' : ''}`} aria-hidden="true" />
-                    </button>
+                      {goalStat && (
+                        <span className="chat-profile-goal num">{goalStat.badge}</span>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             </div>
 
-            {/* Pinned Messages */}
-            <div className="chat-rail-card" style={{ flex: 1, minHeight: 120 }}>
+            <div className="card chat-rail-card">
               <div className="row-between" style={{ marginBottom: 8 }}>
-                <span className="ll-kicker gold" style={{ margin: 0 }}>FÄSTA ({pinnedMessages.length})</span>
-                {pinnedMessages.length > 0 && (
-                  <button type="button" className="btn btn-xs btn-ghost" onClick={() => setFilterMode('pinned')}>
-                    Visa alla
-                  </button>
-                )}
+                <span className="ll-kicker">FÄSTA I KANALEN</span>
+                <span className="muted num" style={{ fontSize: 11 }}>{pinnedMessages.length}</span>
               </div>
               {pinnedMessages.length === 0 ? (
-                <p className="muted" style={{ fontSize: 12, lineHeight: 1.45, margin: 0 }}>
-                  Hovra över ett viktigt meddelande och klicka på nålen för att fästa mål, beslut eller tips här.
+                <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                  Hovra över ett viktigt meddelande och klicka på nålen för att fästa det här.
                 </p>
               ) : (
-                <div className="stack" style={{ gap: 8 }}>
+                <div className="chat-rail-pins">
                   {pinnedMessages.slice(-4).reverse().map((pm) => (
-                    <div key={pm.id} className="chat-rail-pin">
-                      <button
-                        type="button"
-                        className="chat-rail-pin-btn"
-                        onClick={() => scrollToMessage(pm.id)}
-                      >
-                        <div className="row-between" style={{ marginBottom: 2 }}>
-                          <strong style={{ fontSize: 11.5 }}>{pm.sender_name}</strong>
-                          <span className="muted num" style={{ fontSize: 10.5 }}>{formatTime(pm.created_at)}</span>
-                        </div>
-                        <p className="chat-rail-pin-body">{pm.body}</p>
-                      </button>
-                    </div>
+                    <button
+                      key={pm.id}
+                      type="button"
+                      className="chat-rail-pin-item"
+                      onClick={() => scrollToMessage(pm.id)}
+                    >
+                      <div className="row-between" style={{ fontSize: 11 }}>
+                        <b>{pm.sender_name}</b>
+                        <span className="muted num">{formatTime(pm.created_at)}</span>
+                      </div>
+                      <span className="chat-rail-pin-body">{pm.body}</span>
+                    </button>
                   ))}
                 </div>
               )}
-            </div>
-
-            {/* Quick Check-in Snippets */}
-            <div className="chat-rail-card">
-              <span className="ll-kicker" style={{ marginBottom: 8, display: 'block' }}>SNABBA CHECK-INS</span>
-              <div className="stack" style={{ gap: 6 }}>
-                {[
-                  '☀️ God morgon @team — nu kör vi!',
-                  '🔥 Bra flyt i luren just nu, ös på!',
-                  '💡 @AI ge oss ett skarpt tips för nästa pass!',
-                ].map((snippet) => (
-                  <button
-                    key={snippet}
-                    type="button"
-                    className="chat-quick-snippet"
-                    onClick={() => {
-                      setText(snippet);
-                      composerRef.current?.focus();
-                    }}
-                  >
-                    {snippet}
-                  </button>
-                ))}
-              </div>
             </div>
           </aside>
         )}

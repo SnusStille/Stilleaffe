@@ -98,10 +98,10 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
   if (ms.isCurrent && ms.projection != null && monthGoal > 0) {
     const of = Math.round((ms.projection / monthGoal) * 100);
     if (ms.projection >= monthGoal) {
-      out.push(good('pace', '🚀', `Takten räcker – prognos ${n0(ms.projection)} sälj`, `I din nuvarande takt landar du på ${of} % av månadsmålet (${n0(monthGoal)} sälj).`, 100));
+      out.push(good('pace', '+', `Takten räcker – prognos ${n0(ms.projection)} sälj`, `I din nuvarande takt landar du på ${of} % av månadsmålet (${n0(monthGoal)} sälj).`, 100));
     } else {
       const req = ms.requiredPerRemaining != null ? ` Det krävs ${n1(ms.requiredPerRemaining)} sälj per återstående arbetsdag.` : '';
-      out.push(warn('pace', '🐢', `Prognosen hamnar ${n0(monthGoal - ms.projection)} sälj kort`, `I nuvarande takt: ${n0(ms.projection)} av ${n0(monthGoal)} sälj.${req}`, 100));
+      out.push(warn('pace', '!', `Prognosen hamnar ${n0(monthGoal - ms.projection)} sälj kort`, `I nuvarande takt: ${n0(ms.projection)} av ${n0(monthGoal)} sälj.${req}`, 100));
     }
   }
 
@@ -109,9 +109,9 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
   if (ms.isCurrent && ms.elapsedWorkdays >= 5) {
     const missing = ms.elapsedWorkdays - ms.registeredWorkdays;
     if (missing === 0) {
-      out.push(good('coverage', '✅', 'Alla arbetsdagar registrerade', `${ms.registeredWorkdays} av ${ms.elapsedWorkdays} arbetsdagar denna månad – snitt och prognoser bygger på komplett underlag.`, 90));
+      out.push(good('coverage', '+', 'Alla arbetsdagar registrerade', `${ms.registeredWorkdays} av ${ms.elapsedWorkdays} arbetsdagar denna månad – snitt och prognoser bygger på komplett underlag.`, 90));
     } else if (ms.coverageRatio < 0.8 && (ms.registeredWorkdays > 0 || ms.elapsedWorkdays <= 5)) {
-      out.push(warn('coverage', '⚠️', `${missing} arbetsdagar saknar registrering`, `${ms.registeredWorkdays} av ${ms.elapsedWorkdays} arbetsdagar denna månad är registrerade. Saknade dagar räknas inte som noll – men de gör prognosen osäker.`, 95));
+      out.push(warn('coverage', '!', `${missing} arbetsdagar saknar registrering`, `${ms.registeredWorkdays} av ${ms.elapsedWorkdays} arbetsdagar denna månad är registrerade. Saknade dagar räknas inte som noll – men de gör prognosen osäker.`, 95));
     }
   }
 
@@ -128,7 +128,7 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
     const bestWd = avgs.reduce((b, x) => (x.a > b.a ? x : b));
     const worstWd = avgs.reduce((w, x) => (x.a < w.a ? x : w));
     if (worstWd.a > 0 && bestWd.a / worstWd.a >= 1.3) {
-      out.push(info('weekday', '📅', `Din bästa dag är ${DAY_LONG[bestWd.d]}`, `Snitt ${n1(bestWd.a)} sälj på ${DAY_LONG[bestWd.d]}ar mot ${n1(worstWd.a)} på ${DAY_LONG[worstWd.d]}ar (${byWd[bestWd.d].count} respektive ${byWd[worstWd.d].count} registrerade dagar).`, 70));
+      out.push(info('weekday', '·', `Din bästa dag är ${DAY_LONG[bestWd.d]}`, `Snitt ${n1(bestWd.a)} sälj på ${DAY_LONG[bestWd.d]}ar mot ${n1(worstWd.a)} på ${DAY_LONG[worstWd.d]}ar (${byWd[bestWd.d].count} respektive ${byWd[worstWd.d].count} registrerade dagar).`, 70));
     }
   }
 
@@ -146,9 +146,9 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
     const ah = avg(after.hit);
     const am = avg(after.miss);
     if (am > 0 && ah / am >= 1.15) {
-      out.push(good('momentum', '🔥', `${Math.round((ah / am - 1) * 100)} % fler sälj efter en målträff`, `Dagen efter att du nått dagsmålet säljer du i snitt ${n1(ah)} sälj mot ${n1(am)} sälj efter övriga dagar (${after.hit.length} + ${after.miss.length} dagar).`, 65));
+      out.push(good('momentum', '+', `${Math.round((ah / am - 1) * 100)} % fler sälj efter en målträff`, `Dagen efter att du nått dagsmålet säljer du i snitt ${n1(ah)} sälj mot ${n1(am)} sälj efter övriga dagar (${after.hit.length} + ${after.miss.length} dagar).`, 65));
     } else if (am > 0 && ah / am <= 0.85) {
-      out.push(info('momentum', '📉', 'Dagen efter en målträff dippar', `Snitt ${n1(ah)} sälj dagen efter en målträff mot ${n1(am)} efter övriga dagar – värt att se över uppföljningen.`, 55));
+      out.push(info('momentum', '·', 'Dagen efter en målträff dippar', `Snitt ${n1(ah)} sälj dagen efter en målträff mot ${n1(am)} efter övriga dagar – värt att se över uppföljningen.`, 55));
     }
   }
 
@@ -162,16 +162,16 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
   }
   const bestStreak = bestRegisteredStreak(sorted);
   if (streak >= 3) {
-    out.push(good('streak', '🔥', `${streak} arbetsdag${streak === 1 ? '' : 'ar'} i rad med registrering`, bestStreak > streak ? `Rekordet är ${bestStreak} dagar – fortsätt!` : 'Det är ditt längsta svit hittills.', 62));
+    out.push(good('streak', '+', `${streak} arbetsdag${streak === 1 ? '' : 'ar'} i rad med registrering`, bestStreak > streak ? `Rekordet är ${bestStreak} dagar – fortsätt!` : 'Det är ditt längsta svit hittills.', 62));
   } else if (isWorkday(today) && !set.has(today) && set.has(previousWorkday(today))) {
-    out.push(info('streak', '📌', 'Idag saknar registrering', 'Igår är registrerat – registrera dagens siffror innan dagen är slut så håller sviten.', 60));
+    out.push(info('streak', '·', 'Idag saknar registrering', 'Igår är registrerat – registrera dagens siffror innan dagen är slut så håller sviten.', 60));
   }
 
   // 6 · Zero days lately
   if (last30.length >= 6) {
     const zeros = last30.filter((e) => Number(e.sales || 0) === 0).length;
     if (zeros / last30.length >= 0.3) {
-      out.push(info('zero', '💤', `${zeros} av ${last30.length} registrerade dagar hade 0 sälj`, 'Senaste 30 dagarna. Dagar utan registrering räknas inte med.', 55));
+      out.push(info('zero', '·', `${zeros} av ${last30.length} registrerade dagar hade 0 sälj`, 'Senaste 30 dagarna. Dagar utan registrering räknas inte med.', 55));
     }
   }
 
@@ -185,7 +185,7 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
     const kkPrev = Math.round((mixPrev.konsSales / splitPrev) * 100);
     if (Math.abs(kkNow - kkPrev) >= 10) {
       const up = kkNow > kkPrev;
-      out.push(info('mix', '🧩', `Konsumentkollenandelen har gått ${up ? 'upp' : 'ner'} ${Math.abs(kkNow - kkPrev)} enheter`, `${kkPrev} % → ${kkNow} % av de uppdelade säljen (${mixPrev.splitEntries} → ${mixNow.splitEntries} registreringar).`, 50));
+      out.push(info('mix', '·', `Konsumentkollenandelen har gått ${up ? 'upp' : 'ner'} ${Math.abs(kkNow - kkPrev)} enheter`, `${kkPrev} % → ${kkNow} % av de uppdelade säljen (${mixPrev.splitEntries} → ${mixNow.splitEntries} registreringar).`, 50));
     }
   }
 
@@ -200,8 +200,8 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
       const up = delta > 0;
       out.push(
         up
-          ? good('tb', '💰', `TB per sälj är uppe ${delta} %`, `${fmtMoney(tbPrev)} → ${fmtMoney(tbNow)} per sälj mot förra månaden.`, 50)
-          : warn('tb', '🧮', `TB per sälj är nere ${Math.abs(delta)} %`, `${fmtMoney(tbPrev)} → ${fmtMoney(tbNow)} per sälj mot förra månaden – fler billigare affärer denna månad.`, 50),
+          ? good('tb', '+', `TB per sälj är uppe ${delta} %`, `${fmtMoney(tbPrev)} → ${fmtMoney(tbNow)} per sälj mot förra månaden.`, 50)
+          : warn('tb', '!', `TB per sälj är nere ${Math.abs(delta)} %`, `${fmtMoney(tbPrev)} → ${fmtMoney(tbNow)} per sälj mot förra månaden – fler billigare affärer denna månad.`, 50),
       );
     }
   }
@@ -210,7 +210,7 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
   const pr = personalRecord(sorted);
   const bestThisMonth = monthRows.reduce((b, e) => Math.max(b, Number(e.sales || 0)), 0);
   if (pr && Number(pr.sales) >= 5 && bestThisMonth < Number(pr.sales) && bestThisMonth >= Number(pr.sales) * 0.8) {
-    out.push(info('record', '🏅', `${n0(Number(pr.sales) - bestThisMonth)} sälj från ditt personliga rekord`, `Din bästa dag denna månad är ${n0(bestThisMonth)} sälj – rekordet är ${n0(Number(pr.sales))} (${pr.entry_date}).`, 58));
+    out.push(info('record', '·', `${n0(Number(pr.sales) - bestThisMonth)} sälj från ditt personliga rekord`, `Din bästa dag denna månad är ${n0(bestThisMonth)} sälj – rekordet är ${n0(Number(pr.sales))} (${pr.entry_date}).`, 58));
   }
 
   // 10 · Consistency over 30 days
@@ -220,8 +220,8 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
     if (mean > 0) {
       const sd = Math.sqrt(avg(vals30.map((v) => (v - mean) ** 2)));
       const cv = sd / mean;
-      if (cv <= 0.35) out.push(good('steady', '🎯', 'Jämn och stabil försäljning', `Snitt ${n1(mean)} sälj per registrerad dag senaste 30 dagarna med liten spridning.`, 60));
-      else if (cv >= 0.8) out.push(info('swing', '🎢', 'Stora svängningar dag till dag', `Mellan ${Math.min(...vals30)} och ${Math.max(...vals30)} sälj per dag – snitt ${n1(mean)}. Letar du efter vad som skiljer dagarna?`, 55));
+      if (cv <= 0.35) out.push(good('steady', '+', 'Jämn och stabil försäljning', `Snitt ${n1(mean)} sälj per registrerad dag senaste 30 dagarna med liten spridning.`, 60));
+      else if (cv >= 0.8) out.push(info('swing', '·', 'Stora svängningar dag till dag', `Mellan ${Math.min(...vals30)} och ${Math.max(...vals30)} sälj per dag – snitt ${n1(mean)}. Letar du efter vad som skiljer dagarna?`, 55));
     }
   }
 
@@ -230,7 +230,7 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
   if (hours30.length >= 3) {
     const h = hours30.reduce((s, e) => s + Number(e.hours || 0), 0);
     const s = hours30.reduce((s, e) => s + Number(e.sales || 0), 0);
-    out.push(info('hours', '⏱️', `${n1(s / h)} sälj per timme`, `Baserat på ${n1(h)} timmar och ${n0(s)} sälj senaste 30 dagarna.`, 40));
+    out.push(info('hours', '·', `${n1(s / h)} sälj per timme`, `Baserat på ${n1(h)} timmar och ${n0(s)} sälj senaste 30 dagarna.`, 40));
   }
 
   return out.sort((a, b) => b.weight - a.weight);
@@ -251,22 +251,22 @@ export function buildTeamInsights(members: MemberLike[], monthKey: string, today
     for (const r of rows) {
       const missing = r.elapsedWorkdays - r.registeredWorkdays;
       if (r.elapsedWorkdays >= 1 && r.registeredWorkdays === 0) {
-        out.push(warn(`team-coverage-${r.username}`, '⚠️', `${r.display_name} har inte registrerat än`, `0 av ${r.elapsedWorkdays} arbetsdagar denna månad. En påminnelse kan räcka.`, 96));
+        out.push(warn(`team-coverage-${r.username}`, '!', `${r.display_name} har inte registrerat än`, `0 av ${r.elapsedWorkdays} arbetsdagar denna månad. En påminnelse kan räcka.`, 96));
       } else if (r.elapsedWorkdays >= 3 && missing > 0 && r.coverageRatio < 0.8) {
-        out.push(warn(`team-coverage-${r.username}`, '⚠️', `${r.display_name}: ${missing} arbetsdagar utan registrering`, `${r.registeredWorkdays} av ${r.elapsedWorkdays} registrerade denna månad – prognosen för ${r.display_name} är osäker.`, 90));
+        out.push(warn(`team-coverage-${r.username}`, '!', `${r.display_name}: ${missing} arbetsdagar utan registrering`, `${r.registeredWorkdays} av ${r.elapsedWorkdays} registrerade denna månad – prognosen för ${r.display_name} är osäker.`, 90));
       }
     }
     const complete = rows.filter((r) => r.elapsedWorkdays >= 3 && r.elapsedWorkdays === r.registeredWorkdays);
     if (complete.length === rows.length) {
-      out.push(good('team-coverage', '✅', 'Hela teamet är komplett registrerat', `${rows.map((r) => r.registeredWorkdays).reduce((s, x) => s + x, 0)} registrerade arbetsdagar denna månad – alla prognoser bygger på fullt underlag.`, 85));
+      out.push(good('team-coverage', '+', 'Hela teamet är komplett registrerat', `${rows.map((r) => r.registeredWorkdays).reduce((s, x) => s + x, 0)} registrerade arbetsdagar denna månad – alla prognoser bygger på fullt underlag.`, 85));
     }
   }
 
   const ranked = [...rows].sort((a, b) => b.sales - a.sales || b.tb - a.tb);
   if (ranked.length >= 2 && ranked[0].sales > 0) {
     const gap = ranked[0].sales - ranked[1].sales;
-    if (gap >= 10) out.push(info('team-gap', '🏆', `${ranked[0].display_name} leder med ${n0(gap)} sälj`, `${n0(ranked[0].sales)} mot ${n0(ranked[1].sales)} sälj denna månad. ${ranked[1].goalPct < 50 ? `${ranked[1].display_name} ligger på ${ranked[1].goalPct} % av målet – ett samtal kan lösa ut det.` : ''}`.trim(), 60));
-    else if (gap > 0 && gap <= 3) out.push(info('team-gap', '⚔️', 'Det är jämnt i toppen', `${ranked[0].display_name} leder med bara ${n0(gap)} sälj före ${ranked[1].display_name}.`, 60));
+    if (gap >= 10) out.push(info('team-gap', '·', `${ranked[0].display_name} leder med ${n0(gap)} sälj`, `${n0(ranked[0].sales)} mot ${n0(ranked[1].sales)} sälj denna månad. ${ranked[1].goalPct < 50 ? `${ranked[1].display_name} ligger på ${ranked[1].goalPct} % av målet – ett samtal kan lösa ut det.` : ''}`.trim(), 60));
+    else if (gap > 0 && gap <= 3) out.push(info('team-gap', '·', 'Det är jämnt i toppen', `${ranked[0].display_name} leder med bara ${n0(gap)} sälj före ${ranked[1].display_name}.`, 60));
   }
 
   const paces = rows.filter((r) => r.avgPerWorkday != null && r.registeredWorkdays >= 3);
@@ -274,7 +274,7 @@ export function buildTeamInsights(members: MemberLike[], monthKey: string, today
     const hi = paces.reduce((b, r) => ((r.avgPerWorkday ?? 0) > (b.avgPerWorkday ?? 0) ? r : b));
     const lo = paces.reduce((b, r) => ((r.avgPerWorkday ?? 0) < (b.avgPerWorkday ?? 0) ? r : b));
     if ((lo.avgPerWorkday ?? 0) > 0 && (hi.avgPerWorkday ?? 0) / (lo.avgPerWorkday ?? 1) >= 1.25) {
-      out.push(info('team-pace', '📈', `${hi.display_name} säljer ${n1(hi.avgPerWorkday ?? 0)} per arbetsdag – ${lo.display_name} ${n1(lo.avgPerWorkday ?? 0)}`, 'Skillnaden per arbetsdag är stor nog för att en gemensam genomgång ska vara värd tiden.', 55));
+      out.push(info('team-pace', '·', `${hi.display_name} säljer ${n1(hi.avgPerWorkday ?? 0)} per arbetsdag – ${lo.display_name} ${n1(lo.avgPerWorkday ?? 0)}`, 'Skillnaden per arbetsdag är stor nog för att en gemensam genomgång ska vara värd tiden.', 55));
     }
   }
 
@@ -289,7 +289,7 @@ export function buildTeamInsights(members: MemberLike[], monthKey: string, today
     const before = sumRange(lastMonday);
     if (span >= 2 && before > 0) {
       const d = Math.round(((now - before) / before) * 100);
-      if (Math.abs(d) >= 10) out.push((d > 0 ? good : warn)('team-wow', d > 0 ? '📈' : '📉', `Teamet säljer ${Math.abs(d)} % ${d > 0 ? 'mer' : 'mindre'} än samma dagar förra veckan`, `${n0(now)} sälj mot ${n0(before)} sälj måndag–${weekdayShort(today)}.`, 70));
+      if (Math.abs(d) >= 10) out.push((d > 0 ? good : warn)('team-wow', d > 0 ? '+' : '!', `Teamet säljer ${Math.abs(d)} % ${d > 0 ? 'mer' : 'mindre'} än samma dagar förra veckan`, `${n0(now)} sälj mot ${n0(before)} sälj måndag–${weekdayShort(today)}.`, 70));
     }
   }
 
@@ -481,9 +481,9 @@ export function heatmapGrid(entries: Entry[], goal: number, weeks = 53, today = 
  * ------------------------------------------------------------------ */
 
 export const VERDICT_TEXT: Record<Verdict, { label: string; emoji: string }> = {
-  reached: { label: 'Målet nås', emoji: '✅' },
-  close: { label: 'Vidhängande', emoji: '🤏' },
-  short: { label: 'Bortom räckhåll', emoji: '🫥' },
+  reached: { label: 'Målet nås', emoji: '+' },
+  close: { label: 'Vidhängande', emoji: '~' },
+  short: { label: 'Bortom räckhåll', emoji: '-' },
 };
 
 export const TONE_LABEL: Record<InsightTone, string> = { good: 'Styrka', warn: 'Att se över', info: 'Mönster' };

@@ -20,23 +20,24 @@ function member(username: string, role: 'seller' | 'manager', rows: [string, num
 }
 
 describe('buildShareText — paste-ready month report', () => {
-  it('ranks sellers only, includes team totals, goal, projection and the sender', () => {
+  it('ranks sellers only, includes team totals, goal, projection and the sender without emojis', () => {
     const members = [
       member('stille', 'seller', [['2026-11-02', 10, 4000], ['2026-11-03', 8, 3200]]),
       member('sara', 'seller', [['2026-11-02', 5, 2000]]),
-      member('affe', 'manager', [['2026-11-02', 99, 99000]]), // managers never rank
+      member('affe', 'manager', [['2026-11-02', 99, 99000]]),
     ];
     const text = buildShareText('2026-11', members, ME, '2026-11-23');
-    expect(text).toContain('📊 LABEL LAB — november 2026');
-    expect(text).toContain(`🥇 Stille — 18 sälj · ${fmtMoney(7200)} TB`);
-    expect(text).toContain('🥈 Sara — 5 sälj');
-    expect(text).not.toContain('99 sälj'); // the manager's own row never appears
-    expect(text).toContain('Teamet: 23 sälj'); // managers' rows are excluded from the sales team
+    expect(text).toContain('LABEL LAB — november 2026');
+    expect(text).toContain(`1. Stille — 18 sälj · ${fmtMoney(7200)} TB`);
+    expect(text).toContain('2. Sara — 5 sälj');
+    expect(text).not.toContain('99 sälj');
+    expect(text).toContain('Teamet: 23 sälj');
     expect(text).toContain('Mål: 280 sälj');
     expect(text).toContain('Prognos:');
     expect(text).toContain('Arbetsdagar kvar:');
     expect(text).toContain('Genererad 23 november 2026 av Affe · Label Lab');
-    expect(text).not.toMatch(/[*_#]/); // no markdown — pastes cleanly into WhatsApp
+    expect(text).not.toMatch(/[*_]/);
+    expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });
 
   it('says so when nothing is registered instead of printing zeros', () => {
@@ -60,18 +61,19 @@ describe('buildWeeklyDigest — week letter for managers', () => {
     member('sara', 'seller', [['2026-11-23', 5, 2000], ['2026-11-24', 4, 1600]]),
   ];
 
-  it('names the leader, days won, registration gaps and exactly one focus', () => {
+  it('names the leader, days won, registration gaps and exactly one focus without emojis', () => {
     const text = buildWeeklyDigest(twoSellers(), ME, WED);
-    expect(text).toContain('📬 LABEL LAB — veckobrev v.48 (23–29 nov)');
-    expect(text).toContain(`🏆 Veckans ledare: Stille — 15 sälj · ${fmtMoney(6000)} TB`);
-    expect(text).toContain(`🥈 Sara — 9 sälj · ${fmtMoney(3600)} TB · 2/3 dagar`);
+    expect(text).toContain('LABEL LAB — veckobrev v.48 (23–29 nov)');
+    expect(text).toContain(`Veckans ledare: Stille — 15 sälj · ${fmtMoney(6000)} TB`);
+    expect(text).toContain(`2. Sara — 9 sälj · ${fmtMoney(3600)} TB · 2/3 dagar`);
     expect(text).toContain(`Teamet: 24 sälj · ${fmtMoney(9600)} TB`);
     expect(text).toContain('Veckomål: 70 sälj → 34 % uppfyllt');
     expect(text).toContain('Dagar vunna: Stille 1 · Sara 0');
     expect(text).toContain('Registrering: Stille 3/3 · Sara 2/3 (ons saknas)');
-    expect(text).toContain('💡 Fokus nästa vecka: Få in alla registreringar – Sara saknar 1 dag denna vecka.');
+    expect(text).toContain('Fokus nästa vecka: Få in alla registreringar – Sara saknar 1 dag denna vecka.');
     expect(text).toContain('Skickad av Affe · Label Lab');
-    expect(text).not.toMatch(/[*_#]/);
+    expect(text).not.toMatch(/[*_]/);
+    expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });
 
   it('calls a tie a tie and compares with the same days last week', () => {
@@ -80,9 +82,9 @@ describe('buildWeeklyDigest — week letter for managers', () => {
       member('sara', 'seller', [['2026-11-23', 5, 2000], ['2026-11-16', 2, 800]]),
     ];
     const text = buildWeeklyDigest(members, ME, '2026-11-24');
-    expect(text).toContain('🤝 Oavgjort i toppen: Stille & Sara — 5 sälj');
+    expect(text).toContain('Oavgjort i toppen: Stille & Sara — 5 sälj');
     expect(text).toContain('Samma dagar förra veckan: 4 sälj (+150 %)');
-    expect(text).toContain('Fokus nästa vecka: Få in alla registreringar'); // Tue 24 is not registered by either seller
+    expect(text).toContain('Fokus nästa vecka: Få in alla registreringar');
   });
 
   it('focus moves on to pace, product mix and finally "håll takten"', () => {

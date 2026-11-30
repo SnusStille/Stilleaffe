@@ -9,11 +9,12 @@ import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { DailyFocusSection } from '@/components/daily-focus';
 import { AnimatedNumber } from '@/components/animated-number';
-import { AiCoachPrism } from '@/components/platinum-backdrop';
+import { PlatinumAurora } from '@/components/platinum-backdrop';
 import DashboardPage from '@/app/(app)/page';
 import MonthPage from '@/app/(app)/month/page';
 import HistoryPage from '@/app/(app)/history/page';
-import AiCoachPage from '@/app/(app)/ai-coach/page';
+import RadarPage from '@/app/(app)/radar/page';
+import ToolsPage from '@/app/(app)/tools/page';
 import TeamPage from '@/app/(app)/team/page';
 import TeamStatsPage from '@/app/(app)/team/stats/page';
 import TeamChatPage from '@/app/(app)/team/chat/page';
@@ -34,6 +35,9 @@ import { todayISO, type Entry, type Goals } from '@/lib/calc';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
   usePathname: () => '/',
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT:${to}`);
+  },
 }));
 
 const GOALS: Goals = { daily_sales: 7, daily_tb: 3000, weekly_sales: 35, weekly_tb: 15000, monthly_sales: 140, monthly_tb: 60000 };
@@ -165,7 +169,7 @@ describe('<CommandPalette/>', () => {
     fireEvent.change(input, { target: { value: 'julkalender' } });
     const options = screen.getAllByRole('option');
     expect(options.length).toBeGreaterThanOrEqual(1);
-    expect(options[0].textContent).toContain('Julkalendern');
+    expect(options[0].textContent).toContain('Kalender');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onRun).toHaveBeenCalledWith(expect.objectContaining({ action: expect.objectContaining({ type: 'navigate', href: '/advent' }) }));
     cleanup();
@@ -372,17 +376,17 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
     vi.unstubAllGlobals();
   });
 
-  it('<AnimatedNumber/> and <AiCoachPrism/> render cleanly in quiet/JSDOM fallback mode', () => {
+  it('<AnimatedNumber/> and <PlatinumAurora/> render cleanly in quiet/JSDOM mode without Three.js', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ me: ME, team: [], myEntries: [], monthlyGoals: [], activity: [], now: todayISO() }) }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = render(
       <AppProvider user={ME}>
         <AnimatedNumber value={42} />
-        <AiCoachPrism quiet />
+        <PlatinumAurora mode="overview" />
       </AppProvider>,
     );
     expect(container.textContent).toContain('42');
-    expect(container.querySelector('.ai-prism-svg')).toBeTruthy();
+    expect(container.querySelector('.studio-css-aurora')).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
@@ -437,7 +441,8 @@ describe('<SwedenJerseysStage/> & Smart Analytics Components', () => {
       ['Dashboard', DashboardPage],
       ['Month', MonthPage],
       ['History', HistoryPage],
-      ['AiCoach', AiCoachPage],
+      ['Radar', RadarPage],
+      ['Tools', ToolsPage],
       ['Team', TeamPage],
       ['TeamStats', TeamStatsPage],
       ['TeamChat', TeamChatPage],
@@ -644,135 +649,48 @@ describe('Platinum Refinement 2.0 invariants', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    // Dashboard: clear top-level Month -> Week -> Day hierarchy, numeric date, rich Teamöversikt, no Daily Focus / Julkalendern boxes
+    // Dashboard Control Center: immediate overview of personal pace, team goal, daily need, remaining target & leaderboard
     const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
-    await waitFor(() => expect(dash.container.textContent).toContain('Idag vs dagssnitt'));
-    expect(dash.container.textContent).toContain(`ÖVERSIKT · ${today}`);
-    expect(dash.container.textContent).toContain('SÅ GÅR MÅNADEN');
-    expect(dash.container.textContent).toContain('Antal sälj');
-    expect(dash.container.textContent).toContain('TB denna månad');
-    expect(dash.container.textContent).toContain('Denna vecka');
-    expect(dash.container.textContent).toContain('Ändra månadsmål');
-    expect(dash.container.textContent).toContain('kvar till dagsmål');
-    expect(dash.container.textContent).toContain('Teamöversikt');
-    expect(dash.container.textContent).toContain('Idag i teamet');
-    expect(dash.container.textContent).toContain('Krav sälj / dag');
-    expect(dash.container.textContent).toContain('Snitt-TB / sälj');
-    expect(dash.container.textContent).toContain('Gruppchatt (2 olästa)');
-    expect(dash.container.textContent).toContain('Öppna Månad');
-    expect(dash.container.textContent).toContain('Öppna Team');
+    await waitFor(() => expect(dash.container.textContent).toContain('KONTROLLCENTRAL'));
+    expect(dash.container.textContent).toContain(`KONTROLLCENTRAL · ${today}`);
+    expect(dash.container.textContent).toContain('TEAMETS DAGSMÅL');
+    expect(dash.container.textContent).toContain('HUR LIGGER JAG TILL');
+    expect(dash.container.textContent).toContain('HUR LIGGER TEAMET TILL');
+    expect(dash.container.textContent).toContain('VAD BEHÖVS PER DAG');
+    expect(dash.container.textContent).toContain('ÅTERSTÅR & PROGNOS');
+    expect(dash.container.textContent).toContain('Leaderboard');
+    expect(dash.container.textContent).toContain('Chatt (2)');
+    expect(dash.container.textContent).not.toContain('Totalt idag');
     expect(dash.container.textContent).not.toContain('Ologgade arbetsdagar:');
     expect(dash.container.textContent).not.toContain('Morgonens check-in väntar');
     expect(dash.container.querySelector('.ll-mission-bridge')).toBeNull();
     expect(dash.container.querySelector('.modal-backdrop')).toBeNull();
     cleanup();
 
-    // Manager on Dashboard: clean numeric date & team overview without Dagens Fokus box
+    // Manager on Dashboard: clean numeric date & team control center without Dagens Fokus box
     const mgrPayload = { ...payload, me: MANAGER, myEntries: [] };
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(mgrPayload)));
     const mgrDash = render(<AppProvider user={MANAGER}><DashboardPage /></AppProvider>);
-    await waitFor(() => expect(mgrDash.container.textContent).toContain(`ÖVERSIKT · ${today}`));
+    await waitFor(() => expect(mgrDash.container.textContent).toContain(`KONTROLLCENTRAL · ${today}`));
     expect(mgrDash.container.textContent).not.toContain('Morgonens check-in väntar');
     cleanup();
 
-    // Teamöversikt strictly displays whole-team metrics and excludes individual/per-seller breakdowns
+    // Team: serious team overview with member profiles, ranking, individual vs team comparison & public stats (no private seller notes/mood)
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const teamView = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(teamView.container.textContent).toContain('Teamöversikt'));
-    expect(teamView.container.textContent).toContain('Krav sälj / dag');
-    expect(teamView.container.textContent).toContain('Snitt-TB / sälj');
-    expect(teamView.container.textContent).toContain('Teamets arbetsvecka');
-    expect(teamView.container.textContent).not.toContain('Säljare i teamet');
-    expect(teamView.container.textContent).not.toContain('Säljranking');
-    expect(teamView.container.textContent).not.toContain('Topplista');
-    expect(teamView.container.textContent).not.toContain('Teamets fokus & aktivitet');
-    expect(teamView.container.textContent).not.toContain('Team vs Jag');
-    expect(teamView.container.textContent).not.toContain('INDIVIDUELL PRESTATIONSPROFIL');
+    await waitFor(() => expect(teamView.container.textContent).toContain('Individuellt resultat vs teamet'));
+    expect(teamView.container.textContent).toContain('Ranking & Profiler');
+    expect(teamView.container.textContent).toContain('Teamets avtal');
+    expect(teamView.container.textContent).toContain('Teamets TB');
+    expect(teamView.container.textContent).toContain('Andel av teamets resultat');
+    expect(teamView.container.textContent).toContain('TEAMETS ARBETSVECKA');
     cleanup();
 
-    // AI Coach: pure personal coaching chat, honest disconnected state when key is missing, 4 one-click starter questions, zero clutter sidebars
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === '/api/ai-coach') {
-        return new Response(
-          JSON.stringify({
-            connected: false,
-            provider: 'Anthropic Claude',
-            model: 'claude-sonnet-4-5-20250929',
-            source: 'none',
-            reason: 'ANTHROPIC_API_KEY saknas i denna miljö.',
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      if (url.startsWith('/api/ai-coach/threads')) {
-        return new Response(JSON.stringify({ ok: true, threads: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(JSON.stringify(payload));
-    });
-    const aiView = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
-    await waitFor(() => expect(aiView.container.textContent).toContain('ANTHROPIC_API_KEY saknas'));
-    expect(aiView.container.textContent).toContain('Din personliga säljcoach');
-    expect(aiView.container.querySelectorAll('.ai-starter-btn').length).toBe(4);
-    expect(aiView.container.textContent).not.toContain('Databaserade signaler');
-    expect(aiView.container.textContent).not.toContain('Kopiera underlag');
-    cleanup();
+    // /ai-coach redirects cleanly to /tools
+    const { default: RemovedAiCoachRedirect } = await import('@/app/(app)/ai-coach/page');
+    expect(() => RemovedAiCoachRedirect()).toThrow('NEXT_REDIRECT:/tools');
 
-    // AI Coach Live Streaming Studio: connects when API reports connected: true, streams SSE Markdown reply & saves thread
-    localStorage.clear();
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/ai-coach' && (!init || !init.method || init.method === 'GET')) {
-        return new Response(
-          JSON.stringify({
-            connected: true,
-            provider: 'Anthropic Claude',
-            model: 'claude-sonnet-4-5-20250929',
-            source: 'env',
-            reason: 'Anthropic Claude (claude-sonnet-4-5-20250929) är ansluten och redo.',
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      if (url.startsWith('/api/ai-coach/threads')) {
-        return new Response(JSON.stringify({ ok: true, threads: [] }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (url === '/api/ai-coach' && init?.method === 'POST') {
-        const encoder = new TextEncoder();
-        const stream = new ReadableStream({
-          start(controller) {
-            controller.enqueue(encoder.encode('data: {"type":"delta","text":"**Fokus idag:** "}\n\n'));
-            controller.enqueue(encoder.encode('data: {"type":"delta","text":"Kör 15 kalla samtal före lunch."}\n\n'));
-            controller.enqueue(encoder.encode('data: {"type":"done","model":"claude-sonnet-4-5-20250929","usage":{"input_tokens":100,"output_tokens":20}}\n\n'));
-            controller.close();
-          },
-        });
-        return new Response(stream, {
-          status: 200,
-          headers: { 'content-type': 'text/event-stream' },
-        });
-      }
-      return new Response(JSON.stringify(payload));
-    });
-
-    const aiLive = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
-    await waitFor(() => expect(aiLive.container.textContent).toContain('Ansluten · claude-sonnet-4-5'));
-    const aiInput = aiLive.container.querySelector('.ai-textarea') as HTMLTextAreaElement;
-    expect(aiInput).toBeTruthy();
-    expect(aiInput.disabled).toBe(false);
-    fireEvent.change(aiInput, { target: { value: 'Vad ska jag fokusera på idag?' } });
-    fireEvent.click(aiLive.getByRole('button', { name: 'Skicka' }));
-    await waitFor(() => expect(aiLive.container.textContent).toContain('Kör 15 kalla samtal före lunch.'));
-    expect(aiLive.container.querySelector('.ai-md strong')?.textContent).toContain('Fokus idag');
-    expect(aiLive.container.textContent).toContain('Kopiera');
-    expect(aiLive.container.textContent).toContain('Regenerera');
-    expect(aiLive.container.textContent).not.toContain('Enter skickar');
-    cleanup();
-
-    // Team Chat: multiline composer, read receipts
+    // Team Chat: clean popover Status/Alternativ, Dela status & Takt composer, read receipts, zero emojis
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({
       messages: [
         { id: 1, sender_username: 'stille', sender_name: 'Stille', sender_role: 'seller', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: '2026-11-18T09:00:00Z' },
@@ -786,9 +704,12 @@ describe('Platinum Refinement 2.0 invariants', () => {
       muted: false,
     })));
     const chatView = render(<AppProvider user={ME}><TeamChatPage /></AppProvider>);
-    await waitFor(() => expect(chatView.container.textContent).toContain('Läst av Andreen'));
-    expect(chatView.container.querySelector('textarea.chat-textarea')).toBeTruthy();
-    expect(chatView.container.textContent).not.toContain('Enter skickar');
+    await waitFor(() => expect(chatView.container.textContent).toContain('Sett av Andreen'));
+    expect(chatView.container.querySelector('textarea.chat-slack-textarea')).toBeTruthy();
+    expect(chatView.container.textContent).toContain('Dela status');
+    expect(chatView.container.textContent).toContain('Takt');
+    expect(chatView.container.textContent).not.toContain('Emoji');
+    expect(chatView.container.textContent).not.toContain('Fira');
     cleanup();
 
     // WhatIfSimulator: syncs when props change & shows baseline badge
@@ -848,19 +769,17 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(mgrHist.container.textContent).not.toContain('Daily Focus-arkiv');
     cleanup();
 
-    // 3) Manager TeamPage shows team-only Lagets täckning while Seller TeamPage keeps it exclusive to managers & omits per-seller rows
+    // 3) Manager TeamPage shows manager-only coverage check while Seller TeamPage omits manager coverage & private seller notes
     const mgrTeam = render(<AppProvider user={MANAGER}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(mgrTeam.container.textContent).toContain('Lagets täckning'));
-    expect(mgrTeam.container.textContent).not.toContain('Säljare i teamet');
+    await waitFor(() => expect(mgrTeam.container.textContent).toContain('Rapporterade dagar i'));
+    expect(mgrTeam.container.textContent).toContain('Individuellt resultat vs teamet');
     cleanup();
 
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const sellerTeam = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Teamets arbetsvecka'));
-    expect(sellerTeam.container.textContent).not.toContain('Säljare i teamet');
-    expect(sellerTeam.container.textContent).not.toContain('Säljranking');
-    expect(sellerTeam.container.textContent).not.toContain('Topplista');
-    expect(sellerTeam.container.textContent).not.toContain('Lagets täckning');
+    await waitFor(() => expect(sellerTeam.container.textContent).toContain('TEAMETS ARBETSVECKA'));
+    expect(sellerTeam.container.textContent).not.toContain('Rapporterade dagar i');
+    expect(sellerTeam.container.textContent).not.toContain('Idag text');
     cleanup();
 
     vi.unstubAllGlobals();
@@ -925,10 +844,10 @@ describe('Platinum Refinement 2.0 invariants', () => {
     );
     await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeTruthy());
     fireEvent.click(nc.getByTitle('Notifikationscenter'));
-    expect(nc.container.textContent).toContain('Teamchatt');
+    expect(nc.container.textContent).toContain('Takt & förslag');
     expect(nc.container.textContent).toContain('Mål & milstolpar');
     expect(nc.container.textContent).toContain('Glöm inte sätta dagens mål & fokus');
-    expect(nc.container.textContent).toContain('Du har en lucka att öppna i Julkalendern');
+    expect(nc.container.textContent).toContain('Ny lucka redo i Kalender');
     expect(nc.container.textContent).toContain('Markera allt som läst');
     fireEvent.click(nc.getByText('Markera allt som läst'));
     await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeNull());
@@ -996,13 +915,16 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.textContent).toContain('VERKTYG');
     expect(nav?.textContent).toContain('KONTO');
     expect(nav?.textContent).not.toContain('ARBETE');
-    expect(nav?.querySelectorAll('a.nav-item').length).toBe(12);
-    expect(nav?.querySelector('a[href="/radar"]')?.textContent).toContain('Sales Radar');
-    expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mina mål');
+    expect(nav?.querySelectorAll('a.nav-item').length).toBe(11);
+    expect(nav?.querySelector('a[href="/radar"]')?.textContent).toContain('Radar');
+    expect(nav?.querySelector('a[href="/advent"]')?.textContent).toContain('Kalender');
+    expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mål');
     expect(nav?.querySelector('a[href="/motivation"]')?.textContent).toContain('Motivation');
+    expect(nav?.querySelector('a[href="/team"]')?.textContent).toContain('Team');
+    expect(nav?.querySelector('a[href="/team/chat"]')?.textContent).toContain('Chatt');
     expect(nav?.querySelector('a[href="/tools"]')?.textContent).toContain('Verktyg');
-    expect(nav?.querySelector('a[href="/ai-coach"]')?.textContent).toContain('AI Coach');
-    expect(nav?.querySelector('a[href="/settings"]')?.textContent).toContain('Konto');
+    expect(nav?.querySelector('a[href="/ai-coach"]')).toBeNull();
+    expect(nav?.querySelector('a[href="/settings"]')?.textContent).toContain('Inställningar');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();
     expect(view.container.querySelector('button[title="Kortkommandon (?)"]')).toBeNull();
@@ -1090,59 +1012,6 @@ describe('Platinum Refinement 2.0 invariants', () => {
 
     cleanup();
     vi.unstubAllGlobals();
-  });
-
-  it('AiCoachPrism mounts WebGL canvas into an isolated childless host without React removeChild conflict', async () => {
-    vi.resetModules();
-    vi.doMock('three', () => {
-      const dummyMesh = () => ({ rotation: { x: 0, y: 0, z: 0 } });
-      class MockGeometry { dispose() {} }
-      class MockMaterial { dispose() {} }
-      class MockScene { add() {} }
-      class MockCamera { position = { set() {} }; }
-      class MockRenderer {
-        domElement = document.createElement('canvas');
-        setPixelRatio() {}
-        setSize() {}
-        render() {}
-        dispose() {}
-      }
-      return {
-        Scene: MockScene,
-        PerspectiveCamera: MockCamera,
-        WebGLRenderer: MockRenderer,
-        IcosahedronGeometry: MockGeometry,
-        EdgesGeometry: MockGeometry,
-        LineBasicMaterial: MockMaterial,
-        LineSegments: function LineSegments() { return dummyMesh(); },
-        OctahedronGeometry: MockGeometry,
-        MeshBasicMaterial: MockMaterial,
-        Mesh: function Mesh() { return dummyMesh(); },
-        TorusGeometry: MockGeometry,
-      };
-    });
-
-    const canvasProto = HTMLCanvasElement.prototype as any;
-    const origGetContext = canvasProto.getContext;
-    canvasProto.getContext = vi.fn(() => ({ getParameter: () => 1 }));
-
-    try {
-      const { AiCoachPrism } = await import('@/components/platinum-backdrop');
-      const view = render(<AiCoachPrism quiet={false} />);
-
-      await waitFor(() => {
-        expect(view.container.querySelector('canvas.ai-prism-canvas')).toBeTruthy();
-      });
-      // When WebGL succeeds, the fallback <svg> should unmount cleanly without removeChild errors
-      expect(view.container.querySelector('svg.ai-prism-svg')).toBeNull();
-
-      // Unmounting must also complete cleanly with zero DOM errors
-      expect(() => view.unmount()).not.toThrow();
-    } finally {
-      canvasProto.getContext = origGetContext;
-      vi.doUnmock('three');
-      vi.resetModules();
-    }
   });
 });
 
