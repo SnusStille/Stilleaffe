@@ -94,14 +94,23 @@ describe('Label Lab Next Evolution UI Suite', () => {
         <LabelLabRadio />
       </AppProvider>,
     );
-    expect(view.container.textContent).toContain('Label Lab');
-    expect(view.container.textContent).toContain('Spotify Radio');
-    expect(view.container.querySelector('a[aria-label="Öppna spellistan i Spotify"]')).toBeTruthy();
+    expect(view.container.textContent).toContain('Label Lab Radio');
+    expect(view.container.querySelector('.ll-radio-dock.is-pill')).toBeTruthy();
 
     // Trigger Spotify Embed IFrame API script error -> should fall back gracefully to official Spotify embed iframe
     const script = document.querySelector<HTMLScriptElement>('script[data-ll-spotify-api="1"]');
     expect(script).toBeTruthy();
     fireEvent.error(script!);
+
+    // Click the compact pill to open the tiny control menu (Play/Pause, Nästa, Stopp)
+    const expandBtn = view.container.querySelector('button[aria-label="Expandera Label Lab Radio"]') as HTMLButtonElement;
+    expect(expandBtn).toBeTruthy();
+    fireEvent.click(expandBtn);
+    expect(view.container.querySelector('.ll-radio-dock.is-expanded')).toBeTruthy();
+    expect(view.container.textContent).toContain('Spela');
+    expect(view.container.textContent).toContain('Nästa');
+    expect(view.container.textContent).toContain('Stopp');
+    expect(view.container.querySelector('a[aria-label="Öppna spellistan i Spotify"]')).toBeTruthy();
 
     await waitFor(() => {
       const iframe = view.container.querySelector('iframe');
@@ -109,12 +118,6 @@ describe('Label Lab Next Evolution UI Suite', () => {
       expect(iframe?.getAttribute('src')).toContain('https://open.spotify.com/embed/playlist/3SvjoGoo8opOcxKzgijuyE');
       expect(iframe?.getAttribute('src')).not.toContain('autoplay=1');
     });
-
-    // Toggle expand/minimize
-    const expandBtn = view.container.querySelector('button[aria-label*="Expandera"]') as HTMLButtonElement;
-    expect(expandBtn).toBeTruthy();
-    fireEvent.click(expandBtn);
-    expect(view.container.querySelector('.ll-radio-dock.is-expanded')).toBeTruthy();
 
     // Auto-hide on /motivation to strictly prevent duplicate Spotify embeds
     cleanup();
