@@ -2667,14 +2667,14 @@ button.ll-rhythm-day:hover:not(:disabled) {
   flex-shrink: 0;
 }
 .tag-accent {
-  border-color: rgba(52, 211, 153, 0.38) !important;
-  background: rgba(16, 185, 129, 0.16) !important;
-  color: #a7f3d0 !important;
+  border-color: rgba(85, 221, 224, 0.32) !important;
+  background: rgba(85, 221, 224, 0.12) !important;
+  color: var(--aqua-2) !important;
 }
 .tag-good {
-  border-color: rgba(52, 211, 153, 0.42) !important;
-  background: rgba(16, 185, 129, 0.18) !important;
-  color: #6ee7b7 !important;
+  border-color: rgba(85, 221, 224, 0.36) !important;
+  background: rgba(85, 221, 224, 0.15) !important;
+  color: var(--aqua-2) !important;
 }
 
 /* AI Coach Studio & 3D Prism */
@@ -2684,17 +2684,33 @@ button.ll-rhythm-day:hover:not(:disabled) {
   gap: 14px;
   padding: 14px 18px;
   border-radius: 14px;
-  border: 1px solid rgba(96, 165, 250, 0.28);
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(85, 221, 224, 0.06));
+  border: 1px solid rgba(85, 221, 224, 0.28);
+  background: linear-gradient(135deg, rgba(85, 221, 224, 0.08), rgba(71, 134, 173, 0.06));
   flex-wrap: wrap;
 }
 .ai-status-dot {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: #60a5fa;
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+  background: var(--aqua);
+  box-shadow: 0 0 10px rgba(85, 221, 224, 0.72);
   flex-shrink: 0;
+}
+.ai-thread-select {
+  height: 31px;
+  max-width: 190px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bd);
+  background: rgba(15, 20, 29, 0.9);
+  color: var(--tx-2);
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.ai-thread-select:focus-visible {
+  outline: 2px solid rgba(85, 221, 224, 0.65);
+  outline-offset: 1px;
 }
 .ai-layout {
   display: grid;
@@ -3250,8 +3266,16 @@ button.ll-rhythm-day:hover:not(:disabled) {
   .sidebar { display: none !important; }
   .mobile-only { display: grid !important; }
   .mobile-brand { display: flex; }
-  .topbar { padding: 0 16px; }
-  .topbar-title, .topbar-sep, .topbar-date { display: none; }
+  .topbar { padding: 0 14px; gap: 8px; }
+  .topbar-crumb-sec, .topbar-crumb-slash, .topbar-sep, .topbar-date { display: none; }
+  .topbar-title {
+    font-size: 12.5px;
+    color: var(--tx-2);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ai-chat-head { flex-wrap: wrap; gap: 10px; padding: 13px 15px; }
   .ll-page, .sa-page { padding: 18px 16px 102px; gap: 18px; }
   .g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .entry-top { flex-direction: column-reverse; }
@@ -5528,7 +5552,7 @@ button.ll-rhythm-day:hover:not(:disabled) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -28px rgba(0, 0, 0, 0.9);
   user-select: none;
 }
-.mot-stage.is-stream {
+.mot-stage.is-stream .mot-lanes {
   mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
 }

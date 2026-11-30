@@ -24,6 +24,7 @@ const err = (m: string, status = 400) =>
 export async function GET(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
+  if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
 
   try {
     const missionData = await getMissionDashboardPayload({
@@ -43,6 +44,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
+  if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
 
   let b: any;
   try {

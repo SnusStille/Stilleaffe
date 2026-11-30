@@ -4,6 +4,13 @@ import { GET as chatGet, POST as chatPost } from '@/app/api/chat/route';
 import { GET as aiCoachGet, POST as aiCoachPost } from '@/app/api/ai-coach/route';
 import { GET as aiThreadsGet, POST as aiThreadsPost } from '@/app/api/ai-coach/threads/route';
 import { POST as passwordPost } from '@/app/api/account/password/route';
+import { POST as entriesPost } from '@/app/api/entries/route';
+import { GET as goalsGet } from '@/app/api/goals/route';
+import { GET as monthlyGoalsGet } from '@/app/api/monthly-goals/route';
+import { GET as adventGet } from '@/app/api/advent/route';
+import { GET as dataGet } from '@/app/api/data/route';
+import { GET as settingsGet } from '@/app/api/settings/route';
+import { GET as auditGet } from '@/app/api/audit/route';
 import { buildDailyFocusReminder, isWorkdayISO } from '@/lib/daily-focus-helpers';
 import { computeUnreadCount, toggleReactionMap } from '@/lib/chat-store';
 import { getAiCoachStatus } from '@/lib/ai-coach';
@@ -122,6 +129,16 @@ describe('Team Chat helpers & authorization', () => {
     expect(step3).toEqual({ '🔥': ['affe'] });
     const step4 = toggleReactionMap(step3, '🔥', 'affe');
     expect(step4).toEqual({});
+  });
+
+  it('rejects anonymous & kvist access across all remaining workspace API endpoints (403)', async () => {
+    expect((await entriesPost(req('/api/entries', { method: 'POST', headers: as('kvist', 'seller'), body: { action: 'upsert' } }))).status).toBe(403);
+    expect((await goalsGet(req('/api/goals', { headers: as('kvist', 'seller') }))).status).toBe(403);
+    expect((await monthlyGoalsGet(req('/api/monthly-goals', { headers: as('kvist', 'seller') }))).status).toBe(403);
+    expect((await adventGet(req('/api/advent', { headers: as('kvist', 'seller') }))).status).toBe(403);
+    expect((await dataGet(req('/api/data', { headers: as('kvist', 'seller') }))).status).toBe(403);
+    expect((await settingsGet(req('/api/settings', { headers: as('kvist', 'seller') }))).status).toBe(403);
+    expect((await auditGet(req('/api/audit', { headers: as('kvist', 'seller') }))).status).toBe(403);
   });
 
   it('rejects anonymous & kvist access and validates empty chat messages before DB', async () => {

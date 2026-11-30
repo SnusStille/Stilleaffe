@@ -14,6 +14,7 @@ const privateHeaders = {
 export async function GET(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return NextResponse.json({ error: 'Inte inloggad' }, { status: 401, headers: privateHeaders });
+  if (session.username === 'kvist') return NextResponse.json({ error: 'Ditt konto är inaktiverat.' }, { status: 403, headers: privateHeaders });
   const settings: Record<string, string> = {};
   try {
     const { data } = await admin().from('app_settings').select('key,value');
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return NextResponse.json({ error: 'Inte inloggad' }, { status: 401, headers: privateHeaders });
+  if (session.username === 'kvist') return NextResponse.json({ error: 'Ditt konto är inaktiverat.' }, { status: 403, headers: privateHeaders });
   let body: any;
   try {
     body = await req.json();

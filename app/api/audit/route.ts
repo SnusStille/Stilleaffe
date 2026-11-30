@@ -13,6 +13,7 @@ const err = (m: string, s = 400) => NextResponse.json({ error: m }, { status: s,
 export async function GET(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
+  if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
   try {
     const [query, users] = await Promise.all([
       (async () => {

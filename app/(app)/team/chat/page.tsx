@@ -407,7 +407,7 @@ export default function TeamChatPage() {
             <span style={{ fontSize: 13, fontWeight: 650 }}>Endast teamet · {onlineMembers.length} aktiva</span>
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <Badge tone={streamState === 'live' ? 'mint' : 'gold'}>
+            <Badge tone={streamState === 'live' ? 'aqua' : 'gold'}>
               {streamState === 'live' ? 'Realtid aktiv' : 'Återansluter…'}
             </Badge>
           </div>

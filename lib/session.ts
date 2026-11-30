@@ -85,7 +85,7 @@ export async function verifySession(token: string, secret = sessionSecret()): Pr
   if (!bytesEqual(expected, given)) return null;
   try {
     const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(body))) as SessionPayload;
-    if (!payload || typeof payload.u !== 'string' || (payload.r !== 'seller' && payload.r !== 'manager')) return null;
+    if (!payload || typeof payload.u !== 'string' || payload.u === 'kvist' || (payload.r !== 'seller' && payload.r !== 'manager')) return null;
     if (!Number.isFinite(payload.e) || payload.e <= Date.now()) return null;
     return payload;
   } catch {
