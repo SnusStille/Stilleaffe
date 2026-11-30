@@ -343,9 +343,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {unreadChatCount > 99 ? '99+' : unreadChatCount}
           </span>
         )}
-        {item.badge === 'ai' && (
-          <span className="nav-badge-pill">AI</span>
-        )}
       </Link>
     );
   }

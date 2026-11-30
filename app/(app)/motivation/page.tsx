@@ -25,14 +25,14 @@ type LaneSpec = {
 };
 
 const LANES: readonly LaneSpec[] = [
-  { id: 0, topPct: 8, direction: 'ltr', durationSec: 28, delaySec: -4, tier: 'whisper', accentAqua: false },
-  { id: 1, topPct: 19, direction: 'rtl', durationSec: 23, delaySec: -11, tier: 'lead', accentAqua: true },
-  { id: 2, topPct: 31, direction: 'diag-ltr', durationSec: 31, delaySec: -17, tier: 'mid', accentAqua: false, mobileHidden: true },
-  { id: 3, topPct: 43, direction: 'ltr', durationSec: 21, delaySec: -7, tier: 'lead', accentAqua: false },
-  { id: 4, topPct: 55, direction: 'diag-rtl', durationSec: 26, delaySec: -14, tier: 'mid', accentAqua: true },
-  { id: 5, topPct: 67, direction: 'rtl', durationSec: 33, delaySec: -20, tier: 'whisper', accentAqua: false, mobileHidden: true },
-  { id: 6, topPct: 78, direction: 'ltr', durationSec: 24, delaySec: -9, tier: 'lead', accentAqua: true },
-  { id: 7, topPct: 89, direction: 'rtl', durationSec: 29, delaySec: -15, tier: 'mid', accentAqua: false, mobileHidden: true },
+  { id: 0, topPct: 6, direction: 'ltr', durationSec: 28, delaySec: -4, tier: 'whisper', accentAqua: false },
+  { id: 1, topPct: 17, direction: 'rtl', durationSec: 23, delaySec: -11, tier: 'lead', accentAqua: true },
+  { id: 2, topPct: 29, direction: 'diag-ltr', durationSec: 31, delaySec: -17, tier: 'mid', accentAqua: false, mobileHidden: true },
+  { id: 3, topPct: 41, direction: 'ltr', durationSec: 21, delaySec: -7, tier: 'lead', accentAqua: false },
+  { id: 4, topPct: 53, direction: 'diag-rtl', durationSec: 26, delaySec: -14, tier: 'mid', accentAqua: true },
+  { id: 5, topPct: 65, direction: 'rtl', durationSec: 33, delaySec: -20, tier: 'whisper', accentAqua: false, mobileHidden: true },
+  { id: 6, topPct: 77, direction: 'ltr', durationSec: 24, delaySec: -9, tier: 'lead', accentAqua: true },
+  { id: 7, topPct: 88, direction: 'rtl', durationSec: 29, delaySec: -15, tier: 'mid', accentAqua: false, mobileHidden: true },
 ];
 
 function buildShuffledIndices(count: number, seedOffset = 0): number[] {
@@ -87,6 +87,14 @@ export default function MotivationPage() {
 
   const [spotlight, setSpotlight] = useState<MotivationQuote>(() => MOTIVATION_QUOTES[0]);
   const [spotlightKey, setSpotlightKey] = useState<number>(1);
+  const [streamFlash, setStreamFlash] = useState<boolean>(false);
+  const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   // Sync automatic calm mode if user turns on OS reduced motion or Quiet app mode
   useEffect(() => {
@@ -127,11 +135,12 @@ export default function MotivationPage() {
     setSpotlight(fresh);
     setSpotlightKey((k) => k + 1);
     if (!calmMode) {
-      // Refresh two visible lead lanes immediately as well
       setLaneQuotes((prev) =>
         prev.map((q, idx) => (idx === 1 || idx === 3 ? drawNextQuote(pool) : q)),
       );
-      setLaneEpoch((e) => e + 1);
+      setStreamFlash(true);
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => setStreamFlash(false), 4500);
     }
   }, [calmMode, drawNextQuote, pool]);
 
@@ -151,7 +160,9 @@ export default function MotivationPage() {
     <div className="ll-page mot-page">
       <header className="mot-header">
         <div>
-          <span className="ll-kicker aqua">MOTIVATION · 1 000 PERSPEKTIV</span>
+          <span className="ll-kicker aqua">
+            <span className="live-dot aqua" /> MOTIVATION
+          </span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Din inställning avgör nästa steg.</h1>
         </div>
 
@@ -230,6 +241,23 @@ export default function MotivationPage() {
             })}
           </div>
         )}
+
+        {!calmMode && streamFlash && (
+          <div className="mot-flash-overlay" key={`flash-${spotlightKey}`}>
+            <button
+              type="button"
+              className="mot-flash-card"
+              onClick={() => {
+                setStreamFlash(false);
+                setCalmMode(true);
+              }}
+              title="Klicka för att visa i lugnt fokusläge"
+            >
+              <span className="mot-calm-cat">{spotlight.category}</span>
+              <span className="mot-flash-quote">“{spotlight.text}”</span>
+            </button>
+          </div>
+        )}
       </section>
 
       <footer className="mot-controls" aria-label="Kontroller för motivation">
@@ -269,18 +297,19 @@ export default function MotivationPage() {
           <button
             type="button"
             className={`btn btn-sm ${calmMode ? 'on-aqua' : 'btn-ghost'}`}
-            onClick={() => setCalmMode((c) => !c)}
+            onClick={() => {
+              setStreamFlash(false);
+              setCalmMode((c) => !c);
+            }}
             aria-pressed={calmMode}
           >
             {calmMode ? 'Visa rörligt flöde' : 'Lugnt läge'}
           </button>
         </div>
 
-        <span className="mot-pool-note">
-          {prefersCalm && !calmMode
-            ? 'Reducerad rörelse rekommenderas i systemet'
-            : `${pool.length} meningar i aktivt urval`}
-        </span>
+        {prefersCalm && !calmMode && (
+          <span className="mot-pool-note">Reducerad rörelse aktiv i systemet</span>
+        )}
       </footer>
     </div>
   );
