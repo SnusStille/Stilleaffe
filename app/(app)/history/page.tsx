@@ -357,10 +357,10 @@ export default function HistoryPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">Historik &amp; Jämförelser</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Tidigare Månader &amp; Utfall</h1>
+          <span className="ll-kicker aqua">ARBETE · HISTORIK</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Historik &amp; Jämförelser</h1>
           <p className="ll-subtitle">
-            Registrerade dagar, anteckningar, målsättningar och historiska trender samlade i en sammanhållen översikt.
+            Hur har det gått tidigare? Bläddra bland månader, jämför perioder och se sparade dagboksnotiser.
           </p>
         </div>
 

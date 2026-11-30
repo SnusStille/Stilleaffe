@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET as dailyFocusGet, POST as dailyFocusPost, PATCH as dailyFocusPatch } from '@/app/api/daily-focus/route';
 import { GET as chatGet, POST as chatPost } from '@/app/api/chat/route';
 import { GET as aiCoachGet, POST as aiCoachPost } from '@/app/api/ai-coach/route';
@@ -23,6 +23,9 @@ afterEach(() => {
   delete process.env.NEXT_PUBLIC_SUPABASE_URL;
   delete process.env.SUPABASE_SECRET_KEY;
   delete process.env.STILLE_PASSWORD;
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_MODEL;
+  vi.unstubAllGlobals();
 });
 
 describe('Daily Focus logic & API permissions', () => {
@@ -133,20 +136,163 @@ describe('Team Chat helpers & authorization', () => {
   });
 });
 
-describe('AI Coach status & honest unattached mode', () => {
-  it('never fabricates AI responses and reports disconnected status', async () => {
+describe('AI Coach status, live Anthropic integration & RBAC', () => {
+  it('never fabricates AI responses and reports 503 when ANTHROPIC_API_KEY is missing', async () => {
     const status = getAiCoachStatus();
     expect(status.connected).toBe(false);
-    expect(status.reason).toMatch(/inte ansluten/i);
+    expect(status.reason).toContain('ANTHROPIC_API_KEY');
 
     expect((await aiCoachGet(req('/api/ai-coach'))).status).toBe(401);
+    const getRes = await aiCoachGet(req('/api/ai-coach', { headers: as('stille', 'seller') }));
+    expect(getRes.status).toBe(200);
+    const getJson = await getRes.json();
+    expect(getJson.connected).toBe(false);
+
     const res = await aiCoachPost(
       req('/api/ai-coach', { method: 'POST', headers: as('stille', 'seller'), body: { prompt: 'Analysera min månad' } }),
     );
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(503);
     const json = await res.json();
     expect(json.connected).toBe(false);
     expect(json.reply).toBeUndefined();
+    expect(json.error).toContain('ANTHROPIC_API_KEY');
+  });
+
+  it('connects to Anthropic Messages API for JSON and SSE streaming while enforcing strict RBAC privacy', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.supabase.co';
+    process.env.SUPABASE_SECRET_KEY = 'mock-secret';
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-test-key';
+    process.env.ANTHROPIC_MODEL = 'claude-sonnet-5-5';
+
+    const capturedAnthropicBodies: any[] = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('https://mock.supabase.co/rest/v1/sales_entries')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 101,
+              seller_username: 'stille',
+              entry_date: new Date().toISOString().slice(0, 10),
+              sales: 5,
+              tb_sek: 2400,
+              hours: 6,
+              calls: 42,
+              contacts: 16,
+              note: 'PRIVAT_ANTECKNING_KUND_A',
+              rating: 5,
+              mood: 'fire',
+              tags: ['vip'],
+            },
+          ]),
+          { headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.startsWith('https://mock.supabase.co/rest/v1/monthly_goals')) {
+        return new Response(JSON.stringify([]), { headers: { 'content-type': 'application/json' } });
+      }
+      if (url.startsWith('https://mock.supabase.co/rest/v1/daily_focus')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 7,
+              username: 'stille',
+              focus_date: new Date().toISOString().slice(0, 10),
+              sales_target: 7,
+              tb_target: 3000,
+              goal_text: 'PRIVAT_MORGONMAL',
+              focus_area: 'PRIVAT_FOKUSOMRADE',
+              reminders_muted: false,
+            },
+          ]),
+          { headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.startsWith('https://mock.supabase.co/rest/v1/users')) {
+        return new Response(
+          JSON.stringify([
+            { username: 'stille', display_name: 'Stille', role: 'seller', is_active: true },
+            { username: 'fredland', display_name: 'Fredland', role: 'seller', is_active: true },
+            { username: 'affe', display_name: 'Andreen', role: 'manager', is_active: true },
+          ]),
+          { headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.startsWith('https://mock.supabase.co/rest/v1/goals')) {
+        return new Response(JSON.stringify([]), { headers: { 'content-type': 'application/json' } });
+      }
+      if (url === 'https://api.anthropic.com/v1/messages') {
+        const body = JSON.parse(String(init?.body || '{}'));
+        capturedAnthropicBodies.push(body);
+        if (body.stream) {
+          const encoder = new TextEncoder();
+          const stream = new ReadableStream({
+            start(controller) {
+              controller.enqueue(encoder.encode('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hej "}}\n\n'));
+              controller.enqueue(encoder.encode('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Stille!"}}\n\n'));
+              controller.enqueue(encoder.encode('event: message_stop\ndata: {"type":"message_stop"}\n\n'));
+              controller.close();
+            },
+          });
+          return new Response(stream, {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            model: 'claude-sonnet-5-5',
+            content: [{ type: 'text', text: '**Rekommendation:** Fokusera på öppningen.' }],
+            usage: { input_tokens: 120, output_tokens: 45 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response('[]', { headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const statusRes = await aiCoachGet(req('/api/ai-coach', { headers: as('stille', 'seller') }));
+    expect(statusRes.status).toBe(200);
+    const statusJson = await statusRes.json();
+    expect(statusJson.connected).toBe(true);
+    expect(statusJson.provider).toBe('Anthropic Claude');
+    expect(statusJson.model).toBe('claude-sonnet-5-5');
+
+    // 1. JSON mode for seller (receives own daily focus)
+    const jsonRes = await aiCoachPost(
+      req('/api/ai-coach', {
+        method: 'POST',
+        headers: as('stille', 'seller'),
+        body: { prompt: 'Ge mig dagens plan', stream: false },
+      }),
+    );
+    expect(jsonRes.status).toBe(200);
+    const jsonPayload = await jsonRes.json();
+    expect(jsonPayload.connected).toBe(true);
+    expect(jsonPayload.text).toContain('Fokusera på öppningen');
+    expect(JSON.stringify(capturedAnthropicBodies[0])).toContain('PRIVAT_FOKUSOMRADE');
+
+    // 2. Streaming SSE mode for manager (MUST NOT receive private seller notes or daily focus!)
+    const streamRes = await aiCoachPost(
+      req('/api/ai-coach', {
+        method: 'POST',
+        headers: as('affe', 'manager'),
+        body: { prompt: 'Analysera Stille', subject: 'stille', stream: true },
+      }),
+    );
+    expect(streamRes.status).toBe(200);
+    expect(streamRes.headers.get('content-type')).toContain('text/event-stream');
+    const sseText = await streamRes.text();
+    expect(sseText).toContain('Hej ');
+    expect(sseText).toContain('Stille!');
+    expect(sseText).toContain('"type":"done"');
+
+    const mgrAnthropicPayload = JSON.stringify(capturedAnthropicBodies[1]);
+    expect(mgrAnthropicPayload).not.toContain('PRIVAT_ANTECKNING_KUND_A');
+    expect(mgrAnthropicPayload).not.toContain('PRIVAT_MORGONMAL');
+    expect(mgrAnthropicPayload).not.toContain('PRIVAT_FOKUSOMRADE');
   });
 });
 
