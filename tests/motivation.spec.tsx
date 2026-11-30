@@ -104,13 +104,16 @@ describe('MotivationPage UI', () => {
     expect(secondText).not.toEqual(firstText);
   });
 
-  it('renders LABEL LAB — THE DRIVE album library, dynamic curve toggle, and volume slider', async () => {
+  it('renders clean compact classic house player with track switcher and without cluttered bottom tracklist', async () => {
     const view = render(<MotivationPage />);
-    expect(view.container.textContent).toContain('LABEL LAB — THE DRIVE');
-    expect(view.container.textContent).toContain('No excuses. Just execution.');
-    expect(view.container.querySelectorAll('.mot-track-card').length).toBe(8);
-    expect(view.container.textContent).toContain('LOCK IN');
-    expect(view.container.textContent).toContain('UNSTOPPABLE');
+    expect(view.container.querySelector('.mot-library-card')).toBeNull();
+    expect(view.container.textContent).not.toContain('ORIGINALALBUM · 8 INSTRUMENTALER');
+    expect(view.container.textContent).toContain('CHICAGO NIGHTS');
+
+    const trackSelect = view.getByLabelText(/Byt house-låt/i) as HTMLSelectElement;
+    expect(trackSelect.querySelectorAll('option').length).toBe(5);
+    fireEvent.change(trackSelect, { target: { value: 'riviera-funk' } });
+    expect(view.container.textContent).toContain('RIVIERA FUNK');
 
     const dynBtn = view.getByRole('button', { name: /Dynamisk kurva: På/i });
     fireEvent.click(dynBtn);

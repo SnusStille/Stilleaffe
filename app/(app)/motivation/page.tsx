@@ -375,15 +375,15 @@ function MotivationStudioContent() {
         </span>
       </div>
 
-      {/* DEL 3, 4 & 5: LABEL LAB — THE DRIVE STUDIO PLAYER */}
-      <section className="card mot-player-card" aria-label="Musikspelare för LABEL LAB — THE DRIVE">
+      {/* DEL 3, 4 & 5: KOMPAKT HOUSE-SPELARE (utan rörig undre spårlista) */}
+      <section className="card mot-player-card" aria-label="Musikspelare för Klassisk House">
         <div className="mot-player-top">
           <div className="mot-player-now">
-            <DriveArtwork track={player.currentTrack} size={74} playing={player.isPlaying && !player.muted} />
-            <div style={{ minWidth: 0 }}>
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <DriveArtwork track={player.currentTrack} size={68} playing={player.isPlaying && !player.muted} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <span className="ll-kicker aqua">
-                  SPÅR {String(player.currentTrack.number).padStart(2, '0')} · {player.currentTrack.genre}
+                  SPÅR {String(player.currentTrack.number).padStart(2, '0')}/{String(player.tracks.length).padStart(2, '0')} · {player.currentTrack.genre}
                 </span>
                 <span className="badge aqua">{player.currentTrack.bpm} BPM</span>
                 <span className="badge">{player.currentTrack.musicalKey}</span>
@@ -394,6 +394,21 @@ function MotivationStudioContent() {
           </div>
 
           <div className="mot-player-status-box">
+            <label className="mot-track-picker-wrap">
+              <span className="sr-only">Byt house-låt</span>
+              <select
+                className="mot-track-select"
+                aria-label="Byt house-låt"
+                value={player.currentTrack.id}
+                onChange={(e) => void player.selectTrack(e.target.value, true)}
+              >
+                {player.tracks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {String(t.number).padStart(2, '0')} · {t.title} ({t.bpm} BPM)
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="mot-phase-pill">
               <span className={`live-dot ${player.isPlaying ? 'aqua' : ''}`} />
               <span>{player.phaseLabel}</span>
@@ -497,7 +512,7 @@ function MotivationStudioContent() {
               aria-label={`Repetera: ${player.repeatMode}`}
               title={
                 player.repeatMode === 'all'
-                  ? 'Repetera album'
+                  ? 'Repetera spellista'
                   : player.repeatMode === 'one'
                     ? 'Repetera nuvarande låt'
                     : 'Repetera av'
@@ -543,75 +558,6 @@ function MotivationStudioContent() {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* ALBUMBIBLIOTEK: LABEL LAB — THE DRIVE */}
-      <section className="card mot-library-card" aria-label="Albumet LABEL LAB — THE DRIVE">
-        <div className="row-between" style={{ marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <span className="ll-kicker aqua">ORIGINALALBUM · 8 INSTRUMENTALER</span>
-            <h2 style={{ fontSize: 20, fontWeight: 720, marginTop: 4, letterSpacing: '-0.02em' }}>
-              {DRIVE_ALBUM.title}
-            </h2>
-            <p className="muted" style={{ fontSize: 13, marginTop: 3 }}>
-              <strong style={{ color: 'var(--tx)' }}>{DRIVE_ALBUM.subtitle}</strong> — {DRIVE_ALBUM.description}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            onClick={() => void player.selectTrack(player.tracks[0].id, true)}
-          >
-            <Icon name="play" size={14} /> Spela från spår 1
-          </button>
-        </div>
-
-        <div className="mot-track-grid">
-          {player.tracks.map((track) => {
-            const isCurrent = track.id === player.currentTrack.id;
-            const isTrackPlaying = isCurrent && player.isPlaying;
-            return (
-              <button
-                key={track.id}
-                type="button"
-                className={`mot-track-card ${isCurrent ? 'is-active' : ''}`}
-                onClick={() => {
-                  if (isCurrent) void player.togglePlay();
-                  else void player.selectTrack(track.id, true);
-                }}
-              >
-                <div className="mot-track-left">
-                  <DriveArtwork track={track} size={52} playing={isTrackPlaying && !player.muted} />
-                  <div className="mot-track-copy">
-                    <div className="mot-track-name-row">
-                      <span className="mot-track-num num">{String(track.number).padStart(2, '0')}</span>
-                      <span className="mot-track-title">{track.title}</span>
-                      {isTrackPlaying && (
-                        <span className="ll-eq-bars" aria-label="Spelas nu"><i /><i /><i /></span>
-                      )}
-                    </div>
-                    <div className="mot-track-genre">{track.genre} · {track.bpm} BPM</div>
-                    <div className="mot-track-desc">{track.subtitle}</div>
-                  </div>
-                </div>
-
-                <div className="mot-track-right">
-                  <div className="mot-energy-meter" title={`Energinivå ${track.energyLevel}%`}>
-                    <span className="mot-energy-lbl">{track.energyTag}</span>
-                    <div className="mot-energy-bar">
-                      <span style={{ width: `${track.energyLevel}%`, background: track.accentHex }} />
-                    </div>
-                  </div>
-                  <span className="mot-track-dur num">{formatAudioTime(track.durationSec)}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="muted" style={{ fontSize: 11.5, marginTop: 14 }}>
-          {DRIVE_ALBUM.licenseNote} Spelas lokalt via Web Audio API med normaliserade nivåer och dynamisk gain-kurva.
-        </p>
       </section>
     </div>
   );

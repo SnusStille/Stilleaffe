@@ -20,7 +20,7 @@ function PlayerHarness() {
       <div data-testid="playing">{String(player.isPlaying)}</div>
       <div data-testid="muted">{String(player.muted)}</div>
       <button type="button" onClick={() => void player.play()}>Starta</button>
-      <button type="button" onClick={() => void player.selectTrack('no-limits', true)}>Spela No Limits</button>
+      <button type="button" onClick={() => void player.selectTrack('riviera-funk', true)}>Spela Riviera Funk</button>
       <button type="button" onClick={player.toggleMute}>Växla Mute</button>
       <button type="button" onClick={() => player.setVolume(0.4)}>Sätt Volym 40</button>
       <MiniMusicPlayer />
@@ -90,9 +90,9 @@ describe('Single-instance persistent MusicPlayer, MiniPlayer & PageTransition', 
     fireEvent.click(screen.getByText('Växla Mute'));
     expect(screen.getByTestId('muted').textContent).toBe('true');
     await act(async () => {
-      fireEvent.click(screen.getByText('Spela No Limits'));
+      fireEvent.click(screen.getByText('Spela Riviera Funk'));
     });
-    expect(screen.getByTestId('track').textContent).toBe('no-limits');
+    expect(screen.getByTestId('track').textContent).toBe('riviera-funk');
     expect(screen.getByTestId('muted').textContent).toBe('true');
     expect(audioInstances).toBe(1);
 
@@ -106,7 +106,7 @@ describe('Single-instance persistent MusicPlayer, MiniPlayer & PageTransition', 
       </MusicPlayerProvider>,
     );
     expect(screen.getByLabelText('Aktiv musikspelare')).toBeTruthy();
-    expect(screen.getByLabelText('Aktiv musikspelare').textContent).toContain('NO LIMITS');
+    expect(screen.getByLabelText('Aktiv musikspelare').textContent).toContain('RIVIERA FUNK');
     expect(audioInstances).toBe(1);
   });
 });
