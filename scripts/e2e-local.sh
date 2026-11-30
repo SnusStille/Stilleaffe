@@ -51,9 +51,18 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if a
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== Platinum 10 pages render for stille (plus /goals redirect) =="
+echo "== Platinum 10 pages render for stille (plus /goals & /mission redirects) =="
 for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /goals); check "GET /goals → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+
+echo "== Daily Mission RBAC & Cron Security =="
+DM_S=$(api "$STILLE" GET /api/advent)
+echo "$DM_S" | python3 -c "import json,sys; d=json.load(sys.stdin); m=d.get('missionData',{}); sys.exit(0 if m.get('viewerRole')=='seller' and m.get('admin') is None and m.get('primaryMission',{}).get('revealed') is True else 1)"; check "Seller /api/advent returns revealed next-workday mission and null admin" $?
+DM_S_EDIT=$(api "$STILLE" POST /api/advent '{"action":"update_mission","missionDate":"2026-12-03","workHours":5,"salesTarget":3,"focusKey":"avslut"}')
+echo "$DM_S_EDIT" | grep -q 'Endast chefer'; check "Seller cannot modify Daily Mission (403)" $?
+CRON_ANON=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/missions/cron")
+check "POST /api/missions/cron without secret → 401" $([ "$CRON_ANON" = "401" ] && echo 0 || echo 1) "$CRON_ANON"
 HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
 echo "$HTML" | grep -q 'ÖVERSIKT' && echo "$HTML" | grep -q 'ARBETE' && echo "$HTML" | grep -q 'TEAM' && echo "$HTML" | grep -q 'KONTO'; check "shell renders simplified ÖVERSIKT, ARBETE, TEAM and KONTO sections" $?
 echo "$HTML" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$HTML" | grep -q 'Cookie-inställningar' && echo "$HTML" | grep -q 'https://stilledev.se/'; check "app footer renders policy, cookie settings & Stilledev attribution" $?

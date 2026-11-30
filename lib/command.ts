@@ -65,6 +65,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: 'månad månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet statistik analys simulator heatmap tratt',
   },
   {
+    href: '/advent',
+    label: 'Daily Mission',
+    icon: 'calendar',
+    section: 'ARBETE',
+    keywords: 'daily mission uppdrag arbetstid månadstakt förbered dig schema 10:00 julkalender decemberluckor',
+  },
+  {
     href: '/history',
     label: 'Historik',
     icon: 'history',
@@ -93,13 +100,6 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'KONTO',
     keywords: 'ai coach rådgivare förslag analys prompt claude konto',
     badge: 'ai',
-  },
-  {
-    href: '/advent',
-    label: 'Julkalender',
-    icon: 'calendar',
-    section: 'KONTO',
-    keywords: 'julkalender luckor december konto',
   },
   {
     href: '/settings',

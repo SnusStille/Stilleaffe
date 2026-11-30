@@ -46,7 +46,8 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/team': { section: 'Team', title: 'Teamöversikt' },
   '/team/stats': { section: 'Team', title: 'Teamöversikt · Analys' },
   '/team/chat': { section: 'Team', title: 'Gruppchatt' },
-  '/advent': { section: 'Konto', title: 'Julkalender' },
+  '/advent': { section: 'Arbete', title: 'Daily Mission' },
+  '/mission': { section: 'Arbete', title: 'Daily Mission' },
   '/settings': { section: 'Konto', title: 'Mina inställningar' },
 };
 
@@ -603,9 +604,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Icon name="overview" size={17} />
           <span>Översikt</span>
         </Link>
-        <Link href="/month" className={`mobile-dock-item ${active('/month') ? 'on' : ''}`}>
-          <Icon name="month" size={17} />
-          <span>Månad</span>
+        <Link href="/advent" className={`mobile-dock-item ${active('/advent') ? 'on' : ''}`}>
+          <Icon name="calendar" size={17} />
+          <span>Mission</span>
         </Link>
         {isSeller ? (
           <button type="button" className="mobile-dock-item cta" onClick={() => openRegister()}>
@@ -613,9 +614,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span>Logga</span>
           </button>
         ) : (
-          <Link href="/team" className={`mobile-dock-item ${active('/team') ? 'on' : ''}`}>
-            <Icon name="team" size={17} />
-            <span>Team</span>
+          <Link href="/month" className={`mobile-dock-item ${active('/month') ? 'on' : ''}`}>
+            <Icon name="month" size={17} />
+            <span>Månad</span>
           </Link>
         )}
         <Link href="/team/chat" className={`mobile-dock-item ${active('/team/chat') ? 'on' : ''}`} style={{ position: 'relative' }}>

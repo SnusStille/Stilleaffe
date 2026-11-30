@@ -162,10 +162,10 @@ describe('<CommandPalette/>', () => {
     const commands = commandsFor(buildCommands(), 'seller');
     render(<CommandPalette open onClose={() => {}} commands={commands} onRun={onRun} />);
     const input = screen.getByLabelText('Sök kommandon') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'julkalender' } });
+    fireEvent.change(input, { target: { value: 'daily mission' } });
     const options = screen.getAllByRole('option');
     expect(options.length).toBeGreaterThanOrEqual(1);
-    expect(options[0].textContent).toContain('Julkalender');
+    expect(options[0].textContent).toContain('Daily Mission');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onRun).toHaveBeenCalledWith(expect.objectContaining({ action: expect.objectContaining({ type: 'navigate', href: '/advent' }) }));
     cleanup();

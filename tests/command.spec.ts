@@ -71,6 +71,7 @@ describe('command palette search', () => {
     expect(searchCommands('ai coach', all).some((x) => x.id === 'nav:/ai-coach')).toBe(true);
     expect(searchCommands('chat', all).some((x) => x.id === 'nav:/team/chat')).toBe(true);
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
+    expect(searchCommands('daily mission', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
     expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
@@ -82,9 +83,9 @@ describe('command palette search', () => {
     const bySection = (sec: 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
     expect(bySection('ÖVERSIKT')).toEqual(['/']);
-    expect(bySection('ARBETE')).toEqual(['/month', '/history']);
+    expect(bySection('ARBETE')).toEqual(['/month', '/advent', '/history']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
-    expect(bySection('KONTO')).toEqual(['/ai-coach', '/advent', '/settings']);
+    expect(bySection('KONTO')).toEqual(['/ai-coach', '/settings']);
   });
 
   it('buildDynamicEntryCommands searches personal entries for sellers and public team entries for managers without private notes', () => {

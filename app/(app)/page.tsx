@@ -344,6 +344,66 @@ export default function DashboardPage() {
         defaultTbTarget={fallbackDailyTb}
       />
 
+      {/* Kompakt brygga till The Daily Mission (strict role-guarded) */}
+      {data?.dailyMissionBridge && (
+        <section className="card ll-mission-bridge" aria-label="The Daily Mission snabblänk">
+          <div className="ll-mission-bridge-inner">
+            <div style={{ minWidth: 0 }}>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                <span className="ll-kicker aqua">THE DAILY MISSION</span>
+                {data.dailyMissionBridge.paceLabel && (
+                  <Badge
+                    tone={
+                      data.dailyMissionBridge.paceStatus === 'AHEAD_OF_TARGET'
+                        ? 'mint'
+                        : data.dailyMissionBridge.paceStatus === 'ON_TRACK'
+                          ? 'ice'
+                          : data.dailyMissionBridge.paceStatus === 'NEEDS_MORE_PACE'
+                            ? 'gold'
+                            : 'red'
+                    }
+                  >
+                    {data.dailyMissionBridge.paceLabel}
+                  </Badge>
+                )}
+              </div>
+              {data.dailyMissionBridge.viewerRole === 'seller' && data.dailyMissionBridge.revealed ? (
+                <div style={{ fontSize: 14, color: 'var(--tx)' }}>
+                  <strong>Nästa arbetsdag ({dateLabel(data.dailyMissionBridge.missionDate)}):</strong>{' '}
+                  {data.dailyMissionBridge.shiftLabel} ({data.dailyMissionBridge.workHours} h) ·{' '}
+                  <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>
+                    Mål {data.dailyMissionBridge.salesTarget} avtal
+                  </span>{' '}
+                  · Fokus: {data.dailyMissionBridge.focusTitle}
+                </div>
+              ) : data.dailyMissionBridge.revealed ? (
+                <div style={{ fontSize: 14, color: 'var(--tx)' }}>
+                  <strong>Dagens Mission ({dateLabel(data.dailyMissionBridge.missionDate)}):</strong>{' '}
+                  {data.dailyMissionBridge.shiftLabel} ({data.dailyMissionBridge.workHours} h) ·{' '}
+                  <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>
+                    Mål {data.dailyMissionBridge.salesTarget} avtal
+                  </span>{' '}
+                  · Fokus: {data.dailyMissionBridge.focusTitle}
+                </div>
+              ) : (
+                <div style={{ fontSize: 14, color: 'var(--tx-2)' }}>
+                  Dagens uppdrag låses upp kl <strong>10:00 svensk tid</strong> — öppna The Daily Mission för live-nedräkning.
+                </div>
+              )}
+              {data.dailyMissionBridge.paceHeadline && (
+                <div style={{ fontSize: 12, color: 'var(--mu)', marginTop: 3 }}>
+                  {data.dailyMissionBridge.paceHeadline}
+                </div>
+              )}
+            </div>
+            <Link href="/advent" className="btn btn-sm btn-primary" style={{ flexShrink: 0 }}>
+              {data.dailyMissionBridge.viewerRole === 'seller' ? 'Förbered dig' : 'Öppna Daily Mission'}{' '}
+              <Icon name="arrow-right" size={13} />
+            </Link>
+          </div>
+        </section>
+      )}
+
       {/* Dagens Live-Puls (enbart dagens & snitt-KPI:er — månadens TB bor på Månad) */}
       <section className="kpi-spark-grid" aria-label="Dagens live-puls">
         <KpiSparkCard

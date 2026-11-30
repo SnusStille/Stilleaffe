@@ -6,8 +6,9 @@ import { getHeroBaseConfig } from '@/lib/herobase';
 import { normalizeMonthlyGoalRow } from '@/lib/monthly-goals';
 import { listDailyFocus } from '@/lib/daily-focus';
 import { listTeamChatSnapshot } from '@/lib/chat-store';
+import { getMissionDashboardPayload } from '@/lib/mission';
 import { getAllGoals, getUsers, normalizeGoals } from '@/lib/users';
-import type { DataPayload, DailyFocus, Entry, HourlyMap, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
+import type { DailyMissionBridge, DataPayload, DailyFocus, Entry, HourlyMap, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -166,6 +167,31 @@ export async function GET(req: Request) {
     } catch {}
     const dailyFocusToday = dailyFocusHistory.find((f) => f.focus_date === today) || null;
 
+    let dailyMissionBridge: DailyMissionBridge | null = null;
+    try {
+      const m = await getMissionDashboardPayload({
+        role: me.role,
+        username: me.username,
+      });
+      const pm = m.primaryMission;
+      dailyMissionBridge = {
+        viewerRole: me.role,
+        missionDate: m.primaryDate,
+        revealed: Boolean(pm?.revealed),
+        unlockIsoUtc: m.unlockInfo.unlockIsoUtc,
+        remainingSeconds: m.unlockInfo.remainingSeconds,
+        shiftLabel: pm?.revealed ? pm.shiftLabel : null,
+        workHours: pm?.revealed ? pm.workHours : null,
+        salesTarget: pm?.revealed ? pm.salesTarget : null,
+        focusTitle: pm?.revealed ? pm.focusTitle : null,
+        paceStatus: m.pace.paceStatus,
+        paceLabel: m.pace.paceLabel,
+        paceHeadline: m.pace.paceHeadline,
+      };
+    } catch {
+      dailyMissionBridge = null;
+    }
+
     const payload: DataPayload = {
       me: { username: me.username, display_name: me.display_name, role: me.role },
       team,
@@ -189,6 +215,7 @@ export async function GET(req: Request) {
       },
       dailyFocusToday,
       dailyFocusHistory,
+      dailyMissionBridge,
       chatUnreadCount,
       now: new Date().toISOString(),
     };

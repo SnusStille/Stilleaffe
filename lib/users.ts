@@ -29,12 +29,22 @@ export async function getUsers(): Promise<AuthUser[]> {
   if (userCache && now - userCache.at < USER_TTL) return userCache.users;
   const sb = admin();
   if (!sb) return FALLBACK_USERS;
-  const { data, error } = await sb
+  let { data, error } = await sb
     .from('app_users')
-    .select('username,display_name,role')
+    .select('username,display_name,role,email')
     .eq('is_active', true)
     .neq('username', 'kvist')
     .order('username');
+  if (error && /email/i.test(error.message || '')) {
+    const retry = await sb
+      .from('app_users')
+      .select('username,display_name,role')
+      .eq('is_active', true)
+      .neq('username', 'kvist')
+      .order('username');
+    data = retry.data as any;
+    error = retry.error;
+  }
   if (error || !data?.length) return FALLBACK_USERS;
   const users = data
     .filter((r: any) => String(r.username) !== 'kvist')
@@ -49,10 +59,15 @@ export async function getUsers(): Promise<AuthUser[]> {
         username,
         display_name,
         role: normalizeRole(r.role),
+        email: r.email ? String(r.email) : null,
       };
     });
   userCache = { at: now, users };
   return users;
+}
+
+export function clearUsersCache() {
+  userCache = null;
 }
 
 export async function getUser(username: string): Promise<AuthUser | undefined> {

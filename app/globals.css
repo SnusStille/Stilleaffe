@@ -4969,6 +4969,199 @@ button.ll-rhythm-day:hover:not(:disabled) {
   border-bottom: 0;
 }
 
+/* =====================================================================
+ * THE DAILY MISSION & SMART MONTHLY PACE (Stilledev Dark-Aqua)
+ * ===================================================================== */
+.ll-mission-bridge {
+  border-color: rgba(85, 221, 224, 0.24);
+  background: linear-gradient(145deg, rgba(85, 221, 224, 0.085), rgba(17, 24, 32, 0.94));
+  padding: 15px 18px;
+}
+.ll-mission-bridge-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ll-mission-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(85, 221, 224, 0.28);
+  background: radial-gradient(circle at 12% 10%, rgba(85, 221, 224, 0.14), transparent 52%),
+    linear-gradient(160deg, rgba(17, 24, 32, 0.98), rgba(10, 15, 22, 0.99));
+}
+
+@keyframes llMissionUnlockGlow {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    box-shadow: 0 0 0 rgba(85, 221, 224, 0);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 38px -8px rgba(85, 221, 224, 0.42);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.ll-mission-reveal {
+  animation: llMissionUnlockGlow 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ll-mission-lock-card {
+  border: 1px solid rgba(85, 221, 224, 0.22);
+  background: radial-gradient(circle at 50% 0%, rgba(85, 221, 224, 0.12), transparent 62%),
+    rgba(12, 18, 25, 0.94);
+  padding: 28px 24px;
+  text-align: center;
+  border-radius: 16px;
+}
+
+.ll-countdown-digits {
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua);
+  line-height: 1.1;
+  margin: 10px 0 8px;
+}
+
+.ll-mission-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .ll-mission-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ll-mission-stat {
+  background: rgba(8, 12, 18, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.ll-mission-stat.accent {
+  border-color: rgba(85, 221, 224, 0.32);
+  background: rgba(85, 221, 224, 0.07);
+}
+.ll-mission-stat-k {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--mu);
+}
+.ll-mission-stat-v {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.ll-mission-stat-sub {
+  font-size: 12px;
+  color: var(--tx-2);
+  margin-top: 2px;
+}
+
+.ll-prep-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 860px) {
+  .ll-prep-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.ll-prep-item {
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.025);
+  padding: 14px;
+}
+.ll-prep-item-k {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  margin-bottom: 6px;
+}
+
+.ll-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ll-cal-wd {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mu);
+  text-align: center;
+  padding: 4px 0;
+}
+.ll-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .ll-cal-weekdays { display: none; }
+  .ll-cal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ll-cal-cell {
+  min-height: 98px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(12, 18, 25, 0.72);
+  padding: 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+  cursor: pointer;
+}
+.ll-cal-cell:hover {
+  border-color: rgba(85, 221, 224, 0.42);
+  transform: translateY(-1px);
+}
+.ll-cal-cell.active {
+  border-color: var(--aqua);
+  background: rgba(85, 221, 224, 0.09);
+  box-shadow: 0 0 0 1px rgba(85, 221, 224, 0.25);
+}
+.ll-cal-cell.locked {
+  background: rgba(12, 18, 25, 0.42);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+.ll-cal-cell.empty {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+
 
 
 

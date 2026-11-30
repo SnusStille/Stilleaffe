@@ -1,0 +1,24 @@
+name: Daily Mission Morning Email (Europe/Stockholm 10:00)
+
+on:
+  schedule:
+    # 08:00 UTC = 10:00 CEST (sommartid), 09:00 UTC = 10:00 CET (vintertid).
+    # /api/missions/cron verifierar Europe/Stockholm-klockslag (>= 10:00) och
+    # atomiskt databaslås så att mejlet bara skickas en gång vid exakt 10:00 svensk tid.
+    - cron: '0 8 * * 1-5'
+    - cron: '0 9 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  dispatch-daily-mission:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.CRON_SECRET != '' }}
+    steps:
+      - name: Trigger Label Lab Daily Mission Cron
+        env:
+          APP_URL: ${{ vars.LABEL_LAB_URL || 'https://stilleaffe.vercel.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS -f -X POST "${APP_URL}/api/missions/cron" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json"
