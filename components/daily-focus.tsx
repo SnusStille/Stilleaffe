@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from './app-provider';
 import { Icon } from './icons';
 import { Modal, Progress } from './ui';
-import { FOCUS_AREA_SUGGESTIONS, buildDailyFocusReminder, isWorkdayISO } from '@/lib/daily-focus-helpers';
+import { FOCUS_AREA_SUGGESTIONS, buildDailyFocusReminder } from '@/lib/daily-focus-helpers';
 import { dateLabel, fmt, fmtMoney, pct, todayISO } from '@/lib/calc';
 import type { DailyFocus } from '@/lib/types';
 
@@ -25,18 +25,6 @@ export function DailyFocusSection({
   const focus = data?.dailyFocusToday ?? null;
   const [modalOpen, setModalOpen] = useState(false);
   const [snoozedKey, setSnoozedKey] = useState(false);
-
-  // Visa morgonens Daily Focus check-in en gång per arbetsdag om den ännu inte fyllts i (endast säljare)
-  useEffect(() => {
-    if (isManager || !data || focus) return;
-    if (!isWorkdayISO(today)) return;
-    const key = `ll_df_prompted:${me.username}:${today}`;
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, '1');
-      setModalOpen(true);
-    } catch {}
-  }, [isManager, data, focus, me.username, today]);
 
   if (isManager) {
     const sellers = (data?.team || []).filter((m) => m.role === 'seller');

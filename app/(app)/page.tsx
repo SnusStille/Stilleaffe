@@ -10,19 +10,27 @@ import { KpiSparkCard } from '@/components/kpi-spark-card';
 import { SprintCompassCard } from '@/components/sprint-compass';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { useQuickPlus } from '@/components/use-quick-plus';
-import { buildBenchmarks, computeSalesPerHourSummary, computeTeamVsMe } from '@/lib/analytics';
+import {
+  buildBenchmarks,
+  computeMonthlyForecast,
+  computeSalesPerHourSummary,
+  computeTeamVsMe,
+} from '@/lib/analytics';
 import { openWorkdays } from '@/lib/analysis';
 import {
+  addDays,
   currentMonthKey,
   dateLabel,
   f1,
   fmt,
+  fmtMoney,
   formatPublicTeamActivity,
   isWorkday,
   monthBounds,
   monthLabel,
   pct,
   todayISO,
+  weekMonday,
   workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
@@ -59,7 +67,7 @@ export default function DashboardPage() {
     [data?.monthlyGoals, curMonth, data?.team, baselineByUser],
   );
 
-  // Dagens siffror (Dashboard = hur går det idag?)
+  // Dagens siffror
   const todayEntries = useMemo(
     () =>
       isManager
@@ -87,6 +95,7 @@ export default function DashboardPage() {
   const teamSales = teamMonthEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const teamTb = teamMonthEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
   const teamSalesPct = pct(teamSales, resolvedGoals.team.sales_target);
+  const teamTbPct = pct(teamTb, resolvedGoals.team.tb_target);
 
   const mySubjectUsername = isManager ? primarySeller?.username || 'stille' : me.username;
   const mySubjectName = isManager ? primarySeller?.display_name || 'Stille' : me.display_name;
@@ -113,6 +122,34 @@ export default function DashboardPage() {
   const remainingDays = Math.max(0, workdays - elapsed + (isWorkday(today) && today <= bounds.end ? 1 : 0));
   const expectedPacePct = pct(elapsed, workdays);
 
+  // Huvudmål i månadsöverblicken (Team för chefer, Personligt för säljare)
+  const heroSales = isManager ? teamSales : mySales;
+  const heroTb = isManager ? teamTb : myTb;
+  const heroSalesTarget = isManager ? resolvedGoals.team.sales_target : personalTarget.sales_target;
+  const heroTbTarget = isManager ? resolvedGoals.team.tb_target : personalTarget.tb_target;
+  const heroSalesPct = pct(heroSales, heroSalesTarget);
+  const heroTbPct = pct(heroTb, heroTbTarget);
+  const heroEntries = isManager ? teamMonthEntries : myMonthEntries;
+
+  const heroForecast = useMemo(
+    () =>
+      computeMonthlyForecast({
+        entries: heroEntries,
+        currentSales: heroSales,
+        currentTb: heroTb,
+        targetSales: heroSalesTarget,
+        targetTb: heroTbTarget,
+        elapsedWorkdays: elapsed,
+        totalWorkdays: workdays,
+        remainingWorkdays: remainingDays,
+      }),
+    [heroEntries, heroSales, heroTb, heroSalesTarget, heroTbTarget, elapsed, workdays, remainingDays],
+  );
+
+  const heroNeed = requiredDailyRate({ current: heroSales, target: heroSalesTarget, remainingWorkdays: remainingDays });
+  const heroAvgTb = heroSales > 0 ? Math.round(heroTb / heroSales) : null;
+  const paceDiffPct = heroSalesPct - expectedPacePct;
+
   const teamVsMe = useMemo(
     () =>
       computeTeamVsMe({
@@ -136,11 +173,51 @@ export default function DashboardPage() {
   const teamNeed = requiredDailyRate({ current: teamSales, target: resolvedGoals.team.sales_target, remainingWorkdays: remainingDays });
   const myNeed = requiredDailyRate({ current: mySales, target: personalTarget.sales_target, remainingWorkdays: remainingDays });
 
-  const fallbackDailySales = Math.max(1, Math.round((isManager ? resolvedGoals.team.sales_target : personalTarget.sales_target) / workdays));
-  const fallbackDailyTb = Math.max(500, Math.round((isManager ? resolvedGoals.team.tb_target : personalTarget.tb_target) / workdays));
+  // Respektera explicita dag- & veckomål från /goals (user_goals) när de finns satta
+  const subjectUserGoals = isManager ? primarySeller?.goals : (data?.team || []).find((m) => m.username === me.username)?.goals;
+  const sellerWeeklySum = sellers.reduce((sum, s) => sum + Number(s.goals?.weekly_sales || 0), 0);
+  const sellerWeeklyTbSum = sellers.reduce((sum, s) => sum + Number(s.goals?.weekly_tb || 0), 0);
+  const sellerDailySum = sellers.reduce((sum, s) => sum + Number(s.goals?.daily_sales || 0), 0);
+  const sellerDailyTbSum = sellers.reduce((sum, s) => sum + Number(s.goals?.daily_tb || 0), 0);
+
+  const fallbackDailySales = isManager
+    ? sellerDailySum > 0
+      ? sellerDailySum
+      : Math.max(1, Math.round(resolvedGoals.team.sales_target / workdays))
+    : subjectUserGoals?.daily_sales && subjectUserGoals.daily_sales > 0
+      ? subjectUserGoals.daily_sales
+      : Math.max(1, Math.round(personalTarget.sales_target / workdays));
+
+  const fallbackDailyTb = isManager
+    ? sellerDailyTbSum > 0
+      ? sellerDailyTbSum
+      : Math.max(500, Math.round(resolvedGoals.team.tb_target / workdays))
+    : subjectUserGoals?.daily_tb && subjectUserGoals.daily_tb > 0
+      ? subjectUserGoals.daily_tb
+      : Math.max(500, Math.round(personalTarget.tb_target / workdays));
+
   const dailyTarget = data?.dailyFocusToday?.sales_target && data.dailyFocusToday.sales_target > 0
     ? data.dailyFocusToday.sales_target
     : fallbackDailySales;
+  const dailyTbTarget = data?.dailyFocusToday?.tb_target && data.dailyFocusToday.tb_target > 0
+    ? data.dailyFocusToday.tb_target
+    : fallbackDailyTb;
+
+  const weeklyTarget = isManager
+    ? sellerWeeklySum > 0
+      ? sellerWeeklySum
+      : Math.max(1, Math.round((resolvedGoals.team.sales_target / workdays) * 5))
+    : subjectUserGoals?.weekly_sales && subjectUserGoals.weekly_sales > 0
+      ? subjectUserGoals.weekly_sales
+      : Math.max(1, Math.round((personalTarget.sales_target / workdays) * 5));
+
+  const weeklyTbTarget = isManager
+    ? sellerWeeklyTbSum > 0
+      ? sellerWeeklyTbSum
+      : Math.max(1000, Math.round((resolvedGoals.team.tb_target / workdays) * 5))
+    : subjectUserGoals?.weekly_tb && subjectUserGoals.weekly_tb > 0
+      ? subjectUserGoals.weekly_tb
+      : Math.max(1000, Math.round((personalTarget.tb_target / workdays) * 5));
 
   const todayRingPct = Math.min(100, pct(todaySales, dailyTarget));
   const ringCircumference = 2 * Math.PI * 18;
@@ -159,14 +236,18 @@ export default function DashboardPage() {
     [isManager, allEntries, sellers, data?.myEntries],
   );
 
-  const weeklyTarget = isManager
-    ? Math.max(1, Math.round((resolvedGoals.team.sales_target / workdays) * 5))
-    : Math.max(1, Math.round((personalTarget.sales_target / workdays) * 5));
+  const mon = weekMonday(today);
+  const sun = addDays(mon, 6);
+  const weekTbActual = useMemo(
+    () => sprintEntries.filter((e) => e.entry_date >= mon && e.entry_date <= sun).reduce((s, e) => s + Number(e.tb_sek || 0), 0),
+    [sprintEntries, mon, sun],
+  );
 
   const weeklySprint = useMemo(
     () => buildWeeklySprint(sprintEntries, weeklyTarget, today),
     [sprintEntries, weeklyTarget, today],
   );
+  const weekPct = pct(weeklySprint.weekSales, weeklyTarget);
 
   const shiftCompass = useMemo(
     () =>
@@ -260,15 +341,24 @@ export default function DashboardPage() {
     return (
       <div className="ll-page">
         <Skeleton height={56} />
-        <Skeleton height={116} />
-        <Skeleton height={100} />
+        <Skeleton height={168} />
         <div className="grid g-2">
           <Skeleton height={140} />
           <Skeleton height={140} />
         </div>
+        <Skeleton height={110} />
       </div>
     );
   }
+
+  const paceHeadline =
+    heroSales >= heroSalesTarget
+      ? `Månadsmålet för ${monthLabel(curMonth, 'short')} är redan nått (${fmt(heroSales)} av ${fmt(heroSalesTarget)} sälj)!`
+      : paceDiffPct >= 4
+        ? `Ni ligger ${paceDiffPct}% före planerad takt i ${monthLabel(curMonth, 'short')} (dag ${elapsed} av ${workdays}).`
+        : paceDiffPct >= -6
+          ? `Rakt i fas med månadstakten i ${monthLabel(curMonth, 'short')} (dag ${elapsed} av ${workdays}).`
+          : `Behöver växla upp i ${monthLabel(curMonth, 'short')}: ${heroNeed.perDay != null ? `${f1(heroNeed.perDay)} sälj/dag krävs` : `${fmt(heroNeed.remaining)} sälj kvar`}.`;
 
   return (
     <div className="ll-page">
@@ -279,13 +369,7 @@ export default function DashboardPage() {
             ÖVERSIKT · {dateLabel(today)}
           </div>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Hej {me.display_name}</h1>
-          <p className="ll-subtitle">
-            {isManager
-              ? `Hur går det idag? Dag ${elapsed} av ${workdays} arbetsdagar i ${monthLabel(curMonth)} (${expectedPacePct}% av månaden).`
-              : myTodayRow
-                ? `Idag har du loggat ${fmt(myTodayRow.sales)} sälj${todayCalls > 0 ? ` och ${fmt(todayCalls)} samtal` : ''}.`
-                : 'Dagens registrering väntar — sätt fokus och håll tempot.'}
-          </p>
+          <p className="ll-subtitle">{paceHeadline}</p>
         </div>
 
         <div className="ll-actions">
@@ -319,6 +403,11 @@ export default function DashboardPage() {
               <div style={{ fontSize: 11, color: 'var(--mu)' }}>Dagsmål ({todayRingPct}%)</div>
             </div>
           </div>
+
+          <Link href="/goals" className="btn btn-ghost">
+            <Icon name="goals" size={15} /> Mål
+          </Link>
+
           {!isManager && (
             <>
               <button
@@ -336,7 +425,178 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* Dagens Fokus */}
+      {/* 1. HUR GÅR MÅNADEN? — Tydlig överblick direkt från start */}
+      <section className="card ll-month-hero" aria-label={`Hur går ${monthLabel(curMonth)}?`}>
+        <div className="ll-month-hero-head">
+          <div>
+            <span className="ll-kicker aqua">SÅ GÅR MÅNADEN · {monthLabel(curMonth).toUpperCase()}</span>
+            <h2 style={{ fontSize: 19, fontWeight: 720, marginTop: 4 }}>
+              {isManager ? 'Teamets månadstakt (Sälj & TB)' : 'Din månadstakt (Sälj & TB)'}
+            </h2>
+          </div>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <Badge tone={heroSalesPct >= expectedPacePct ? 'mint' : paceDiffPct >= -6 ? 'ice' : 'gold'}>
+              {heroSales >= heroSalesTarget
+                ? 'Månadsmål nått ✓'
+                : `${paceDiffPct >= 0 ? '+' : ''}${paceDiffPct}% mot tid i månaden`}
+            </Badge>
+            <Link href="/goals" className="btn btn-xs btn-ghost">
+              <Icon name="edit" size={12} /> Ändra månadsmål
+            </Link>
+            <Link href="/month" className="btn btn-xs btn-ghost">
+              Öppna Månad <Icon name="arrow-right" size={12} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid g-2" style={{ gap: 16 }}>
+          {/* Antal sälj i månaden */}
+          <div className="ll-month-hero-card">
+            <div className="row-between" style={{ marginBottom: 6 }}>
+              <span className="ll-kicker">Antal sälj</span>
+              <Badge tone={heroSalesPct >= expectedPacePct ? 'mint' : 'ice'}>{heroSalesPct}%</Badge>
+            </div>
+            <div className="ll-month-hero-val">
+              {fmt(heroSales)} <span className="ll-month-hero-denom">av {fmt(heroSalesTarget)} st</span>
+            </div>
+            <div className="ll-pace-bar-wrap" title={`Tid passerad i månaden: ${expectedPacePct}%`}>
+              <Progress value={heroSalesPct} tone={heroSalesPct >= expectedPacePct ? 'aqua' : 'ice'} />
+              <span className="ll-pace-marker" style={{ left: `${Math.min(100, expectedPacePct)}%` }} />
+            </div>
+            <div className="row-between" style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 8, gap: 8, flexWrap: 'wrap' }}>
+              <span>
+                {heroNeed.done
+                  ? 'Målet är redan nått!'
+                  : heroNeed.perDay != null
+                    ? <>Behov: <b style={{ color: 'var(--tx)' }}>{f1(heroNeed.perDay)} sälj/dag</b> ({fmt(remainingDays)} dgr kvar)</>
+                    : `${fmt(heroNeed.remaining)} sälj kvar`}
+              </span>
+              {heroForecast?.projectedSales != null && (
+                <span>
+                  Prognos: <b style={{ color: 'var(--aqua)' }}>~{fmt(heroForecast.projectedSales)} st</b>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* TB i månaden */}
+          <div className="ll-month-hero-card">
+            <div className="row-between" style={{ marginBottom: 6 }}>
+              <span className="ll-kicker mint">TB denna månad</span>
+              <Badge tone={heroTbPct >= expectedPacePct ? 'mint' : 'default'}>{heroTbPct}%</Badge>
+            </div>
+            <div className="ll-month-hero-val" style={{ color: 'var(--mint)' }}>
+              {fmtMoney(heroTb)} <span className="ll-month-hero-denom">av {fmtMoney(heroTbTarget)}</span>
+            </div>
+            <div className="ll-pace-bar-wrap" title={`Tid passerad i månaden: ${expectedPacePct}%`}>
+              <Progress value={heroTbPct} tone="aqua" />
+              <span className="ll-pace-marker" style={{ left: `${Math.min(100, expectedPacePct)}%` }} />
+            </div>
+            <div className="row-between" style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 8, gap: 8, flexWrap: 'wrap' }}>
+              <span>
+                {heroAvgTb != null
+                  ? <>Snitt/sälj: <b style={{ color: 'var(--tx)' }}>{fmtMoney(heroAvgTb)}</b></>
+                  : `Dag ${elapsed} av ${workdays} arbetsdagar (${expectedPacePct}%)`}
+              </span>
+              {heroForecast?.projectedTb != null && (
+                <span>
+                  Prognos: <b style={{ color: 'var(--mint)' }}>~{fmtMoney(heroForecast.projectedTb)}</b>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. VECKA & IDAG — Snabb överblick över kortsiktiga mål */}
+      <section className="grid g-2" aria-label="Vecka och idag">
+        <div className="card ll-quick-period-card">
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <span className="ll-kicker ice">Denna vecka (Mån–Fre)</span>
+            <Badge tone={weekPct >= 100 ? 'mint' : 'ice'}>{weekPct}%</Badge>
+          </div>
+          <div className="row-between" style={{ alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div style={{ fontSize: 22, fontWeight: 720, letterSpacing: '-0.02em' }}>
+              {fmt(weeklySprint.weekSales)} <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(weeklyTarget)} sälj</span>
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--mint)' }}>
+              {fmtMoney(weekTbActual)} <span style={{ color: 'var(--mu)', fontWeight: 400 }}>/ {fmtMoney(weeklyTbTarget)}</span>
+            </span>
+          </div>
+          <Progress value={weekPct} tone={weekPct >= 100 ? 'aqua' : 'ice'} />
+          <div className="ll-week-dots" style={{ marginTop: 12 }}>
+            {weeklySprint.days.slice(0, 5).map((d) => (
+              <div key={d.iso} className={`ll-week-dot ${d.isToday ? 'today' : ''} ${(d.sales ?? 0) > 0 ? 'hit' : ''}`}>
+                <span className="ll-week-dot-lbl">{d.label}</span>
+                <span className="ll-week-dot-val">{(d.sales ?? 0) > 0 ? d.sales : '–'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="row-between" style={{ marginTop: 10 }}>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {weeklySprint.weekSales >= weeklyTarget
+                ? 'Veckomålet är nått!'
+                : `${fmt(Math.max(0, weeklyTarget - weeklySprint.weekSales))} sälj kvar i veckan`}
+            </span>
+            <Link href="/goals" className="ll-quick-cta">
+              Ändra veckomål <Icon name="arrow-right" size={12} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="card ll-quick-period-card">
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <span className="ll-kicker mint">Idag · {dateLabel(today)}</span>
+            <Badge tone={todayRingPct >= 100 ? 'mint' : 'default'}>{todayRingPct}%</Badge>
+          </div>
+          <div className="row-between" style={{ alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div style={{ fontSize: 22, fontWeight: 720, letterSpacing: '-0.02em' }}>
+              {fmt(todaySales)} <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(dailyTarget)} sälj</span>
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--mint)' }}>
+              {fmtMoney(todayTb)} <span style={{ color: 'var(--mu)', fontWeight: 400 }}>/ {fmtMoney(dailyTbTarget)}</span>
+            </span>
+          </div>
+          <Progress value={todayRingPct} tone="aqua" />
+          <div className="ll-kv-list" style={{ marginTop: 10 }}>
+            <div className="ll-kv">
+              <span>Status idag</span>
+              <b>
+                {hasTodayActivity
+                  ? remainingToday > 0
+                    ? `${fmt(remainingToday)} kvar till dagsmål`
+                    : `Dagsmål nått${todaySales > dailyTarget ? ` (+${fmt(todaySales - dailyTarget)})` : ''}`
+                  : 'Ej loggad ännu'}
+              </b>
+            </div>
+            <div className="ll-kv">
+              <span>Samtal &amp; tempo idag</span>
+              <b>
+                {todayCalls > 0 ? `${fmt(todayCalls)} samtal` : '— samtal'}
+                {todayHours > 0 ? ` · ${f1(todaySales / todayHours)} sälj/h` : ''}
+              </b>
+            </div>
+          </div>
+          <div className="row-between" style={{ marginTop: 10 }}>
+            {!isManager ? (
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost"
+                onClick={() => openRegister({ date: today, entry: myTodayRow })}
+              >
+                <Icon name="edit" size={12} /> {myTodayRow ? 'Redigera idag' : 'Logga idag'}
+              </button>
+            ) : (
+              <span className="muted" style={{ fontSize: 12 }}>Standardmål per arbetsdag</span>
+            )}
+            <Link href="/goals" className="ll-quick-cta">
+              Ändra dagsmål <Icon name="arrow-right" size={12} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. DAGENS FOKUS & JULKALENDERN */}
       <DailyFocusSection
         todaySales={todaySales}
         todayTb={todayTb}
@@ -344,7 +604,6 @@ export default function DashboardPage() {
         defaultTbTarget={fallbackDailyTb}
       />
 
-      {/* Kompakt brygga till Julkalendern (strict role-guarded) */}
       {data?.dailyMissionBridge && (
         <section className="card ll-mission-bridge" aria-label="Julkalendern snabblänk">
           <div className="ll-mission-bridge-inner">
@@ -383,7 +642,7 @@ export default function DashboardPage() {
         </section>
       )}
 
-      {/* Dagens Live-Puls (enbart dagens & snitt-KPI:er — månadens TB bor på Månad) */}
+      {/* 4. DAGENS DETALJ-PULS & JÄMFÖRELSE */}
       <section className="kpi-spark-grid" aria-label="Dagens live-puls">
         <KpiSparkCard
           label="Sälj idag"
@@ -455,11 +714,11 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Kompakt vägvisning till Månad & Team utan duplicerade jätte-gauges */}
+      {/* 5. SNABBGENVÄGAR TILL FÖRDJUPNING */}
       <section className="grid g-2" aria-label="Snabbstatus för månad och team">
         <Link href="/month" className="card hover ll-quick-link-card">
           <div className="row-between" style={{ marginBottom: 8 }}>
-            <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth, 'short')}` : `Månadstakt · ${monthLabel(curMonth, 'short')}`}</span>
+            <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth, 'short')}` : `Månadsanalys · ${monthLabel(curMonth, 'short')}`}</span>
             <Badge tone={mySalesPct >= expectedPacePct ? 'mint' : 'ice'}>{mySalesPct}%</Badge>
           </div>
           <div className="row-between" style={{ marginBottom: 8, alignItems: 'baseline' }}>
@@ -500,22 +759,11 @@ export default function DashboardPage() {
               : teamNeed.done
                 ? 'Teammålet är nått!'
                 : teamNeed.perDay != null
-                  ? `Teambehov: ${f1(teamNeed.perDay)} sälj/dag`
+                  ? `Teambehov: ${f1(teamNeed.perDay)} sälj/dag (${fmt(teamTbPct)}% av TB-mål)`
                   : `${fmt(teamNeed.remaining)} sälj kvar i teamet`}
           </div>
         </Link>
       </section>
-
-      {/* Dagens säljrytm timme för timme + Veckans sprint */}
-      <DailySalesRhythmCard
-        todayEntries={myTodayEntries}
-        periodEntries={isManager ? teamMonthEntries : myMonthEntries}
-        teamTodayEntries={teamTodayEntries}
-        teamPeriodEntries={teamMonthEntries}
-        periodLabel={monthLabel(curMonth, 'short')}
-        subjectLabel={isManager ? mySubjectName : 'Jag'}
-        isManager={isManager}
-      />
 
       <SprintCompassCard
         sprint={weeklySprint}
@@ -526,6 +774,16 @@ export default function DashboardPage() {
           openRegister({ date: iso, entry: existing });
         }}
         onCopyStandup={() => void copyStandup()}
+      />
+
+      <DailySalesRhythmCard
+        todayEntries={myTodayEntries}
+        periodEntries={isManager ? teamMonthEntries : myMonthEntries}
+        teamTodayEntries={teamTodayEntries}
+        teamPeriodEntries={teamMonthEntries}
+        periodLabel={monthLabel(curMonth, 'short')}
+        subjectLabel={isManager ? mySubjectName : 'Jag'}
+        isManager={isManager}
       />
 
       {!isManager && missingDays.length > 0 && (

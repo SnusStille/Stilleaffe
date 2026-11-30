@@ -46,6 +46,7 @@ describe('command palette search', () => {
       '/',
       '/advent',
       '/ai-coach',
+      '/goals',
       '/history',
       '/month',
       '/month?view=analys',
@@ -66,6 +67,7 @@ describe('command palette search', () => {
     const all = commandsFor(buildCommands(), 'seller');
     expect(searchCommands('spara', all).some((x) => x.action.type === 'register')).toBe(true);
     expect(searchCommands('ljud', all).some((x) => x.action.type === 'toggle-sound')).toBe(true);
+    expect(searchCommands('mål', all).some((x) => x.id === 'nav:/goals')).toBe(true);
     expect(searchCommands('mål', all).some((x) => x.id === 'nav:/month')).toBe(true);
     expect(searchCommands('historik', all).some((x) => x.id === 'nav:/history')).toBe(true);
     expect(searchCommands('ai coach', all).some((x) => x.id === 'nav:/ai-coach')).toBe(true);
@@ -83,7 +85,7 @@ describe('command palette search', () => {
     const bySection = (sec: 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
     expect(bySection('ÖVERSIKT')).toEqual(['/']);
-    expect(bySection('ARBETE')).toEqual(['/month', '/advent', '/history']);
+    expect(bySection('ARBETE')).toEqual(['/month', '/goals', '/advent', '/history']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
     expect(bySection('KONTO')).toEqual(['/ai-coach', '/settings']);
   });

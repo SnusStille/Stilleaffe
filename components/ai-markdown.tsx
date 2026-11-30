@@ -40,6 +40,7 @@ function CodeBlock({ children, className }: { children: React.ReactNode; classNa
 }
 
 export function AiMarkdown({ content }: { content: string }) {
+  const safeContent = typeof content === 'string' ? content : String(content ?? '');
   return (
     <div className="ai-md">
       <ReactMarkdown
@@ -66,7 +67,7 @@ export function AiMarkdown({ content }: { content: string }) {
           },
         }}
       >
-        {content}
+        {safeContent}
       </ReactMarkdown>
     </div>
   );

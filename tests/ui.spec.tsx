@@ -641,14 +641,20 @@ describe('Platinum Refinement 2.0 invariants', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    // Dashboard: Idag vs dagssnitt, remaining to goal, Teamets aktivitet strip & compact Month/Team links (no duplicate monthly gauges)
+    // Dashboard: clear top-level Month -> Week -> Day hierarchy, no intrusive startup modal
     const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
     await waitFor(() => expect(dash.container.textContent).toContain('Idag vs dagssnitt'));
+    expect(dash.container.textContent).toContain('SÅ GÅR MÅNADEN');
+    expect(dash.container.textContent).toContain('Antal sälj');
+    expect(dash.container.textContent).toContain('TB denna månad');
+    expect(dash.container.textContent).toContain('Denna vecka');
+    expect(dash.container.textContent).toContain('Ändra månadsmål');
     expect(dash.container.textContent).toContain('kvar till dagsmål');
     expect(dash.container.textContent).toContain('Teamets aktivitet');
     expect(dash.container.textContent).toContain('Gruppchatt (2 olästa)');
     expect(dash.container.textContent).toContain('Öppna Månad');
     expect(dash.container.textContent).toContain('Öppna Team');
+    expect(dash.container.querySelector('.modal-backdrop')).toBeNull();
     cleanup();
 
     // Manager on Dashboard: Chefsöversikt instead of seller Daily Focus check-in
@@ -927,11 +933,122 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.textContent).toContain('TEAM');
     expect(nav?.textContent).toContain('KONTO');
     expect(nav?.textContent).not.toContain('PERSONLIGT');
-    expect(nav?.querySelectorAll('a.nav-item').length).toBe(8);
+    expect(nav?.querySelectorAll('a.nav-item').length).toBe(9);
+    expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mål');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it('GoalsPage (/goals) manages Month, Week and Day goals and saves via /api/monthly-goals & /api/goals', async () => {
+    const today = todayISO();
+    const { default: GoalsPage } = await import('@/app/(app)/goals/page');
+    const calls: { url: string; body: any }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        calls.push({ url, body: JSON.parse(String(init.body || '{}')) });
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(
+        JSON.stringify({
+          me: ME,
+          team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [entry(today, 3)] }],
+          myEntries: [entry(today, 3)],
+          monthlyGoals: [],
+          activity: [],
+          dailyFocusToday: null,
+          dailyFocusHistory: [],
+          now: today,
+        }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = render(<AppProvider user={ME}><GoalsPage /></AppProvider>);
+    await waitFor(() => expect(view.container.textContent).toContain('Mål för månad, vecka & dag'));
+    expect(view.container.textContent).toContain('STEG 1 · MÅNAD');
+    expect(view.container.textContent).toContain('STEG 2 · VECKA');
+    expect(view.container.textContent).toContain('STEG 3 · DAG');
+
+    const monthSalesInput = view.container.querySelector('#goal-month-sales') as HTMLInputElement;
+    const weekSalesInput = view.container.querySelector('#goal-week-sales') as HTMLInputElement;
+    const daySalesInput = view.container.querySelector('#goal-day-sales') as HTMLInputElement;
+    expect(monthSalesInput).toBeTruthy();
+    expect(weekSalesInput).toBeTruthy();
+    expect(daySalesInput).toBeTruthy();
+
+    fireEvent.change(monthSalesInput, { target: { value: '160' } });
+    fireEvent.change(weekSalesInput, { target: { value: '40' } });
+    fireEvent.change(daySalesInput, { target: { value: '8' } });
+
+    await act(async () => {
+      fireEvent.click(view.getByText('Spara alla mål'));
+    });
+
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/monthly-goals')).toBe(true));
+    expect(calls.some((c) => c.url === '/api/goals')).toBe(true);
+    const goalsPayload = calls.find((c) => c.url === '/api/goals')!.body;
+    expect(goalsPayload.monthly_sales).toBe(160);
+    expect(goalsPayload.weekly_sales).toBe(40);
+    expect(goalsPayload.daily_sales).toBe(8);
+
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('AiCoachPrism mounts WebGL canvas into an isolated childless host without React removeChild conflict', async () => {
+    vi.resetModules();
+    vi.doMock('three', () => {
+      const dummyMesh = () => ({ rotation: { x: 0, y: 0, z: 0 } });
+      class MockGeometry { dispose() {} }
+      class MockMaterial { dispose() {} }
+      class MockScene { add() {} }
+      class MockCamera { position = { set() {} }; }
+      class MockRenderer {
+        domElement = document.createElement('canvas');
+        setPixelRatio() {}
+        setSize() {}
+        render() {}
+        dispose() {}
+      }
+      return {
+        Scene: MockScene,
+        PerspectiveCamera: MockCamera,
+        WebGLRenderer: MockRenderer,
+        IcosahedronGeometry: MockGeometry,
+        EdgesGeometry: MockGeometry,
+        LineBasicMaterial: MockMaterial,
+        LineSegments: function LineSegments() { return dummyMesh(); },
+        OctahedronGeometry: MockGeometry,
+        MeshBasicMaterial: MockMaterial,
+        Mesh: function Mesh() { return dummyMesh(); },
+        TorusGeometry: MockGeometry,
+      };
+    });
+
+    const canvasProto = HTMLCanvasElement.prototype as any;
+    const origGetContext = canvasProto.getContext;
+    canvasProto.getContext = vi.fn(() => ({ getParameter: () => 1 }));
+
+    try {
+      const { AiCoachPrism } = await import('@/components/platinum-backdrop');
+      const view = render(<AiCoachPrism quiet={false} />);
+
+      await waitFor(() => {
+        expect(view.container.querySelector('canvas.ai-prism-canvas')).toBeTruthy();
+      });
+      // When WebGL succeeds, the fallback <svg> should unmount cleanly without removeChild errors
+      expect(view.container.querySelector('svg.ai-prism-svg')).toBeNull();
+
+      // Unmounting must also complete cleanly with zero DOM errors
+      expect(() => view.unmount()).not.toThrow();
+    } finally {
+      canvasProto.getContext = origGetContext;
+      vi.doUnmock('three');
+      vi.resetModules();
+    }
   });
 });
 
