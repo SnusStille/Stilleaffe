@@ -596,8 +596,6 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             Avbryt
           </button>
         )}
-        <span className="spacer hide-mobile" />
-        <span className="hint nowrap hide-mobile"><kbd className="kbd">{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'}</kbd>+<kbd className="kbd">↵</kbd> spara</span>
       </div>
       {!compact && (
         <div className="hint">

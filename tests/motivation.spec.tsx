@@ -108,28 +108,24 @@ describe('MotivationPage UI (Real Spotify Music + Quote Stage)', () => {
     expect(secondText).not.toEqual(firstText);
   });
 
-  it('delivers real Spotify playlists with zero synthetic melody tracks and opens Spotify account connect modal', async () => {
+  it('delivers House-only Spotify playlist with zero synthetic melody tracks and opens Spotify account connect modal', async () => {
     const view = render(<MotivationPage />);
 
     // Synthetic melody tracks are removed completely from /motivation
     expect(view.container.textContent).not.toContain('CHICAGO NIGHTS');
     expect(view.container.textContent).not.toContain('RIVIERA FUNK');
     expect(view.container.textContent).not.toContain('Dynamisk kurva');
+    expect(view.container.textContent).not.toContain('Beast Mode');
 
-    // Curated real Spotify playlist loaded out of the box
+    // Dedicated House playlist loaded out of the box
+    expect(view.container.textContent).toContain('Housewerk');
+    expect(view.container.querySelector('.mot-stage')?.classList.contains('is-stream')).toBe(true);
     const iframe = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
     expect(iframe).toBeTruthy();
-    expect(iframe.src).toContain('open.spotify.com/embed/playlist/');
-
-    // Clicking another curated playlist switches the live Spotify embed immediately
-    fireEvent.click(view.getByText('Beast Mode'));
-    await waitFor(() => {
-      const updated = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
-      expect(updated.src).toContain('37i9dQZF1DX76Wlfdnj7AP');
-    });
+    expect(iframe.src).toContain('open.spotify.com/embed/playlist/37i9dQZF1DXa8NOEUWPn9W');
 
     // Opens "Koppla ditt Spotify-konto" modal cleanly
-    fireEvent.click(view.getByRole('button', { name: /Koppla ditt Spotify-konto/i }));
+    fireEvent.click(view.getByRole('button', { name: /Koppla Spotify-konto/i }));
     await waitFor(() => {
       expect(document.body.textContent).toContain('Spotify Client ID');
       expect(document.body.textContent).toContain('Logga in på Spotify');

@@ -985,25 +985,36 @@ table.tbl, table.table { width: 100%; border-collapse: collapse; font-size: 13px
 
 .input, .select, .textarea {
   width: 100%;
-  height: 39px;
-  padding: 0 13px;
-  border-radius: 11px;
-  border: 1px solid var(--bd);
-  background: rgba(255, 255, 255, 0.044);
-  backdrop-filter: blur(10px);
+  height: 41px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(16, 23, 35, 0.78), rgba(10, 15, 24, 0.9));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: var(--tx);
   font-size: 13.5px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: border-color 0.16s var(--eio), background 0.16s var(--eio), box-shadow 0.16s var(--eio);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 14px -8px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.18s var(--eio), background 0.18s var(--eio), box-shadow 0.18s var(--eio);
 }
-.textarea { height: auto; min-height: 88px; padding: 10px 13px; resize: vertical; line-height: 1.5; }
-.input::placeholder, .textarea::placeholder { color: var(--mu-2); }
-.input:hover, .select:hover, .textarea:hover { border-color: var(--bd-2); background: rgba(255, 255, 255, 0.062); }
+.textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 15px;
+  resize: vertical;
+  line-height: 1.55;
+  border-radius: 15px;
+}
+.input::placeholder, .textarea::placeholder { color: rgba(203, 213, 225, 0.42); }
+.input:hover, .select:hover, .textarea:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(20, 29, 44, 0.85), rgba(12, 18, 28, 0.94));
+}
 .input:focus, .select:focus, .textarea:focus {
   outline: none;
-  border-color: rgba(85, 221, 224, 0.65);
-  background: rgba(255, 255, 255, 0.072);
-  box-shadow: 0 0 0 3px rgba(85, 221, 224, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  border-color: rgba(85, 221, 224, 0.62);
+  background: linear-gradient(180deg, rgba(18, 28, 42, 0.92), rgba(10, 16, 26, 0.97));
+  box-shadow: 0 0 0 3.5px rgba(85, 221, 224, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px -14px rgba(0, 0, 0, 0.75);
 }
 .select {
   width: auto;
@@ -5556,28 +5567,38 @@ button.ll-rhythm-day:hover:not(:disabled) {
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(145, 160, 170, 0.13);
 }
-.mot-filter-row {
+.mot-head-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mot-filter-row,
+.mot-cat-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.mot-chip {
-  height: 28px;
-  padding: 0 11px;
+.mot-chip,
+.mot-cat-chip {
+  height: 29px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--bd);
-  background: rgba(12, 17, 24, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(12, 17, 26, 0.85);
   color: var(--mu);
   font-size: 11.5px;
   font-weight: 560;
   cursor: pointer;
   transition: all 0.15s var(--eio);
 }
-.mot-chip:hover {
+.mot-chip:hover,
+.mot-cat-chip:hover {
   color: var(--tx);
-  border-color: var(--bd-2);
+  border-color: rgba(85, 221, 224, 0.32);
 }
-.mot-chip.on {
+.mot-chip.on,
+.mot-cat-chip.on {
   color: #061317;
   font-weight: 700;
   background: linear-gradient(135deg, #78F0ED, #55DDE0);
@@ -5586,48 +5607,179 @@ button.ll-rhythm-day:hover:not(:disabled) {
 
 .mot-stage {
   position: relative;
-  height: clamp(420px, 60vh, 590px);
-  border-radius: 18px;
-  border: 1px solid rgba(85, 221, 224, 0.16);
-  background: radial-gradient(ellipse at 50% 48%, #0E1621 0%, #07090D 74%);
+  height: clamp(420px, 58vh, 560px);
+  border-radius: 20px;
+  border: 1px solid rgba(85, 221, 224, 0.18);
+  background: radial-gradient(ellipse at 50% 48%, #0E1726 0%, #07090E 76%);
   overflow: hidden;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -28px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 26px 64px -28px rgba(0, 0, 0, 0.92);
   user-select: none;
 }
 .mot-stage.is-stream .mot-lanes {
-  mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
 }
 .mot-ambient {
   position: absolute;
   inset: -20%;
   pointer-events: none;
   background:
-    radial-gradient(circle at 28% 34%, rgba(85, 221, 224, 0.075), transparent 46%),
-    radial-gradient(circle at 72% 66%, rgba(56, 189, 248, 0.055), transparent 48%);
+    radial-gradient(circle at 28% 34%, rgba(85, 221, 224, 0.08), transparent 46%),
+    radial-gradient(circle at 72% 66%, rgba(56, 189, 248, 0.06), transparent 48%);
 }
 .mot-lanes {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .mot-lane {
   position: absolute;
   left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(11, 18, 29, 0.38);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--tx);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
   will-change: transform, opacity;
+  animation-duration: var(--mot-dur, 26s);
+  animation-delay: var(--mot-delay, 0s);
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  transition: transform 0.2s var(--eio), opacity 0.2s var(--eio), background-color 0.2s var(--eio), text-shadow 0.2s var(--eio);
 }
 .mot-stage.is-paused .mot-lane,
 .mot-lane:hover {
   animation-play-state: paused;
-  z-index: 6;
+  z-index: 7;
+  background: rgba(14, 24, 38, 0.85);
 }
 .mot-lane.dir-ltr { animation-name: motFloatLtr; }
 .mot-lane.dir-rtl { animation-name: motFloatRtl; }
 .mot-lane.dir-diag-ltr { animation-name: motFloatDiagLtr; }
 .mot-lane.dir-diag-rtl { animation-name: motFloatDiagRtl; }
+
+.mot-lane-quote {
+  white-space: nowrap;
+  color: inherit;
+}
+.mot-lane-cat {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--mu);
+}
+.mot-lane.tier-lead .mot-lane-quote {
+  font-size: clamp(16.5px, 1.85vw, 22px);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  opacity: 0.92;
+}
+.mot-lane.tier-lead.aqua .mot-lane-quote {
+  color: #E7FDFE;
+  text-shadow: 0 0 24px rgba(85, 221, 224, 0.3);
+}
+.mot-lane.tier-lead.aqua .mot-lane-cat {
+  background: rgba(85, 221, 224, 0.14);
+  color: var(--aqua-2);
+}
+.mot-lane.tier-mid .mot-lane-quote {
+  font-size: clamp(14px, 1.35vw, 17px);
+  font-weight: 540;
+  letter-spacing: -0.01em;
+  color: var(--tx-2);
+  opacity: 0.72;
+}
+.mot-lane.tier-mid.aqua .mot-lane-quote {
+  color: rgba(120, 240, 237, 0.88);
+}
+.mot-lane.tier-whisper .mot-lane-quote {
+  font-size: clamp(12.5px, 1.1vw, 14px);
+  font-weight: 460;
+  color: var(--mu);
+  opacity: 0.45;
+}
+
+.mot-stage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse 64% 48% at 50% 50%, rgba(7, 10, 16, 0.76) 0%, rgba(7, 10, 16, 0.34) 54%, transparent 100%);
+}
+.mot-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  text-align: center;
+  pointer-events: none;
+}
+.mot-spotlight-card {
+  max-width: 720px;
+  padding: 22px 28px;
+  border-radius: 18px;
+  border: 1px solid rgba(85, 221, 224, 0.22);
+  background: rgba(8, 12, 20, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 24px 54px -22px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: motCalmReveal 0.42s var(--eio);
+}
+.mot-spotlight-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aqua-2);
+  background: rgba(85, 221, 224, 0.11);
+  border: 1px solid rgba(85, 221, 224, 0.28);
+}
+.mot-pool-count {
+  color: var(--tx-2);
+  font-weight: 560;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.mot-spotlight-quote {
+  margin: 0;
+  font-size: clamp(21px, 2.85vw, 33px);
+  font-weight: 740;
+  line-height: 1.24;
+  letter-spacing: -0.028em;
+  color: var(--tx);
+  text-shadow: 0 0 32px rgba(85, 221, 224, 0.16);
+}
+.mot-stage.is-flashed .mot-spotlight-card {
+  border-color: rgba(120, 240, 237, 0.48);
+  box-shadow: 0 0 36px -14px rgba(85, 221, 224, 0.35), 0 24px 54px -22px rgba(0, 0, 0, 0.9);
+}
 
 .mot-pill {
   border: 0;
@@ -5643,33 +5795,6 @@ button.ll-rhythm-day:hover:not(:disabled) {
   transform: scale(1.04);
   opacity: 1 !important;
   text-shadow: 0 0 22px rgba(85, 221, 224, 0.45);
-}
-
-.mot-lane.tier-lead .mot-pill {
-  font-size: clamp(19px, 2.2vw, 27px);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  opacity: 0.94;
-}
-.mot-lane.tier-lead.has-aqua .mot-pill {
-  color: #E7FDFE;
-  text-shadow: 0 0 26px rgba(85, 221, 224, 0.28);
-}
-.mot-lane.tier-mid .mot-pill {
-  font-size: clamp(15px, 1.45vw, 18px);
-  font-weight: 540;
-  letter-spacing: -0.01em;
-  color: var(--tx-2);
-  opacity: 0.68;
-}
-.mot-lane.tier-mid.has-aqua .mot-pill {
-  color: rgba(120, 240, 237, 0.85);
-}
-.mot-lane.tier-whisper .mot-pill {
-  font-size: clamp(12.5px, 1.15vw, 14.5px);
-  font-weight: 450;
-  color: var(--mu);
-  opacity: 0.34;
 }
 
 @keyframes motFloatLtr {
@@ -5781,7 +5906,8 @@ button.ll-rhythm-day:hover:not(:disabled) {
   color: var(--tx);
 }
 
-.mot-controls {
+.mot-controls,
+.mot-controls-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5805,11 +5931,14 @@ button.ll-rhythm-day:hover:not(:disabled) {
 
 @media (max-width: 720px) {
   .mot-stage { height: clamp(320px, 50vh, 420px); }
-  .mot-hide-sm { display: none; }
+  .mot-hide-sm,
+  .mot-lane.hide-mob { display: none; }
+  .mot-spotlight-card { padding: 16px 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mot-lane { animation: none !important; }
-  .mot-calm-card { animation: none !important; }
+  .mot-calm-card,
+  .mot-spotlight-card { animation: none !important; }
   .ll-eq-bars i { animation: none !important; }
 }
 
@@ -6676,34 +6805,41 @@ button.ll-rhythm-day:hover:not(:disabled) {
 .ai-clean-composer {
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: linear-gradient(180deg, rgba(10, 15, 24, 0.94), rgba(6, 9, 15, 0.98));
-  border-radius: 16px;
-  padding: 12px 14px 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px -12px rgba(0, 0, 0, 0.65);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  border: 1px solid rgba(120, 240, 237, 0.16);
+  background: linear-gradient(165deg, rgba(16, 24, 38, 0.88), rgba(8, 12, 20, 0.96));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: 20px;
+  padding: 14px 16px 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px -18px rgba(0, 0, 0, 0.8);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 .ai-clean-composer:focus-within {
-  border-color: rgba(85, 221, 224, 0.55);
-  box-shadow: 0 0 0 3px rgba(85, 221, 224, 0.13), 0 14px 32px -12px rgba(0, 0, 0, 0.72);
+  border-color: rgba(85, 221, 224, 0.58);
+  box-shadow:
+    0 0 0 4px rgba(85, 221, 224, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 20px 42px -18px rgba(0, 0, 0, 0.88),
+    0 0 28px -14px rgba(85, 221, 224, 0.28);
 }
 .ai-clean-composer .ai-textarea {
   width: 100%;
   flex: none;
-  border: 0;
-  background: transparent;
-  padding: 2px 2px 6px;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 4px 2px 8px;
   border-radius: 0;
-  box-shadow: none;
-  font-size: 14px;
+  box-shadow: none !important;
+  font-size: 14.5px;
+  line-height: 1.55;
   color: var(--tx);
 }
 .ai-clean-composer .ai-textarea:focus {
-  border: 0;
-  box-shadow: none;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 .ai-clean-composer .ai-textarea::placeholder {
-  color: rgba(203, 213, 225, 0.45);
+  color: rgba(203, 213, 225, 0.42);
 }
 .ai-composer-foot {
   display: flex;
@@ -6711,7 +6847,7 @@ button.ll-rhythm-day:hover:not(:disabled) {
   justify-content: space-between;
   gap: 10px;
   margin-top: 6px;
-  padding-top: 8px;
+  padding-top: 9px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -6959,33 +7095,40 @@ button.ll-rhythm-day:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(13, 19, 30, 0.95), rgba(7, 10, 17, 0.99));
-  padding: 11px 14px 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  border: 1px solid rgba(120, 240, 237, 0.16);
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(16, 24, 38, 0.88), rgba(8, 12, 20, 0.96));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 13px 16px 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 32px -18px rgba(0, 0, 0, 0.78);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 .chat-slack-composer:focus-within {
-  border-color: rgba(85, 221, 224, 0.52);
-  box-shadow: 0 0 0 3px rgba(85, 221, 224, 0.13), 0 10px 26px -12px rgba(0, 0, 0, 0.68);
+  border-color: rgba(85, 221, 224, 0.58);
+  box-shadow:
+    0 0 0 4px rgba(85, 221, 224, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 36px -16px rgba(0, 0, 0, 0.85),
+    0 0 28px -14px rgba(85, 221, 224, 0.25);
 }
 .chat-slack-composer .chat-textarea {
   width: 100%;
   min-height: 44px;
   max-height: 140px;
-  border: 0;
-  background: transparent;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
   color: var(--tx);
   font-family: var(--font);
-  font-size: 14px;
-  line-height: 1.48;
-  padding: 2px 2px 4px !important;
+  font-size: 14.5px;
+  line-height: 1.52;
+  padding: 4px 2px 6px !important;
   outline: none;
   resize: none;
 }
 .chat-slack-composer .chat-textarea::placeholder {
-  color: rgba(203, 213, 225, 0.45);
+  color: rgba(203, 213, 225, 0.42);
 }
 .chat-composer-bar {
   display: flex;

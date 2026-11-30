@@ -51,14 +51,10 @@ function buildPlaylist(id: string, name: string, tag: string): CuratedSpotifyPla
 }
 
 export const CURATED_SPOTIFY_PLAYLISTS: readonly CuratedSpotifyPlaylist[] = [
-  buildPlaylist('37i9dQZF1DX4dyzvuaRJ0n', 'mint', 'Dance & House Hits'),
-  buildPlaylist('37i9dQZF1DXdMm3yYbD7IO', "90's Classic Dance", 'Robin S · Crystal Waters · Black Box'),
-  buildPlaylist('37i9dQZF1DX70RN3TfWWJh', 'Workout Hits', 'Hög energi & tempo'),
-  buildPlaylist('37i9dQZF1DX76Wlfdnj7AP', 'Beast Mode', 'Max säljenergi'),
-  buildPlaylist('37i9dQZF1DXcBWIGoYBM5M', "Today's Top Hits", 'Topp 50 just nu'),
-  buildPlaylist('37i9dQZF1DX0XUsuxWHRQd', 'RapCaviar', 'Hip-Hop & Bounce'),
-  buildPlaylist('37i9dQZF1DWZeKCadgRdKQ', 'Deep Focus', 'Fokus mellan samtal'),
+  buildPlaylist('37i9dQZF1DXa8NOEUWPn9W', 'Housewerk', '100+ House-låtar · Spotify'),
 ];
+
+export const HOUSE_SPOTIFY_PLAYLIST = CURATED_SPOTIFY_PLAYLISTS[0];
 
 /**
  * Parses a standard Spotify share URL or spotify: URI into a safe official

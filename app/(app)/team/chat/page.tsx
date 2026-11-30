@@ -816,9 +816,6 @@ export default function TeamChatPage() {
                     ))}
                   </div>
                 )}
-                <span className="muted" style={{ fontSize: 11.5 }}>
-                  Enter skickar · Shift+Enter ny rad
-                </span>
               </div>
 
               <button type="submit" className="btn btn-sm btn-primary" disabled={sending || !text.trim()}>
