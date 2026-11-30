@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useApp } from '@/components/app-provider';
+import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon } from '@/components/icons';
 import { AiCoachPrism } from '@/components/platinum-backdrop';
 import { Badge, Skeleton } from '@/components/ui';
@@ -27,6 +29,7 @@ type ChatThread = {
 
 type StarterQuestion = {
   id: string;
+  tag: string;
   title: string;
   prompt: string;
 };
@@ -34,21 +37,25 @@ type StarterQuestion = {
 const SELLER_STARTERS: StarterQuestion[] = [
   {
     id: 'month-pace',
+    tag: 'TAKT & MÅL',
     title: 'Hur ligger jag till mot månadsmålet?',
     prompt: 'Analysera hur jag ligger till mot mitt månadsmål i sälj och TB, och vad som krävs per kvarvarande arbetsdag.',
   },
   {
     id: 'today-focus',
+    tag: 'DAGENS FOKUS',
     title: 'Vad bör jag fokusera på idag?',
     prompt: 'Vad bör jag prioritera idag utifrån mina senaste registreringar, mitt dagsmål och min takt?',
   },
   {
     id: 'tb-quality',
+    tag: 'TB-ANALYS',
     title: 'Var kan jag höja mitt TB?',
     prompt: 'Gå igenom mitt snitt-TB, mina bästa dagar och var jag har störst potential att förbättra resultatet.',
   },
   {
     id: 'week-plan',
+    tag: 'VECKOPLAN',
     title: 'Gör en enkel plan för veckan',
     prompt: 'Skapa en konkret och realistisk handlingsplan för resten av arbetsveckan baserad enbart på mina faktiska siffror.',
   },
@@ -57,21 +64,25 @@ const SELLER_STARTERS: StarterQuestion[] = [
 const MANAGER_STARTERS: StarterQuestion[] = [
   {
     id: 'team-pace',
+    tag: 'TEAMTAKT',
     title: 'Hur ligger teamet till mot månadsmålet?',
     prompt: 'Analysera teamets nuvarande takt mot månadens mål för både antal sälj och TB.',
   },
   {
     id: 'team-tb',
+    tag: 'TB & KVALITET',
     title: 'Vad visar teamets snitt-TB och takt?',
     prompt: 'Gå igenom teamets snitt-TB per affär, arbetade timmar och senaste registrerade dagar utifrån verifierad data.',
   },
   {
     id: 'coach-questions',
+    tag: 'COACHNING',
     title: '3 coachfrågor till nästa avstämning',
     prompt: 'Ge mig 3 konkreta och konstruktiva coachfrågor att ta upp med säljarna baserat på våra verkliga nyckeltal.',
   },
   {
     id: 'team-gaps',
+    tag: 'FÖRDJUPNING',
     title: 'Var tappar vi fart just nu?',
     prompt: 'Var finns de tydligaste möjligheterna att höja veckans takt utifrån teamets aktuella siffror?',
   },
@@ -461,71 +472,97 @@ export default function AiCoachPage() {
 
   const isConnected = status ? status.connected : true;
   const hasMessages = activeThread.messages.length > 0;
+  const subjectLabel =
+    subject === 'team'
+      ? 'Hela teamet'
+      : sellers.find((s) => s.username === subject)?.display_name || me.display_name;
 
   return (
     <div className="ll-page ai-clean-page">
-      {/* Minimal topp-rad utan sidopaneler eller brussiffror */}
-      <div className="ai-topbar">
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <Badge tone={isConnected ? 'mint' : 'gold'}>
-            {status ? (isConnected ? `Ansluten · ${status.model}` : 'Saknar AI-nyckel') : 'Ansluter…'}
-          </Badge>
-          {isManager && (
-            <select
-              className="select"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              aria-label="Välj coachingperspektiv"
-              style={{ minHeight: 32, padding: '4px 10px', fontSize: 12.5 }}
-            >
-              <option value="team">Hela teamet</option>
-              {sellers.map((s) => (
-                <option key={s.username} value={s.username}>
-                  {s.display_name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div className="row" style={{ gap: 8 }}>
-          {savedNonEmptyThreads.length > 0 && (
-            <div ref={historyMenuRef} style={{ position: 'relative' }}>
-              <button
-                type="button"
-                className="btn btn-xs btn-ghost"
-                onClick={() => setHistoryOpen((v) => !v)}
-              >
-                <Icon name="history" size={13} /> Tidigare ({savedNonEmptyThreads.length})
-              </button>
-              {historyOpen && (
-                <div className="ai-history-popover" role="menu" aria-label="Tidigare chattar">
-                  {savedNonEmptyThreads.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={`ai-history-item ${t.id === activeThread.id ? 'on' : ''}`}
-                      onClick={() => {
-                        setActiveId(t.id);
-                        setHistoryOpen(false);
-                      }}
-                    >
-                      <span>{t.title}</span>
-                      <small>{t.messages.filter((m) => m.role === 'user').length} frågor</small>
-                    </button>
-                  ))}
-                </div>
-              )}
+      {/* Studio Command Header i samma rena stil som Verktyg */}
+      <SpotlightSurface className="card ai-studio-header" ariaLabel="AI Coach Studio">
+        <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
+          <div className="row" style={{ gap: 14, alignItems: 'center' }}>
+            <div className="ai-header-prism-slot" aria-hidden="true">
+              <AiCoachPrism quiet={prefersQuiet} thinking={streaming} size={hasMessages ? 54 : 68} />
             </div>
-          )}
+            <div>
+              <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="ll-kicker aqua">
+                  <Icon name="sparkles" size={12} /> VERKTYG · AI SÄLJCOACH
+                </span>
+                <Badge tone={isConnected ? 'mint' : 'gold'}>
+                  {status ? (isConnected ? `Ansluten · ${status.model}` : 'Saknar AI-nyckel') : 'Ansluter…'}
+                </Badge>
+              </div>
+              <h1 className="ai-studio-title">Din personliga säljcoach</h1>
+              <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                Livecoach som alltid utgår från verifierade sälj, TB och mål för{' '}
+                <strong style={{ color: 'var(--ice)' }}>{subjectLabel}</strong>.
+              </p>
+            </div>
+          </div>
 
-          {hasMessages && (
-            <button type="button" className="btn btn-xs btn-ghost" onClick={startNewThread}>
-              <Icon name="plus" size={13} /> Ny chatt
-            </button>
-          )}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {isManager && (
+              <select
+                className="select"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                aria-label="Välj coachingperspektiv"
+                style={{ minHeight: 34, padding: '4px 10px', fontSize: 12.5 }}
+              >
+                <option value="team">Hela teamet</option>
+                {sellers.map((s) => (
+                  <option key={s.username} value={s.username}>
+                    {s.display_name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {savedNonEmptyThreads.length > 0 && (
+              <div ref={historyMenuRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost"
+                  onClick={() => setHistoryOpen((v) => !v)}
+                >
+                  <Icon name="history" size={13} /> Tidigare ({savedNonEmptyThreads.length})
+                </button>
+                {historyOpen && (
+                  <div className="ai-history-popover" role="menu" aria-label="Tidigare chattar">
+                    {savedNonEmptyThreads.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`ai-history-item ${t.id === activeThread.id ? 'on' : ''}`}
+                        onClick={() => {
+                          setActiveId(t.id);
+                          setHistoryOpen(false);
+                        }}
+                      >
+                        <span>{t.title}</span>
+                        <small>{t.messages.filter((m) => m.role === 'user').length} frågor</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {hasMessages && (
+              <button type="button" className="btn btn-xs btn-ghost" onClick={startNewThread}>
+                <Icon name="plus" size={13} /> Ny chatt
+              </button>
+            )}
+
+            <Link href="/tools" className="btn btn-xs btn-ghost">
+              <Icon name="wrench" size={13} /> Verktyg
+            </Link>
+          </div>
         </div>
-      </div>
+      </SpotlightSurface>
 
       {status && !status.connected && (
         <div className="auth-alert" role="status">
@@ -534,16 +571,27 @@ export default function AiCoachPage() {
         </div>
       )}
 
-      {/* Fokuserad coaching-chatt */}
-      <section className="ai-focus-shell" aria-label="Din personliga säljcoach">
+      {/* Holografisk coaching-studio */}
+      <section className={`ai-focus-shell${streaming ? ' is-streaming' : ''}`} aria-label="AI Säljcoach Studio">
         {!hasMessages ? (
           <div className="ai-welcome-stage">
-            <div className="ai-welcome-prism" aria-hidden="true">
-              <AiCoachPrism quiet={prefersQuiet} />
+            <div className="ai-reactor-stage" aria-hidden="true">
+              <div className="ai-reactor-ring" />
+              <div className="ai-reactor-ring is-outer" />
+              <AiCoachPrism quiet={prefersQuiet} thinking={streaming} size={144} />
             </div>
-            <h1 className="ai-welcome-title">Din personliga säljcoach</h1>
+
+            <div className="ai-welcome-chips">
+              <span className="ai-telemetry-chip">
+                <span className="live-dot aqua" /> Verklig sälj- &amp; TB-data
+              </span>
+              <span className="ai-telemetry-chip">Direktsvar · SSE</span>
+              <span className="ai-telemetry-chip">Perspektiv: {subjectLabel}</span>
+            </div>
+
+            <h2 className="ai-welcome-title">Redo för skarp säljcoaching</h2>
             <p className="ai-welcome-desc">
-              Lugn och konkret coaching som alltid utgår från dina verkliga sälj, ditt TB och dina mål.
+              Ställ en egen fråga nedan eller starta med en snabb analys direkt från dina siffror.
             </p>
 
             <div className="ai-starter-grid" role="group" aria-label="Startfrågor">
@@ -555,8 +603,13 @@ export default function AiCoachPage() {
                   disabled={!isConnected || streaming}
                   onClick={() => void sendQuestion(s.prompt)}
                 >
-                  <span>{s.title}</span>
-                  <Icon name="arrow-right" size={14} />
+                  <div className="ai-starter-copy">
+                    <span className="ai-starter-tag">{s.tag}</span>
+                    <span className="ai-starter-label">{s.title}</span>
+                  </div>
+                  <span className="ai-starter-arrow">
+                    <Icon name="arrow-right" size={14} />
+                  </span>
                 </button>
               ))}
             </div>
@@ -584,17 +637,23 @@ export default function AiCoachPage() {
               const isLastStreaming = streaming && idx === activeThread.messages.length - 1;
               return (
                 <div key={m.id} className="ai-msg-row is-assistant">
-                  <div className="ai-assistant-card">
+                  <div className={`ai-assistant-card${isLastStreaming ? ' is-live' : ''}`}>
                     <div className="ai-assistant-head">
-                      <span className="ll-kicker aqua">Säljcoach</span>
-                      {m.model && <span className="muted" style={{ fontSize: 11 }}>{m.model}</span>}
+                      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                        <span className="ai-coach-badge-dot" aria-hidden="true" />
+                        <span className="ll-kicker aqua">Säljcoach</span>
+                      </div>
+                      {m.model && <span className="ai-model-tag">{m.model}</span>}
                     </div>
                     <div className="ai-md">
                       {m.content ? (
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
                       ) : isLastStreaming ? (
                         <div className="ai-typing-line">
-                          <span className="live-dot aqua" /> Läser dina siffror…
+                          <span className="ai-wave-bars" aria-hidden="true">
+                            <i /><i /><i /><i />
+                          </span>
+                          <span>Läser dina siffror och bygger strategi…</span>
                         </div>
                       ) : null}
                     </div>

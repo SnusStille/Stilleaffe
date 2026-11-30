@@ -113,7 +113,7 @@ describe('Label Lab Continuous Evolution Invariants', () => {
     await waitFor(() => expect(view.container.querySelector('.ll-ask-drawer')).toBeNull());
   });
 
-  it('Dashboard uses progressive disclosure for Radar modules and keeps manager-only Digital Twin hidden for sellers', async () => {
+  it('Dashboard removes SALES RADAR & FÖRDJUPNING and organizes overview into Verktyg-style clickable tabs', async () => {
     const today = '2026-11-18';
     const entries = [makeEntry('stille', '2026-11-12', 7), makeEntry('stille', today, 5)];
     vi.stubGlobal(
@@ -142,16 +142,19 @@ describe('Label Lab Continuous Evolution Invariants', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('Öppna Sales Radar'));
+    await waitFor(() => expect(view.container.textContent).toContain('Översikt'));
+    expect(view.container.textContent).not.toContain('SALES RADAR & FÖRDJUPNING');
+    expect(view.container.textContent).not.toContain('Öppna Sales Radar');
     expect(view.container.textContent).not.toContain('SMART DAY PLANNER');
     expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeNull();
 
-    const toggleBtn = view.getByRole('button', { name: /Moduler/i });
-    fireEvent.click(toggleBtn);
-    await waitFor(() => expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeTruthy());
-    expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).toContain('Dagsplanerare');
-    expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).toContain('Day Replay');
-    expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).not.toContain('Digital Twin');
+    // Switch to Säljare & Händelser tab
+    fireEvent.click(view.getByRole('tab', { name: /Säljare & Händelser/i }));
+    await waitFor(() => expect(view.container.textContent).toContain('Säljarnas månadsstatus'));
+
+    // Switch to Dagens prioriteringar tab
+    fireEvent.click(view.getByRole('tab', { name: /Dagens prioriteringar/i }));
+    await waitFor(() => expect(view.container.textContent).toContain('Dagens prioriteringar'));
   });
 
   it('ToolsHubPage keeps Team Digital Twin out of seller tool bar while surfacing What-If Simulator, Dagsplanerare & Fokusläge', async () => {
@@ -236,7 +239,8 @@ describe('Label Lab Continuous Evolution Invariants', () => {
     expect(disclosures.every((d) => !d.hasAttribute('open'))).toBe(true);
   });
 
-  it('FocusModeView renders live avg TB per sale cue when deals are logged today', () => {
+  it('FocusModeView renders live avg TB per sale cue, fits 68px CommandOrb3D, and guards Esc against open modals', () => {
+    const onExit = vi.fn();
     const view = render(
       <FocusModeView
         displayName="Stille"
@@ -256,10 +260,67 @@ describe('Label Lab Continuous Evolution Invariants', () => {
         monthlyNeedPerDay={5.5}
         quietMotion
         soundEnabled={false}
-        onExit={() => {}}
+        onExit={onExit}
       />,
     );
     expect(view.container.textContent).toContain('Snitt-TB idag:');
     expect(view.container.textContent).toContain('500');
+    const orb = view.container.querySelector('.command-orb-wrap') as HTMLElement;
+    expect(orb?.style.width).toBe('68px');
+    expect(orb?.style.height).toBe('68px');
+
+    // Esc does not close Focus Mode when a modal is open
+    const modal = document.createElement('div');
+    modal.className = 'modal-backdrop';
+    document.body.appendChild(modal);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onExit).not.toHaveBeenCalled();
+
+    modal.remove();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('Shell gates .is-focus-mode strictly to Dashboard route (/) and resets focus mode when leaving /', async () => {
+    mockPathname = '/';
+    const today = '2026-11-18';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            me: SELLER_ME,
+            team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
+            myEntries: [],
+            monthlyGoals: [],
+            activity: [],
+            now: `${today}T12:00:00Z`,
+          }),
+        ),
+      ),
+    );
+
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <Shell>
+          <div>Dashboard body</div>
+        </Shell>
+      </AppProvider>,
+    );
+
+    // Toggle focus mode via F key on /
+    fireEvent.keyDown(window, { key: 'f' });
+    await waitFor(() => expect(view.container.querySelector('.app-shell')?.classList.contains('is-focus-mode')).toBe(true));
+
+    // Navigating away from / ensures navigation is never trapped hidden
+    mockPathname = '/tools';
+    view.rerender(
+      <AppProvider user={SELLER_ME}>
+        <Shell>
+          <div>Tools body</div>
+        </Shell>
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.querySelector('.app-shell')?.classList.contains('is-focus-mode')).toBe(false));
   });
 });

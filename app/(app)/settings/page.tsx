@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { useCookieConsent } from '@/components/cookie-consent';
+import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon } from '@/components/icons';
 import { SHORTCUTS } from '@/components/shortcuts';
 import { Avatar, Badge, Skeleton } from '@/components/ui';
@@ -274,15 +275,18 @@ export default function SettingsPage() {
 
   return (
     <div className="ll-page">
-      <header className="ll-header">
-        <div>
-          <span className="ll-kicker aqua">KONTO · SÄKERHET &amp; SYSTEM</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Konto</h1>
-          <p className="ll-subtitle">
-            Hantera lösenord, ljud och notiser{isManager ? ', samt HeroBase03-synk och systemstatus' : ''}.
-          </p>
+      <SpotlightSurface className="card" ariaLabel="Kontohuvud">
+        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <span className="ll-kicker aqua">KONTO · SÄKERHET &amp; SYSTEM</span>
+            <h1 className="ll-title" style={{ marginTop: 6 }}>Konto</h1>
+            <p className="ll-subtitle" style={{ marginTop: 4 }}>
+              Hantera lösenord, ljud och notiser{isManager ? ', samt HeroBase03-synk och systemstatus' : ''}.
+            </p>
+          </div>
+          <Badge tone={isManager ? 'ice' : 'aqua'}>{isManager ? 'Chefskonto' : 'Säljarkonto'}</Badge>
         </div>
-      </header>
+      </SpotlightSurface>
 
       <div className="grid g-2">
         {/* Left column: Account + Security (Password Change) + Preferences */}

@@ -14,7 +14,8 @@ import {
   YAxis,
 } from 'recharts';
 import { useApp } from '@/components/app-provider';
-import { Icon } from '@/components/icons';
+import { SpotlightSurface } from '@/components/experience-primitives';
+import { Icon, type IconName } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { Badge, Progress, Skeleton } from '@/components/ui';
 import { ProductMixPro } from '@/components/charts-pro';
@@ -61,7 +62,15 @@ import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
-export type MonthViewTab = 'overview' | 'analys';
+export type MonthViewTab = 'overview' | 'daily' | 'analys' | 'forecast' | 'activity';
+
+const MONTH_TABS: { id: MonthViewTab; label: string; sub: string; icon: IconName }[] = [
+  { id: 'overview', label: 'Resultat & TB', sub: 'Mål, uppnått resultat, nuvarande takt och gap-analys', icon: 'target' },
+  { id: 'daily', label: 'Dag för dag', sub: 'Stapeldiagram över registrerade dagar jämfört med dagsmål', icon: 'calendar' },
+  { id: 'analys', label: 'Personlig analys & DNA', sub: 'Smart måltakt, personlig säljprofil och Team vs Jag', icon: 'sparkles' },
+  { id: 'forecast', label: 'Prognos & Momentum', sub: 'Månadsprognos framåt och kortsiktigt momentum', icon: 'trend' },
+  { id: 'activity', label: 'Tratt, Timmar & Mix', sub: 'Samtalstratt, produktfördelning och timmönster', icon: 'clock' },
+];
 
 function useCanChart() {
   const [ok, setOk] = useState(false);
@@ -89,7 +98,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     const v = params.get('view');
     const m = params.get('month');
     const p = params.get('period');
-    if (v === 'analys') setView('analys');
+    if (v === 'analys' || v === 'daily' || v === 'forecast' || v === 'activity') setView(v);
     else if (v === 'overview') setView('overview');
     if (m && /^\d{4}-\d{2}$/.test(m)) setSelectedMonth(m);
     if (p === 'all' || p === 'month') setAnalysisPeriod(p);
@@ -400,83 +409,100 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     return { tone: 'gold' as const, text: 'Behöver öka' };
   })();
 
+  const currentMonthTabMeta = MONTH_TABS.find((t) => t.id === view) || MONTH_TABS[0];
+
   return (
     <div className="ll-page">
-      <header className="ll-header">
-        <div>
-          <span className="ll-kicker aqua">PERSONLIGT · {monthLabel(selectedMonth).toUpperCase()}</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Månad</h1>
-          <p className="ll-subtitle">
-            {view === 'overview'
-              ? 'Tydlig månadsbild: mål, uppnått resultat, nuvarande takt och vad som krävs framåt.'
-              : 'Fördjupad säljanalys med tratt, timmönster och what-if-kalkylator.'}
-          </p>
-        </div>
-
-        <div className="ll-actions">
-          <div className="segmented" role="tablist" aria-label="Välj månadsvy">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'overview'}
-              className={view === 'overview' ? 'on' : ''}
-              onClick={() => setView('overview')}
-            >
-              Resultat &amp; TB
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'analys'}
-              className={view === 'analys' ? 'on' : ''}
-              onClick={() => setView('analys')}
-            >
-              Personlig analys &amp; DNA
-            </button>
+      <SpotlightSurface className="card" ariaLabel="Månadsöversiktshuvud">
+        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <span className="ll-kicker aqua">PERSONLIGT · {monthLabel(selectedMonth).toUpperCase()}</span>
+            <h1 className="ll-title" style={{ marginTop: 6 }}>Månad</h1>
+            <p className="ll-subtitle" style={{ marginTop: 4, maxWidth: 620 }}>
+              Tydlig månadsbild och fördjupad säljanalys för {scopeLabel} uppdelad i rena flikar.
+            </p>
           </div>
-          {!isManager && (
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => openRegister()}>
-              <Icon name="plus" size={14} /> Registrera dag
+
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {!(view === 'analys' && analysisPeriod === 'all') && (
+              <select
+                className="select"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                aria-label="Välj månad"
+              >
+                {months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthLabel(m)}
+                    {m === curMonth ? ' (nu)' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {isManager && sellers.length > 0 && (
+              <select
+                className="select"
+                value={activeSellerUsername}
+                onChange={(e) => setSelectedSeller(e.target.value)}
+                aria-label="Välj säljare"
+              >
+                {sellers.map((s) => (
+                  <option key={s.username} value={s.username}>
+                    {s.display_name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <Link href="/history" className="btn btn-sm btn-ghost">
+              <Icon name="history" size={14} /> Historik
+            </Link>
+            <Link href="/goals" className="btn btn-sm btn-ghost">
+              <Icon name="goals" size={14} /> Mina mål
+            </Link>
+            {isManager && (
+              <Link href="/team" className="btn btn-sm btn-ghost">
+                <Icon name="team" size={14} /> Teamöversikt
+              </Link>
+            )}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
+              <Icon name="download" size={14} /> CSV
             </button>
-          )}
+            {!isManager && (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => openRegister()}>
+                <Icon name="plus" size={14} /> Registrera dag
+              </button>
+            )}
+          </div>
         </div>
-      </header>
+      </SpotlightSurface>
 
-      {/* Filter & Actions strip */}
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+      <nav className="ll-radar-tabs" role="tablist" aria-label="Välj månadsvy">
+        {MONTH_TABS.map((tab) => {
+          const isOn = view === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isOn}
+              className={`ll-radar-tab ${isOn ? 'on' : ''}`}
+              onClick={() => setView(tab.id)}
+            >
+              <Icon name={tab.icon} size={14} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="row-between" style={{ padding: '0 2px', gap: 10, flexWrap: 'wrap' }}>
+        <div className="muted" style={{ fontSize: 12.5 }}>
+          <strong style={{ color: 'var(--tx)' }}>{currentMonthTabMeta.label}</strong> — {currentMonthTabMeta.sub}
+        </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {!(view === 'analys' && analysisPeriod === 'all') && (
-            <select
-              className="select"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              aria-label="Välj månad"
-            >
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {monthLabel(m)}
-                  {m === curMonth ? ' (nu)' : ''}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {isManager && sellers.length > 0 && (
-            <select
-              className="select"
-              value={activeSellerUsername}
-              onChange={(e) => setSelectedSeller(e.target.value)}
-              aria-label="Välj säljare"
-            >
-              {sellers.map((s) => (
-                <option key={s.username} value={s.username}>
-                  {s.display_name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {view === 'analys' && (
+          {(view === 'analys' || view === 'activity') && (
             <div className="segmented" role="group" aria-label="Analysperiod">
               <button
                 type="button"
@@ -494,31 +520,12 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               </button>
             </div>
           )}
-        </div>
-
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {isManager && (
-            <Link href="/team" className="btn btn-sm btn-ghost">
-              <Icon name="team" size={14} /> Teamöversikt
-            </Link>
-          )}
-          {view === 'analys' && (
-            <Link href="/tools?tool=simulator" className="btn btn-sm btn-ghost">
-              <Icon name="sliders" size={14} /> What-If Simulator
-            </Link>
-          )}
-          <Link href="/goals" className="btn btn-sm btn-ghost">
-            <Icon name="goals" size={14} /> Mina mål
-          </Link>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
-            <Icon name="download" size={14} /> Exportera CSV
-          </button>
+          <Badge tone="aqua">{scopeLabel} · {monthLabel(selectedMonth, 'short')}</Badge>
         </div>
       </div>
 
-      {view === 'overview' ? (
+      {view === 'overview' && (
         <>
-          {/* 1. ENDA TYDLIGA MÅNADSÖVERSIKTEN */}
           <section className="card month-summary-hero" aria-label="Månadens sammanfattning">
             <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
               <div>
@@ -629,212 +636,188 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
             </div>
           </section>
 
-          {/* 1B. GAP ANALYZER — Tydlig visuell gap-bild mot månadsmålet */}
           <GapAnalyzerCard
             gap={gapAnalysis}
             title={`Gap Analyzer · ${scopeLabel} (${monthLabel(selectedMonth, 'short')})`}
           />
-
-          {/* 2. EN TYDLIG GRAF + LÄNK TILL HISTORIK */}
-          <section className="card" aria-label="Daglig utveckling i månaden">
-            <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-              <div>
-                <span className="ll-kicker">Daglig takt</span>
-                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
-                  Dag för dag · {monthLabel(selectedMonth)}
-                </h2>
-              </div>
-
-              <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-                <div className="segmented" aria-label="Välj mått i graf">
-                  <button
-                    type="button"
-                    className={chartMetric === 'sales' ? 'on' : ''}
-                    onClick={() => setChartMetric('sales')}
-                  >
-                    Sälj
-                  </button>
-                  <button
-                    type="button"
-                    className={chartMetric === 'tb' ? 'on' : ''}
-                    onClick={() => setChartMetric('tb')}
-                  >
-                    TB (kr)
-                  </button>
-                </div>
-                <Link href="/history" className="btn btn-xs btn-ghost">
-                  Se alla rader i Historik <Icon name="arrow-right" size={12} />
-                </Link>
-              </div>
-            </div>
-
-            {activeEntries.length === 0 ? (
-              <div style={{ padding: '24px 0', textAlign: 'center' }} className="muted">
-                Inga registrerade dagar ännu i {monthLabel(selectedMonth)}.
-              </div>
-            ) : (
-              <div style={{ width: '100%', height: 220 }}>
-                {canChart ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={dailyChartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                      <XAxis
-                        dataKey="day"
-                        tick={{ fill: '#8b9ab0', fontSize: 11 }}
-                        axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        tick={{ fill: '#8b9ab0', fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(v: number) => (chartMetric === 'tb' && v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
-                      />
-                      <Tooltip
-                        cursor={{ fill: 'rgba(56, 189, 248, 0.08)' }}
-                        contentStyle={{
-                          background: '#0d131d',
-                          border: '1px solid rgba(56, 189, 248, 0.25)',
-                          borderRadius: 10,
-                          fontSize: 12,
-                          color: '#f4f7fb',
-                        }}
-                        formatter={(val: any) =>
-                          chartMetric === 'tb' ? [fmtMoney(Number(val)), 'TB'] : [`${fmt(Number(val))} st`, 'Sälj']
-                        }
-                        labelFormatter={(_label: any, payload: any[]) => {
-                          const iso = payload?.[0]?.payload?.date;
-                          return iso ? dateLabel(iso) : '';
-                        }}
-                      />
-                      <ReferenceLine
-                        y={chartMetric === 'tb' ? Math.round(dailyGoalTb) : Number(dailyGoalSales.toFixed(1))}
-                        stroke="rgba(56, 189, 248, 0.45)"
-                        strokeDasharray="4 4"
-                      />
-                      <Bar dataKey={chartMetric} radius={[5, 5, 0, 0]} maxBarSize={22}>
-                        {dailyChartData.map((d) => {
-                          const val = chartMetric === 'tb' ? d.tb : d.sales;
-                          const goal = chartMetric === 'tb' ? dailyGoalTb : dailyGoalSales;
-                          const fill = !d.logged
-                            ? 'rgba(255,255,255,0.06)'
-                            : val >= goal
-                              ? '#38bdf8'
-                              : '#0ea5e9';
-                          return <Cell key={d.date} fill={fill} fillOpacity={!d.logged ? 0.4 : val >= goal ? 0.95 : 0.65} />;
-                        })}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="muted" style={{ fontSize: 12.5, paddingTop: 24 }}>
-                    Daglig graf laddas i webbläsaren ({loggedDays} loggade dagar).
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
         </>
-      ) : (
-        <>
-          {/* 1. MÅL, DNA & STÄLLNING */}
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="ll-section-head">
-              <span className="ll-kicker aqua">1 · Mål, DNA &amp; ställning</span>
-              <span className="muted" style={{ fontSize: 12 }}>Takt mot månadsmål och personlig säljprofil</span>
+      )}
+
+      {view === 'daily' && (
+        <section className="card" aria-label="Daglig utveckling i månaden">
+          <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+            <div>
+              <span className="ll-kicker">Daglig takt</span>
+              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>
+                Dag för dag · {monthLabel(selectedMonth)}
+              </h2>
             </div>
 
-            <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
-
-            {(teamVsMe.multiSeller || sellerDna) && (
-              <div className={teamVsMe.multiSeller && sellerDna ? 'grid g-2' : 'stack'}>
-                {teamVsMe.multiSeller && (
-                  <TeamVsMeCard
-                    summary={teamVsMe}
-                    monthLabelText={monthLabel(selectedMonth)}
-                    targetSales={resolvedGoals.team.sales_target}
-                  />
-                )}
-                {sellerDna && (
-                  <SellerDnaPanel
-                    profile={sellerDna}
-                    sellerChoices={isManager ? sellers.map((s) => ({ username: s.username, display_name: s.display_name })) : []}
-                    onSelectSeller={(u) => setSelectedSeller(u)}
-                  />
-                )}
-              </div>
-            )}
+            <div className="segmented" aria-label="Välj mått i graf">
+              <button
+                type="button"
+                className={chartMetric === 'sales' ? 'on' : ''}
+                onClick={() => setChartMetric('sales')}
+              >
+                Sälj
+              </button>
+              <button
+                type="button"
+                className={chartMetric === 'tb' ? 'on' : ''}
+                onClick={() => setChartMetric('tb')}
+              >
+                TB (kr)
+              </button>
+            </div>
           </div>
 
-          {/* 2. PROGNOS, MOMENTUM & VERKTYG */}
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="ll-section-head">
-              <span className="ll-kicker ice">2 · Prognos, momentum &amp; verktyg</span>
-              <span className="muted" style={{ fontSize: 12 }}>Utveckling över tid och genvägar till simulatorer</span>
+          {activeEntries.length === 0 ? (
+            <div style={{ padding: '24px 0', textAlign: 'center' }} className="muted">
+              Inga registrerade dagar ännu i {monthLabel(selectedMonth)}.
             </div>
-
-            <div className="grid g-2">
-              <PredictivePerformanceCard
-                report={predictiveReport}
-                focusUsername={activeSellerUsername}
-              />
-              <MomentumCard profiles={momentumProfiles} />
-            </div>
-
-            <section className="card" aria-label="Genväg till Verktyg och Simulator">
-              <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
-                <div>
-                  <span className="ll-kicker aqua">VERKTYG</span>
-                  <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
-                    What-If Simulator, Dagsplanerare &amp; Pacing
-                  </h2>
-                  <p className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
-                    Alla interaktiva simulatorer och dagsplaneringshjälpmedel finns samlade under Verktyg.
-                  </p>
+          ) : (
+            <div style={{ width: '100%', height: 260 }}>
+              {canChart ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dailyChartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                    <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                    <XAxis
+                      dataKey="day"
+                      tick={{ fill: '#8b9ab0', fontSize: 11 }}
+                      axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: '#8b9ab0', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v: number) => (chartMetric === 'tb' && v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                    />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(56, 189, 248, 0.08)' }}
+                      contentStyle={{
+                        background: '#0d131d',
+                        border: '1px solid rgba(56, 189, 248, 0.25)',
+                        borderRadius: 10,
+                        fontSize: 12,
+                        color: '#f4f7fb',
+                      }}
+                      formatter={(val: any) =>
+                        chartMetric === 'tb' ? [fmtMoney(Number(val)), 'TB'] : [`${fmt(Number(val))} st`, 'Sälj']
+                      }
+                      labelFormatter={(_label: any, payload: any[]) => {
+                        const iso = payload?.[0]?.payload?.date;
+                        return iso ? dateLabel(iso) : '';
+                      }}
+                    />
+                    <ReferenceLine
+                      y={chartMetric === 'tb' ? Math.round(dailyGoalTb) : Number(dailyGoalSales.toFixed(1))}
+                      stroke="rgba(56, 189, 248, 0.45)"
+                      strokeDasharray="4 4"
+                    />
+                    <Bar dataKey={chartMetric} radius={[5, 5, 0, 0]} maxBarSize={22}>
+                      {dailyChartData.map((d) => {
+                        const val = chartMetric === 'tb' ? d.tb : d.sales;
+                        const goal = chartMetric === 'tb' ? dailyGoalTb : dailyGoalSales;
+                        const fill = !d.logged
+                          ? 'rgba(255,255,255,0.06)'
+                          : val >= goal
+                            ? '#38bdf8'
+                            : '#0ea5e9';
+                        return <Cell key={d.date} fill={fill} fillOpacity={!d.logged ? 0.4 : val >= goal ? 0.95 : 0.65} />;
+                      })}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="muted" style={{ fontSize: 12.5, paddingTop: 24 }}>
+                  Daglig graf laddas i webbläsaren ({loggedDays} loggade dagar).
                 </div>
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <Link href="/tools?tool=simulator" className="btn btn-sm btn-primary">
-                    <Icon name="sliders" size={14} /> Öppna What-If Simulator
-                  </Link>
-                  <Link href="/tools?tool=planner" className="btn btn-sm btn-ghost">
-                    <Icon name="clock" size={14} /> Dagsplanerare
-                  </Link>
-                  <Link href="/tools?tool=impact" className="btn btn-sm btn-ghost">
-                    Pacing &amp; Impact
-                  </Link>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          {/* 3. AKTIVITET, KONVERTERING & PRODUKTMIX */}
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="ll-section-head">
-              <span className="ll-kicker">3 · Aktivitet, konvertering &amp; produktmix</span>
-              <span className="muted" style={{ fontSize: 12 }}>Samtal, timmönster och fördelning mellan produkter</span>
+              )}
             </div>
+          )}
+        </section>
+      )}
 
-            <div className={hasProductSplit ? 'grid g-2' : 'stack'}>
-              <ConversionFunnelCard funnel={funnel} />
-              {hasProductSplit && (
-                <ProductMixPro
-                  brandSales={brandSales}
-                  konsSales={konsSales}
-                  unsplitSales={unsplitSales}
-                  brandTb={brandTb}
-                  konsTb={konsTb}
+      {view === 'analys' && (
+        <div className="stack" style={{ gap: 14 }}>
+          <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
+
+          {(teamVsMe.multiSeller || sellerDna) && (
+            <div className={teamVsMe.multiSeller && sellerDna ? 'grid g-2' : 'stack'}>
+              {teamVsMe.multiSeller && (
+                <TeamVsMeCard
+                  summary={teamVsMe}
+                  monthLabelText={monthLabel(selectedMonth)}
+                  targetSales={resolvedGoals.team.sales_target}
+                />
+              )}
+              {sellerDna && (
+                <SellerDnaPanel
+                  profile={sellerDna}
+                  sellerChoices={isManager ? sellers.map((s) => ({ username: s.username, display_name: s.display_name })) : []}
+                  onSelectSeller={(u) => setSelectedSeller(u)}
                 />
               )}
             </div>
+          )}
 
-            <HourlyPerformanceCard
-              teamEntries={analysisEntries}
-              sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-              today={today}
-              dailyGoalSales={Math.max(1, Math.round(dailyGoalSales))}
-            />
+          <section className="card" aria-label="Genväg till Verktyg och Simulator">
+            <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
+              <div>
+                <span className="ll-kicker aqua">VERKTYG</span>
+                <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
+                  What-If Simulator, Dagsplanerare &amp; Pacing
+                </h2>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                  Testa olika timmar, svarsfrekvenser och målscenarion under Verktyg.
+                </p>
+              </div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <Link href="/tools?tool=simulator" className="btn btn-sm btn-primary">
+                  <Icon name="sliders" size={14} /> Öppna What-If Simulator
+                </Link>
+                <Link href="/tools?tool=planner" className="btn btn-sm btn-ghost">
+                  <Icon name="clock" size={14} /> Dagsplanerare
+                </Link>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {view === 'forecast' && (
+        <div className="grid g-2">
+          <PredictivePerformanceCard
+            report={predictiveReport}
+            focusUsername={activeSellerUsername}
+          />
+          <MomentumCard profiles={momentumProfiles} />
+        </div>
+      )}
+
+      {view === 'activity' && (
+        <div className="stack" style={{ gap: 14 }}>
+          <div className={hasProductSplit ? 'grid g-2' : 'stack'}>
+            <ConversionFunnelCard funnel={funnel} />
+            {hasProductSplit && (
+              <ProductMixPro
+                brandSales={brandSales}
+                konsSales={konsSales}
+                unsplitSales={unsplitSales}
+                brandTb={brandTb}
+                konsTb={konsTb}
+              />
+            )}
           </div>
-        </>
+
+          <HourlyPerformanceCard
+            teamEntries={analysisEntries}
+            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+            today={today}
+            dailyGoalSales={Math.max(1, Math.round(dailyGoalSales))}
+          />
+        </div>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MotivationPage from '@/app/(app)/motivation/page';
 import { MOTIVATION_CATEGORIES, MOTIVATION_QUOTES } from '@/lib/motivation-quotes';
@@ -45,6 +45,7 @@ describe('MOTIVATION_QUOTES dataset', () => {
 
 describe('MotivationPage UI (Real Spotify Music + Quote Stage)', () => {
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     localStorage.clear();
     mockReduced = false;
@@ -52,20 +53,21 @@ describe('MotivationPage UI (Real Spotify Music + Quote Stage)', () => {
     mockToast.mockClear();
   });
 
-  it('renders clean intro, 8 floating lanes, pause/resume, and calm mode toggle', async () => {
+  it('renders clean intro, 8 floating lanes, calm mode toggle, and removes category chips, Pause and Nytt citat', async () => {
     const view = render(<MotivationPage />);
 
     expect(view.container.textContent).toContain('Din inställning avgör nästa steg.');
     expect(view.container.querySelectorAll('.mot-lane').length).toBe(8);
     expect(view.container.querySelector('.mot-spotlight-quote')).toBeTruthy();
 
-    const pauseBtn = view.getByRole('button', { name: /Pausa flöde/i });
-    fireEvent.click(pauseBtn);
-    expect(view.container.querySelector('.mot-stage')?.classList.contains('is-paused')).toBe(true);
-
-    const resumeBtn = view.getByRole('button', { name: /Fortsätt flöde/i });
-    fireEvent.click(resumeBtn);
-    expect(view.container.querySelector('.mot-stage')?.classList.contains('is-paused')).toBe(false);
+    // Removed controls & category filter tabs per user request
+    expect(view.queryByRole('button', { name: /Pausa flöde/i })).toBeNull();
+    expect(view.queryByRole('button', { name: /Nytt citat/i })).toBeNull();
+    expect(view.queryByRole('tab', { name: 'Disciplin' })).toBeNull();
+    expect(view.queryByRole('tab', { name: 'Självförtroende' })).toBeNull();
+    expect(view.queryByRole('tab', { name: 'Prestation' })).toBeNull();
+    expect(view.queryByRole('tab', { name: 'Försäljning' })).toBeNull();
+    expect(view.queryByRole('tab', { name: 'Mentalitet' })).toBeNull();
 
     const calmBtn = view.getByRole('button', { name: /Lugnt läge/i });
     fireEvent.click(calmBtn);
@@ -82,30 +84,19 @@ describe('MotivationPage UI (Real Spotify Music + Quote Stage)', () => {
     expect(view.container.querySelectorAll('.mot-lane').length).toBe(0);
   });
 
-  it('surfaces instant stream flash state and updates quote when clicking Nytt citat', async () => {
+  it('automatically transitions to a fresh quote with smooth cycle bar on timer', () => {
+    vi.useFakeTimers();
     const view = render(<MotivationPage />);
-    const newBtn = view.getByRole('button', { name: /Nytt citat/i });
-    fireEvent.click(newBtn);
-    await waitFor(() => {
-      expect(view.container.querySelector('.mot-stage')?.classList.contains('is-flashed')).toBe(true);
-      expect(view.container.querySelector('.mot-spotlight-quote')?.textContent).toBeTruthy();
+    const firstQuote = view.container.querySelector('.mot-spotlight-quote')?.textContent;
+    expect(firstQuote).toBeTruthy();
+    expect(view.container.querySelector('.mot-cycle-fill')).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(8500);
     });
-  });
-
-  it('filters by category and cycles quotes immediately on button click', () => {
-    mockReduced = true;
-    const view = render(<MotivationPage />);
-
-    const salesTab = view.getByRole('tab', { name: 'Försäljning' });
-    fireEvent.click(salesTab);
-    expect(view.container.querySelector('.mot-spotlight-pill')?.textContent).toContain('Försäljning');
-
-    const newBtn = view.getByRole('button', { name: /Nytt citat/i });
-    const firstText = view.container.querySelector('.mot-spotlight-quote')?.textContent;
-    fireEvent.click(newBtn);
-    const secondText = view.container.querySelector('.mot-spotlight-quote')?.textContent;
-    expect(secondText).toBeTruthy();
-    expect(secondText).not.toEqual(firstText);
+    const secondQuote = view.container.querySelector('.mot-spotlight-quote')?.textContent;
+    expect(secondQuote).toBeTruthy();
+    expect(secondQuote).not.toEqual(firstQuote);
   });
 
   it('delivers official Label Lab Radio Spotify playlist with zero synthetic melody tracks and opens Spotify account connect modal', async () => {
