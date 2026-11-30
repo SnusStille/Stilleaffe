@@ -107,6 +107,9 @@ export function FocusModeView({
                   osc.start(now + idx * 0.14);
                   osc.stop(now + idx * 0.14 + 0.28);
                 });
+                window.setTimeout(() => {
+                  try { void ctx.close(); } catch {}
+                }, 600);
               }
             } catch {}
           }
@@ -120,7 +123,9 @@ export function FocusModeView({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onExit();
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.modal-backdrop, .ll-ask-backdrop, .palette-backdrop')) return;
+      onExit();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -361,7 +366,12 @@ export function FocusModeView({
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
-                  onClick={() => setTimerRunning((r) => !r)}
+                  onClick={() => {
+                    if (!timerRunning && secondsLeft <= 0) {
+                      setSecondsLeft(sprintMinutes * 60);
+                    }
+                    setTimerRunning((r) => !r);
+                  }}
                 >
                   <Icon name={timerRunning ? 'pause' : 'play'} size={13} />
                   {timerRunning ? 'Pausa block' : 'Starta block'}

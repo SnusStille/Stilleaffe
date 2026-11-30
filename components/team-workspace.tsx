@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
-import { Icon } from '@/components/icons';
+import { SpotlightSurface } from '@/components/experience-primitives';
+import { Icon, type IconName } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { Badge, Progress, Skeleton } from '@/components/ui';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
@@ -46,7 +47,14 @@ import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '
 import { buildWeeklyDigest } from '@/lib/report';
 import type { Entry, Goals } from '@/lib/types';
 
-export type TeamViewTab = 'overview' | 'analys';
+export type TeamViewTab = 'overview' | 'analys' | 'activity' | 'forecast';
+
+const TEAM_TABS: { id: TeamViewTab; label: string; sub: string; icon: IconName }[] = [
+  { id: 'overview', label: 'Lagets översikt', sub: 'Lagets totalsummering, måltakt och gemensam arbetsvecka', icon: 'team' },
+  { id: 'analys', label: 'Teamets analys', sub: 'Historiska toppnoteringar och samlad resultatutveckling', icon: 'trend' },
+  { id: 'activity', label: 'Timmar & Produktmix', sub: 'Timmönster, samtalstratt och fördelning mellan produkter', icon: 'clock' },
+  { id: 'forecast', label: 'Samband & Prognos', sub: 'Teamets gemensamma samband och månadsprognos', icon: 'sparkles' },
+];
 
 const WEEKDAY_NAMES = ['Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag'];
 
@@ -65,7 +73,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view');
     const monthParam = params.get('month');
-    if (v === 'analys') setView('analys');
+    if (v === 'analys' || v === 'activity' || v === 'forecast') setView(v);
     else if (v === 'overview') setView('overview');
     if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) setSelectedMonth(monthParam);
   }, []);
@@ -333,51 +341,76 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     );
   }
 
+  const currentTeamTabMeta = TEAM_TABS.find((t) => t.id === view) || TEAM_TABS[0];
+
   return (
     <div className="ll-page">
-      <header className="ll-header">
-        <div>
-          <span className="ll-kicker aqua">TEAM · {monthLabel(selectedMonth).toUpperCase()}</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Teamöversikt</h1>
-          <p className="ll-subtitle">
-            {view === 'overview'
-              ? 'Strikt teamgemensam vy: lagets samlade mål, gemensamma arbetsvecka, takt och milstolpar.'
-              : 'Teamets gemensamma utveckling, konverteringstratt, timmönster och produktmix. Personliga profiler finns under Personligt.'}
-          </p>
-        </div>
-
-        <div className="ll-actions">
-          <div className="segmented" role="tablist" aria-label="Välj teamvy">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'overview'}
-              className={view === 'overview' ? 'on' : ''}
-              onClick={() => setView('overview')}
-            >
-              Lagets översikt
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'analys'}
-              className={view === 'analys' ? 'on' : ''}
-              onClick={() => setView('analys')}
-            >
-              Teamets analys
-            </button>
+      <SpotlightSurface className="card" ariaLabel="Teamöversiktshuvud">
+        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <span className="ll-kicker aqua">TEAM · {monthLabel(selectedMonth).toUpperCase()}</span>
+            <h1 className="ll-title" style={{ marginTop: 6 }}>Teamöversikt</h1>
+            <p className="ll-subtitle" style={{ marginTop: 4, maxWidth: 640 }}>
+              Strikt teamgemensam vy med lagets mål, gemensam arbetsvecka, utveckling och prognos i tydliga flikar.
+            </p>
           </div>
-          <Link href="/team/chat" className="btn btn-sm btn-ghost">
-            <Icon name="comments" size={14} /> Gruppchatt
-          </Link>
-        </div>
-      </header>
 
-      {/* Filter & Actions bar */}
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {(view === 'overview' || analysisPeriod === 'month') && (
+              <select className="select" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} aria-label="Välj månad">
+                {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+            )}
+
+            <Link href="/team/chat" className="btn btn-sm btn-ghost">
+              <Icon name="comments" size={14} /> Gruppchatt
+            </Link>
+
+            {isManager && (
+              <>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copyWeeklyDigest()}>
+                  <Icon name="copy" size={14} /> Veckobrev
+                </button>
+                {view === 'analys' && (
+                  <Link href="/tools?tool=twin" className="btn btn-sm btn-ghost">
+                    <Icon name="wrench" size={14} /> Digital Twin
+                  </Link>
+                )}
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoalModalOpen(true)}>
+                  <Icon name="target" size={14} /> Teammål
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </SpotlightSurface>
+
+      <nav className="ll-radar-tabs" role="tablist" aria-label="Välj teamvy">
+        {TEAM_TABS.map((tab) => {
+          const isOn = view === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isOn}
+              className={`ll-radar-tab ${isOn ? 'on' : ''}`}
+              onClick={() => setView(tab.id)}
+            >
+              <Icon name={tab.icon} size={14} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="row-between" style={{ padding: '0 2px', gap: 10, flexWrap: 'wrap' }}>
+        <div className="muted" style={{ fontSize: 12.5 }}>
+          <strong style={{ color: 'var(--tx)' }}>{currentTeamTabMeta.label}</strong> — {currentTeamTabMeta.sub}
+        </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {view === 'analys' && (
-            <div className="segmented">
+          {(view === 'analys' || view === 'activity') && (
+            <div className="segmented" role="group" aria-label="Analysperiod">
               <button type="button" className={analysisPeriod === 'month' ? 'on' : ''} onClick={() => setAnalysisPeriod('month')}>
                 Månad
               </button>
@@ -386,33 +419,11 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               </button>
             </div>
           )}
-          {(view === 'overview' || analysisPeriod === 'month') && (
-            <select className="select" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} aria-label="Välj månad">
-              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-            </select>
-          )}
-        </div>
-
-        <div className="ll-actions">
-          {isManager && view === 'analys' && (
-            <Link href="/tools?tool=twin" className="btn btn-sm btn-ghost">
-              <Icon name="wrench" size={14} /> Digital Twin
-            </Link>
-          )}
-          {isManager && (
-            <>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copyWeeklyDigest()}>
-                <Icon name="copy" size={14} /> Veckobrev
-              </button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoalModalOpen(true)}>
-                <Icon name="target" size={14} /> Teammål
-              </button>
-            </>
-          )}
+          <Badge tone="aqua">Hela teamet · {monthLabel(selectedMonth, 'short')}</Badge>
         </div>
       </div>
 
-      {view === 'overview' ? (
+      {view === 'overview' && (
         <>
           {/* Team Strip — 100% aggregated team figures */}
           <section className="ll-strip" aria-label="Lagets totalsummering">
@@ -631,106 +642,90 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
             </div>
           </section>
         </>
-      ) : (
-        <>
-          {/* 1. LAGETS TOPPNOTERINGAR & RESULTATUTVECKLING */}
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="ll-section-head">
-              <span className="ll-kicker aqua">1 · Lagets toppnoteringar &amp; trend</span>
-              <span className="muted" style={{ fontSize: 12 }}>Aggregerad historik och resultatutveckling för hela teamet</span>
+      )}
+
+      {view === 'analys' && (
+        <div className="stack" style={{ gap: 14 }}>
+          <section aria-label="Lagets historiska toppnoteringar">
+            <div className="row-between" style={{ marginBottom: 12 }}>
+              <h2 style={{ fontSize: 16, fontWeight: 650 }}>Lagets historiska toppnoteringar</h2>
+              <Badge>Hela historiken</Badge>
             </div>
-
-            <section aria-label="Lagets historiska toppnoteringar">
-              <div className="row-between" style={{ marginBottom: 12 }}>
-                <h2 style={{ fontSize: 16, fontWeight: 650 }}>Lagets historiska toppnoteringar</h2>
-                <Badge>Hela historiken</Badge>
+            <div className="ll-strip">
+              <div className="ll-strip-item">
+                <span className="ll-strip-label">Bästa samlade teamdag</span>
+                <span className="ll-strip-val">{teamRecords.bestDay ? `${fmt(teamRecords.bestDay.sales)} st` : '—'}</span>
+                <span className="ll-strip-sub">
+                  {teamRecords.bestDay
+                    ? `${dateLabel(teamRecords.bestDay.date)} · ${fmtMoney(teamRecords.bestDay.tb)}`
+                    : 'Inga loggade dagar än'}
+                </span>
               </div>
-              <div className="ll-strip">
-                <div className="ll-strip-item">
-                  <span className="ll-strip-label">Bästa samlade teamdag</span>
-                  <span className="ll-strip-val">{teamRecords.bestDay ? `${fmt(teamRecords.bestDay.sales)} st` : '—'}</span>
-                  <span className="ll-strip-sub">
-                    {teamRecords.bestDay
-                      ? `${dateLabel(teamRecords.bestDay.date)} · ${fmtMoney(teamRecords.bestDay.tb)}`
-                      : 'Inga loggade dagar än'}
-                  </span>
-                </div>
-                <div className="ll-strip-item">
-                  <span className="ll-strip-label">Bästa teammånad</span>
-                  <span className="ll-strip-val">{teamRecords.bestMonth ? `${fmt(teamRecords.bestMonth.sales)} st` : '—'}</span>
-                  <span className="ll-strip-sub">
-                    {teamRecords.bestMonth
-                      ? `${monthLabel(teamRecords.bestMonth.monthKey)} · ${fmtMoney(teamRecords.bestMonth.tb)}`
-                      : '—'}
-                  </span>
-                </div>
-                <div className="ll-strip-item">
-                  <span className="ll-strip-label">Total laghistorik</span>
-                  <span className="ll-strip-val">{fmt(teamRecords.lifetimeSales)} st</span>
-                  <span className="ll-strip-sub">{fmtMoney(teamRecords.lifetimeTb)}</span>
-                </div>
-                <div className="ll-strip-item">
-                  <span className="ll-strip-label">Aktiva säljdagar i laget</span>
-                  <span className="ll-strip-val">{fmt(teamRecords.activeDates)}</span>
-                  <span className="ll-strip-sub">Unika datum i databasen</span>
-                </div>
+              <div className="ll-strip-item">
+                <span className="ll-strip-label">Bästa teammånad</span>
+                <span className="ll-strip-val">{teamRecords.bestMonth ? `${fmt(teamRecords.bestMonth.sales)} st` : '—'}</span>
+                <span className="ll-strip-sub">
+                  {teamRecords.bestMonth
+                    ? `${monthLabel(teamRecords.bestMonth.monthKey)} · ${fmtMoney(teamRecords.bestMonth.tb)}`
+                    : '—'}
+                </span>
               </div>
-            </section>
+              <div className="ll-strip-item">
+                <span className="ll-strip-label">Total laghistorik</span>
+                <span className="ll-strip-val">{fmt(teamRecords.lifetimeSales)} st</span>
+                <span className="ll-strip-sub">{fmtMoney(teamRecords.lifetimeTb)}</span>
+              </div>
+              <div className="ll-strip-item">
+                <span className="ll-strip-label">Aktiva säljdagar i laget</span>
+                <span className="ll-strip-val">{fmt(teamRecords.activeDates)}</span>
+                <span className="ll-strip-sub">Unika datum i databasen</span>
+              </div>
+            </div>
+          </section>
 
-            <SalesTrendPro
-              series={teamSeries}
-              dailyGoalSales={resolvedGoals.team.sales_target / workdays}
-              dailyGoalTb={resolvedGoals.team.tb_target / workdays}
-              windowLabel={analysisPeriod === 'all' ? 'Hela lagets historik' : `Team · ${monthLabel(selectedMonth)}`}
-              title="Lagets resultatutveckling"
-              defaultMetric="sales"
-              allowedMetrics={['sales', 'tb', 'cum']}
+          <SalesTrendPro
+            series={teamSeries}
+            dailyGoalSales={resolvedGoals.team.sales_target / workdays}
+            dailyGoalTb={resolvedGoals.team.tb_target / workdays}
+            windowLabel={analysisPeriod === 'all' ? 'Hela lagets historik' : `Team · ${monthLabel(selectedMonth)}`}
+            title="Lagets resultatutveckling"
+            defaultMetric="sales"
+            allowedMetrics={['sales', 'tb', 'cum']}
+          />
+        </div>
+      )}
+
+      {view === 'activity' && (
+        <div className="stack" style={{ gap: 14 }}>
+          <HourlyPerformanceCard
+            teamEntries={analysisEntries}
+            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+            today={today}
+            dailyGoalSales={resolvedGoals.team.sales_target / workdays}
+            canEdit={!isManager}
+            defaultFilter="team"
+            hideSellerFilter
+            onSelectDate={(iso) => openRegister({ date: iso })}
+          />
+
+          <div className="grid g-2">
+            <ConversionFunnelCard funnel={funnel} />
+            <ProductMixPro
+              brandSales={brandSales}
+              konsSales={konsSales}
+              unsplitSales={unsplitSales}
+              brandTb={brandTb}
+              konsTb={konsTb}
             />
           </div>
+        </div>
+      )}
 
-          {/* 2. AKTIVITET, KONVERTERING & PRODUKTMIX */}
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="ll-section-head">
-              <span className="ll-kicker ice">2 · Aktivitet, konvertering &amp; produktmix</span>
-              <span className="muted" style={{ fontSize: 12 }}>Timmönster, samtalstratt och fördelning mellan produkter</span>
-            </div>
-
-            <HourlyPerformanceCard
-              teamEntries={analysisEntries}
-              sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-              today={today}
-              dailyGoalSales={resolvedGoals.team.sales_target / workdays}
-              canEdit={!isManager}
-              defaultFilter="team"
-              hideSellerFilter
-              onSelectDate={(iso) => openRegister({ date: iso })}
-            />
-
-            <div className="grid g-2">
-              <ConversionFunnelCard funnel={funnel} />
-              <ProductMixPro
-                brandSales={brandSales}
-                konsSales={konsSales}
-                unsplitSales={unsplitSales}
-                brandTb={brandTb}
-                konsTb={konsTb}
-              />
-            </div>
-          </div>
-
-          {/* 3. SAMBAND & PROGNOS */}
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="ll-section-head">
-              <span className="ll-kicker">3 · Samband &amp; prognos</span>
-              <span className="muted" style={{ fontSize: 12 }}>Teamets gemensamma samband och månadsprognos</span>
-            </div>
-
-            <div className="grid g-2">
-              <TeamConnectionsCard report={connectionsReport} />
-              <PredictivePerformanceCard report={predictiveReport} />
-            </div>
-          </div>
-        </>
+      {view === 'forecast' && (
+        <div className="grid g-2">
+          <TeamConnectionsCard report={connectionsReport} />
+          <PredictivePerformanceCard report={predictiveReport} />
+        </div>
       )}
 
       {goalModalOpen && (

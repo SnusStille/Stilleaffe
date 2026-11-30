@@ -104,17 +104,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const shellRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const rafMoveRef = useRef<number>(0);
+  const prevPathRef = useRef<string>(pathname);
   const { plus } = useQuickPlus();
 
   const meta = ROUTE_META[pathname] || { section: 'Label Lab', title: 'Label Lab' };
 
   useEffect(() => {
+    if (prevPathRef.current === '/' && pathname !== '/' && focusMode) {
+      setFocusMode(false);
+    }
+    prevPathRef.current = pathname;
     setMenuOpen(false);
     setAccountMenuOpen(false);
     if (typeof document !== 'undefined') {
       document.title = `${meta.title} — Label Lab`;
     }
-  }, [pathname, meta.title]);
+  }, [pathname, meta.title, focusMode, setFocusMode]);
 
   useEffect(() => {
     return () => {
@@ -386,7 +391,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div
       ref={shellRef}
-      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}${focusMode ? ' is-focus-mode' : ''}`}
+      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}${focusMode && pathname === '/' ? ' is-focus-mode' : ''}`}
       data-motion={motionMode}
       onPointerMove={onShellPointerMove}
     >

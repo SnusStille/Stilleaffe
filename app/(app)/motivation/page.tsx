@@ -1,14 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { AudioVisualizer } from '@/components/audio-visualizer';
 import { Icon } from '@/components/icons';
 import { Badge, Modal } from '@/components/ui';
 import {
-  MOTIVATION_CATEGORIES,
   MOTIVATION_QUOTES,
-  type MotivationCategory,
   type MotivationQuote,
 } from '@/lib/motivation-quotes';
 import {
@@ -68,11 +67,8 @@ export default function MotivationPage() {
   const { motionMode, reducedMotion, toast } = useApp();
   const prefersCalm = reducedMotion || motionMode === 'quiet';
 
-  const [categoryFilter, setCategoryFilter] = useState<'Alla' | MotivationCategory>('Alla');
   const [calmMode, setCalmMode] = useState<boolean>(prefersCalm);
-  const [paused, setPaused] = useState<boolean>(false);
   const [tabHidden, setTabHidden] = useState<boolean>(false);
-  const [laneEpoch, setLaneEpoch] = useState<number>(0);
 
   // Official Label Lab Radio Spotify playlist + optional personal account connection
   const [activeTitle, setActiveTitle] = useState<string>(LABEL_LAB_RADIO_PLAYLIST.name);
@@ -236,27 +232,26 @@ export default function MotivationPage() {
       });
   }, [envClientId, toast]);
 
-  const pool = useMemo<readonly MotivationQuote[]>(() => {
-    if (categoryFilter !== 'Alla') {
-      return MOTIVATION_QUOTES.filter((q) => q.category === categoryFilter);
-    }
-    return MOTIVATION_QUOTES;
-  }, [categoryFilter]);
-
   const deckRef = useRef<{ indices: number[]; cursor: number }>({ indices: [], cursor: 0 });
 
-  const drawNextQuote = useCallback(
-    (src: readonly MotivationQuote[]): MotivationQuote => {
-      const len = src.length;
-      if (len === 0) return MOTIVATION_QUOTES[0];
-      if (deckRef.current.indices.length !== len || deckRef.current.cursor >= len) {
-        deckRef.current = { indices: buildShuffledIndices(len), cursor: 0 };
+  const spotlightTextRef = useRef<string>(MOTIVATION_QUOTES[0].text);
+
+  const drawNextQuote = useCallback((): MotivationQuote => {
+    const len = MOTIVATION_QUOTES.length;
+    if (deckRef.current.indices.length !== len || deckRef.current.cursor >= len) {
+      deckRef.current = { indices: buildShuffledIndices(len), cursor: 0 };
+    }
+    let idx = deckRef.current.indices[deckRef.current.cursor++];
+    let pick = MOTIVATION_QUOTES[idx] || MOTIVATION_QUOTES[0];
+    if (pick.text === spotlightTextRef.current && len > 1) {
+      if (deckRef.current.cursor >= len) {
+        deckRef.current = { indices: buildShuffledIndices(len, 7), cursor: 0 };
       }
-      const idx = deckRef.current.indices[deckRef.current.cursor++];
-      return src[idx] || src[0];
-    },
-    [],
-  );
+      idx = deckRef.current.indices[deckRef.current.cursor++];
+      pick = MOTIVATION_QUOTES[idx] || MOTIVATION_QUOTES[1];
+    }
+    return pick;
+  }, []);
 
   const [laneQuotes, setLaneQuotes] = useState<MotivationQuote[]>(() => {
     const startIdx = buildShuffledIndices(MOTIVATION_QUOTES.length, 3);
@@ -264,15 +259,8 @@ export default function MotivationPage() {
   });
 
   const [spotlight, setSpotlight] = useState<MotivationQuote>(() => MOTIVATION_QUOTES[0]);
+  spotlightTextRef.current = spotlight.text;
   const [spotlightKey, setSpotlightKey] = useState<number>(1);
-  const [streamFlash, setStreamFlash] = useState<boolean>(false);
-  const flashTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (prefersCalm) setCalmMode(true);
@@ -286,26 +274,15 @@ export default function MotivationPage() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
-  const filterKey = categoryFilter;
-  useEffect(() => {
-    const basePool =
-      filterKey === 'Alla' ? MOTIVATION_QUOTES : MOTIVATION_QUOTES.filter((q) => q.category === filterKey);
-    deckRef.current = { indices: buildShuffledIndices(basePool.length), cursor: 0 };
-    setLaneQuotes(LANES.map(() => drawNextQuote(basePool)));
-    setSpotlight(drawNextQuote(basePool));
-    setSpotlightKey((k) => k + 1);
-    setLaneEpoch((e) => e + 1);
-  }, [filterKey, drawNextQuote]);
-
   const advanceLane = useCallback(
     (laneIndex: number) => {
       setLaneQuotes((prev) => {
         const next = [...prev];
-        next[laneIndex] = drawNextQuote(pool);
+        next[laneIndex] = drawNextQuote();
         return next;
       });
     },
-    [drawNextQuote, pool],
+    [drawNextQuote],
   );
 
   const focusQuote = useCallback((q: MotivationQuote) => {
@@ -313,28 +290,16 @@ export default function MotivationPage() {
     setSpotlightKey((k) => k + 1);
   }, []);
 
-  const showNewQuote = useCallback(() => {
-    const fresh = drawNextQuote(pool);
-    setSpotlight(fresh);
-    setSpotlightKey((k) => k + 1);
-    if (!calmMode) {
-      setLaneQuotes((prev) =>
-        prev.map((q, idx) => (idx === 1 || idx === 3 || idx === 6 ? drawNextQuote(pool) : q)),
-      );
-      setStreamFlash(true);
-      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = window.setTimeout(() => setStreamFlash(false), 4500);
-    }
-  }, [calmMode, drawNextQuote, pool]);
-
+  // Automatiskt citatflöde med mjuk övergång var 7:e sekund
   useEffect(() => {
-    if (!calmMode || paused || tabHidden) return;
+    if (tabHidden) return;
     const timer = window.setInterval(() => {
-      setSpotlight(drawNextQuote(pool));
+      const next = drawNextQuote();
+      setSpotlight(next);
       setSpotlightKey((k) => k + 1);
-    }, 8000);
+    }, 7000);
     return () => window.clearInterval(timer);
-  }, [calmMode, paused, tabHidden, drawNextQuote, pool]);
+  }, [tabHidden, drawNextQuote]);
 
   async function connectSpotifyOAuth(e: React.FormEvent) {
     e.preventDefault();
@@ -363,8 +328,6 @@ export default function MotivationPage() {
     toast('Spotify-kontot kopplades bort.');
   }
 
-  const effectivePaused = paused || tabHidden;
-
   return (
     <div className="ll-page mot-page">
       <header className="mot-header">
@@ -376,26 +339,20 @@ export default function MotivationPage() {
         </div>
 
         <div className="mot-head-right">
-          <div className="mot-cat-chips" role="tablist" aria-label="Filtrera citatkategori">
-            {(['Alla', ...MOTIVATION_CATEGORIES] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={categoryFilter === cat}
-                className={`mot-cat-chip ${categoryFilter === cat ? 'on' : ''}`}
-                onClick={() => setCategoryFilter(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            className={`btn btn-sm ${calmMode ? 'on-aqua' : 'btn-ghost'}`}
+            onClick={() => setCalmMode((c) => !c)}
+            aria-pressed={calmMode}
+          >
+            {calmMode ? 'Visa rörligt flöde' : 'Lugnt läge'}
+          </button>
         </div>
       </header>
 
       {/* FULLBREDDS KINETISK CITAT-STAGE */}
       <section
-        className={`mot-stage ${calmMode ? 'is-calm' : 'is-stream'} ${effectivePaused ? 'is-paused' : ''} ${streamFlash ? 'is-flashed' : ''}`}
+        className={`mot-stage ${calmMode ? 'is-calm' : 'is-stream'} ${tabHidden ? 'is-paused' : ''}`}
         aria-label="Motiverande citat-stage"
       >
         <div className="mot-ambient" aria-hidden="true" />
@@ -407,7 +364,7 @@ export default function MotivationPage() {
               const q = laneQuotes[i] || MOTIVATION_QUOTES[i];
               return (
                 <button
-                  key={`${lane.id}-${laneEpoch}`}
+                  key={lane.id}
                   type="button"
                   tabIndex={-1}
                   className={`mot-lane dir-${lane.direction} tier-${lane.tier} ${lane.accentAqua ? 'aqua' : ''} ${lane.mobileHidden ? 'hide-mob' : ''}`}
@@ -429,54 +386,32 @@ export default function MotivationPage() {
 
         <div className="mot-stage-vignette" aria-hidden="true" />
 
-        <div key={spotlightKey} className="mot-spotlight">
-          <div className="mot-spotlight-card">
+        <div className="mot-spotlight">
+          <motion.div
+            key={spotlightKey}
+            className="mot-spotlight-card"
+            initial={prefersCalm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.982, filter: 'blur(7px)' }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+            transition={{ duration: prefersCalm ? 0.18 : 0.78, ease: [0.22, 1, 0.36, 1] }}
+          >
             <div className="mot-spotlight-pill">
               <span className="live-dot aqua" />
               <span>{spotlight.category}</span>
               <span className="mot-pool-count num">
-                · {pool.length.toLocaleString('sv-SE')} citat
+                · {MOTIVATION_QUOTES.length.toLocaleString('sv-SE')} citat
               </span>
             </div>
 
             <blockquote className="mot-spotlight-quote">
               “{spotlight.text}”
             </blockquote>
-          </div>
+
+            <div className="mot-cycle-track" aria-hidden="true">
+              <span key={`bar-${spotlightKey}`} className="mot-cycle-fill" />
+            </div>
+          </motion.div>
         </div>
       </section>
-
-      {/* CITATKONTROLLER */}
-      <div className="mot-controls-bar">
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-sm btn-primary" onClick={showNewQuote}>
-            <Icon name="sparkles" size={14} /> Nytt citat
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={() => setPaused((p) => !p)}
-            aria-pressed={paused}
-          >
-            <Icon name={paused ? 'play' : 'pause'} size={14} />
-            {paused ? 'Fortsätt flöde' : 'Pausa flöde'}
-          </button>
-
-          <button
-            type="button"
-            className={`btn btn-sm ${calmMode ? 'on-aqua' : 'btn-ghost'}`}
-            onClick={() => setCalmMode((c) => !c)}
-            aria-pressed={calmMode}
-          >
-            {calmMode ? 'Visa rörligt flöde' : 'Lugnt läge'}
-          </button>
-        </div>
-
-        <span className="mot-pool-note">
-          {prefersCalm ? 'Reducerad rörelse aktiv i systemet' : `${activeTitle} · ${activeSub}`}
-        </span>
-      </div>
 
       {/* OFFICIAL LABEL LAB RADIO SPOTIFY STUDIO */}
       <section className="card mot-player-card" aria-label="Spotify Label Lab Radio">
