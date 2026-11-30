@@ -1,15 +1,31 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {
+  StudioBackdrop3D,
+  studioSceneModeForPath,
+  type StudioSceneMode,
+} from '@/components/three/studio-backdrop-3d';
+
+export { studioSceneModeForPath, type StudioSceneMode };
 
 /**
- * Lättviktig Midnight Aqua atmosfärisk ljussättning (0% CPU-loop).
- * Ersätter tung 30fps bakgrunds-shader med statisk GPU-kompositerad gradient-aura
- * så dashboard och grafer renderar blixtsnabbt utan flimmer eller batteridränering.
+ * Midnight Aqua Studio 3D-bakgrund + lättviktig CSS-ljussättning som fallback.
+ * Renderar ruttanpassad Three.js WebGL-scen i Studio-läge och kopplar bort helt i Tyst läge.
  */
-export function PlatinumAurora({ active = true }: { active?: boolean }) {
+export function PlatinumAurora({
+  active = true,
+  mode = 'overview',
+}: {
+  active?: boolean;
+  mode?: StudioSceneMode;
+}) {
   if (!active) return null;
-  return <div className="platinum-aurora-canvas" aria-hidden="true" />;
+  return (
+    <div className="platinum-aurora-canvas" aria-hidden="true">
+      <StudioBackdrop3D mode={mode} quiet={!active} />
+    </div>
+  );
 }
 
 /**

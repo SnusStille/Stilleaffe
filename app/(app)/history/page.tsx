@@ -261,7 +261,9 @@ export default function HistoryPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">PERSONLIGT · REGISTRERADE DAGAR</span>
+          <span className="ll-kicker aqua">
+            {isManager ? 'HISTORIK · TEAMETS REGISTRERINGAR' : 'PERSONLIGT · REGISTRERADE DAGAR'}
+          </span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Historik</h1>
           <p className="ll-subtitle">
             {isManager

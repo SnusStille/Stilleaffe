@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
+import { CommandOrb3D } from '@/components/three/command-orb';
 import { Badge, Skeleton } from '@/components/ui';
 import { SalesRadarCard } from '@/components/sales-radar-chart';
 import { buildAiSalesIntelligence, buildSalesRadarData } from '@/lib/evolution-engine';
@@ -14,7 +15,7 @@ import type { Entry, Goals } from '@/lib/types';
 
 export default function SalesRadarPage() {
   const router = useRouter();
-  const { me, data, loading } = useApp();
+  const { me, data, loading, motionMode, reducedMotion } = useApp();
   const today = data?.now?.slice(0, 10) || todayISO();
   const isManager = me.role === 'manager';
 
@@ -30,7 +31,7 @@ export default function SalesRadarPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const v = (params.get('view') || params.get('tab') || '').toLowerCase();
-    if (v === 'ask' || v === 'twin' || v === 'replay' || v === 'impact' || v === 'ops' || v === 'simulator') {
+    if (v === 'ask' || v === 'twin' || v === 'replay' || v === 'impact' || v === 'ops' || v === 'simulator' || v === 'planner') {
       router.replace(`/tools?tool=${encodeURIComponent(v)}`);
     }
   }, [router]);
@@ -140,19 +141,17 @@ export default function SalesRadarPage() {
 
   return (
     <div className="ll-page">
-      <header className="card" style={{ padding: '20px 22px' }}>
-        <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
-          <div>
-            <div className="ll-kicker aqua">SALES RADAR · {monthLabel(selectedMonth).toUpperCase()}</div>
-            <h1 className="ll-title" style={{ marginTop: 4 }}>
-              Lugn lägesbild i 6 dimensioner
-            </h1>
-            <p className="muted" style={{ fontSize: 13, marginTop: 4, maxWidth: 560 }}>
-              Snabb avläsning av volym, takt, konvertering, TB, uthållighet och fokus. Simulatorer och djupverktyg finns nu under Verktyg.
-            </p>
-          </div>
+      <header className="card radar-hero-card">
+        <div className="radar-hero-left">
+          <div className="ll-kicker aqua">SALES RADAR · {monthLabel(selectedMonth).toUpperCase()}</div>
+          <h1 className="ll-title" style={{ marginTop: 4 }}>
+            Lugn lägesbild i 6 dimensioner
+          </h1>
+          <p className="muted" style={{ fontSize: 13, marginTop: 4, maxWidth: 540 }}>
+            Visuell 3D-lägesbild över volym, takt, konvertering, TB, uthållighet och fokus. Alla simulatorer och hjälpmedel ligger samlade under Verktyg.
+          </p>
 
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
             <Badge tone="aqua">Index {radar.overallScore}/100</Badge>
             <select
               className="select"
@@ -169,6 +168,18 @@ export default function SalesRadarPage() {
             <Link href="/tools" className="btn btn-sm btn-primary">
               <Icon name="wrench" size={14} /> Öppna Verktyg
             </Link>
+          </div>
+        </div>
+
+        <div className="radar-hero-orb-box" aria-hidden="true">
+          <CommandOrb3D
+            quiet={motionMode === 'quiet' || reducedMotion}
+            score={radar.overallScore}
+            size={140}
+          />
+          <div className="radar-hero-orb-meta num">
+            <strong>{radar.overallScore}</strong>
+            <span className="muted" style={{ fontSize: 11.5 }}>/ 100 radarindex</span>
           </div>
         </div>
       </header>

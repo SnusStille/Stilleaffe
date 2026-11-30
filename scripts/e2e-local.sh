@@ -81,7 +81,7 @@ MOT_HTML=$(curl -s "$BASE/motivation" -H "cookie: ll_session=$STILLE")
 echo "$MOT_HTML" | grep -q 'Spela Label Lab Radio'; check "/motivation renders dedicated Label Lab Radio launcher" $?
 RADAR_HTML=$(curl -s "$BASE/radar" -H "cookie: ll_session=$STILLE")
 echo "$RADAR_HTML" | grep -q '/_next/static/chunks/' && ! echo "$RADAR_HTML" | grep -q 'Application error'; check "/radar SSR renders clean app shell without runtime error" $?
-for v in simulator ask twin replay impact ops; do C=$(code "$STILLE" "/tools?tool=$v"); check "GET /tools?tool=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for v in simulator planner ask twin replay impact ops; do C=$(code "$STILLE" "/tools?tool=$v"); check "GET /tools?tool=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== Daily Focus, Team Chat, AI Coach & Password Change (Supabase Auth) =="
 R=$(api "$STILLE" POST /api/daily-focus '{"sales_target":8,"tb_target":3600,"goal_text":"Nå 8 starka avslut","focus_area":"Avslutsfrekvens"}')

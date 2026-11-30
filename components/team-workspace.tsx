@@ -633,79 +633,103 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
         </>
       ) : (
         <>
-          {/* Team-only historical highs & deep team analysis */}
-          <section aria-label="Lagets historiska toppnoteringar">
-            <div className="row-between" style={{ marginBottom: 12 }}>
-              <h2 style={{ fontSize: 16, fontWeight: 650 }}>Lagets historiska toppnoteringar</h2>
-              <Badge>Hela historiken</Badge>
+          {/* 1. LAGETS TOPPNOTERINGAR & RESULTATUTVECKLING */}
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="ll-section-head">
+              <span className="ll-kicker aqua">1 · Lagets toppnoteringar &amp; trend</span>
+              <span className="muted" style={{ fontSize: 12 }}>Aggregerad historik och resultatutveckling för hela teamet</span>
             </div>
-            <div className="ll-strip">
-              <div className="ll-strip-item">
-                <span className="ll-strip-label">Bästa samlade teamdag</span>
-                <span className="ll-strip-val">{teamRecords.bestDay ? `${fmt(teamRecords.bestDay.sales)} st` : '—'}</span>
-                <span className="ll-strip-sub">
-                  {teamRecords.bestDay
-                    ? `${dateLabel(teamRecords.bestDay.date)} · ${fmtMoney(teamRecords.bestDay.tb)}`
-                    : 'Inga loggade dagar än'}
-                </span>
-              </div>
-              <div className="ll-strip-item">
-                <span className="ll-strip-label">Bästa teammånad</span>
-                <span className="ll-strip-val">{teamRecords.bestMonth ? `${fmt(teamRecords.bestMonth.sales)} st` : '—'}</span>
-                <span className="ll-strip-sub">
-                  {teamRecords.bestMonth
-                    ? `${monthLabel(teamRecords.bestMonth.monthKey)} · ${fmtMoney(teamRecords.bestMonth.tb)}`
-                    : '—'}
-                </span>
-              </div>
-              <div className="ll-strip-item">
-                <span className="ll-strip-label">Total laghistorik</span>
-                <span className="ll-strip-val">{fmt(teamRecords.lifetimeSales)} st</span>
-                <span className="ll-strip-sub">{fmtMoney(teamRecords.lifetimeTb)}</span>
-              </div>
-              <div className="ll-strip-item">
-                <span className="ll-strip-label">Aktiva säljdagar i laget</span>
-                <span className="ll-strip-val">{fmt(teamRecords.activeDates)}</span>
-                <span className="ll-strip-sub">Unika datum i databasen</span>
-              </div>
-            </div>
-          </section>
 
-          <SalesTrendPro
-            series={teamSeries}
-            dailyGoalSales={resolvedGoals.team.sales_target / workdays}
-            dailyGoalTb={resolvedGoals.team.tb_target / workdays}
-            windowLabel={analysisPeriod === 'all' ? 'Hela lagets historik' : `Team · ${monthLabel(selectedMonth)}`}
-            title="Lagets resultatutveckling"
-            defaultMetric="sales"
-            allowedMetrics={['sales', 'tb', 'cum']}
-          />
+            <section aria-label="Lagets historiska toppnoteringar">
+              <div className="row-between" style={{ marginBottom: 12 }}>
+                <h2 style={{ fontSize: 16, fontWeight: 650 }}>Lagets historiska toppnoteringar</h2>
+                <Badge>Hela historiken</Badge>
+              </div>
+              <div className="ll-strip">
+                <div className="ll-strip-item">
+                  <span className="ll-strip-label">Bästa samlade teamdag</span>
+                  <span className="ll-strip-val">{teamRecords.bestDay ? `${fmt(teamRecords.bestDay.sales)} st` : '—'}</span>
+                  <span className="ll-strip-sub">
+                    {teamRecords.bestDay
+                      ? `${dateLabel(teamRecords.bestDay.date)} · ${fmtMoney(teamRecords.bestDay.tb)}`
+                      : 'Inga loggade dagar än'}
+                  </span>
+                </div>
+                <div className="ll-strip-item">
+                  <span className="ll-strip-label">Bästa teammånad</span>
+                  <span className="ll-strip-val">{teamRecords.bestMonth ? `${fmt(teamRecords.bestMonth.sales)} st` : '—'}</span>
+                  <span className="ll-strip-sub">
+                    {teamRecords.bestMonth
+                      ? `${monthLabel(teamRecords.bestMonth.monthKey)} · ${fmtMoney(teamRecords.bestMonth.tb)}`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="ll-strip-item">
+                  <span className="ll-strip-label">Total laghistorik</span>
+                  <span className="ll-strip-val">{fmt(teamRecords.lifetimeSales)} st</span>
+                  <span className="ll-strip-sub">{fmtMoney(teamRecords.lifetimeTb)}</span>
+                </div>
+                <div className="ll-strip-item">
+                  <span className="ll-strip-label">Aktiva säljdagar i laget</span>
+                  <span className="ll-strip-val">{fmt(teamRecords.activeDates)}</span>
+                  <span className="ll-strip-sub">Unika datum i databasen</span>
+                </div>
+              </div>
+            </section>
 
-          <HourlyPerformanceCard
-            teamEntries={analysisEntries}
-            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-            today={today}
-            dailyGoalSales={resolvedGoals.team.sales_target / workdays}
-            canEdit={!isManager}
-            defaultFilter="team"
-            hideSellerFilter
-            onSelectDate={(iso) => openRegister({ date: iso })}
-          />
-
-          <div className="grid g-2">
-            <ConversionFunnelCard funnel={funnel} />
-            <ProductMixPro
-              brandSales={brandSales}
-              konsSales={konsSales}
-              unsplitSales={unsplitSales}
-              brandTb={brandTb}
-              konsTb={konsTb}
+            <SalesTrendPro
+              series={teamSeries}
+              dailyGoalSales={resolvedGoals.team.sales_target / workdays}
+              dailyGoalTb={resolvedGoals.team.tb_target / workdays}
+              windowLabel={analysisPeriod === 'all' ? 'Hela lagets historik' : `Team · ${monthLabel(selectedMonth)}`}
+              title="Lagets resultatutveckling"
+              defaultMetric="sales"
+              allowedMetrics={['sales', 'tb', 'cum']}
             />
           </div>
 
-          <TeamConnectionsCard report={connectionsReport} />
+          {/* 2. AKTIVITET, KONVERTERING & PRODUKTMIX */}
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="ll-section-head">
+              <span className="ll-kicker ice">2 · Aktivitet, konvertering &amp; produktmix</span>
+              <span className="muted" style={{ fontSize: 12 }}>Timmönster, samtalstratt och fördelning mellan produkter</span>
+            </div>
 
-          <PredictivePerformanceCard report={predictiveReport} />
+            <HourlyPerformanceCard
+              teamEntries={analysisEntries}
+              sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+              today={today}
+              dailyGoalSales={resolvedGoals.team.sales_target / workdays}
+              canEdit={!isManager}
+              defaultFilter="team"
+              hideSellerFilter
+              onSelectDate={(iso) => openRegister({ date: iso })}
+            />
+
+            <div className="grid g-2">
+              <ConversionFunnelCard funnel={funnel} />
+              <ProductMixPro
+                brandSales={brandSales}
+                konsSales={konsSales}
+                unsplitSales={unsplitSales}
+                brandTb={brandTb}
+                konsTb={konsTb}
+              />
+            </div>
+          </div>
+
+          {/* 3. SAMBAND & PROGNOS */}
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="ll-section-head">
+              <span className="ll-kicker">3 · Samband &amp; prognos</span>
+              <span className="muted" style={{ fontSize: 12 }}>Teamets gemensamma samband och månadsprognos</span>
+            </div>
+
+            <div className="grid g-2">
+              <TeamConnectionsCard report={connectionsReport} />
+              <PredictivePerformanceCard report={predictiveReport} />
+            </div>
+          </div>
         </>
       )}
 

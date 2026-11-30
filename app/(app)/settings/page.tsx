@@ -471,8 +471,8 @@ export default function SettingsPage() {
             </div>
             <div className="setting-row">
               <div style={{ flex: 1 }}>
-                <div className="s-title">Rörelse</div>
-                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio (subtil ljusdesign & animationer) eller Tyst läge.'}</div>
+                <div className="s-title">3D-bakgrund &amp; rörelse</div>
+                <div className="s-desc">{reducedMotion ? 'Reducerad rörelse aktiv i OS.' : 'Studio (3D-bakgrund, ljusdesign & animationer) eller Tyst läge.'}</div>
               </div>
               <div className="segmented">
                 <button className={motionMode === 'studio' ? 'on' : ''} onClick={() => setMotionMode('studio')}>Studio</button>

@@ -6,7 +6,6 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { FocusModeView } from '@/components/focus-mode';
 import { DailyBrainCard } from '@/components/daily-brain-card';
-import { SmartDayPlannerCard } from '@/components/smart-day-planner';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { useQuickPlus } from '@/components/use-quick-plus';
@@ -503,6 +502,11 @@ export default function DashboardPage() {
                   : `Dagsmål nått${todaySales > dailyTarget ? ` (+${fmt(todaySales - dailyTarget)})` : ''}`
                 : `${fmt(remainingToday)} kvar till dagsmål`}
             </Badge>
+            {!isManager && (
+              <Link href="/tools?tool=planner" className="btn btn-xs btn-ghost">
+                <Icon name="clock" size={12} /> Dagsplanerare
+              </Link>
+            )}
             <Link href="/goals" className="btn btn-xs btn-ghost">
               Ändra dagsmål <Icon name="arrow-right" size={12} />
             </Link>
@@ -544,22 +548,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </SpotlightSurface>
-
-      {/* 1B. SMART DAY PLANNER — Stödjande dagsplanering (progressivt kompakt för säljare) */}
-      {!isManager && (
-        <div id="day-planner">
-          <SmartDayPlannerCard
-            dailySalesGoal={dailyTarget}
-            dailyTbGoal={dailyTbTarget}
-            todaySales={todaySales}
-            todayTb={todayTb}
-            historicalSalesPerHour={personalHoursLedger.salesPerHour}
-            historicalCallsPerSale={personalCallsPerSale}
-            historicalAvgTb={personalAvgTb}
-            compact
-          />
-        </div>
-      )}
 
       {/* 2. VECKA & MÅNAD — Snabb målstatus utan upprepning av detaljanalys */}
       <section className="grid g-2" aria-label="Vecka och månad i korthet">
@@ -796,6 +784,9 @@ export default function DashboardPage() {
           <div className="ll-dash-radar-drawer">
             <Link href="/tools?tool=simulator" className="btn btn-xs btn-ghost">
               What-If Simulator
+            </Link>
+            <Link href="/tools?tool=planner" className="btn btn-xs btn-ghost">
+              Dagsplanerare
             </Link>
             <Link href="/tools?tool=replay" className="btn btn-xs btn-ghost">
               Day Replay

@@ -166,12 +166,36 @@ export function buildCommands(): Command[] {
       keywords: 'what-if simulator simulera timmar svarsfrekvens sälj per timme scenario verktyg',
     },
     {
+      id: 'nav:/tools?tool=planner',
+      label: 'Verktyg · Dagsplanerare',
+      group: 'Navigera',
+      icon: 'clock',
+      action: { type: 'navigate', href: '/tools?tool=planner' },
+      keywords: 'dagsplanerare smart day planner timmar samtal takt idag verktyg',
+    },
+    {
+      id: 'nav:/tools?tool=ask',
+      label: 'Verktyg · Snabbfråga (AI)',
+      group: 'Navigera',
+      icon: 'sparkles',
+      action: { type: 'navigate', href: '/tools?tool=ask' },
+      keywords: 'ask label lab snabbfråga ai siffror verktyg',
+    },
+    {
       id: 'nav:/tools?tool=replay',
       label: 'Verktyg · Dags-replay (Timme för timme)',
       group: 'Navigera',
       icon: 'play',
       action: { type: 'navigate', href: '/tools?tool=replay' },
       keywords: 'replay dagsreplay timmar dagsförlopp verktyg',
+    },
+    {
+      id: 'nav:/tools?tool=impact',
+      label: 'Verktyg · Pacing & Anomalier',
+      group: 'Navigera',
+      icon: 'activity',
+      action: { type: 'navigate', href: '/tools?tool=impact' },
+      keywords: 'pacing anomalier varningar tb effekt revenue impact verktyg',
     },
     {
       id: 'nav:/tools?tool=ops',
@@ -298,11 +322,11 @@ export function buildDynamicPersonAndPeriodCommands(params: {
     periods.push({
       id: 'act:smart-day-planner',
       label: 'Smart Day Planner · Planera resten av dagen',
-      meta: 'Dashboard',
+      meta: 'Verktyg',
       group: 'Åtgärder' as const,
       icon: 'clock' as const,
-      action: { type: 'navigate' as const, href: '/#day-planner' },
-      keywords: 'smart day planner dagsplan arbetstimmar takt planering idag',
+      action: { type: 'navigate' as const, href: '/tools?tool=planner' },
+      keywords: 'smart day planner dagsplan arbetstimmar takt planering idag verktyg',
     });
   }
 

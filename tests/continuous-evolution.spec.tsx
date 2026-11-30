@@ -143,16 +143,18 @@ describe('Label Lab Continuous Evolution Invariants', () => {
     );
 
     await waitFor(() => expect(view.container.textContent).toContain('Öppna Sales Radar'));
+    expect(view.container.textContent).not.toContain('SMART DAY PLANNER');
     expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeNull();
 
     const toggleBtn = view.getByRole('button', { name: /Moduler/i });
     fireEvent.click(toggleBtn);
     await waitFor(() => expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeTruthy());
+    expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).toContain('Dagsplanerare');
     expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).toContain('Day Replay');
     expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).not.toContain('Digital Twin');
   });
 
-  it('ToolsHubPage keeps Team Digital Twin out of seller tool bar while surfacing What-If Simulator', async () => {
+  it('ToolsHubPage keeps Team Digital Twin out of seller tool bar while surfacing What-If Simulator, Dagsplanerare & Fokusläge', async () => {
     mockPathname = '/tools';
     const today = '2026-11-18';
     const entries = [makeEntry('stille', '2026-11-10', 8), makeEntry('stille', today, 6)];
@@ -184,9 +186,16 @@ describe('Label Lab Continuous Evolution Invariants', () => {
 
     await waitFor(() => expect(view.container.textContent).toContain('Label Lab Verktyg'));
     expect(view.container.textContent).toContain('What-If Simulator');
+    expect(view.container.textContent).toContain('Dagsplanerare');
+    expect(view.container.textContent).toContain('Fokusläge');
     // Seller tab bar excludes manager-only Team Digital Twin
     const tabsText = [...view.container.querySelectorAll('.ll-radar-tab')].map((b) => b.textContent).join(' | ');
     expect(tabsText).not.toContain('Team Digital Twin');
+
+    const plannerBtn = [...view.container.querySelectorAll('.ll-radar-tab')].find((b) => b.textContent?.includes('Dagsplanerare')) as HTMLButtonElement;
+    expect(plannerBtn).toBeTruthy();
+    fireEvent.click(plannerBtn);
+    await waitFor(() => expect(view.container.textContent).toContain('SMART DAY PLANNER'));
   });
 
   it('SettingsPage puts technical HeroBase03 and System Database details inside collapsible disclosure cards', async () => {

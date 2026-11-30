@@ -382,7 +382,9 @@ export default function GoalsPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">PERSONLIGT · MÅLSTYRNING</span>
+          <span className="ll-kicker aqua">
+            {isManager ? 'MÅLSTYRNING · CHEF' : 'PERSONLIGT · MÅLSTYRNING'}
+          </span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Mina mål</h1>
           <p className="ll-subtitle">
             Planera din månad, vecka och arbetsdag på ett ställe.
@@ -419,6 +421,11 @@ export default function GoalsPage() {
             </select>
           )}
 
+          {isManager && (
+            <Link href="/team" className="btn btn-sm btn-ghost">
+              Teamöversikt <Icon name="arrow-right" size={13} />
+            </Link>
+          )}
           <Link href="/month" className="btn btn-sm btn-ghost">
             Öppna Månad <Icon name="arrow-right" size={13} />
           </Link>

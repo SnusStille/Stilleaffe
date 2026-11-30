@@ -12,7 +12,7 @@ import { Modal } from './ui';
 import { CommandPalette } from './command-palette';
 import { DailyFocusModal } from './daily-focus';
 import { ShortcutsModal } from './shortcuts';
-import { PlatinumAurora } from './platinum-backdrop';
+import { PlatinumAurora, studioSceneModeForPath } from './platinum-backdrop';
 import { NotificationCenter } from './notification-center';
 import { MiniMusicPlayer } from './mini-player';
 import { LabelLabRadio } from './label-lab-radio';
@@ -292,7 +292,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       case 'toggle-motion': {
         const next = motionMode === 'studio' ? 'quiet' : 'studio';
         setMotionMode(next);
-        return toast(next === 'studio' ? 'Studio-läge: full rörelse.' : 'Tyst läge: minimal rörelse.', 'info');
+        return toast(next === 'studio' ? 'Studio-läge: 3D-bakgrund & full rörelse.' : 'Tyst läge: minimal rörelse.', 'info');
       }
       case 'toggle-sidebar': {
         const next = !sidebarCollapsed;
@@ -390,7 +390,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       data-motion={motionMode}
       onPointerMove={onShellPointerMove}
     >
-      <PlatinumAurora active={motionMode === 'studio'} />
+      <PlatinumAurora
+        active={motionMode === 'studio'}
+        mode={studioSceneModeForPath(pathname)}
+      />
       <div className="shell-lantern" aria-hidden="true" />
 
       <aside className={`sidebar${sidebarCollapsed ? ' collapsed' : ''}`} aria-label="Huvudnavigation">
