@@ -78,6 +78,16 @@ describe('MotivationPage UI', () => {
     expect(view.container.querySelectorAll('.mot-lane').length).toBe(0);
   });
 
+  it('surfaces instant stream flash card when clicking Ny mening in stream mode', async () => {
+    const view = render(<MotivationPage />);
+    const newBtn = view.getByRole('button', { name: /Ny mening/i });
+    fireEvent.click(newBtn);
+    await waitFor(() => {
+      expect(view.container.querySelector('.mot-flash-card')).toBeTruthy();
+      expect(view.container.querySelector('.mot-flash-quote')?.textContent).toBeTruthy();
+    });
+  });
+
   it('filters by category and surfaces new quotes immediately on button click', () => {
     mockReduced = true;
     const view = render(<MotivationPage />);

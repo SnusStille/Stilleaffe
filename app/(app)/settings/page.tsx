@@ -292,7 +292,7 @@ export default function SettingsPage() {
                 <span className="ll-kicker">Konto</span>
                 <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>{me.display_name}</h2>
               </div>
-              <Badge tone={isManager ? 'violet' : 'mint'}>{isManager ? 'Chef' : 'Säljare'}</Badge>
+              <Badge tone={isManager ? 'ice' : 'aqua'}>{isManager ? 'Chef' : 'Säljare'}</Badge>
             </div>
 
             <div className="row" style={{ gap: 12, marginBottom: 16 }}>
@@ -310,9 +310,9 @@ export default function SettingsPage() {
             </div>
 
             <div style={{ fontSize: 12.5, color: 'var(--mu)', paddingTop: 12, borderTop: '1px solid var(--bd)' }}>
-              Mål per månad sätts och sparas direkt i{' '}
-              <Link href="/month" style={{ color: 'var(--mint)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                Månad
+              Mål för dag, vecka och månad sätts i{' '}
+              <Link href="/goals" style={{ color: 'var(--aqua-2)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                Mål
               </Link>.
             </div>
           </section>
@@ -742,30 +742,22 @@ export default function SettingsPage() {
               </section>
 
               <section className="card">
-              <span className="ll-kicker aqua">Integritet &amp; Data</span>
-              <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; cookie-samtycke</h2>
-              <p style={{ fontSize: 13, color: 'var(--tx-2)', marginTop: 8, lineHeight: 1.6 }}>
-                Alla siffror, dagliga fokusmål och chattmeddelanden skyddas av rollbaserad behörighet och Row Level Security i Supabase. Endast du kan logga och redigera dina egna säljdagar.
-              </p>
-              <div className="ll-kv-list" style={{ marginTop: 14 }}>
-                <div className="ll-kv">
-                  <span>Sparade preferenser</span>
-                  <b>{consent.preferences ? 'Aktiverat' : 'Bara nödvändiga'}</b>
+                <span className="ll-kicker aqua">Integritet &amp; Data</span>
+                <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Säker lagring &amp; behörighet</h2>
+                <p style={{ fontSize: 13, color: 'var(--tx-2)', marginTop: 8, lineHeight: 1.6 }}>
+                  Alla siffror, dagliga fokusmål och chattmeddelanden skyddas av rollbaserad behörighet och Row Level Security i Supabase. Endast du kan logga och redigera dina egna säljdagar.
+                </p>
+                <div className="ll-kv-list" style={{ marginTop: 14 }}>
+                  <div className="ll-kv">
+                    <span>Sparade preferenser</span>
+                    <b>{consent.preferences ? 'Aktiverat' : 'Bara nödvändiga'}</b>
+                  </div>
+                  <div className="ll-kv">
+                    <span>Analys &amp; tredjepart</span>
+                    <b>{consent.analytics || consent.marketing ? 'Anpassad' : 'Blockerat'}</b>
+                  </div>
                 </div>
-                <div className="ll-kv">
-                  <span>Analys &amp; tredjepart</span>
-                  <b>{consent.analytics || consent.marketing ? 'Anpassad' : 'Blockerat'}</b>
-                </div>
-              </div>
-              <div className="row" style={{ gap: 8, marginTop: 14 }}>
-                <button type="button" className="btn btn-sm" onClick={openCookieSettings}>
-                  <Icon name="shield" size={14} /> Cookie-inställningar
-                </button>
-                <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
-                  Integritetspolicy
-                </a>
-              </div>
-            </section>
+              </section>
             </>
           )}
         </div>

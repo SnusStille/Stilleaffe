@@ -77,6 +77,7 @@ export default function AiCoachPage() {
 
   const [status, setStatus] = useState<AiCoachStatus>(() => getAiCoachStatus());
   const [statusLoading, setStatusLoading] = useState(true);
+  const [probing, setProbing] = useState(false);
   const [threads, setThreads] = useState<CoachThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string>('');
   const [draft, setDraft] = useState('');
@@ -261,6 +262,35 @@ export default function AiCoachPage() {
       }),
     [me, isManager, managerScope, data, goalsByUser],
   );
+
+  async function probeLiveConnection() {
+    if (probing) return;
+    setProbing(true);
+    try {
+      const res = await fetch('/api/ai-coach?probe=1', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const json = await res.json().catch(() => null);
+      if (json && typeof json.connected === 'boolean') {
+        setStatus({
+          connected: Boolean(json.connected),
+          provider: String(json.provider || 'Anthropic Claude'),
+          model: json.model ? String(json.model) : null,
+          reason: String(json.reason || ''),
+        });
+      }
+      if (json?.liveProbe?.ok) {
+        toast(`Anslutning verifierad (${shortModelLabel(json.liveProbe.modelUsed)}, ${json.liveProbe.latencyMs} ms).`);
+      } else {
+        toast(json?.liveProbe?.error || 'Kunde inte verifiera anslutning mot Anthropic Claude.', 'err');
+      }
+    } catch {
+      toast('Nätverksfel vid kontroll mot AI-tjänsten.', 'err');
+    } finally {
+      setProbing(false);
+    }
+  }
 
   function startNewChat() {
     if (streaming) cancelGeneration();
@@ -599,6 +629,17 @@ export default function AiCoachPage() {
                 ? `Ansluten · ${shortModelLabel(status.model)}`
                 : 'Nyckel saknas i miljö'}
           </Badge>
+          {status.connected && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => void probeLiveConnection()}
+              disabled={probing || streaming}
+              title="Gör ett skarpt testanrop mot Anthropic Claude"
+            >
+              <Icon name="refresh" size={13} /> {probing ? 'Testar…' : 'Testa AI'}
+            </button>
+          )}
         </div>
       </header>
 

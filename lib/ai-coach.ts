@@ -22,10 +22,11 @@ export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-5-20250929';
 
 export const ANTHROPIC_FALLBACK_MODELS = [
   'claude-sonnet-4-5-20250929',
+  'claude-sonnet-4-5',
   'claude-sonnet-4-20250514',
   'claude-3-7-sonnet-20250219',
-  'claude-3-5-sonnet-20241022',
   'claude-haiku-4-5-20251001',
+  'claude-haiku-4-5',
 ] as const;
 
 /** Known legacy/non-existent model aliases that should fall back automatically. */
