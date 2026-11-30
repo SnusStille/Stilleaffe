@@ -60,11 +60,11 @@ export const LABEL_LAB_RADIO_SHARE_URL =
   'https://open.spotify.com/playlist/3SvjoGoo8opOcxKzgijuyE?si=cbf395e5996b4d8c';
 
 export const CURATED_SPOTIFY_PLAYLISTS: readonly CuratedSpotifyPlaylist[] = [
-  buildPlaylist('37i9dQZF1DXa8NOEUWPn9W', 'Housewerk', '100+ House-låtar · Spotify'),
   LABEL_LAB_RADIO_PLAYLIST,
+  buildPlaylist('37i9dQZF1DXa8NOEUWPn9W', 'Housewerk', '100+ House-låtar · Spotify'),
 ];
 
-export const HOUSE_SPOTIFY_PLAYLIST = CURATED_SPOTIFY_PLAYLISTS[0];
+export const HOUSE_SPOTIFY_PLAYLIST = CURATED_SPOTIFY_PLAYLISTS[1];
 
 /**
  * Parses a standard Spotify share URL or spotify: URI into a safe official

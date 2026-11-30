@@ -108,21 +108,23 @@ describe('MotivationPage UI (Real Spotify Music + Quote Stage)', () => {
     expect(secondText).not.toEqual(firstText);
   });
 
-  it('delivers House-only Spotify playlist with zero synthetic melody tracks and opens Spotify account connect modal', async () => {
+  it('delivers official Label Lab Radio Spotify playlist with zero synthetic melody tracks and opens Spotify account connect modal', async () => {
     const view = render(<MotivationPage />);
 
-    // Synthetic melody tracks are removed completely from /motivation
+    // Synthetic melody tracks and previous Housewerk default are removed completely from /motivation
     expect(view.container.textContent).not.toContain('CHICAGO NIGHTS');
     expect(view.container.textContent).not.toContain('RIVIERA FUNK');
     expect(view.container.textContent).not.toContain('Dynamisk kurva');
     expect(view.container.textContent).not.toContain('Beast Mode');
+    expect(view.container.textContent).not.toContain('Housewerk');
 
-    // Dedicated House playlist loaded out of the box
-    expect(view.container.textContent).toContain('Housewerk');
+    // Dedicated Label Lab Radio playlist loaded out of the box
+    expect(view.container.textContent).toContain('LABEL LAB RADIO');
+    expect(view.container.textContent).toContain('Officiell Label Lab Radio · Spotify');
     expect(view.container.querySelector('.mot-stage')?.classList.contains('is-stream')).toBe(true);
     const iframe = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
     expect(iframe).toBeTruthy();
-    expect(iframe.src).toContain('open.spotify.com/embed/playlist/37i9dQZF1DXa8NOEUWPn9W');
+    expect(iframe.src).toContain('open.spotify.com/embed/playlist/3SvjoGoo8opOcxKzgijuyE');
 
     // Opens "Koppla ditt Spotify-konto" modal cleanly
     fireEvent.click(view.getByRole('button', { name: /Koppla Spotify-konto/i }));

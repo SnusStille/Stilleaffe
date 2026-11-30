@@ -213,7 +213,7 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
     expect(calls.some((c) => c.body?.action === 'edit' && c.body?.body === 'Uppdaterat meddelande')).toBe(true);
   });
 
-  it('Motivation loads clean Housewerk Spotify playlist and opens Spotify account connect modal', async () => {
+  it('Motivation loads official Label Lab Radio Spotify playlist and opens Spotify account connect modal', async () => {
     const today = todayISO();
     const { default: MotivationPage } = await import('@/app/(app)/motivation/page');
     vi.stubGlobal(
@@ -224,13 +224,14 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
     );
 
     const view = render(<AppProvider user={ME}><MotivationPage /></AppProvider>);
-    await waitFor(() => expect(view.container.textContent).toContain('Housewerk'));
+    await waitFor(() => expect(view.container.textContent).toContain('Officiell Label Lab Radio · Spotify'));
     expect(view.container.textContent).not.toContain('CHICAGO NIGHTS');
     expect(view.container.textContent).not.toContain('RapCaviar');
+    expect(view.container.textContent).not.toContain('Housewerk');
 
     const iframe = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
     expect(iframe).toBeTruthy();
-    expect(iframe.src).toBe('https://open.spotify.com/embed/playlist/37i9dQZF1DXa8NOEUWPn9W?theme=0');
+    expect(iframe.src).toBe('https://open.spotify.com/embed/playlist/3SvjoGoo8opOcxKzgijuyE?theme=0');
 
     fireEvent.click(screen.getByRole('button', { name: /Koppla Spotify-konto/i }));
     await waitFor(() => expect(document.body.textContent).toContain('Logga in på Spotify'));

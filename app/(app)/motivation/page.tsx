@@ -12,7 +12,8 @@ import {
   type MotivationQuote,
 } from '@/lib/motivation-quotes';
 import {
-  HOUSE_SPOTIFY_PLAYLIST,
+  LABEL_LAB_RADIO_PLAYLIST,
+  LABEL_LAB_RADIO_SHARE_URL,
   SPOTIFY_PKCE_CLIENT_KEY,
   SPOTIFY_PKCE_VERIFIER_KEY,
   SPOTIFY_TOKEN_STORAGE_KEY,
@@ -70,10 +71,10 @@ export default function MotivationPage() {
   const [tabHidden, setTabHidden] = useState<boolean>(false);
   const [laneEpoch, setLaneEpoch] = useState<number>(0);
 
-  // Clean House-only Spotify playlist + optional personal account connection
-  const [activeTitle, setActiveTitle] = useState<string>(HOUSE_SPOTIFY_PLAYLIST.name);
-  const [activeSub, setActiveSub] = useState<string>(HOUSE_SPOTIFY_PLAYLIST.tag);
-  const [spotifyTarget, setSpotifyTarget] = useState<SpotifyEmbedTarget>(HOUSE_SPOTIFY_PLAYLIST.target);
+  // Official Label Lab Radio Spotify playlist + optional personal account connection
+  const [activeTitle, setActiveTitle] = useState<string>(LABEL_LAB_RADIO_PLAYLIST.name);
+  const [activeSub, setActiveSub] = useState<string>(LABEL_LAB_RADIO_PLAYLIST.tag);
+  const [spotifyTarget, setSpotifyTarget] = useState<SpotifyEmbedTarget>(LABEL_LAB_RADIO_PLAYLIST.target);
 
   const envClientId = (process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || '').trim();
   const [connectModalOpen, setConnectModalOpen] = useState(false);
@@ -262,9 +263,9 @@ export default function MotivationPage() {
   function disconnectSpotifyAccount() {
     setSpotifyProfile(null);
     setUserPlaylists([]);
-    setSpotifyTarget(HOUSE_SPOTIFY_PLAYLIST.target);
-    setActiveTitle(HOUSE_SPOTIFY_PLAYLIST.name);
-    setActiveSub(HOUSE_SPOTIFY_PLAYLIST.tag);
+    setSpotifyTarget(LABEL_LAB_RADIO_PLAYLIST.target);
+    setActiveTitle(LABEL_LAB_RADIO_PLAYLIST.name);
+    setActiveSub(LABEL_LAB_RADIO_PLAYLIST.tag);
     try { localStorage.removeItem(SPOTIFY_TOKEN_STORAGE_KEY); } catch {}
     toast('Spotify-kontot kopplades bort.');
   }
@@ -384,13 +385,13 @@ export default function MotivationPage() {
         </span>
       </div>
 
-      {/* CLEAN HOUSE-ONLY SPOTIFY STUDIO */}
-      <section className="card mot-player-card" aria-label="Spotify House Studio">
+      {/* OFFICIAL LABEL LAB RADIO SPOTIFY STUDIO */}
+      <section className="card mot-player-card" aria-label="Spotify Label Lab Radio">
         <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
           <div>
             <div className="row" style={{ gap: 8, alignItems: 'center' }}>
               <span className="live-dot aqua" />
-              <span className="ll-kicker aqua" style={{ margin: 0 }}>SPOTIFY · HOUSE MUSIC</span>
+              <span className="ll-kicker aqua" style={{ margin: 0 }}>SPOTIFY · LABEL LAB RADIO</span>
               {spotifyProfile && (
                 <Badge tone="mint">Kopplad: {spotifyProfile.display_name}</Badge>
               )}
@@ -401,7 +402,7 @@ export default function MotivationPage() {
 
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <a
-              href={spotifyTarget.shareUrl}
+              href={spotifyTarget.id === LABEL_LAB_RADIO_PLAYLIST.id ? LABEL_LAB_RADIO_SHARE_URL : spotifyTarget.shareUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-sm btn-ghost"
@@ -431,15 +432,15 @@ export default function MotivationPage() {
             <div className="mot-playlist-grid">
               <button
                 type="button"
-                className={`mot-playlist-chip ${spotifyTarget.id === HOUSE_SPOTIFY_PLAYLIST.id ? 'on' : ''}`}
+                className={`mot-playlist-chip ${spotifyTarget.id === LABEL_LAB_RADIO_PLAYLIST.id ? 'on' : ''}`}
                 onClick={() => {
-                  setSpotifyTarget(HOUSE_SPOTIFY_PLAYLIST.target);
-                  setActiveTitle(HOUSE_SPOTIFY_PLAYLIST.name);
-                  setActiveSub(HOUSE_SPOTIFY_PLAYLIST.tag);
+                  setSpotifyTarget(LABEL_LAB_RADIO_PLAYLIST.target);
+                  setActiveTitle(LABEL_LAB_RADIO_PLAYLIST.name);
+                  setActiveSub(LABEL_LAB_RADIO_PLAYLIST.tag);
                 }}
               >
-                <strong>{HOUSE_SPOTIFY_PLAYLIST.name}</strong>
-                <span>{HOUSE_SPOTIFY_PLAYLIST.tag}</span>
+                <strong>{LABEL_LAB_RADIO_PLAYLIST.name}</strong>
+                <span>{LABEL_LAB_RADIO_PLAYLIST.tag}</span>
               </button>
               {userPlaylists.map((pl) => (
                 <button
@@ -485,7 +486,7 @@ export default function MotivationPage() {
           <div className="ll-info-box mint" style={{ lineHeight: 1.55 }}>
             <strong>Spela alla låtar i full längd:</strong>
             <div style={{ marginTop: 4 }}>
-              Logga in på ditt Spotify-konto i webbläsaren så spelas hela House-listan utan 30-sekundersförhandsgranskning.
+              Logga in på ditt Spotify-konto i webbläsaren så spelas hela Label Lab Radio-listan utan 30-sekundersförhandsgranskning.
             </div>
             <div style={{ marginTop: 10 }}>
               <a
