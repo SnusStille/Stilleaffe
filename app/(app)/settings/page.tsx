@@ -613,6 +613,12 @@ export default function SettingsPage() {
                             : 'Väntar på synk'}
                         </Badge>
                       </div>
+                      <div className="ll-kv">
+                        <span>Tidsuppdelning</span>
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          Ready-tid, samtalstid &amp; paustid lagras separat — inga estimat blandas som arbetstid
+                        </span>
+                      </div>
                     </div>
 
                     {!hero.configured && (

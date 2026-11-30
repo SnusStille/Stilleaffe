@@ -43,6 +43,12 @@ export function HourlyPerformanceCard({
     return teamEntries.filter((e) => e.seller_username === sellerFilter);
   }, [teamEntries, sellers, sellerFilter]);
 
+  const scopedAvgTbPerSale = useMemo(() => {
+    const s = scopedEntries.reduce((sum, e) => sum + Number(e.sales || 0), 0);
+    const t = scopedEntries.reduce((sum, e) => sum + Number(e.tb_sek || 0), 0);
+    return s > 0 ? Math.round(t / s) : null;
+  }, [scopedEntries]);
+
   const hourlyMatrix = useMemo(
     () => buildHourlyPerformanceMatrix({ entries: scopedEntries, metric }),
     [scopedEntries, metric],
@@ -233,7 +239,7 @@ export function HourlyPerformanceCard({
                         </b>
                         :{' '}
                         {selectedSlot.observed
-                          ? `${fmt(selectedSlot.sales)} sälj · ${fmt(selectedSlot.calls)} samtal · ${fmt(selectedSlot.contacts)} kontakter`
+                          ? `${fmt(selectedSlot.sales)} sälj · ${fmt(selectedSlot.calls)} samtal · ${fmt(selectedSlot.contacts)} kontakter${selectedSlot.sales > 0 && scopedAvgTbPerSale != null ? ` · ~${fmtMoney(selectedSlot.sales * scopedAvgTbPerSale)} est. TB` : ''}`
                           : 'Ingen observerad aktivitet (lucka)'}
                       </span>
                     ) : hourlyMatrix.peakSlot ? (
@@ -300,8 +306,8 @@ export function HourlyPerformanceCard({
                         }}
                       />
                     </div>
-                    <span className="ll-dna-val">
-                      {w.days > 0 ? `${f1(w.avgSales)}/d` : '—'}
+                    <span className="ll-dna-val" title={w.days > 0 ? `${f1(w.avgSales)} sälj/dag · ${fmtMoney(w.avgTb)} TB/dag` : undefined}>
+                      {w.days > 0 ? `${f1(w.avgSales)}/d · ${fmtMoney(w.avgTb)}` : '—'}
                     </span>
                   </div>
                 );

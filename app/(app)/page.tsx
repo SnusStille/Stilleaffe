@@ -29,6 +29,7 @@ import {
 } from '@/lib/calc';
 import { buildWeeklySprint } from '@/lib/compass';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
+import { buildAiSalesIntelligence, buildSalesRadarData } from '@/lib/evolution-engine';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
@@ -283,6 +284,56 @@ export default function DashboardPage() {
   );
   const teamAvgTbPerSale = teamSales > 0 ? Math.round(teamTb / teamSales) : null;
   const teamForecastSales = elapsed > 0 ? Math.round((teamSales / elapsed) * workdays) : null;
+
+  const dashRadar = useMemo(() => {
+    const scope = isManager ? 'team' : 'personal';
+    const targetSales = isManager ? resolvedGoals.team.sales_target : personalTarget.sales_target;
+    const targetTb = isManager ? resolvedGoals.team.tb_target : personalTarget.tb_target;
+    const plannedHours = isManager
+      ? resolvedGoals.team.planned_hours
+      : resolvedGoals.personal[mySubjectUsername]?.planned_hours ?? primarySeller?.goals.planned_hours ?? null;
+    const allSellerEntries = allEntries.filter((e) => sellers.some((s) => s.username === e.seller_username));
+    return buildSalesRadarData({
+      scope,
+      username: isManager ? 'team' : me.username,
+      displayName: isManager ? 'Hela teamet' : me.display_name,
+      monthKey: curMonth,
+      allSellerEntries,
+      subjectEntries: isManager ? allSellerEntries : mySourceEntries,
+      targetSales,
+      targetTb,
+      plannedHours,
+      heroBaseStatus: data?.heroBaseStatus,
+      today,
+    });
+  }, [
+    isManager,
+    resolvedGoals,
+    personalTarget,
+    mySubjectUsername,
+    primarySeller?.goals.planned_hours,
+    allEntries,
+    sellers,
+    me.username,
+    me.display_name,
+    curMonth,
+    mySourceEntries,
+    data?.heroBaseStatus,
+    today,
+  ]);
+
+  const topAiSignal = useMemo(() => {
+    const list = buildAiSalesIntelligence({
+      scope: isManager ? 'team' : 'personal',
+      username: isManager ? 'team' : me.username,
+      displayName: isManager ? 'Hela teamet' : me.display_name,
+      monthKey: curMonth,
+      entries: isManager ? allEntries.filter((e) => sellers.some((s) => s.username === e.seller_username)) : mySourceEntries,
+      smartGoal: dashRadar.smartGoal,
+      today,
+    });
+    return list[0] || null;
+  }, [isManager, me.username, me.display_name, curMonth, allEntries, sellers, mySourceEntries, dashRadar.smartGoal, today]);
 
   if (loading) {
     return (
@@ -600,6 +651,36 @@ export default function DashboardPage() {
             </div>
           </div>
         )}
+      </section>
+
+      {/* 4. SALES RADAR & AI SIGNAL — Kompakt direktlänk till /radar */}
+      <section className="card dash-radar-pulse" aria-label="Sales Radar snabbpuls">
+        <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
+              <span className="ll-kicker aqua">SALES RADAR &amp; AI INTELLIGENCE</span>
+              <Badge tone="aqua">Radarindex {dashRadar.overallScore}/100</Badge>
+              {topAiSignal && <Badge tone="default">{topAiSignal.dataKind}</Badge>}
+            </div>
+            <strong style={{ fontSize: 15, display: 'block' }}>
+              {topAiSignal ? topAiSignal.title : `${dashRadar.displayName} · ${dashRadar.smartGoal.statusLabel}`}
+            </strong>
+            <p className="muted" style={{ fontSize: 12.5, marginTop: 3, lineHeight: 1.5 }}>
+              {topAiSignal
+                ? `${topAiSignal.detected} ${topAiSignal.recommendation}`
+                : dashRadar.smartGoal.hoursLedger.dataQualityNote}
+            </p>
+          </div>
+
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <Link href="/radar" className="btn btn-primary btn-sm">
+              <Icon name="activity" size={14} /> Öppna Sales Radar
+            </Link>
+            <Link href="/month?view=analys" className="btn btn-sm btn-ghost">
+              Simulator <Icon name="arrow-right" size={13} />
+            </Link>
+          </div>
+        </div>
       </section>
     </div>
   );

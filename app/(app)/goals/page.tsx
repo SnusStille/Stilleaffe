@@ -8,21 +8,19 @@ import { Badge, Progress, Skeleton } from '@/components/ui';
 import {
   addDays,
   currentMonthKey,
-  f1,
   fmt,
   fmtMoney,
-  isWorkday,
   monthBounds,
   monthLabel,
   monthOptions,
   pct,
   todayISO,
   weekMonday,
-  workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
-import { requiredDailyRate } from '@/lib/simulator';
+import { buildSmartGoalEngine } from '@/lib/evolution-engine';
+import { SmartGoalEngineCard } from '@/components/smart-goal-engine-card';
 import type { Entry, Goals } from '@/lib/types';
 
 function nextMonthKey(monthKey: string): string {
@@ -85,6 +83,7 @@ export default function GoalsPage() {
   const personalMonthGoal = resolvedGoals.personal[activeSellerUsername] || {
     sales_target: activeSeller?.goals.monthly_sales || 140,
     tb_target: activeSeller?.goals.monthly_tb || 60000,
+    planned_hours: activeSeller?.goals.planned_hours ?? null,
     goal_note: '',
   };
 
@@ -154,12 +153,6 @@ export default function GoalsPage() {
   );
   const actualMonthSales = monthEntriesList.reduce((s, e) => s + Number(e.sales || 0), 0);
   const actualMonthTb = monthEntriesList.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-  const loggedDays = monthEntriesList.length;
-
-  const monthHoursRows = monthEntriesList.filter((e) => e.hours != null && Number(e.hours) > 0);
-  const loggedHours = monthHoursRows.reduce((s, e) => s + Number(e.hours || 0), 0);
-  const salesWithHours = monthHoursRows.reduce((s, e) => s + Number(e.sales || 0), 0);
-  const salesPerHour = loggedHours > 0 ? salesWithHours / loggedHours : null;
 
   const mon = weekMonday(today);
   const sun = addDays(mon, 6);
@@ -178,20 +171,6 @@ export default function GoalsPage() {
   const actualDayTb = todayEntriesList.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
 
   const workdays = Math.max(1, workdaysInMonth(selectedMonth));
-  const isCurrent = selectedMonth === curMonth;
-  const isFuture = selectedMonth > curMonth;
-  const isPast = selectedMonth < curMonth;
-
-  const elapsedWorkdays = isCurrent
-    ? Math.max(1, today < selBounds.start ? 0 : workdaysBetween(selBounds.start, today > selBounds.end ? selBounds.end : today))
-    : isPast
-      ? workdays
-      : 0;
-  const remainingWorkdays = isCurrent
-    ? Math.max(0, workdays - elapsedWorkdays + (isWorkday(today) && today <= selBounds.end ? 1 : 0))
-    : isFuture
-      ? workdays
-      : 0;
 
   const parsedMonthSales = Math.max(0, Math.round(Number(monthSales) || 0));
   const parsedMonthTb = Math.max(0, Math.round(Number(monthTb) || 0));
@@ -203,133 +182,60 @@ export default function GoalsPage() {
   const monthPacePct = pct(actualMonthSales, parsedMonthSales);
   const weekPacePct = pct(actualWeekSales, parsedWeekSales);
   const dayPacePct = pct(actualDaySales, parsedDaySales);
-  const expectedPacePct = isCurrent ? pct(elapsedWorkdays, workdays) : isPast ? 100 : 0;
 
-  const needPerDay = isCurrent || isFuture
-    ? requiredDailyRate({
-        current: actualMonthSales,
-        target: parsedMonthSales,
-        remainingWorkdays: Math.max(1, remainingWorkdays),
-      })
-    : null;
+  const smartSnapshot = useMemo(
+    () =>
+      buildSmartGoalEngine({
+        scope: 'personal',
+        username: activeSellerUsername,
+        displayName: activeSeller?.display_name || me.display_name,
+        monthKey: selectedMonth,
+        entries: subjectEntries,
+        targetSales: parsedMonthSales,
+        targetTb: parsedMonthTb,
+        explicitPlannedHours: personalMonthGoal.planned_hours,
+        defaultHoursPerWorkday: data?.dailyMissionBridge?.workHours ?? null,
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [
+      activeSellerUsername,
+      activeSeller?.display_name,
+      me.display_name,
+      selectedMonth,
+      subjectEntries,
+      parsedMonthSales,
+      parsedMonthTb,
+      personalMonthGoal.planned_hours,
+      data?.dailyMissionBridge?.workHours,
+      data?.heroBaseStatus,
+      today,
+    ],
+  );
 
-  const needTbPerDay =
-    (isCurrent || isFuture) && remainingWorkdays > 0
-      ? Math.max(0, parsedMonthTb - actualMonthTb) / remainingWorkdays
-      : null;
-
-  // Smart måltakt — computed strictly from actual logged days & workdays
-  const smartPace = useMemo(() => {
-    const actualAvgPerLoggedDay = loggedDays > 0 ? actualMonthSales / loggedDays : null;
-    const actualTbPerLoggedDay = loggedDays > 0 ? actualMonthTb / loggedDays : null;
-
-    if (isFuture) {
-      const targetPerDay = parsedMonthSales / workdays;
-      return {
-        tone: 'ice' as const,
-        badge: 'Kommande månad',
-        headline: `${workdays} arbetsdagar planerade i ${monthLabel(selectedMonth, 'short')}.`,
-        advice: `För att nå ${fmt(parsedMonthSales)} sälj krävs ${f1(targetPerDay)} sälj/dag (${fmtMoney(parsedMonthTb / workdays)} TB/dag).`,
-        actualAvgPerLoggedDay,
-        actualTbPerLoggedDay,
-      };
+  async function savePlannedHours(plannedHours: number | null) {
+    const res = await fetch('/api/monthly-goals', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        month_key: selectedMonth,
+        scope: 'personal',
+        username: activeSellerUsername,
+        sales_target: parsedMonthSales,
+        tb_target: parsedMonthTb,
+        planned_hours: plannedHours,
+        goal_note: personalMonthGoal.goal_note || '',
+      }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(j?.error || 'Kunde inte spara planerade timmar.', 'err');
+      return;
     }
-
-    if (isPast) {
-      const hit = actualMonthSales >= parsedMonthSales && parsedMonthSales > 0;
-      return {
-        tone: (hit ? 'mint' : 'default') as 'mint' | 'default',
-        badge: hit ? 'Mål nått' : 'Avslutad månad',
-        headline: `${fmt(actualMonthSales)} av ${fmt(parsedMonthSales)} sälj på ${loggedDays} loggade dagar.`,
-        advice:
-          actualAvgPerLoggedDay != null
-            ? `Ditt faktiska snitt var ${f1(actualAvgPerLoggedDay)} sälj/dag och ${fmtMoney(actualTbPerLoggedDay || 0)} TB/dag.`
-            : 'Inga loggade dagar registrerades den här månaden.',
-        actualAvgPerLoggedDay,
-        actualTbPerLoggedDay,
-      };
-    }
-
-    if (parsedMonthSales > 0 && actualMonthSales >= parsedMonthSales) {
-      return {
-        tone: 'mint' as const,
-        badge: 'Mål nått',
-        headline: `Du har redan nått månadsmålet (${fmt(actualMonthSales)} / ${fmt(parsedMonthSales)} sälj).`,
-        advice:
-          actualAvgPerLoggedDay != null
-            ? `Fortsätt på ditt snitt (${f1(actualAvgPerLoggedDay)} sälj/dag) för att bygga ett nytt rekord.`
-            : 'Stark månad! Sätt gärna ett nytt delmål för slutspurten.',
-        actualAvgPerLoggedDay,
-        actualTbPerLoggedDay,
-      };
-    }
-
-    const diffVsExpected = monthPacePct - expectedPacePct;
-    const req = needPerDay?.perDay ?? null;
-
-    if (loggedDays === 0) {
-      return {
-        tone: 'ice' as const,
-        badge: 'Redo att starta',
-        headline: `${remainingWorkdays} arbetsdagar kvar i ${monthLabel(selectedMonth, 'short')}.`,
-        advice:
-          req != null
-            ? `Sikta på ${f1(req)} sälj/dag för att nå ${fmt(parsedMonthSales)} sälj i månaden.`
-            : 'Registrera din första dag så beräknas din smarta måltakt automatiskt.',
-        actualAvgPerLoggedDay,
-        actualTbPerLoggedDay,
-      };
-    }
-
-    if (diffVsExpected >= 6) {
-      return {
-        tone: 'mint' as const,
-        badge: 'Före mål',
-        headline: `Du ligger +${diffVsExpected}% före förväntad takt i ${monthLabel(selectedMonth, 'short')}.`,
-        advice: `Ditt snitt är ${f1(actualAvgPerLoggedDay || 0)} sälj/dag över ${loggedDays} loggade dagar. Behåll ${req != null ? `${f1(req)} sälj/dag` : 'takten'} under kvarvarande ${remainingWorkdays} arbetsdagar så går du förbi målet.`,
-        actualAvgPerLoggedDay,
-        actualTbPerLoggedDay,
-      };
-    }
-
-    if (diffVsExpected >= -8) {
-      return {
-        tone: 'aqua' as const,
-        badge: 'I fas med mål',
-        headline: `Du följer målkurvan (${monthPacePct}% nått vs ${expectedPacePct}% av månaden).`,
-        advice: `Snitt hittills: ${f1(actualAvgPerLoggedDay || 0)} sälj/dag (${loggedDays} dgr). Krav kvar: ${req != null ? `${f1(req)} sälj/dag` : '—'} de sista ${remainingWorkdays} arbetsdagarna.`,
-        actualAvgPerLoggedDay,
-        actualTbPerLoggedDay,
-      };
-    }
-
-    const gapPerDay = req != null && actualAvgPerLoggedDay != null ? req - actualAvgPerLoggedDay : null;
-    return {
-      tone: 'gold' as const,
-      badge: 'Behöver öka takten',
-      headline: `Behöver ${req != null ? `${f1(req)} sälj/dag` : `${fmt(parsedMonthSales - actualMonthSales)} sälj`} för att nå målet.`,
-      advice:
-        gapPerDay != null && gapPerDay > 0
-          ? `Ditt snitt är ${f1(actualAvgPerLoggedDay || 0)} sälj/dag på ${loggedDays} loggade dagar — öka med ${f1(gapPerDay)} sälj/dag över ${remainingWorkdays} kvarvarande arbetsdagar.`
-          : `Fokusera på fler kundkontakter de ${remainingWorkdays} kvarvarande arbetsdagarna.`,
-      actualAvgPerLoggedDay,
-      actualTbPerLoggedDay,
-    };
-  }, [
-    loggedDays,
-    actualMonthSales,
-    actualMonthTb,
-    isFuture,
-    isPast,
-    parsedMonthSales,
-    parsedMonthTb,
-    workdays,
-    selectedMonth,
-    monthPacePct,
-    expectedPacePct,
-    needPerDay?.perDay,
-    remainingWorkdays,
-  ]);
+    await reload();
+    toast('Planerade timmar uppdaterade.');
+  }
 
   function applySuggestedBreakdown() {
     const ms = Math.max(0, Math.round(Number(monthSales) || 0));
@@ -519,53 +425,13 @@ export default function GoalsPage() {
         </div>
       </header>
 
-      {/* 1. Smart måltakt — högst upp direkt under rubriken */}
-      <section className="card smart-pace-card" aria-label="Smart måltakt">
-        <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-          <div>
-            <span className="ll-kicker ice">Smart måltakt · Verkliga data</span>
-            <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>{smartPace.headline}</h2>
-          </div>
-          <Badge tone={smartPace.tone}>{smartPace.badge}</Badge>
-        </div>
-
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
-          {smartPace.advice}
-        </p>
-
-        <div className="ll-strip" style={{ marginTop: 16 }}>
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Faktiskt snitt</span>
-            <span className="ll-strip-val">
-              {smartPace.actualAvgPerLoggedDay != null ? `${f1(smartPace.actualAvgPerLoggedDay)}/dag` : '—'}
-            </span>
-            <span className="ll-strip-sub">
-              {loggedDays} loggade {loggedDays === 1 ? 'dag' : 'dagar'} i {monthLabel(selectedMonth, 'short')}
-            </span>
-          </div>
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Krävs per arbetsdag</span>
-            <span className="ll-strip-val" style={{ color: 'var(--aqua-2)' }}>
-              {needPerDay?.done
-                ? 'Klart!'
-                : needPerDay?.perDay != null
-                  ? `${f1(needPerDay.perDay)}/dag`
-                  : '—'}
-            </span>
-            <span className="ll-strip-sub">
-              {needTbPerDay != null ? `${fmtMoney(needTbPerDay)} TB/dag · ${remainingWorkdays} dgr kvar` : `${workdays} arbetsdagar`}
-            </span>
-          </div>
-          <div className="ll-strip-item">
-            <span className="ll-strip-label">Effektivitet</span>
-            <span className="ll-strip-val">{salesPerHour != null ? `${f1(salesPerHour)}/h` : '—'}</span>
-            <span className="ll-strip-sub">
-              {loggedHours > 0 ? `${f1(loggedHours)} arbetade timmar` : 'Logga timmar för sälj/h'}
-            </span>
-          </div>
-        </div>
-
-        <div className="goals-progress-list">
+      {/* 1. Smart måltakt & Smart Goal Engine — högst upp direkt under rubriken */}
+      <SmartGoalEngineCard
+        snapshot={smartSnapshot}
+        canEditPlannedHours
+        onSavePlannedHours={savePlannedHours}
+      >
+        <div className="goals-progress-list" style={{ marginTop: 14 }}>
           <div className="goals-progress-row">
             <div className="row-between" style={{ fontSize: 12.5 }}>
               <span>Månad ({monthLabel(selectedMonth, 'short')})</span>
@@ -594,7 +460,7 @@ export default function GoalsPage() {
             <Progress value={dayPacePct} tone="aqua" />
           </div>
         </div>
-      </section>
+      </SmartGoalEngineCard>
 
       {/* 2. Samlad panel under Smart måltakt: Enbart antal sälj & TB för månad, vecka & dag */}
       <form className="card goals-unified-card" onSubmit={saveAll}>

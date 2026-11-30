@@ -51,6 +51,7 @@ describe('command palette search', () => {
       '/month',
       '/month?view=analys',
       '/motivation',
+      '/radar',
       '/settings',
       '/team',
       '/team/chat',
@@ -86,7 +87,7 @@ describe('command palette search', () => {
   it('organizes sidebar cleanly into ÖVERSIKT, ARBETE, TEAM, and KONTO without competing items', () => {
     const bySection = (sec: 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
-    expect(bySection('ÖVERSIKT')).toEqual(['/']);
+    expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar']);
     expect(bySection('ARBETE')).toEqual(['/month', '/goals', '/advent', '/history']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
     expect(bySection('KONTO')).toEqual(['/ai-coach', '/motivation', '/settings']);

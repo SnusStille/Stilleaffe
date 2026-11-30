@@ -11,11 +11,13 @@ import { TeamVsMeCard } from '@/components/team-vs-me';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
+import { SellerDnaPanel } from '@/components/seller-dna-panel';
 import {
   computeAdaptiveFunnel,
   computeManagerCoverage,
   computeTeamVsMe,
 } from '@/lib/analytics';
+import { buildSellerDnaProfile } from '@/lib/evolution-engine';
 import { weekDuel } from '@/lib/analysis';
 import {
   currentMonthKey,
@@ -50,6 +52,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
   const [analysisPeriod, setAnalysisPeriod] = useState<'month' | 'all'>('month');
   const [compareSeller, setCompareSeller] = useState<string>('stille');
+  const [dnaSellerUsername, setDnaSellerUsername] = useState<string>(isManager ? 'stille' : me.username);
   const [goalModal, setGoalModal] = useState<{ scope: 'team' | 'personal'; username?: string } | null>(null);
 
   useEffect(() => {
@@ -156,6 +159,29 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     if (!isManager) return me.username;
     return sellers.some((s) => s.username === compareSeller) ? compareSeller : sellers[0]?.username || me.username;
   }, [isManager, me.username, sellers, compareSeller]);
+
+  const dnaSeller = useMemo(
+    () => sellers.find((s) => s.username === dnaSellerUsername) || sellers[0] || null,
+    [sellers, dnaSellerUsername],
+  );
+
+  const sellerDna = useMemo(() => {
+    if (!dnaSeller) return null;
+    const entries =
+      !isManager && dnaSeller.username === me.username && data?.myEntries
+        ? data.myEntries
+        : (dnaSeller.entries as Entry[]);
+    return buildSellerDnaProfile({
+      username: dnaSeller.username,
+      displayName: dnaSeller.display_name,
+      monthKey: selectedMonth,
+      entries,
+      monthlyGoals: data?.monthlyGoals || [],
+      baselineGoals: dnaSeller.goals,
+      heroBaseStatus: data?.heroBaseStatus,
+      today,
+    });
+  }, [dnaSeller, isManager, me.username, data?.myEntries, selectedMonth, data?.monthlyGoals, data?.heroBaseStatus, today]);
 
   const teamVsMe = useMemo(
     () =>
@@ -532,13 +558,22 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
                                 : `${fmt(rowNeed.remaining)} kvar`}
                           </span>
                           {(isManager || row.username === me.username) && (
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-ghost"
-                              onClick={() => setGoalModal({ scope: 'personal', username: row.username })}
-                            >
-                              <Icon name="edit" size={12} /> Mål
-                            </button>
+                            <div className="row" style={{ gap: 4 }}>
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-ghost"
+                                onClick={() => setDnaSellerUsername(row.username)}
+                              >
+                                DNA
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-ghost"
+                                onClick={() => setGoalModal({ scope: 'personal', username: row.username })}
+                              >
+                                <Icon name="edit" size={12} /> Mål
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -548,6 +583,14 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               </div>
             )}
           </section>
+
+          {sellerDna && (
+            <SellerDnaPanel
+              profile={sellerDna}
+              sellerChoices={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+              onSelectSeller={(u) => setDnaSellerUsername(u)}
+            />
+          )}
 
           {/* Manager-only coverage check */}
           {isManager && managerCoverage && (

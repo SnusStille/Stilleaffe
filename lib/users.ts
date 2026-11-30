@@ -96,6 +96,11 @@ export async function getAllGoals(): Promise<Record<string, Goals>> {
 }
 
 export function normalizeGoals(r: any): Goals {
+  const rawPlanned = r?.planned_hours;
+  const parsedPlanned =
+    rawPlanned === null || rawPlanned === undefined || rawPlanned === ''
+      ? null
+      : Number(rawPlanned);
   return {
     daily_sales: Number(r.daily_sales ?? DEFAULT_GOALS.daily_sales) || 0,
     daily_tb: Number(r.daily_tb ?? DEFAULT_GOALS.daily_tb) || 0,
@@ -103,6 +108,7 @@ export function normalizeGoals(r: any): Goals {
     weekly_tb: Number(r.weekly_tb ?? DEFAULT_GOALS.weekly_tb) || 0,
     monthly_sales: Number(r.monthly_sales ?? DEFAULT_GOALS.monthly_sales) || 0,
     monthly_tb: Number(r.monthly_tb ?? DEFAULT_GOALS.monthly_tb) || 0,
+    planned_hours: parsedPlanned != null && Number.isFinite(parsedPlanned) && parsedPlanned >= 0 ? Math.round(parsedPlanned * 10) / 10 : null,
   };
 }
 
