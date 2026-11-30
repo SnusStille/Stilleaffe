@@ -15,13 +15,13 @@ describe('command palette search', () => {
   it('fold strips diacritics and punctuation', () => {
     expect(fold('Månadsresultat')).toBe('manadsresultat');
     expect(fold('  Åtgärder / Inställningar! ')).toBe('atgarder installningar');
-    expect(fold('Julkalendern')).toBe('julkalendern');
+    expect(fold('Julkalender')).toBe('julkalender');
   });
 
   it('ranks prefix matches above substring and fuzzy matches', () => {
     const m = c('m', 'Månad');
     const k = c('k', 'Statistik', 'månad');
-    const f = c('f', 'Inställningar', 'm n a d');
+    const f = c('f', 'Mina inställningar', 'm n a d');
     expect(scoreCommand('månad', m)).toBeGreaterThan(scoreCommand('månad', k));
     expect(scoreCommand('månad', k)).toBeGreaterThan(0);
     expect(scoreCommand('månad', f)).toBe(0);
@@ -29,7 +29,7 @@ describe('command palette search', () => {
   });
 
   it('returns nothing for unrelated queries and keeps order for empty query', () => {
-    const list = [c('a', 'Dashboard'), c('b', 'Team'), c('c', 'Julkalendern')];
+    const list = [c('a', 'Dashboard'), c('b', 'Teamöversikt'), c('c', 'Julkalender')];
     expect(searchCommands('zzzz', list)).toEqual([]);
     expect(searchCommands('', list).map((x) => x.id)).toEqual(['a', 'b', 'c']);
   });
@@ -39,7 +39,7 @@ describe('command palette search', () => {
     expect(searchCommands('kopiera månad', list).map((x) => x.id)).toEqual(['a']);
   });
 
-  it('built-in commands cover the Platinum PERSONLIGT & TEAM navigation and respect roles', () => {
+  it('built-in commands cover the simplified 4-group navigation plus analysis deep links and respect roles', () => {
     const all = buildCommands();
     const hrefs = all.filter((x) => x.action.type === 'navigate').map((x) => (x.action as { href: string }).href);
     expect(hrefs.sort()).toEqual([
@@ -48,11 +48,11 @@ describe('command palette search', () => {
       '/ai-coach',
       '/history',
       '/month',
+      '/month?view=analys',
       '/settings',
-      '/stats',
       '/team',
       '/team/chat',
-      '/team/stats',
+      '/team?view=analys',
     ]);
     expect(new Set(all.map((x) => x.id)).size).toBe(all.length);
     const seller = commandsFor(all, 'seller');
@@ -71,19 +71,21 @@ describe('command palette search', () => {
     expect(searchCommands('ai coach', all).some((x) => x.id === 'nav:/ai-coach')).toBe(true);
     expect(searchCommands('chat', all).some((x) => x.id === 'nav:/team/chat')).toBe(true);
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
-    expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/stats')).toBe(true);
-    expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/stats')).toBe(true);
+    expect(searchCommands('daily mission', all).some((x) => x.id === 'nav:/advent')).toBe(true);
+    expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
+    expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
     expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);
     expect(searchCommands('avstämning', all).some((x) => x.action.type === 'copy-day')).toBe(true);
   });
 
-  it('places AI Coach and Julkalendern under KONTO and keeps PERSONLIGT/TEAM strictly focused', () => {
-    const bySection = (sec: 'PERSONLIGT' | 'TEAM' | 'KONTO') =>
+  it('organizes sidebar cleanly into ÖVERSIKT, ARBETE, TEAM, and KONTO without competing items', () => {
+    const bySection = (sec: 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
-    expect(bySection('PERSONLIGT')).toEqual(['/', '/month', '/stats', '/history']);
-    expect(bySection('TEAM')).toEqual(['/team', '/team/stats', '/team/chat']);
-    expect(bySection('KONTO')).toEqual(['/ai-coach', '/advent', '/settings']);
+    expect(bySection('ÖVERSIKT')).toEqual(['/']);
+    expect(bySection('ARBETE')).toEqual(['/month', '/advent', '/history']);
+    expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
+    expect(bySection('KONTO')).toEqual(['/ai-coach', '/settings']);
   });
 
   it('buildDynamicEntryCommands searches personal entries for sellers and public team entries for managers without private notes', () => {

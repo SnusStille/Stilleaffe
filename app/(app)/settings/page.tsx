@@ -69,6 +69,8 @@ export default function SettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
   const [pwSuccess, setPwSuccess] = useState('');
+  const [andreenEmail, setAndreenEmail] = useState('');
+  const [andreenEmailSaving, setAndreenEmailSaving] = useState(false);
 
   const strength = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);
   const remindersOn = !(data?.dailyFocusToday?.reminders_muted);
@@ -102,8 +104,37 @@ export default function SettingsPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (j) setSecurityInfo(j); })
       .catch(() => {});
+    if (isManager) {
+      fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          const affe = (j?.users || []).find((u: any) => u.username === 'affe');
+          if (affe?.email) setAndreenEmail(affe.email);
+        })
+        .catch(() => {});
+    }
     if (isManager) loadHero(false);
   }, [isManager, loadHero]);
+
+  async function saveAndreenEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setAndreenEmailSaving(true);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: 'affe', email: andreenEmail.trim() || null }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'Kunde inte spara');
+      toast('Andreens e-postadress sparades.', 'ok');
+    } catch (err: any) {
+      toast(err?.message || 'Kunde inte spara e-post.', 'err');
+    } finally {
+      setAndreenEmailSaving(false);
+    }
+  }
 
   async function toggleDailyFocusReminders(nextOn: boolean) {
     try {
@@ -233,10 +264,10 @@ export default function SettingsPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">KONTO &amp; SÄKERHET</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Inställningar</h1>
+          <span className="ll-kicker aqua">KONTO · SÄKERHET &amp; SYSTEM</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Mina inställningar</h1>
           <p className="ll-subtitle">
-            Konto, lösenordsbyte via Supabase Auth, upplevelse och för chefer — HeroBase03-synk och systemstatus.
+            Hantera lösenord, ljud och notiser{isManager ? ', samt HeroBase03-synk och systemstatus' : ''}.
           </p>
         </div>
       </header>
@@ -270,7 +301,7 @@ export default function SettingsPage() {
             <div style={{ fontSize: 12.5, color: 'var(--mu)', paddingTop: 12, borderTop: '1px solid var(--bd)' }}>
               Mål per månad sätts och sparas direkt i{' '}
               <Link href="/month" style={{ color: 'var(--mint)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                Min Månad
+                Månad
               </Link>.
             </div>
           </section>
@@ -461,6 +492,37 @@ export default function SettingsPage() {
         <div className="stack">
           {isManager ? (
             <>
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="row-between">
+                  <div>
+                    <span className="ll-kicker aqua">The Daily Mission · Mejlnotis</span>
+                    <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Andreens morgonmejl (10:00 mån–fre)</h2>
+                  </div>
+                  <Badge tone={andreenEmail ? 'green' : 'gold'}>
+                    {andreenEmail ? 'Adress sparad' : 'E-post saknas'}
+                  </Badge>
+                </div>
+                <p style={{ fontSize: 12.5, color: 'var(--tx-2)', lineHeight: 1.55 }}>
+                  Varje vardag kl 10:00 svensk tid skickas dagens upplåsta Daily Mission automatiskt till Andreen (Fredland får inget utskick).
+                </p>
+                <form onSubmit={saveAndreenEmail} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="email"
+                    className="input"
+                    style={{ flex: 1, minWidth: 220 }}
+                    placeholder="andreen@exempel.se"
+                    value={andreenEmail}
+                    onChange={(e) => setAndreenEmail(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-sm btn-primary" disabled={andreenEmailSaving}>
+                    {andreenEmailSaving ? 'Sparar…' : 'Spara e-post'}
+                  </button>
+                  <Link href="/advent" className="btn btn-sm btn-ghost">
+                    Öppna Mission &amp; Mejl
+                  </Link>
+                </form>
+              </section>
+
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div className="row-between">
                   <div>

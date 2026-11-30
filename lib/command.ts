@@ -31,7 +31,7 @@ export type Command = {
   hint?: string;
 };
 
-export type NavSection = 'PERSONLIGT' | 'TEAM' | 'KONTO';
+export type NavSection = 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO';
 
 export type NavItem = {
   href: string;
@@ -42,28 +42,101 @@ export type NavItem = {
   badge?: 'chat' | 'ai';
 };
 
+/**
+ * Simplified, clear 4-group navigation without competing or duplicate entries:
+ * - ÖVERSIKT: Dashboard (hur går det idag?)
+ * - ARBETE: Månad (hur går månaden, mål, TB & analys), Historik (tidigare resultat)
+ * - TEAM: Teamöversikt (teamets mål, ranking & analys), Gruppchatt (kommunikation)
+ * - KONTO: AI Coach, Julkalender, Mina inställningar
+ */
 export const NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Min Dashboard', icon: 'overview', section: 'PERSONLIGT', keywords: 'hem översikt start idag ring behov daily focus morgonmål' },
-  { href: '/month', label: 'Min Månad', icon: 'month', section: 'PERSONLIGT', keywords: 'månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet' },
-  { href: '/stats', label: 'Min Statistik', icon: 'stats', section: 'PERSONLIGT', keywords: 'grafer timme samtal konvertering trender heatmap simulator what-if veckodag' },
-  { href: '/history', label: 'Min Historik', icon: 'history', section: 'PERSONLIGT', keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid anteckningar' },
-  { href: '/team', label: 'Team Dashboard', icon: 'team', section: 'TEAM', keywords: 'team säljare ranking mål chef prestation rekord milstolpar tröja streak' },
-  { href: '/team/stats', label: 'Teamets Statistik', icon: 'bar-chart', section: 'TEAM', keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap' },
-  { href: '/team/chat', label: 'Team Chat', icon: 'comments', section: 'TEAM', keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara', badge: 'chat' },
-  { href: '/ai-coach', label: 'AI Coach', icon: 'ai', section: 'KONTO', keywords: 'ai coach rådgivare förslag analys prompt konto', badge: 'ai' },
-  { href: '/advent', label: 'Julkalendern', icon: 'calendar', section: 'KONTO', keywords: 'julkalender luckor december konto' },
-  { href: '/settings', label: 'Inställningar', icon: 'settings', section: 'KONTO', keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk' },
+  {
+    href: '/',
+    label: 'Dashboard',
+    icon: 'overview',
+    section: 'ÖVERSIKT',
+    keywords: 'hem översikt start idag ring behov daily focus morgonmål puls',
+  },
+  {
+    href: '/month',
+    label: 'Månad',
+    icon: 'month',
+    section: 'ARBETE',
+    keywords: 'månad månadsöversikt mål tb resultat prognos csv kalkyl månadsloppet statistik analys simulator heatmap tratt',
+  },
+  {
+    href: '/advent',
+    label: 'Daily Mission',
+    icon: 'calendar',
+    section: 'ARBETE',
+    keywords: 'daily mission uppdrag arbetstid månadstakt förbered dig schema 10:00 julkalender decemberluckor',
+  },
+  {
+    href: '/history',
+    label: 'Historik',
+    icon: 'history',
+    section: 'ARBETE',
+    keywords: 'historik tidigare månader år jämförelse gamla mål trender över tid anteckningar tabell',
+  },
+  {
+    href: '/team',
+    label: 'Teamöversikt',
+    icon: 'team',
+    section: 'TEAM',
+    keywords: 'team säljare ranking mål chef prestation rekord milstolpar tröja streak teamstatistik produktmix',
+  },
+  {
+    href: '/team/chat',
+    label: 'Gruppchatt',
+    icon: 'comments',
+    section: 'TEAM',
+    keywords: 'chat chatt gruppchatt meddelanden realtid reaktioner svara',
+    badge: 'chat',
+  },
+  {
+    href: '/ai-coach',
+    label: 'AI Coach',
+    icon: 'ai',
+    section: 'KONTO',
+    keywords: 'ai coach rådgivare förslag analys prompt claude konto',
+    badge: 'ai',
+  },
+  {
+    href: '/settings',
+    label: 'Mina inställningar',
+    icon: 'settings',
+    section: 'KONTO',
+    keywords: 'konto säkerhet byt lösenord preferenser påminnelser herobase synk inställningar',
+  },
 ];
 
 export function buildCommands(): Command[] {
-  const nav: Command[] = NAV_ITEMS.map((n) => ({
-    id: `nav:${n.href}`,
-    label: n.label,
-    group: 'Navigera',
-    icon: n.icon,
-    action: { type: 'navigate', href: n.href },
-    keywords: n.keywords,
-  }));
+  const nav: Command[] = [
+    ...NAV_ITEMS.map((n) => ({
+      id: `nav:${n.href}`,
+      label: n.label,
+      group: 'Navigera' as const,
+      icon: n.icon,
+      action: { type: 'navigate' as const, href: n.href },
+      keywords: n.keywords,
+    })),
+    {
+      id: 'nav:/month?view=analys',
+      label: 'Statistik, Tratt & What-If Simulator',
+      group: 'Navigera',
+      icon: 'stats',
+      action: { type: 'navigate', href: '/month?view=analys' },
+      keywords: 'statistik grafer timme samtal konvertering tratt heatmap simulator what-if veckodag herobase',
+    },
+    {
+      id: 'nav:/team?view=analys',
+      label: 'Teamets analys & Produktmix',
+      group: 'Navigera',
+      icon: 'bar-chart',
+      action: { type: 'navigate', href: '/team?view=analys' },
+      keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap brandkollen konsumentkollen',
+    },
+  ];
   const actions: Command[] = [
     { id: 'act:register', label: 'Registrera dagens siffror', group: 'Åtgärder', icon: 'plus', action: { type: 'register' }, keywords: 'ny registrering lägg in spara dag', role: 'seller', hint: 'N' },
     { id: 'act:register-yesterday', label: 'Registrera gårdagens siffror', group: 'Åtgärder', icon: 'calendar', action: { type: 'register', date: addDays(todayISO(), -1) }, keywords: 'igår saknad dag retroaktivt lägg in', role: 'seller' },

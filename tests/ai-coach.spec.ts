@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildAiCoachContext, getAiCoachStatus } from '@/lib/ai-coach';
+import {
+  buildAiCoachContext,
+  buildAiCoachSystemPrompt,
+  formatAiCoachStatus,
+  getAiCoachStatus,
+  getSuggestionsForRole,
+} from '@/lib/ai-coach';
 import type { DailyFocus, Entry, Goals, TeamMember } from '@/lib/types';
 
 const GOALS: Goals = {
@@ -78,12 +84,17 @@ const FOCUS: DailyFocus = {
   reminders_muted: false,
 };
 
-describe('buildAiCoachContext & getAiCoachStatus', () => {
-  it('explicitly marks AI Coach API as disconnected without fabricating responses', () => {
+describe('buildAiCoachContext, status & prompts', () => {
+  it('marks client fallback status disconnected when key is absent and connected when configured', () => {
     const s = getAiCoachStatus();
     expect(s.connected).toBe(false);
     expect(s.model).toBeNull();
-    expect(s.reason).toContain('inte ansluten');
+    expect(s.reason).toContain('ANTHROPIC_API_KEY');
+
+    const live = formatAiCoachStatus({ configured: true, model: 'claude-sonnet-5-5', source: 'env' });
+    expect(live.connected).toBe(true);
+    expect(live.provider).toBe('Anthropic Claude');
+    expect(live.model).toBe('claude-sonnet-5-5');
   });
 
   it('includes personal focus and accurate metrics for seller', () => {
@@ -128,5 +139,17 @@ describe('buildAiCoachContext & getAiCoachStatus', () => {
     expect(serialized).not.toContain('HEMLIG');
     expect(serialized).not.toContain('Skärpa öppningen');
     expect(ctx.sales).toBe(10);
+  });
+
+  it('generates distinct role-appropriate system prompts and suggestions', () => {
+    const sellerPrompt = buildAiCoachSystemPrompt({ viewerDisplayName: 'Stille', viewerRole: 'seller' });
+    const managerPrompt = buildAiCoachSystemPrompt({ viewerDisplayName: 'Andreen', viewerRole: 'manager' });
+    expect(sellerPrompt).toContain('säljare');
+    expect(sellerPrompt).toContain('INTE 0 sälj');
+    expect(managerPrompt).toContain('chef');
+    expect(managerPrompt).toContain('skrivskyddad');
+
+    expect(getSuggestionsForRole('seller')[0].categoryLabel).toBe('Morgonprep');
+    expect(getSuggestionsForRole('manager')[0].categoryLabel).toBe('Teamtakt');
   });
 });

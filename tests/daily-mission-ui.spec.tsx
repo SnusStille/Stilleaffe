@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import * as React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { DailyMissionView, type MissionDashboardData } from '@/components/daily-mission-view';
+
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }: any) => <div data-testid="recharts-mock">{children}</div>,
+  LineChart: ({ children }: any) => <div>{children}</div>,
+  Line: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+  CartesianGrid: () => null,
+  Tooltip: () => null,
+}));
+
+afterEach(() => {
+  cleanup();
+});
+
+const basePace = {
+  monthKey: '2026-12',
+  referenceDate: '2026-12-03',
+  targetSales: 100,
+  targetTb: 50000,
+  actualSales: 18,
+  actualTb: 8200,
+  totalWorkdays: 21,
+  elapsedWorkdays: 3,
+  remainingWorkdays: 18,
+  loggedDaysCount: 3,
+  actualHoursLogged: 16,
+  actualSalesPerHour: 1.13,
+  plannedFutureHours: 5,
+  currentPacePerDay: 6,
+  requiredSalesPerRemainingDay: 4.6,
+  expectedSalesAtCurrentPace: 126,
+  expectedCumulativeToday: 14.3,
+  paceDeltaSales: 3.7,
+  paceStatus: 'AHEAD_OF_TARGET' as const,
+  paceLabel: 'AHEAD OF TARGET',
+  paceHeadline: 'Du ligger 4 avtal före planerad takt.',
+  isReliableForecast: true,
+  uncertaintyNote: null,
+  unrealisticTarget: false,
+  unrealisticNote: null,
+  chartPoints: [
+    { date: '2026-12-01', label: '1', idealCumulative: 4.8, actualCumulative: 6, projectedCumulative: null },
+    { date: '2026-12-02', label: '2', idealCumulative: 9.5, actualCumulative: 12, projectedCumulative: null },
+  ],
+};
+
+function makeData(overrides?: Partial<MissionDashboardData>): MissionDashboardData {
+  const unlockUtc = new Date(Date.now() + 3600_000).toISOString();
+  return {
+    viewerRole: 'seller',
+    viewerUsername: 'stille',
+    stockholmNow: {
+      isoDate: '2026-12-03',
+      hour: 8,
+      minute: 45,
+      second: 0,
+      weekdayIso: 4,
+      timeLabel: '08:45:00',
+      isWorkday: true,
+      isAfterRevealCutoff: false,
+    },
+    unlockInfo: {
+      unlockDate: '2026-12-03',
+      unlockIsoUtc: unlockUtc,
+      isTodayWorkday: true,
+      isTodayUnlocked: false,
+      remainingSeconds: 3600,
+    },
+    primaryDate: '2026-12-04',
+    primaryMission: {
+      missionDate: '2026-12-04',
+      sellerUsername: 'stille',
+      revealed: true,
+      locked: false,
+      startHour: 12,
+      endHour: 17,
+      workHours: 5,
+      shiftLabel: '12:00–17:00',
+      salesTarget: 3,
+      focusKey: 'avslut',
+      focusTitle: 'Avslut',
+      focusDescription: 'Våga be om affären tydligt.',
+      concreteAction: 'Summera värdet och ställ en rak fråga.',
+      challengeText: 'Ställ en konkret avslutsfråga i minst fem samtal.',
+      motivationLine: 'Led affären hela vägen över linjen.',
+      goalExplanation: 'Tydligare avslut lyfter dagskvoten.',
+      paceStatus: 'AHEAD_OF_TARGET',
+      paceReason: 'Du ligger före planerad takt.',
+      prepFocus: 'Tydligt och varmt avslut.',
+      prepDifferent: 'Sluta prata direkt efter frågan.',
+      prepBeforeStart: 'Bestäm exakt avslutningsmening.',
+      revealedToManagersAt: null,
+      lockedAt: null,
+      createdBy: 'system',
+      updatedBy: null,
+      createdAt: null,
+      updatedAt: null,
+      hasCustomOverride: false,
+    },
+    todayMission: null,
+    missions: [],
+    pace: basePace,
+    admin: null,
+    ...overrides,
+  };
+}
+
+describe('<DailyMissionView/>', () => {
+  it('renders seller next-workday preview, FÖRBERED DIG, and Smart Monthly Pace without admin controls', () => {
+    const data = makeData();
+    data.missions = [data.primaryMission!];
+    render(<DailyMissionView data={data} onReload={() => {}} toast={() => {}} />);
+
+    expect(screen.getByText(/DIN NÄSTA MISSION · SÄLJARVY/i)).toBeTruthy();
+    expect(screen.getByText(/Du har en ny utmaning imorgon\./i)).toBeTruthy();
+    expect(screen.getByText('12:00–17:00')).toBeTruthy();
+    expect(screen.getByText('3 avtal')).toBeTruthy();
+    expect(screen.getByText(/FÖRBERED DIG/i)).toBeTruthy();
+    expect(screen.getByText(/DIN MÅNADSTAKT/i)).toBeTruthy();
+    expect(screen.queryByText(/Administration & Mejl/i)).toBeNull();
+  });
+
+  it('renders live locked countdown for managers before 10:00 and reveals Admin tab', () => {
+    const data = makeData({
+      viewerRole: 'manager',
+      viewerUsername: 'fredland',
+      primaryDate: '2026-12-03',
+      primaryMission: {
+        missionDate: '2026-12-03',
+        sellerUsername: 'stille',
+        revealed: false,
+        locked: false,
+        startHour: null,
+        endHour: null,
+        workHours: null,
+        shiftLabel: null,
+        salesTarget: null,
+        focusKey: null,
+        focusTitle: null,
+        focusDescription: null,
+        concreteAction: null,
+        challengeText: null,
+        motivationLine: null,
+        goalExplanation: null,
+        paceStatus: null,
+        paceReason: null,
+        prepFocus: null,
+        prepDifferent: null,
+        prepBeforeStart: null,
+        revealedToManagersAt: null,
+        lockedAt: null,
+        createdBy: null,
+        updatedBy: null,
+        createdAt: null,
+        updatedAt: null,
+        hasCustomOverride: false,
+      },
+      admin: {
+        andreenEmail: null,
+        emailConfigured: false,
+        hasResendKey: false,
+        hasFromEmail: false,
+        hasCronSecret: false,
+        auditLog: [],
+        emailLogs: [],
+      },
+    });
+
+    render(<DailyMissionView data={data} onReload={() => {}} toast={() => {}} />);
+    expect(screen.getByText(/LÅST TILL 10:00 SVENSK TID/i)).toBeTruthy();
+    expect(screen.getByText(/Dagens mission avslöjas automatiskt om/i)).toBeTruthy();
+    expect(screen.queryByText(/FÖRBERED DIG/i)).toBeNull();
+
+    // Byt till Administration & Mejl-fliken
+    fireEvent.click(screen.getByRole('tab', { name: /Administration & Mejl/i }));
+    expect(screen.getByText(/Mottagare, status & testutskick/i)).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Ange Andreens riktiga e-postadress/i)).toBeTruthy();
+  });
+});

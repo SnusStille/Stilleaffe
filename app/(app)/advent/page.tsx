@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/app-provider';
-import { Badge, Modal } from '@/components/ui';
+import { Badge, Modal, Skeleton } from '@/components/ui';
 import { AdventSnow } from '@/components/advent-snow';
+import { DailyMissionView, type MissionDashboardData } from '@/components/daily-mission-view';
 
 type DoorState = {
   day: number;
@@ -22,8 +23,12 @@ type DoorState = {
   rewardText: string;
 };
 
-export default function AdventCalendarPage() {
+export default function DailyMissionAndAdventPage() {
   const { me, toast } = useApp();
+  const [section, setSection] = useState<'mission' | 'december'>('mission');
+  const [missionData, setMissionData] = useState<MissionDashboardData | null>(null);
+  const [loadingMission, setLoadingMission] = useState(true);
+
   const [doors, setDoors] = useState<DoorState[]>([]);
   const [today, setToday] = useState('');
   const [teamPoints, setTeamPoints] = useState(0);
@@ -33,22 +38,28 @@ export default function AdventCalendarPage() {
   const [scratched, setScratched] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = () => {
-    fetch('/api/advent', { credentials: 'same-origin' })
-      .then((r) => r.json())
-      .then((j) => {
-        if (Array.isArray(j?.doors)) {
-          setDoors(j.doors);
-          setToday(j.today || '');
-          setTeamPoints(Number(j.totalTeamPoints || 0));
-        }
-      })
-      .catch(() => {});
-  };
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch('/api/advent', { credentials: 'same-origin', cache: 'no-store' });
+      const j = await res.json();
+      if (Array.isArray(j?.doors)) {
+        setDoors(j.doors);
+        setToday(j.today || '');
+        setTeamPoints(Number(j.totalTeamPoints || 0));
+      }
+      if (j?.missionData) {
+        setMissionData(j.missionData);
+      }
+    } catch {
+      // handled gracefully in UI
+    } finally {
+      setLoadingMission(false);
+    }
+  }, []);
 
   useEffect(() => {
-    load();
-  }, []);
+    void load();
+  }, [load]);
 
   const openDoor = async (d: DoorState) => {
     if (!d.unlocked) {
@@ -66,7 +77,9 @@ export default function AdventCalendarPage() {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({ action: 'open', day: d.day }),
-      }).then(() => load()).catch(() => {});
+      })
+        .then(() => void load())
+        .catch(() => {});
     }
   };
 
@@ -83,7 +96,7 @@ export default function AdventCalendarPage() {
       if (!res.ok) throw new Error(j.error || 'Kunde inte slutföra lucka');
       toast(`Lucka ${d.day} klar! +${d.points}p till teamet`, 'ok');
       setSelected((prev) => (prev ? { ...prev, completedByMe: true } : null));
-      load();
+      await load();
     } catch (e: any) {
       toast(e?.message || 'Fel', 'err');
     } finally {
@@ -101,65 +114,142 @@ export default function AdventCalendarPage() {
 
   return (
     <div className="ll-page">
-      <AdventSnow />
+      {section === 'december' && <AdventSnow />}
 
       <header className="ll-header">
         <div>
-          <span className="ll-kicker gold">KONTO · 1–24 December 2026</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>Label Lab Julkalender</h1>
+          <span className="ll-kicker aqua">
+            {section === 'mission'
+              ? 'ARBETE · EVERY DAY HAS A PURPOSE'
+              : 'ARBETE · 1–24 DECEMBER 2026'}
+          </span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>
+            {section === 'mission' ? 'Label Lab — The Daily Mission' : 'Label Lab Julkalender'}
+          </h1>
           <p className="ll-subtitle">
-            24 luckor med säljuppdrag, quiz och gemensamma team-bonusar.
+            {section === 'mission'
+              ? me.role === 'seller'
+                ? 'Se nästa arbetsdags exakta arbetstid, mål och fokus — styrt av din verkliga månadstakt.'
+                : 'Avslöjas automatiskt kl 10:00 svensk tid varje vardag måndag–fredag och skickas till Andreen.'
+              : '24 luckor med säljuppdrag, quiz och gemensamma team-bonusar.'}
           </p>
         </div>
 
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          {daysToStart > 0 ? (
-            <Badge tone="ice">Öppnar om {daysToStart} {daysToStart === 1 ? 'dag' : 'dagar'} · 1 dec</Badge>
-          ) : (
-            <Badge tone="ice">{unlockedCount} / 24 öppna</Badge>
-          )}
-          <Badge tone="gold">{teamPoints} team-poäng</Badge>
-          <Badge tone="mint">{completedCount} / 24 klara ({me.display_name})</Badge>
+          <div className="segmented" role="tablist" aria-label="Välj läge">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'mission'}
+              className={section === 'mission' ? 'on' : ''}
+              onClick={() => setSection('mission')}
+            >
+              The Daily Mission
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'december'}
+              className={section === 'december' ? 'on' : ''}
+              onClick={() => setSection('december')}
+            >
+              Decemberluckor (1–24)
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="advent-grid">
-        {doors.map((d) => {
-          const isFinale = d.day === 24;
-          const cls = [
-            'advent-door',
-            d.completedByMe ? 'done' : '',
-            isFinale && d.unlocked ? 'finale' : '',
-            !d.unlocked ? 'locked' : '',
-          ].filter(Boolean).join(' ');
+      {section === 'mission' ? (
+        loadingMission ? (
+          <div className="stack" style={{ gap: 14 }}>
+            <Skeleton height={220} />
+            <Skeleton height={280} />
+          </div>
+        ) : missionData ? (
+          <DailyMissionView data={missionData} onReload={load} toast={toast} />
+        ) : (
+          <div className="card">
+            <h2 style={{ fontSize: 17, fontWeight: 650 }}>Kunde inte läsa The Daily Mission</h2>
+            <p className="muted" style={{ fontSize: 13.5, marginTop: 6 }}>
+              Kontrollera databasanslutningen och kör migrationen för Daily Mission om den ännu inte körts i Supabase.
+            </p>
+          </div>
+        )
+      ) : (
+        <div className="stack" style={{ gap: 16 }}>
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            {daysToStart > 0 ? (
+              <Badge tone="ice">
+                Öppnar om {daysToStart} {daysToStart === 1 ? 'dag' : 'dagar'} · 1 dec
+              </Badge>
+            ) : (
+              <Badge tone="ice">{unlockedCount} / 24 öppna</Badge>
+            )}
+            <Badge tone="gold">{teamPoints} team-poäng</Badge>
+            <Badge tone="mint">
+              {completedCount} / 24 klara ({me.display_name})
+            </Badge>
+          </div>
 
-          return (
-            <button key={d.day} type="button" onClick={() => openDoor(d)} className={cls}>
-              <div className="row-between" style={{ width: '100%' }}>
-                <span style={{ fontSize: 22, fontWeight: 750, letterSpacing: '-0.03em', color: isFinale ? 'var(--gold)' : 'var(--tx)' }}>
-                  {d.day}
-                </span>
-                <Badge tone={d.completedByMe ? 'mint' : d.unlocked ? 'gold' : 'default'}>
-                  {d.completedByMe ? 'Klar' : d.unlocked ? 'Öppen' : 'Låst'}
-                </Badge>
-              </div>
-              <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 10.5, color: 'var(--mu)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  {d.category}
-                </div>
-                <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 2, color: 'var(--tx)' }}>{d.title}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+          <div className="advent-grid">
+            {doors.map((d) => {
+              const isFinale = d.day === 24;
+              const cls = [
+                'advent-door',
+                d.completedByMe ? 'done' : '',
+                isFinale && d.unlocked ? 'finale' : '',
+                !d.unlocked ? 'locked' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+
+              return (
+                <button key={d.day} type="button" onClick={() => openDoor(d)} className={cls}>
+                  <div className="row-between" style={{ width: '100%' }}>
+                    <span
+                      style={{
+                        fontSize: 22,
+                        fontWeight: 750,
+                        letterSpacing: '-0.03em',
+                        color: isFinale ? 'var(--gold)' : 'var(--tx)',
+                      }}
+                    >
+                      {d.day}
+                    </span>
+                    <Badge tone={d.completedByMe ? 'mint' : d.unlocked ? 'gold' : 'default'}>
+                      {d.completedByMe ? 'Klar' : d.unlocked ? 'Öppen' : 'Låst'}
+                    </Badge>
+                  </div>
+                  <div style={{ marginTop: 12 }}>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        color: 'var(--mu)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.08em',
+                      }}
+                    >
+                      {d.category}
+                    </div>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 2, color: 'var(--tx)' }}>
+                      {d.title}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {selected && (
         <Modal open onClose={() => setSelected(null)} title={`Lucka ${selected.day} — ${selected.title}`}>
           <div className="stack" style={{ gap: 16 }}>
             <div className="row-between">
               <Badge>{selected.category}</Badge>
-              <span style={{ fontSize: 13, color: 'var(--mint)', fontWeight: 650 }}>+{selected.points} poäng</span>
+              <span style={{ fontSize: 13, color: 'var(--mint)', fontWeight: 650 }}>
+                +{selected.points} poäng
+              </span>
             </div>
 
             <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--tx-2)' }}>{selected.prompt}</p>
@@ -235,7 +325,9 @@ export default function AdventCalendarPage() {
 
             {selected.kind === 'team_gate' && (
               <div className="card tight flat">
-                <div className="ll-kicker" style={{ marginBottom: 4 }}>Team Gate ({selected.completedBy.length} / 3 klara)</div>
+                <div className="ll-kicker" style={{ marginBottom: 4 }}>
+                  Team Gate ({selected.completedBy.length} / 3 klara)
+                </div>
                 <div style={{ fontSize: 13, color: 'var(--tx-2)' }}>
                   Klara: {selected.completedBy.length ? selected.completedBy.join(', ') : 'Ingen ännu'}
                 </div>
@@ -243,13 +335,21 @@ export default function AdventCalendarPage() {
             )}
 
             {['challenge', 'tip', 'team_gate', 'finale'].includes(selected.kind) && !selected.completedByMe && (
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => completeDoor(selected, 'done')}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => completeDoor(selected, 'done')}
+              >
                 {busy ? 'Sparar…' : 'Markera som klar'}
               </button>
             )}
 
             {(selected.completedByMe || scratched) && (
-              <div className="card tight flat" style={{ borderColor: 'rgba(52, 211, 153, 0.3)', background: 'rgba(16, 185, 129, 0.08)' }}>
+              <div
+                className="card tight flat"
+                style={{ borderColor: 'rgba(52, 211, 153, 0.3)', background: 'rgba(16, 185, 129, 0.08)' }}
+              >
                 <span className="ll-kicker mint">Belöning</span>
                 <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{selected.rewardText}</div>
               </div>
@@ -258,7 +358,7 @@ export default function AdventCalendarPage() {
         </Modal>
       )}
 
-      {today && (
+      {today && section === 'december' && (
         <div style={{ fontSize: 12, color: 'var(--mu)', textAlign: 'center' }}>
           Kalenderdatum (Europe/Stockholm): {today}
         </div>

@@ -4,6 +4,7 @@ export type AuthUser = {
   username: string;
   display_name: string;
   role: Role;
+  email?: string | null;
 };
 
 export type Mood = 'fire' | 'great' | 'ok' | 'tired' | 'bad' | null;
@@ -180,6 +181,21 @@ export type AiCoachStatus = {
   reason: string;
 };
 
+export type DailyMissionBridge = {
+  viewerRole: Role;
+  missionDate: string;
+  revealed: boolean;
+  unlockIsoUtc: string;
+  remainingSeconds: number;
+  shiftLabel: string | null;
+  workHours: number | null;
+  salesTarget: number | null;
+  focusTitle: string | null;
+  paceStatus: string | null;
+  paceLabel: string | null;
+  paceHeadline: string | null;
+};
+
 export type DataPayload = {
   me: AuthUser;
   team: TeamMember[];
@@ -189,6 +205,7 @@ export type DataPayload = {
   heroBaseStatus?: HeroBaseVerificationStatus;
   dailyFocusToday?: DailyFocus | null;
   dailyFocusHistory?: DailyFocus[];
+  dailyMissionBridge?: DailyMissionBridge | null;
   chatUnreadCount?: number;
   now: string;
 };

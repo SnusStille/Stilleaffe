@@ -38,16 +38,17 @@ import { resolveMonthGoals } from '@/lib/monthly-goals';
 import type { Entry, Goals } from '@/lib/types';
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
-  '/': { section: 'Personligt', title: 'Min Dashboard' },
-  '/month': { section: 'Personligt', title: 'Min Månad' },
-  '/stats': { section: 'Personligt', title: 'Min Statistik' },
-  '/history': { section: 'Personligt', title: 'Min Historik' },
+  '/': { section: 'Översikt', title: 'Dashboard' },
+  '/month': { section: 'Arbete', title: 'Månad' },
+  '/stats': { section: 'Arbete', title: 'Månad · Analys' },
+  '/history': { section: 'Arbete', title: 'Historik' },
   '/ai-coach': { section: 'Konto', title: 'AI Coach' },
-  '/team': { section: 'Team', title: 'Team Dashboard' },
-  '/team/stats': { section: 'Team', title: 'Teamets Statistik' },
-  '/team/chat': { section: 'Team', title: 'Team Chat' },
-  '/advent': { section: 'Konto', title: 'Julkalendern' },
-  '/settings': { section: 'Konto', title: 'Inställningar' },
+  '/team': { section: 'Team', title: 'Teamöversikt' },
+  '/team/stats': { section: 'Team', title: 'Teamöversikt · Analys' },
+  '/team/chat': { section: 'Team', title: 'Gruppchatt' },
+  '/advent': { section: 'Arbete', title: 'Daily Mission' },
+  '/mission': { section: 'Arbete', title: 'Daily Mission' },
+  '/settings': { section: 'Konto', title: 'Mina inställningar' },
 };
 
 function isMac() {
@@ -132,11 +133,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const isSeller = me.role === 'seller';
   const active = (href: string) => {
     if (href === '/') return pathname === '/';
-    if (href === '/team') return pathname === '/team';
+    if (href === '/month') return pathname === '/month' || pathname === '/stats';
+    if (href === '/team') return pathname === '/team' || pathname === '/team/stats';
     return pathname === href || pathname.startsWith(href + '/');
   };
 
-  const personalNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'PERSONLIGT'), []);
+  const overviewNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'ÖVERSIKT'), []);
+  const workNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'ARBETE'), []);
   const teamNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'TEAM'), []);
   const accountNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'KONTO'), []);
 
@@ -377,8 +380,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
         <nav className="nav-sections" aria-label="Meny">
           <div className="nav-section">
-            <div className="nav-section-label">PERSONLIGT</div>
-            <div className="nav-group">{personalNav.map(renderNavLink)}</div>
+            <div className="nav-section-label">ÖVERSIKT</div>
+            <div className="nav-group">{overviewNav.map(renderNavLink)}</div>
+          </div>
+
+          <div className="nav-section">
+            <div className="nav-section-label">ARBETE</div>
+            <div className="nav-group">{workNav.map(renderNavLink)}</div>
           </div>
 
           <div className="nav-section">
@@ -416,7 +424,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {accountMenuOpen && (
             <div className="sidebar-account-pop" role="menu">
               <Link href="/settings" className="account-pop-item" onClick={() => setAccountMenuOpen(false)}>
-                <Icon name="settings" size={14} /> Inställningar
+                <Icon name="settings" size={14} /> Mina inställningar
               </Link>
               <Link href="/ai-coach" className="account-pop-item" onClick={() => setAccountMenuOpen(false)}>
                 <Icon name="ai" size={14} /> AI Coach
@@ -503,7 +511,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
             <NotificationCenter />
 
-            <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Team Chat" title="Team Chat">
+            <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Gruppchatt" title="Gruppchatt">
               <Icon name="comments" size={16} />
               {unreadChatCount > 0 && <span className="top-dot-badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
             </Link>
@@ -561,8 +569,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button className="modal-x" onClick={() => setMenuOpen(false)} aria-label="Stäng"><Icon name="x" size={16} /></button>
             </div>
             <div className="nav-section" style={{ marginBottom: 14 }}>
-              <div className="nav-section-label">PERSONLIGT</div>
-              <div className="stack" style={{ gap: 3 }}>{personalNav.map(renderNavLink)}</div>
+              <div className="nav-section-label">ÖVERSIKT</div>
+              <div className="stack" style={{ gap: 3 }}>{overviewNav.map(renderNavLink)}</div>
+            </div>
+            <div className="nav-section" style={{ marginBottom: 14 }}>
+              <div className="nav-section-label">ARBETE</div>
+              <div className="stack" style={{ gap: 3 }}>{workNav.map(renderNavLink)}</div>
             </div>
             <div className="nav-section" style={{ marginBottom: 14 }}>
               <div className="nav-section-label">TEAM</div>
@@ -590,11 +602,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <nav className="mobile-dock" aria-label="Snabbmeny mobil">
         <Link href="/" className={`mobile-dock-item ${active('/') ? 'on' : ''}`}>
           <Icon name="overview" size={17} />
-          <span>Hem</span>
+          <span>Översikt</span>
         </Link>
-        <Link href="/month" className={`mobile-dock-item ${active('/month') ? 'on' : ''}`}>
-          <Icon name="month" size={17} />
-          <span>Månad</span>
+        <Link href="/advent" className={`mobile-dock-item ${active('/advent') ? 'on' : ''}`}>
+          <Icon name="calendar" size={17} />
+          <span>Mission</span>
         </Link>
         {isSeller ? (
           <button type="button" className="mobile-dock-item cta" onClick={() => openRegister()}>
@@ -602,14 +614,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span>Logga</span>
           </button>
         ) : (
-          <Link href="/team" className={`mobile-dock-item ${active('/team') ? 'on' : ''}`}>
-            <Icon name="team" size={17} />
-            <span>Team</span>
+          <Link href="/month" className={`mobile-dock-item ${active('/month') ? 'on' : ''}`}>
+            <Icon name="month" size={17} />
+            <span>Månad</span>
           </Link>
         )}
         <Link href="/team/chat" className={`mobile-dock-item ${active('/team/chat') ? 'on' : ''}`} style={{ position: 'relative' }}>
           <Icon name="comments" size={17} />
-          <span>Chat</span>
+          <span>Chatt</span>
           {unreadChatCount > 0 && <span className="dock-unread">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
         </Link>
         <button type="button" className="mobile-dock-item" onClick={() => setMenuOpen(true)}>

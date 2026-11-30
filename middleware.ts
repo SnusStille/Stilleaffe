@@ -46,7 +46,10 @@ export async function middleware(req: NextRequest) {
       return NextResponse.next({ request: { headers } });
     }
 
-    if (pathname === '/api/herobase/sync' && (req.headers.get('authorization') || '').startsWith('Bearer ')) {
+    if (
+      (pathname === '/api/herobase/sync' || pathname === '/api/missions/cron') &&
+      (req.headers.get('authorization') || '').startsWith('Bearer ')
+    ) {
       return NextResponse.next({ request: { headers } });
     }
 

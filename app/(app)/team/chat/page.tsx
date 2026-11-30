@@ -370,10 +370,10 @@ export default function TeamChatPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">TEAM · REALTIDSCHATT</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>#team-label-lab</h1>
+          <span className="ll-kicker aqua">TEAM · GRUPPCHATT</span>
+          <h1 className="ll-title" style={{ marginTop: 6 }}>Gruppchatt</h1>
           <p className="ll-subtitle">
-            Privat gruppchatt i realtid enbart för teamets inloggade medlemmar.
+            Vad behöver vi kommunicera? Privat realtidschatt enbart för teamets medlemmar.
           </p>
         </div>
 

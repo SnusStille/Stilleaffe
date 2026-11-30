@@ -4,12 +4,9 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
-import { AnimatedNumber } from '@/components/animated-number';
 import { DailyFocusSection } from '@/components/daily-focus';
-import { Badge, Skeleton } from '@/components/ui';
-import { TiltCard } from '@/components/tilt-card';
+import { Badge, Progress, Skeleton } from '@/components/ui';
 import { KpiSparkCard } from '@/components/kpi-spark-card';
-import { GoalGauge } from '@/components/goal-gauge';
 import { SprintCompassCard } from '@/components/sprint-compass';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { useQuickPlus } from '@/components/use-quick-plus';
@@ -62,7 +59,7 @@ export default function DashboardPage() {
     [data?.monthlyGoals, curMonth, data?.team, baselineByUser],
   );
 
-  // Dagens siffror (Dashboard = dagens nuläge & fokus, detaljerad TB-ekonomi bor på Min Månad)
+  // Dagens siffror (Dashboard = hur går det idag?)
   const todayEntries = useMemo(
     () =>
       isManager
@@ -206,7 +203,6 @@ export default function DashboardPage() {
   );
   const unreadChatCount = data?.chatUnreadCount || 0;
 
-  // Real trailing sparklines for Dashboard KPI cards (oldest -> newest from actual logged days)
   const sparkSales = useMemo(() => {
     const map = new Map<string, number>();
     for (const e of sprintEntries) map.set(e.entry_date, (map.get(e.entry_date) || 0) + Number(e.sales || 0));
@@ -267,8 +263,8 @@ export default function DashboardPage() {
         <Skeleton height={116} />
         <Skeleton height={100} />
         <div className="grid g-2">
-          <Skeleton height={180} />
-          <Skeleton height={180} />
+          <Skeleton height={140} />
+          <Skeleton height={140} />
         </div>
       </div>
     );
@@ -276,20 +272,19 @@ export default function DashboardPage() {
 
   return (
     <div className="ll-page">
-      {/* Open Header */}
       <header className="ll-header">
         <div>
           <div className="ll-kicker aqua">
             <span className="live-dot aqua" />
-            {dateLabel(today)}
+            ÖVERSIKT · {dateLabel(today)}
           </div>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Hej {me.display_name}</h1>
           <p className="ll-subtitle">
             {isManager
-              ? `Live-puls för ${monthLabel(curMonth)} — dag ${elapsed} av ${workdays} arbetsdagar (${expectedPacePct}% av månaden).`
+              ? `Hur går det idag? Dag ${elapsed} av ${workdays} arbetsdagar i ${monthLabel(curMonth)} (${expectedPacePct}% av månaden).`
               : myTodayRow
-                ? `Idag har du loggat ${fmt(myTodayRow.sales)} sälj och ${todayCalls > 0 ? `${fmt(todayCalls)} samtal` : 'dagens pass är aktivt'}.`
-                : 'Dagens registrering väntar — sätt ditt fokus och håll takten.'}
+                ? `Idag har du loggat ${fmt(myTodayRow.sales)} sälj${todayCalls > 0 ? ` och ${fmt(todayCalls)} samtal` : ''}.`
+                : 'Dagens registrering väntar — sätt fokus och håll tempot.'}
           </p>
         </div>
 
@@ -302,8 +297,8 @@ export default function DashboardPage() {
                   <stop offset="100%" stopColor="#10b981" />
                 </linearGradient>
                 <linearGradient id="llDailyRingIce" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#a5f3fc" />
-                  <stop offset="100%" stopColor="#0891b2" />
+                  <stop offset="0%" stopColor="#78F0ED" />
+                  <stop offset="100%" stopColor="#55DDE0" />
                 </linearGradient>
               </defs>
               <circle cx="22" cy="22" r="18" stroke="rgba(255,255,255,0.085)" />
@@ -338,13 +333,10 @@ export default function DashboardPage() {
               </button>
             </>
           )}
-          <Link href="/month" className="btn btn-ghost">
-            Min Månad &amp; TB <Icon name="arrow-right" size={14} />
-          </Link>
         </div>
       </header>
 
-      {/* Daily Focus Routine (Morgon-check-in, sparat fokus & smart påminnelse) */}
+      {/* Dagens Fokus */}
       <DailyFocusSection
         todaySales={todaySales}
         todayTb={todayTb}
@@ -352,7 +344,67 @@ export default function DashboardPage() {
         defaultTbTarget={fallbackDailyTb}
       />
 
-      {/* Dagens Live-Puls (Studio KPI-Sparklines driven av faktiska dagar) */}
+      {/* Kompakt brygga till The Daily Mission (strict role-guarded) */}
+      {data?.dailyMissionBridge && (
+        <section className="card ll-mission-bridge" aria-label="The Daily Mission snabblänk">
+          <div className="ll-mission-bridge-inner">
+            <div style={{ minWidth: 0 }}>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                <span className="ll-kicker aqua">THE DAILY MISSION</span>
+                {data.dailyMissionBridge.paceLabel && (
+                  <Badge
+                    tone={
+                      data.dailyMissionBridge.paceStatus === 'AHEAD_OF_TARGET'
+                        ? 'mint'
+                        : data.dailyMissionBridge.paceStatus === 'ON_TRACK'
+                          ? 'ice'
+                          : data.dailyMissionBridge.paceStatus === 'NEEDS_MORE_PACE'
+                            ? 'gold'
+                            : 'red'
+                    }
+                  >
+                    {data.dailyMissionBridge.paceLabel}
+                  </Badge>
+                )}
+              </div>
+              {data.dailyMissionBridge.viewerRole === 'seller' && data.dailyMissionBridge.revealed ? (
+                <div style={{ fontSize: 14, color: 'var(--tx)' }}>
+                  <strong>Nästa arbetsdag ({dateLabel(data.dailyMissionBridge.missionDate)}):</strong>{' '}
+                  {data.dailyMissionBridge.shiftLabel} ({data.dailyMissionBridge.workHours} h) ·{' '}
+                  <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>
+                    Mål {data.dailyMissionBridge.salesTarget} avtal
+                  </span>{' '}
+                  · Fokus: {data.dailyMissionBridge.focusTitle}
+                </div>
+              ) : data.dailyMissionBridge.revealed ? (
+                <div style={{ fontSize: 14, color: 'var(--tx)' }}>
+                  <strong>Dagens Mission ({dateLabel(data.dailyMissionBridge.missionDate)}):</strong>{' '}
+                  {data.dailyMissionBridge.shiftLabel} ({data.dailyMissionBridge.workHours} h) ·{' '}
+                  <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>
+                    Mål {data.dailyMissionBridge.salesTarget} avtal
+                  </span>{' '}
+                  · Fokus: {data.dailyMissionBridge.focusTitle}
+                </div>
+              ) : (
+                <div style={{ fontSize: 14, color: 'var(--tx-2)' }}>
+                  Dagens uppdrag låses upp kl <strong>10:00 svensk tid</strong> — öppna The Daily Mission för live-nedräkning.
+                </div>
+              )}
+              {data.dailyMissionBridge.paceHeadline && (
+                <div style={{ fontSize: 12, color: 'var(--mu)', marginTop: 3 }}>
+                  {data.dailyMissionBridge.paceHeadline}
+                </div>
+              )}
+            </div>
+            <Link href="/advent" className="btn btn-sm btn-primary" style={{ flexShrink: 0 }}>
+              {data.dailyMissionBridge.viewerRole === 'seller' ? 'Förbered dig' : 'Öppna Daily Mission'}{' '}
+              <Icon name="arrow-right" size={13} />
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Dagens Live-Puls (enbart dagens & snitt-KPI:er — månadens TB bor på Månad) */}
       <section className="kpi-spark-grid" aria-label="Dagens live-puls">
         <KpiSparkCard
           label="Sälj idag"
@@ -424,116 +476,58 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Två snabba översiktskort med semi-cirkulär takt-gauge */}
-      <div className="grid g-2">
-        <TiltCard>
-          <Link href="/month" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
-            <div className="row-between">
-              <div>
-                <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth)}` : `Min månadstakt · ${monthLabel(curMonth)}`}</span>
-                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Personligt säljmål</h2>
-              </div>
-              <Badge tone="ice">{mySalesPct}% av mål</Badge>
+      {/* Kompakt vägvisning till Månad & Team utan duplicerade jätte-gauges */}
+      <section className="grid g-2" aria-label="Snabbstatus för månad och team">
+        <Link href="/month" className="card hover ll-quick-link-card">
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <span className="ll-kicker ice">{isManager ? `${mySubjectName} · ${monthLabel(curMonth, 'short')}` : `Månadstakt · ${monthLabel(curMonth, 'short')}`}</span>
+            <Badge tone={mySalesPct >= expectedPacePct ? 'mint' : 'ice'}>{mySalesPct}%</Badge>
+          </div>
+          <div className="row-between" style={{ marginBottom: 8, alignItems: 'baseline' }}>
+            <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+              {fmt(mySales)} <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
             </div>
+            <span className="ll-quick-cta">
+              Öppna Månad <Icon name="arrow-right" size={13} />
+            </span>
+          </div>
+          <Progress value={mySalesPct} tone="ice" />
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+            {myNeed.done
+              ? 'Månadsmålet är nått!'
+              : myNeed.perDay != null
+                ? `Behov: ${f1(myNeed.perDay)} sälj/dag (${fmt(remainingDays)} arbetsdagar kvar)`
+                : `${fmt(myNeed.remaining)} sälj kvar till mål`}
+          </div>
+        </Link>
 
-            <div className="goal-card-split">
-              <div>
-                <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-                  <AnimatedNumber value={mySales} />{' '}
-                  <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(personalTarget.sales_target)} sälj</span>
-                </div>
-                <p style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 8 }}>
-                  {myNeed.done
-                    ? 'Månadsmålet är uppnått — starkt tempo!'
-                    : myNeed.perDay != null
-                      ? `Behöver ${f1(myNeed.perDay)} sälj/dag i ${fmt(remainingDays)} återstående arbetsdagar.`
-                      : `${fmt(myNeed.remaining)} sälj kvar till mål.`}
-                </p>
-              </div>
-              <GoalGauge
-                value={mySales}
-                target={personalTarget.sales_target}
-                expectedRatio={elapsed / workdays}
-                label="Månadstakt"
-              />
+        <Link href="/team" className="card hover ll-quick-link-card">
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <span className="ll-kicker mint">Teamöversikt · {monthLabel(curMonth, 'short')}</span>
+            <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}%</Badge>
+          </div>
+          <div className="row-between" style={{ marginBottom: 8, alignItems: 'baseline' }}>
+            <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+              {fmt(teamSales)} <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
             </div>
+            <span className="ll-quick-cta">
+              Öppna Team <Icon name="arrow-right" size={13} />
+            </span>
+          </div>
+          <Progress value={teamSalesPct} />
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+            {teamVsMe.multiSeller && teamVsMe.salesDeltaPct != null
+              ? `${teamVsMe.salesDeltaPct >= 0 ? '+' : ''}${teamVsMe.salesDeltaPct}% jämfört med teamsnitt`
+              : teamNeed.done
+                ? 'Teammålet är nått!'
+                : teamNeed.perDay != null
+                  ? `Teambehov: ${f1(teamNeed.perDay)} sälj/dag`
+                  : `${fmt(teamNeed.remaining)} sälj kvar i teamet`}
+          </div>
+        </Link>
+      </section>
 
-            <div className="ll-card-foot">
-              <div>
-                <div className="ll-card-foot-label">Behov / arbetsdag</div>
-                <div className="ll-card-foot-val" style={{ color: myNeed.done ? 'var(--mint)' : undefined }}>
-                  {myNeed.done ? 'Mål nått!' : myNeed.perDay != null ? `${f1(myNeed.perDay)} st/dag` : `${fmt(myNeed.remaining)} kvar`}
-                </div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Återstående dagar</div>
-                <div className="ll-card-foot-val">{fmt(remainingDays)} dgr</div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">TB &amp; prognos</div>
-                <div className="ll-card-foot-val accent">Se Min Månad →</div>
-              </div>
-            </div>
-          </Link>
-        </TiltCard>
-
-        <TiltCard>
-          <Link href="/team" className="card hover" style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
-            <div className="row-between">
-              <div>
-                <span className="ll-kicker mint">Team · {monthLabel(curMonth)}</span>
-                <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4, letterSpacing: '-0.02em' }}>Lagets takt &amp; ranking</h2>
-              </div>
-              <Badge tone={teamSalesPct >= expectedPacePct ? 'mint' : 'default'}>{teamSalesPct}% av teammål</Badge>
-            </div>
-
-            <div className="goal-card-split">
-              <div>
-                <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-                  <AnimatedNumber value={teamSales} />{' '}
-                  <span style={{ fontSize: 15, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
-                </div>
-                <p style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 8 }}>
-                  {teamNeed.done
-                    ? 'Teamets gemensamma mål är uppnått!'
-                    : teamNeed.perDay != null
-                      ? `Teamet behöver ${f1(teamNeed.perDay)} sälj/dag för att klara ${fmt(resolvedGoals.team.sales_target)} st.`
-                      : `${fmt(teamNeed.remaining)} sälj kvar i teamet.`}
-                </p>
-              </div>
-              <GoalGauge
-                value={teamSales}
-                target={resolvedGoals.team.sales_target}
-                expectedRatio={elapsed / workdays}
-                label="Teamtakt"
-              />
-            </div>
-
-            <div className="ll-card-foot">
-              <div>
-                <div className="ll-card-foot-label">Mot teamsnitt</div>
-                <div className="ll-card-foot-val">
-                  {teamVsMe.multiSeller && teamVsMe.salesDeltaPct != null
-                    ? `${teamVsMe.salesDeltaPct >= 0 ? '+' : ''}${teamVsMe.salesDeltaPct}%`
-                    : `${teamSalesPct}%`}
-                </div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Teambehov / dag</div>
-                <div className="ll-card-foot-val">
-                  {teamNeed.done ? 'Uppnått' : teamNeed.perDay != null ? `${f1(teamNeed.perDay)} st/dag` : `${fmt(teamNeed.remaining)} kvar`}
-                </div>
-              </div>
-              <div>
-                <div className="ll-card-foot-label">Ranking &amp; Chat</div>
-                <div className="ll-card-foot-val accent">Se Team →</div>
-              </div>
-            </div>
-          </Link>
-        </TiltCard>
-      </div>
-
-      {/* Live Daily Sales Rhythm + Weekly Sprint & Shift Compass */}
+      {/* Dagens säljrytm timme för timme + Veckans sprint */}
       <DailySalesRhythmCard
         todayEntries={myTodayEntries}
         periodEntries={isManager ? teamMonthEntries : myMonthEntries}
@@ -575,10 +569,10 @@ export default function DashboardPage() {
             <div className="row" style={{ gap: 8 }}>
               <Link href="/team/chat" className="btn btn-xs btn-ghost">
                 <Icon name="comments" size={12} />
-                {unreadChatCount > 0 ? `Gruppchatten (${unreadChatCount} olästa)` : 'Gruppchatten'}
+                {unreadChatCount > 0 ? `Gruppchatt (${unreadChatCount} olästa)` : 'Gruppchatt'}
               </Link>
               <Link href="/team" className="btn btn-xs btn-ghost">
-                Teamvy →
+                Teamöversikt →
               </Link>
             </div>
           </div>

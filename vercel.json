@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/missions/cron",
+      "schedule": "0 9 * * 1-5"
+    },
+    {
       "path": "/api/herobase/sync",
       "schedule": "0 17 * * *"
     }
