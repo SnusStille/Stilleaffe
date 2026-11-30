@@ -83,6 +83,12 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
     const s = past.reduce((a, e) => a + Number(e.sales), 0);
     return s ? past.reduce((a, e) => a + Number(e.tb_sek), 0) / s : null;
   }, [data, initial?.id]);
+  const lastLoggedHours = useMemo(() => {
+    const prev = (data?.myEntries || []).find(
+      (e) => e.id !== initial?.id && e.hours != null && Number(e.hours) > 0,
+    );
+    return prev?.hours != null ? Number(prev.hours) : null;
+  }, [data?.myEntries, initial?.id]);
 
   function setSalesInt(n: number) {
     setSales(String(Math.max(0, Math.min(9999, Math.round(n)))));
@@ -221,6 +227,16 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <label className="label" htmlFor="ef-hours">
               Timmar (valfritt)
               <span className="row" style={{ gap: 4 }}>
+                {lastLoggedHours != null && hours === '' && (
+                  <button
+                    type="button"
+                    className="label-action"
+                    onClick={() => setHours(String(lastLoggedHours))}
+                    disabled={busy}
+                  >
+                    Senaste ({lastLoggedHours}h)
+                  </button>
+                )}
                 {[4, 6, 8].map((h) => (
                   <button
                     key={h}
@@ -239,7 +255,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         </div>
         {goals && (
           <div className="entry-goal" title={`Dagsmål ${goals.daily_sales} sälj`}>
-            <Ring value={goalPct} size={74} stroke={7} label={salesN ? `${goalPct}%` : '–'} sub={`av ${goals.daily_sales}`} tone={goalPct >= 100 ? 'gold' : 'mint'} />
+            <Ring value={goalPct} size={74} stroke={7} label={salesN ? `${goalPct}%` : '–'} sub={`av ${goals.daily_sales}`} tone={goalPct >= 100 ? 'mint' : 'ice'} />
           </div>
         )}
       </div>

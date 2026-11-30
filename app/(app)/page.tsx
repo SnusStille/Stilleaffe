@@ -11,13 +11,14 @@ import { TiltCard } from '@/components/tilt-card';
 import { SprintCompassCard } from '@/components/sprint-compass';
 import { DailySalesRhythmCard } from '@/components/daily-rhythm';
 import { useQuickPlus } from '@/components/use-quick-plus';
-import { computeSalesPerHourSummary, computeTeamVsMe } from '@/lib/analytics';
+import { buildBenchmarks, computeSalesPerHourSummary, computeTeamVsMe } from '@/lib/analytics';
 import { openWorkdays } from '@/lib/analysis';
 import {
   currentMonthKey,
   dateLabel,
   f1,
   fmt,
+  formatPublicTeamActivity,
   isWorkday,
   monthBounds,
   monthLabel,
@@ -181,6 +182,28 @@ export default function DashboardPage() {
     [sprintEntries, isManager, teamSales, mySales, teamTb, myTb, resolvedGoals.team, personalTarget, remainingDays, today],
   );
 
+  const benchmarks = useMemo(
+    () => buildBenchmarks(sprintEntries, today),
+    [sprintEntries, today],
+  );
+
+  const remainingToday = Math.max(0, dailyTarget - todaySales);
+  const hasTodayActivity = todayEntries.length > 0 || todaySales > 0;
+  const vsDailyAvgPct =
+    hasTodayActivity && benchmarks.salesPerDay != null && benchmarks.salesPerDay > 0
+      ? Math.round(((todaySales - benchmarks.salesPerDay) / benchmarks.salesPerDay) * 100)
+      : null;
+
+  const recentTeamActivity = useMemo(
+    () =>
+      (data?.activity || [])
+        .map((a) => formatPublicTeamActivity(a))
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .slice(0, 3),
+    [data?.activity],
+  );
+  const unreadChatCount = data?.chatUnreadCount || 0;
+
   async function copyStandup() {
     const text = buildDayStandupText({
       displayName: isManager ? 'Teamet' : me.display_name,
@@ -296,14 +319,21 @@ export default function DashboardPage() {
         defaultTbTarget={fallbackDailyTb}
       />
 
-      {/* Dagens Live-Puls (renodlad från detaljerade TB-dubletter som nu bor i Min Månad) */}
+      {/* Dagens Live-Puls (renodlad: mål kvar idag, samtalsvolym, sälj/h och jämförelse mot 30d-snitt) */}
       <section className="ll-strip" aria-label="Dagens live-puls">
         <div className="ll-strip-item">
           <span className="ll-strip-label">Sälj idag</span>
           <span className="ll-strip-val">
-            <AnimatedNumber value={todaySales} />
+            <AnimatedNumber value={todaySales} />{' '}
+            <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(dailyTarget)}</small>
           </span>
-          <span className="ll-strip-sub">{todayEntries.length > 0 ? `Mål ${fmt(dailyTarget)} st` : 'Ej registrerat ännu'}</span>
+          <span className="ll-strip-sub" style={remainingToday === 0 && hasTodayActivity ? { color: 'var(--mint)' } : undefined}>
+            {hasTodayActivity
+              ? remainingToday > 0
+                ? `${fmt(remainingToday)} kvar till dagsmål`
+                : `Dagsmål nått${todaySales > dailyTarget ? ` (+${fmt(todaySales - dailyTarget)})` : ''}`
+              : `Mål ${fmt(dailyTarget)} st · ej loggad ännu`}
+          </span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">Samtal idag</span>
@@ -324,12 +354,26 @@ export default function DashboardPage() {
           </span>
         </div>
         <div className="ll-strip-item">
-          <span className="ll-strip-label">Veckosprint</span>
-          <span className="ll-strip-val">
-            <AnimatedNumber value={weeklySprint.weekSales} />{' '}
-            <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(weeklySprint.target)}</small>
+          <span className="ll-strip-label">Idag vs dagssnitt</span>
+          <span
+            className="ll-strip-val"
+            style={
+              vsDailyAvgPct != null
+                ? { color: vsDailyAvgPct >= 0 ? 'var(--mint)' : 'var(--gold)' }
+                : undefined
+            }
+          >
+            {vsDailyAvgPct != null
+              ? `${vsDailyAvgPct >= 0 ? '+' : ''}${vsDailyAvgPct}%`
+              : benchmarks.salesPerDay != null
+                ? f1(benchmarks.salesPerDay)
+                : '—'}
           </span>
-          <span className="ll-strip-sub">{pct(weeklySprint.weekSales, weeklySprint.target)}% av veckomålet</span>
+          <span className="ll-strip-sub">
+            {benchmarks.salesPerDay != null
+              ? `30d-snitt: ${f1(benchmarks.salesPerDay)} sälj/dag (${benchmarks.recentDays} dgr)`
+              : 'Behöver minst 1 tidigare dag'}
+          </span>
         </div>
       </section>
 
@@ -451,6 +495,36 @@ export default function DashboardPage() {
             ))}
           </div>
         </div>
+      )}
+
+      {(recentTeamActivity.length > 0 || unreadChatCount > 0) && (
+        <section className="ll-activity-strip" aria-label="Teamets aktivitet">
+          <div className="ll-activity-head">
+            <span className="ll-kicker">Teamets aktivitet</span>
+            <div className="row" style={{ gap: 8 }}>
+              <Link href="/team/chat" className="btn btn-xs btn-ghost">
+                <Icon name="comments" size={12} />
+                {unreadChatCount > 0 ? `Gruppchatten (${unreadChatCount} olästa)` : 'Gruppchatten'}
+              </Link>
+              <Link href="/team" className="btn btn-xs btn-ghost">
+                Teamvy →
+              </Link>
+            </div>
+          </div>
+          {recentTeamActivity.length > 0 && (
+            <div className="ll-activity-list">
+              {recentTeamActivity.map((act) => (
+                <div key={act.id} className="ll-activity-item">
+                  <span className="ll-activity-dot" aria-hidden="true" />
+                  <span className="ll-activity-text">
+                    <b>{act.actorName}</b> {act.summary}
+                  </span>
+                  {act.when && <span className="ll-activity-when">{act.when}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

@@ -212,7 +212,9 @@ export function computeTeamVsMe(params: {
     const inPeriod = m.entries.filter((e) => e.entry_date >= start && e.entry_date <= end);
     const sales = inPeriod.reduce((s, e) => s + Number(e.sales || 0), 0);
     const tb = inPeriod.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-    const hours = inPeriod.reduce((s, e) => s + Number(e.hours || 0), 0);
+    const hourRows = inPeriod.filter((e) => e.hours != null && Number(e.hours) > 0);
+    const hours = hourRows.reduce((s, e) => s + Number(e.hours || 0), 0);
+    const salesInHourRows = hourRows.reduce((s, e) => s + Number(e.sales || 0), 0);
     return {
       username: m.username,
       displayName: m.display_name,
@@ -220,7 +222,7 @@ export function computeTeamVsMe(params: {
       tb,
       hours,
       loggedDays: inPeriod.length,
-      salesPerHour: hours > 0 ? Math.round((sales / hours) * 10) / 10 : null,
+      salesPerHour: hours > 0 ? Math.round((salesInHourRows / hours) * 10) / 10 : null,
       avgTbPerSale: sales > 0 ? Math.round(tb / sales) : null,
     };
   });
@@ -244,11 +246,17 @@ export function computeTeamVsMe(params: {
   const totalSales = snapshots.reduce((s, x) => s + x.sales, 0);
   const totalTb = snapshots.reduce((s, x) => s + x.tb, 0);
   const totalHours = snapshots.reduce((s, x) => s + x.hours, 0);
+  const totalSalesInHourRows = pool.reduce((sum, m) => {
+    const inPeriod = m.entries.filter(
+      (e) => e.entry_date >= start && e.entry_date <= end && e.hours != null && Number(e.hours) > 0,
+    );
+    return sum + inPeriod.reduce((s, e) => s + Number(e.sales || 0), 0);
+  }, 0);
 
   const avgSales = Math.round((totalSales / avgDivisor) * 10) / 10;
   const avgTb = Math.round(totalTb / avgDivisor);
   const avgHours = Math.round((totalHours / avgDivisor) * 10) / 10;
-  const avgSalesPerHour = totalHours > 0 ? Math.round((totalSales / totalHours) * 10) / 10 : null;
+  const avgSalesPerHour = totalHours > 0 ? Math.round((totalSalesInHourRows / totalHours) * 10) / 10 : null;
   const avgTbPerSale = totalSales > 0 ? Math.round(totalTb / totalSales) : null;
 
   const multiSeller = active.length >= 2;
@@ -286,12 +294,24 @@ export type SalesPerHourSummary = {
   sourceMode: TimeSourceMode;
   heroBaseConfigured: boolean;
   syncedEntriesCount: number;
+  entriesCount: number;
+  coverageDays: number;
+  isPartialCoverage: boolean;
   workedHours: number | null;
   readyHours: number | null;
+  readySalesPerHour: number | null;
+  readyTbPerHour: number | null;
+  readyCoverageDays: number;
+  manualHours: number | null;
+  manualSalesPerHour: number | null;
+  manualTbPerHour: number | null;
+  manualCoverageDays: number;
   activeTalkHours: number | null;
   pauseMinutes: number | null;
   sales: number;
   tb: number;
+  avgSalesPerEntry: number | null;
+  avgTbPerEntry: number | null;
   salesPerHour: number | null;
   tbPerHour: number | null;
   salesPerTalkHour: number | null;
@@ -316,36 +336,75 @@ export function computeSalesPerHourSummary(params: {
   heroBaseStatus?: HeroBaseVerificationStatus;
 }): SalesPerHourSummary {
   const { entries, heroBaseStatus } = params;
+  const entriesCount = entries.length;
   const sales = entries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const tb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
 
+  const avgSalesPerEntry = entriesCount > 0 ? Math.round((sales / entriesCount) * 10) / 10 : null;
+  const avgTbPerEntry = entriesCount > 0 ? Math.round(tb / entriesCount) : null;
+
   const syncedEntries = entries.filter((e) => Boolean(e.herobase_synced_at));
-  const readyMinutes = entries.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0);
-  const hasReady = entries.some((e) => e.logged_in_minutes != null && Number(e.logged_in_minutes) > 0);
-  const talkMinutes = entries.reduce((s, e) => s + Number(e.active_talk_minutes || 0), 0);
-  const hasTalk = entries.some((e) => e.active_talk_minutes != null && Number(e.active_talk_minutes) > 0);
-  const pauseMinutesSum = entries.reduce((s, e) => s + Number(e.pause_minutes || 0), 0);
-  const hasPause = entries.some((e) => e.pause_minutes != null);
-  const loggedHoursSum = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
-
   const heroBaseConfigured = Boolean(heroBaseStatus?.configured);
-  const verifiedHeroHours = heroBaseConfigured && syncedEntries.length > 0 && (hasReady || loggedHoursSum > 0);
 
-  const workedHours =
-    hasReady && verifiedHeroHours
-      ? Math.round((readyMinutes / 60) * 10) / 10
-      : loggedHoursSum > 0
-        ? Math.round(loggedHoursSum * 10) / 10
-        : null;
+  // Strictly separate verified HeroBase Ready-time rows vs manually logged work-hour rows
+  const readyRows = entries.filter(
+    (e) => Boolean(e.herobase_synced_at) && e.logged_in_minutes != null && Number(e.logged_in_minutes) > 0,
+  );
+  const manualRows = entries.filter((e) => e.hours != null && Number(e.hours) > 0);
+  const talkRows = entries.filter((e) => e.active_talk_minutes != null && Number(e.active_talk_minutes) > 0);
+  const pauseRows = entries.filter((e) => e.pause_minutes != null);
 
-  const callsSum = entries.reduce((s, e) => s + Number(e.calls || 0), 0);
-  const hasCalls = entries.some((e) => e.calls != null && Number(e.calls) > 0);
-  const contactsSum = entries.reduce((s, e) => s + Number(e.contacts || 0), 0);
-  const hasContacts = entries.some((e) => e.contacts != null && Number(e.contacts) > 0);
+  const readyMinutes = readyRows.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0);
+  const readyHours = readyRows.length > 0 && readyMinutes > 0 ? Math.round((readyMinutes / 60) * 10) / 10 : null;
+  const readySales = readyRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const readyTb = readyRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const readySalesPerHour =
+    readyHours && readyMinutes > 0 ? Math.round((readySales / (readyMinutes / 60)) * 100) / 100 : null;
+  const readyTbPerHour = readyHours && readyMinutes > 0 ? Math.round(readyTb / (readyMinutes / 60)) : null;
+
+  const manualHoursSum = manualRows.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const manualHours = manualRows.length > 0 && manualHoursSum > 0 ? Math.round(manualHoursSum * 10) / 10 : null;
+  const manualSales = manualRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const manualTb = manualRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const manualSalesPerHour =
+    manualHoursSum > 0 ? Math.round((manualSales / manualHoursSum) * 100) / 100 : null;
+  const manualTbPerHour = manualHoursSum > 0 ? Math.round(manualTb / manualHoursSum) : null;
+
+  const talkMinutes = talkRows.reduce((s, e) => s + Number(e.active_talk_minutes || 0), 0);
+  const talkHours = talkRows.length > 0 && talkMinutes > 0 ? Math.round((talkMinutes / 60) * 10) / 10 : null;
+  const talkSales = talkRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+
+  const pauseMinutesSum = pauseRows.reduce((s, e) => s + Number(e.pause_minutes || 0), 0);
+
+  const verifiedHeroHours = heroBaseConfigured && syncedEntries.length > 0 && (readyRows.length > 0 || manualRows.length > 0);
+  const useReadyAsPrimary = verifiedHeroHours && readyRows.length > 0 && readyHours != null;
+
+  const primaryRows = useReadyAsPrimary ? readyRows : manualRows;
+  const primaryHoursExact = useReadyAsPrimary ? readyMinutes / 60 : manualHoursSum;
+  const workedHours = useReadyAsPrimary ? readyHours : manualHours;
+
+  const primarySalesPerHour = useReadyAsPrimary ? readySalesPerHour : manualSalesPerHour;
+  const primaryTbPerHour = useReadyAsPrimary ? readyTbPerHour : manualTbPerHour;
+
+  // Calls / contacts per hour only over rows that have BOTH primary time AND calls/contacts
+  const callHourRows = primaryRows.filter((e) => e.calls != null && Number(e.calls) > 0);
+  const callHourExact = useReadyAsPrimary
+    ? callHourRows.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0) / 60
+    : callHourRows.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const matchedCalls = callHourRows.reduce((s, e) => s + Number(e.calls || 0), 0);
+
+  const contactHourRows = primaryRows.filter((e) => e.contacts != null && Number(e.contacts) > 0);
+  const contactHourExact = useReadyAsPrimary
+    ? contactHourRows.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0) / 60
+    : contactHourRows.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const matchedContacts = contactHourRows.reduce((s, e) => s + Number(e.contacts || 0), 0);
+
+  const coverageDays = primaryRows.length;
+  const isPartialCoverage = entriesCount > 0 && coverageDays > 0 && coverageDays < entriesCount;
 
   const sourceMode: TimeSourceMode = verifiedHeroHours
     ? 'herobase_verified'
-    : workedHours != null && workedHours > 0
+    : manualHours != null && manualHours > 0
       ? 'manual_hours'
       : 'missing';
 
@@ -354,7 +413,7 @@ export function computeSalesPerHourSummary(params: {
       ? 'Verifierad HeroBase03-tid (Ready-tid)'
       : sourceMode === 'manual_hours'
         ? heroBaseConfigured
-          ? 'Manuellt loggad tid (ej HeroBase-synkad i perioden)'
+          ? 'Manuellt loggade arbetstimmar (ej HeroBase-synkad i perioden)'
           : 'Manuellt loggade arbetstimmar'
         : 'Inga arbetade timmar loggade i perioden';
 
@@ -362,18 +421,30 @@ export function computeSalesPerHourSummary(params: {
     sourceMode,
     heroBaseConfigured,
     syncedEntriesCount: syncedEntries.length,
-    workedHours,
-    readyHours: hasReady ? Math.round((readyMinutes / 60) * 10) / 10 : null,
-    activeTalkHours: hasTalk ? Math.round((talkMinutes / 60) * 10) / 10 : null,
-    pauseMinutes: hasPause ? Math.round(pauseMinutesSum) : null,
+    entriesCount,
+    coverageDays,
+    isPartialCoverage,
+    workedHours: primaryHoursExact > 0 ? workedHours : null,
+    readyHours,
+    readySalesPerHour,
+    readyTbPerHour,
+    readyCoverageDays: readyRows.length,
+    manualHours,
+    manualSalesPerHour,
+    manualTbPerHour,
+    manualCoverageDays: manualRows.length,
+    activeTalkHours: talkHours,
+    pauseMinutes: pauseRows.length > 0 ? Math.round(pauseMinutesSum) : null,
     sales,
     tb,
-    salesPerHour: workedHours && workedHours > 0 ? Math.round((sales / workedHours) * 100) / 100 : null,
-    tbPerHour: workedHours && workedHours > 0 ? Math.round(tb / workedHours) : null,
-    salesPerTalkHour: hasTalk && talkMinutes > 0 ? Math.round((sales / (talkMinutes / 60)) * 100) / 100 : null,
-    callsPerHour: workedHours && workedHours > 0 && hasCalls ? Math.round((callsSum / workedHours) * 10) / 10 : null,
+    avgSalesPerEntry,
+    avgTbPerEntry,
+    salesPerHour: primarySalesPerHour,
+    tbPerHour: primaryTbPerHour,
+    salesPerTalkHour: talkHours && talkMinutes > 0 ? Math.round((talkSales / (talkMinutes / 60)) * 100) / 100 : null,
+    callsPerHour: callHourExact > 0 && matchedCalls > 0 ? Math.round((matchedCalls / callHourExact) * 10) / 10 : null,
     contactsPerHour:
-      workedHours && workedHours > 0 && hasContacts ? Math.round((contactsSum / workedHours) * 10) / 10 : null,
+      contactHourExact > 0 && matchedContacts > 0 ? Math.round((matchedContacts / contactHourExact) * 10) / 10 : null,
     sourceLabel,
   };
 }
@@ -869,18 +940,21 @@ export function buildMonthlyComparison(params: {
 
   const grouped = new Map<
     string,
-    { sales: number; tb: number; hours: number; days: Set<string> }
+    { sales: number; tb: number; hours: number; hourSales: number; days: Set<string> }
   >();
   for (const e of scopedEntries) {
     const mk = monthOf(e.entry_date);
     let g = grouped.get(mk);
     if (!g) {
-      g = { sales: 0, tb: 0, hours: 0, days: new Set() };
+      g = { sales: 0, tb: 0, hours: 0, hourSales: 0, days: new Set() };
       grouped.set(mk, g);
     }
     g.sales += Number(e.sales || 0);
     g.tb += Number(e.tb_sek || 0);
-    g.hours += Number(e.hours || 0);
+    if (e.hours != null && Number(e.hours) > 0) {
+      g.hours += Number(e.hours || 0);
+      g.hourSales += Number(e.sales || 0);
+    }
     g.days.add(e.entry_date);
   }
 
@@ -890,7 +964,7 @@ export function buildMonthlyComparison(params: {
   );
 
   const chronological: MonthlyComparisonRow[] = visibleKeys.map((mk, idx) => {
-    const agg = grouped.get(mk) || { sales: 0, tb: 0, hours: 0, days: new Set<string>() };
+    const agg = grouped.get(mk) || { sales: 0, tb: 0, hours: 0, hourSales: 0, days: new Set<string>() };
     const resolved = resolveMonthGoals(monthlyGoals, mk, team, baselineByUser);
     const target =
       scope === 'team'
@@ -912,7 +986,7 @@ export function buildMonthlyComparison(params: {
       hours: Math.round(agg.hours * 10) / 10,
       loggedDays,
       salesPerDay: loggedDays > 0 ? Math.round((agg.sales / loggedDays) * 10) / 10 : null,
-      salesPerHour: agg.hours > 0 ? Math.round((agg.sales / agg.hours) * 10) / 10 : null,
+      salesPerHour: agg.hours > 0 ? Math.round((agg.hourSales / agg.hours) * 10) / 10 : null,
       avgTbPerSale: agg.sales > 0 ? Math.round(agg.tb / agg.sales) : null,
       salesTarget: target.sales_target,
       tbTarget: target.tb_target,
@@ -975,7 +1049,12 @@ export type AdaptiveFunnel = {
   mode: 'full' | 'calls_to_sales' | 'contacts_to_sales' | 'sales_only';
   stages: FunnelStage[];
   totalSales: number;
+  matchedSales: number;
   totalTb: number;
+  telemetryDays: number;
+  totalEntriesCount: number;
+  isPartialTelemetry: boolean;
+  hasReliableSample: boolean;
   avgTbPerSale: number | null;
   tbPerCall: number | null;
   tbPerContact: number | null;
@@ -991,33 +1070,66 @@ export function computeAdaptiveFunnel(
 ): AdaptiveFunnel {
   const totalSales = entries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const totalTb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-  const totalHours = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const totalEntriesCount = entries.length;
 
-  const hasCalls = entries.some((e) => e.calls != null && Number(e.calls) > 0);
-  const hasExplicitContacts = entries.some((e) => e.contacts != null && Number(e.contacts) > 0);
-  const hasAnswered = entries.some((e) => e.answered_calls != null && Number(e.answered_calls) > 0);
-  const usesAnsweredCallsFallback = !hasExplicitContacts && hasAnswered;
+  const callRows = entries.filter((e) => e.calls != null && Number(e.calls) > 0);
+  const explicitContactRows = entries.filter((e) => e.contacts != null && Number(e.contacts) > 0);
+  const answeredRows = entries.filter((e) => e.answered_calls != null && Number(e.answered_calls) > 0);
+
+  const hasCalls = callRows.length > 0;
+  const hasExplicitContacts = explicitContactRows.length > 0;
+  const usesAnsweredCallsFallback = !hasExplicitContacts && answeredRows.length > 0;
   const hasContacts = hasExplicitContacts || usesAnsweredCallsFallback;
+  const contactRows = hasExplicitContacts ? explicitContactRows : answeredRows;
 
-  const totalCalls = hasCalls ? entries.reduce((s, e) => s + Number(e.calls || 0), 0) : 0;
-  const totalContacts = hasExplicitContacts
-    ? entries.reduce((s, e) => s + Number(e.contacts || 0), 0)
-    : usesAnsweredCallsFallback
-      ? entries.reduce((s, e) => s + Number(e.answered_calls || 0), 0)
-      : 0;
+  const totalCalls = callRows.reduce((s, e) => s + Number(e.calls || 0), 0);
+  const totalContacts = contactRows.reduce(
+    (s, e) => s + Number((hasExplicitContacts ? e.contacts : e.answered_calls) || 0),
+    0,
+  );
+
+  // Pair numerators strictly to entries that actually have the matching denominator!
+  const telemetryRows = hasCalls ? callRows : contactRows;
+  const telemetryDays = telemetryRows.length;
+  const isPartialTelemetry = totalEntriesCount > 0 && telemetryDays > 0 && telemetryDays < totalEntriesCount;
+
+  const matchedSalesForCalls = callRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const matchedTbForCalls = callRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const matchedCallHours = callRows
+    .filter((e) => e.hours != null && Number(e.hours) > 0)
+    .reduce((s, e) => s + Number(e.hours || 0), 0);
+  const matchedCallsInHours = callRows
+    .filter((e) => e.hours != null && Number(e.hours) > 0)
+    .reduce((s, e) => s + Number(e.calls || 0), 0);
+
+  const matchedSalesForContacts = contactRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const matchedTbForContacts = contactRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+
+  // Pair calls & contacts ONLY across rows where both are recorded when computing answer rate
+  const bothCallAndContactRows = callRows.filter((e) =>
+    hasExplicitContacts ? e.contacts != null && Number(e.contacts) > 0 : e.answered_calls != null && Number(e.answered_calls) > 0,
+  );
+  const pairedCalls = bothCallAndContactRows.reduce((s, e) => s + Number(e.calls || 0), 0);
+  const pairedContacts = bothCallAndContactRows.reduce(
+    (s, e) => s + Number((hasExplicitContacts ? e.contacts : e.answered_calls) || 0),
+    0,
+  );
+
+  const matchedSales = hasCalls ? matchedSalesForCalls : hasContacts ? matchedSalesForContacts : totalSales;
+  const hasReliableSample = (hasCalls && totalCalls >= 5) || (!hasCalls && hasContacts && totalContacts >= 3);
 
   const avgTbPerSale = totalSales > 0 ? Math.round(totalTb / totalSales) : null;
-  const tbPerCall = hasCalls && totalCalls > 0 ? Math.round(totalTb / totalCalls) : null;
-  const tbPerContact = hasContacts && totalContacts > 0 ? Math.round(totalTb / totalContacts) : null;
+  const tbPerCall = hasCalls && totalCalls > 0 ? Math.round(matchedTbForCalls / totalCalls) : null;
+  const tbPerContact = hasContacts && totalContacts > 0 ? Math.round(matchedTbForContacts / totalContacts) : null;
   const contactAnswerRatePct =
-    hasCalls && hasContacts && totalCalls > 0 ? Math.round((totalContacts / totalCalls) * 1000) / 10 : null;
+    hasCalls && hasContacts && pairedCalls > 0 ? Math.round((pairedContacts / pairedCalls) * 1000) / 10 : null;
   const contactCloseRatePct =
-    hasContacts && totalContacts > 0 ? Math.round((totalSales / totalContacts) * 1000) / 10 : null;
+    hasContacts && totalContacts > 0 ? Math.round((matchedSalesForContacts / totalContacts) * 1000) / 10 : null;
   const overallCloseRatePct =
     hasCalls && totalCalls > 0
-      ? Math.round((totalSales / totalCalls) * 1000) / 10
+      ? Math.round((matchedSalesForCalls / totalCalls) * 1000) / 10
       : hasContacts && totalContacts > 0
-        ? Math.round((totalSales / totalContacts) * 1000) / 10
+        ? Math.round((matchedSalesForContacts / totalContacts) * 1000) / 10
         : null;
 
   if (!hasCalls && !hasContacts) {
@@ -1025,7 +1137,12 @@ export function computeAdaptiveFunnel(
       mode: 'sales_only',
       stages: [],
       totalSales,
+      matchedSales: totalSales,
       totalTb,
+      telemetryDays: 0,
+      totalEntriesCount,
+      isPartialTelemetry: false,
+      hasReliableSample: false,
       avgTbPerSale,
       tbPerCall: null,
       tbPerContact: null,
@@ -1049,7 +1166,10 @@ export function computeAdaptiveFunnel(
       widthPct: 100,
       stepConversionPct: null,
       dropOffCount: null,
-      subLabel: totalHours > 0 ? `${Math.round((totalCalls / totalHours) * 10) / 10} samtal/h` : 'Total volym',
+      subLabel:
+        matchedCallHours > 0
+          ? `${Math.round((matchedCallsInHours / matchedCallHours) * 10) / 10} samtal/h`
+          : `${callRows.length} dag${callRows.length === 1 ? '' : 'ar'} med samtal`,
       tone: 'slate',
     });
   }
@@ -1061,23 +1181,24 @@ export function computeAdaptiveFunnel(
       value: totalContacts,
       widthPct: Math.max(18, Math.min(100, Math.round((totalContacts / topDenominator) * 100))),
       stepConversionPct: contactAnswerRatePct,
-      dropOffCount: hasCalls && totalCalls >= totalContacts ? totalCalls - totalContacts : null,
+      dropOffCount: hasCalls && pairedCalls >= pairedContacts ? pairedCalls - pairedContacts : null,
       subLabel: contactAnswerRatePct != null ? `${contactAnswerRatePct}% svarsfrekvens` : 'Kontaktade leads',
       tone: 'ice',
     });
   }
 
-  const prevVal = hasContacts ? totalContacts : totalCalls;
+  const salesPrevVal = hasContacts ? totalContacts : totalCalls;
+  const stageSales = hasContacts ? matchedSalesForContacts : matchedSalesForCalls;
   stages.push({
     id: 'sales',
     label: 'Avslut (sälj)',
-    value: totalSales,
-    widthPct: Math.max(14, Math.min(100, Math.round((totalSales / topDenominator) * 100))),
-    stepConversionPct: prevVal > 0 ? Math.round((totalSales / prevVal) * 1000) / 10 : null,
-    dropOffCount: prevVal >= totalSales ? prevVal - totalSales : null,
+    value: stageSales,
+    widthPct: Math.max(14, Math.min(100, Math.round((stageSales / topDenominator) * 100))),
+    stepConversionPct: salesPrevVal > 0 ? Math.round((stageSales / salesPrevVal) * 1000) / 10 : null,
+    dropOffCount: salesPrevVal >= stageSales ? salesPrevVal - stageSales : null,
     subLabel:
-      prevVal > 0
-        ? `${Math.round((totalSales / prevVal) * 1000) / 10}% ${hasContacts ? (usesAnsweredCallsFallback ? 'av besvarade' : 'av kontakter') : 'av samtal'}`
+      salesPrevVal > 0
+        ? `${Math.round((stageSales / salesPrevVal) * 1000) / 10}% ${hasContacts ? (usesAnsweredCallsFallback ? 'av besvarade' : 'av kontakter') : 'av samtal'}`
         : 'Avslutade affärer',
     tone: 'mint',
   });
@@ -1089,7 +1210,12 @@ export function computeAdaptiveFunnel(
     mode,
     stages,
     totalSales,
+    matchedSales,
     totalTb,
+    telemetryDays,
+    totalEntriesCount,
+    isPartialTelemetry,
+    hasReliableSample,
     avgTbPerSale,
     tbPerCall,
     tbPerContact,
@@ -1137,17 +1263,21 @@ export function buildBenchmarks(
     }
     const sales = rows.reduce((s, r) => s + Number(r.sales || 0), 0);
     const tb = rows.reduce((s, r) => s + Number(r.tb_sek || 0), 0);
-    const hours = rows.reduce((s, r) => s + Number(r.hours || 0), 0);
-    const calls = rows.reduce((s, r) => s + Number(r.calls || 0), 0);
-    const contacts = rows.reduce((s, r) => s + Number(r.contacts || 0), 0);
-    const hasActivity = rows.some((r) => r.calls != null && r.contacts != null);
+
+    const hourRows = rows.filter((r) => r.hours != null && Number(r.hours) > 0);
+    const hours = hourRows.reduce((s, r) => s + Number(r.hours || 0), 0);
+    const salesInHourRows = hourRows.reduce((s, r) => s + Number(r.sales || 0), 0);
+
+    const activityRows = rows.filter((r) => r.calls != null && Number(r.calls) > 0 && r.contacts != null);
+    const calls = activityRows.reduce((s, r) => s + Number(r.calls || 0), 0);
+    const contacts = activityRows.reduce((s, r) => s + Number(r.contacts || 0), 0);
 
     return {
       days: rows.length,
       salesPerDay: sales / rows.length,
       avgTbPerSale: sales > 0 ? tb / sales : null,
-      salesPerHour: hours > 0 ? sales / hours : null,
-      answerRatePct: hasActivity && calls > 0 ? pct(contacts, calls) : null,
+      salesPerHour: hours > 0 ? salesInHourRows / hours : null,
+      answerRatePct: activityRows.length > 0 && calls > 0 ? pct(contacts, calls) : null,
     };
   };
 

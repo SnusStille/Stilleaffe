@@ -15,9 +15,34 @@ type ChatSnapshot = {
   muted: boolean;
 };
 
+const STOCKHOLM = 'Europe/Stockholm';
+
+const STARTER_MESSAGES = [
+  'God morgon laget! Hur ser planen ut för dagens pass?',
+  'Bra kämpat idag — kör vi en sista push sista timmen?',
+  'Någon som vill bolla en öppning eller invändning?',
+];
+
+function stockholmDateKey(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: STOCKHOLM,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
 function formatTime(iso: string): string {
   try {
-    return new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleTimeString('sv-SE', {
+      timeZone: STOCKHOLM,
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   } catch {
     return '';
   }
@@ -25,13 +50,17 @@ function formatTime(iso: string): string {
 
 function formatDayHeading(iso: string): string {
   try {
-    const d = new Date(iso);
-    const today = new Date().toISOString().slice(0, 10);
-    const yest = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
-    const key = d.toISOString().slice(0, 10);
+    const key = stockholmDateKey(iso);
+    const today = stockholmDateKey(new Date().toISOString());
+    const yest = stockholmDateKey(new Date(Date.now() - 86_400_000).toISOString());
     if (key === today) return 'Idag';
     if (key === yest) return 'Igår';
-    return d.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
+    return new Date(iso).toLocaleDateString('sv-SE', {
+      timeZone: STOCKHOLM,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
   } catch {
     return '';
   }
@@ -41,23 +70,44 @@ export default function TeamChatPage() {
   const { me, setUnreadChatCount, toast } = useApp();
   const [snap, setSnap] = useState<ChatSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [streamState, setStreamState] = useState<'live' | 'reconnecting'>('live');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
+  const [highlightId, setHighlightId] = useState<number | null>(null);
   const [initialUnreadBoundary, setInitialUnreadBoundary] = useState<number>(0);
+  const [nearBottom, setNearBottom] = useState(true);
+  const [unseenIncoming, setUnseenIncoming] = useState(0);
+
+  const feedRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const typingCooldownRef = useRef<number>(0);
+  const prevMsgCountRef = useRef<number>(0);
+  const nearBottomRef = useRef<boolean>(true);
+  const forceScrollRef = useRef<boolean>(true);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    bottomRef.current?.scrollIntoView({ behavior, block: 'end' });
+    setNearBottom(true);
+    nearBottomRef.current = true;
+    setUnseenIncoming(0);
+  }, []);
 
   const loadSnapshot = useCallback(async () => {
     try {
       const res = await fetch('/api/chat', { credentials: 'same-origin', cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || 'Kunde inte hämta chatt');
+      setLoadError(null);
       setSnap(json);
       setInitialUnreadBoundary((prev) => (prev === 0 ? Number(json.lastReadId || 0) : prev));
     } catch (e: any) {
-      toast(e?.message || 'Kunde inte hämta chatten', 'err');
+      const msg = e?.message || 'Kunde inte hämta chatten';
+      setLoadError(msg);
+      toast(msg, 'err');
     } finally {
       setLoading(false);
     }
@@ -87,8 +137,12 @@ export default function TeamChatPage() {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
     const es = new EventSource('/api/chat/stream');
+    es.onopen = () => setStreamState('live');
+    es.onerror = () => setStreamState('reconnecting');
     es.addEventListener('snapshot', (ev) => {
       try {
+        setStreamState('live');
+        setLoadError(null);
         const next: ChatSnapshot = JSON.parse((ev as MessageEvent).data);
         setSnap(next);
         const latestId = next.messages[next.messages.length - 1]?.id || 0;
@@ -97,6 +151,15 @@ export default function TeamChatPage() {
     });
     return () => es.close();
   }, [markRead]);
+
+  // Fallback poll only while SSE is reconnecting
+  useEffect(() => {
+    if (streamState !== 'reconnecting') return;
+    const t = window.setInterval(() => {
+      void loadSnapshot();
+    }, 10_000);
+    return () => window.clearInterval(t);
+  }, [streamState, loadSnapshot]);
 
   // Heartbeat presence while user keeps chat open
   useEffect(() => {
@@ -118,9 +181,47 @@ export default function TeamChatPage() {
     if (latestId > 0) void markRead(latestId);
   }, [snap?.messages, markRead]);
 
+  // Smart scroll: auto-scroll on initial load, when user sends, or when already near bottom
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [snap?.messages.length]);
+    const count = snap?.messages.length || 0;
+    const added = count - prevMsgCountRef.current;
+    prevMsgCountRef.current = count;
+    if (count === 0) return;
+
+    if (forceScrollRef.current || nearBottomRef.current) {
+      const behavior: ScrollBehavior = forceScrollRef.current ? 'auto' : 'smooth';
+      forceScrollRef.current = false;
+      window.requestAnimationFrame(() => scrollToBottom(behavior));
+    } else if (added > 0) {
+      setUnseenIncoming((u) => u + added);
+    }
+  }, [snap?.messages.length, scrollToBottom]);
+
+  // Auto-size textarea smoothly
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(116, Math.max(40, el.scrollHeight))}px`;
+  }, [draft]);
+
+  function handleFeedScroll() {
+    const el = feedRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const isNear = distance < 84;
+    nearBottomRef.current = isNear;
+    setNearBottom(isNear);
+    if (isNear) setUnseenIncoming(0);
+  }
+
+  function jumpToMessage(targetId: number) {
+    const node = document.getElementById(`chat-msg-${targetId}`);
+    if (!node) return;
+    node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightId(targetId);
+    window.setTimeout(() => setHighlightId((cur) => (cur === targetId ? null : cur)), 1600);
+  }
 
   function notifyTyping() {
     const now = Date.now();
@@ -134,11 +235,11 @@ export default function TeamChatPage() {
     });
   }
 
-  async function sendMessage(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitDraft() {
     const clean = draft.trim();
     if (!clean || sending) return;
     setSending(true);
+    forceScrollRef.current = true;
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -160,6 +261,11 @@ export default function TeamChatPage() {
     } finally {
       setSending(false);
     }
+  }
+
+  async function sendMessage(e: React.FormEvent) {
+    e.preventDefault();
+    await submitDraft();
   }
 
   async function toggleReaction(messageId: number, emoji: string) {
@@ -224,6 +330,22 @@ export default function TeamChatPage() {
     [snap?.presence, me.username],
   );
 
+  const messages = useMemo(() => snap?.messages || [], [snap?.messages]);
+
+  const latestMineId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].sender_username === me.username && !messages[i].deleted_at) {
+        return messages[i].id;
+      }
+    }
+    return null;
+  }, [messages, me.username]);
+
+  const readReceiptsForLatestMine = useMemo(() => {
+    if (!latestMineId || !snap?.presence) return [];
+    return snap.presence.filter((p) => p.username !== me.username && p.last_read_id >= latestMineId);
+  }, [latestMineId, snap?.presence, me.username]);
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -233,7 +355,29 @@ export default function TeamChatPage() {
     );
   }
 
-  const messages = snap?.messages || [];
+  if (loadError && !snap) {
+    return (
+      <div className="ll-page">
+        <div className="card stack" style={{ gap: 12, maxWidth: 520 }}>
+          <span className="ll-kicker aqua">TEAM · REALTIDSCHATT</span>
+          <h3>Kunde inte ladda chatten</h3>
+          <p className="muted" style={{ fontSize: 13 }}>{loadError}</p>
+          <div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setLoading(true);
+                void loadSnapshot();
+              }}
+            >
+              <Icon name="refresh" size={14} /> Försök igen
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ll-page">
@@ -251,7 +395,11 @@ export default function TeamChatPage() {
             {(snap?.presence || []).map((p) => {
               const isOnline = p.online || p.username === me.username;
               return (
-                <div key={p.username} className={`chat-member-chip ${isOnline ? 'online' : ''}`} title={isOnline ? `${p.display_name} är aktiv` : `${p.display_name} är offline`}>
+                <div
+                  key={p.username}
+                  className={`chat-member-chip ${isOnline ? 'online' : ''}`}
+                  title={isOnline ? `${p.display_name} är aktiv` : `${p.display_name} är offline`}
+                >
                   <span className={`presence-dot ${isOnline ? 'on' : ''}`} />
                   <span>{p.display_name}</span>
                 </div>
@@ -271,10 +419,14 @@ export default function TeamChatPage() {
             <Icon name="lock" size={14} style={{ color: 'var(--aqua)' }} />
             <span style={{ fontSize: 13, fontWeight: 650 }}>Endast teamet · {onlineMembers.length} aktiva</span>
           </div>
-          <Badge tone="mint">Realtid aktiv</Badge>
+          <div className="row" style={{ gap: 8 }}>
+            <Badge tone={streamState === 'live' ? 'mint' : 'gold'}>
+              {streamState === 'live' ? 'Realtid aktiv' : 'Återansluter…'}
+            </Badge>
+          </div>
         </div>
 
-        <div className="chat-feed">
+        <div className="chat-feed" ref={feedRef} onScroll={handleFeedScroll}>
           {messages.length === 0 ? (
             <div className="chat-empty">
               <Icon name="comments" size={26} style={{ color: 'var(--aqua)' }} />
@@ -282,12 +434,29 @@ export default function TeamChatPage() {
               <p className="muted" style={{ fontSize: 13 }}>
                 Skriv dagens pepp, fråga om ett upplägg eller fira en stark affär med hela laget.
               </p>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
+                {STARTER_MESSAGES.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="chip-btn"
+                    onClick={() => {
+                      setDraft(preset);
+                      composerRef.current?.focus();
+                    }}
+                  >
+                    + &ldquo;{preset.slice(0, 28)}…&rdquo;
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             messages.map((msg, idx) => {
               const mine = msg.sender_username === me.username;
               const prev = idx > 0 ? messages[idx - 1] : null;
-              const showDayBreak = !prev || prev.created_at.slice(0, 10) !== msg.created_at.slice(0, 10);
+              const msgDay = stockholmDateKey(msg.created_at);
+              const prevDay = prev ? stockholmDateKey(prev.created_at) : null;
+              const showDayBreak = !prev || prevDay !== msgDay;
               const showUnreadLine =
                 initialUnreadBoundary > 0 &&
                 msg.id > initialUnreadBoundary &&
@@ -299,10 +468,13 @@ export default function TeamChatPage() {
                 prev?.sender_username === msg.sender_username &&
                 Date.parse(msg.created_at) - Date.parse(prev.created_at) < 4 * 60_000;
 
-              const reactionEntries = Object.entries(msg.reactions || {}).filter(([, list]) => Array.isArray(list) && list.length > 0);
+              const reactionEntries = Object.entries(msg.reactions || {}).filter(
+                ([, list]) => Array.isArray(list) && list.length > 0,
+              );
+              const showReadReceipts = mine && msg.id === latestMineId && readReceiptsForLatestMine.length > 0;
 
               return (
-                <div key={msg.id}>
+                <div key={msg.id} id={`chat-msg-${msg.id}`}>
                   {showDayBreak && (
                     <div className="chat-day-divider">
                       <span>{formatDayHeading(msg.created_at)}</span>
@@ -314,7 +486,7 @@ export default function TeamChatPage() {
                     </div>
                   )}
 
-                  <article className={`chat-row ${mine ? 'mine' : ''} ${compact ? 'compact' : ''}`}>
+                  <article className={`chat-row ${mine ? 'mine' : ''} ${compact ? 'compact' : ''} ${highlightId === msg.id ? 'chat-highlight' : ''}`}>
                     {!mine && (
                       <div className="chat-row-avatar">
                         {!compact ? <Avatar name={msg.sender_name} role={msg.sender_role} size="sm" /> : <span style={{ width: 28 }} />}
@@ -332,12 +504,17 @@ export default function TeamChatPage() {
 
                       <div className={`chat-bubble ${mine ? 'mine' : ''} ${msg.deleted_at ? 'deleted' : ''}`}>
                         {msg.reply_preview && !msg.deleted_at && (
-                          <div className="chat-quote">
+                          <button
+                            type="button"
+                            className="chat-quote chat-quote-btn"
+                            onClick={() => jumpToMessage(msg.reply_preview!.id)}
+                            title="Hoppa till besvarat meddelande"
+                          >
                             <span className="chat-quote-author">{msg.reply_preview.sender_name}</span>
                             <span className="chat-quote-body">{msg.reply_preview.body}</span>
-                          </div>
+                          </button>
                         )}
-                        <div className="chat-body-text">{msg.body}</div>
+                        <div className="chat-body-text" style={{ whiteSpace: 'pre-wrap' }}>{msg.body}</div>
 
                         {!msg.deleted_at && (
                           <div className="chat-hover-actions">
@@ -345,6 +522,7 @@ export default function TeamChatPage() {
                               type="button"
                               className="chat-action-btn"
                               title="Reagera"
+                              aria-label="Reagera på meddelande"
                               onClick={() => setPickerFor(pickerFor === msg.id ? null : msg.id)}
                             >
                               <Icon name="smile" size={13} />
@@ -353,7 +531,11 @@ export default function TeamChatPage() {
                               type="button"
                               className="chat-action-btn"
                               title="Svara"
-                              onClick={() => setReplyTo(msg)}
+                              aria-label="Svara på meddelande"
+                              onClick={() => {
+                                setReplyTo(msg);
+                                composerRef.current?.focus();
+                              }}
                             >
                               <Icon name="reply" size={13} />
                             </button>
@@ -362,6 +544,7 @@ export default function TeamChatPage() {
                                 type="button"
                                 className="chat-action-btn danger"
                                 title="Ta bort meddelande"
+                                aria-label="Ta bort meddelande"
                                 onClick={() => void removeMessage(msg.id)}
                               >
                                 <Icon name="trash" size={13} />
@@ -405,6 +588,12 @@ export default function TeamChatPage() {
                           })}
                         </div>
                       )}
+
+                      {showReadReceipts && (
+                        <div className="chat-read-receipt">
+                          Läst av {readReceiptsForLatestMine.map((p) => p.display_name).join(', ')}
+                        </div>
+                      )}
                     </div>
                   </article>
                 </div>
@@ -413,6 +602,15 @@ export default function TeamChatPage() {
           )}
           <div ref={bottomRef} />
         </div>
+
+        {!nearBottom && messages.length > 0 && (
+          <div className="chat-jump-wrap">
+            <button type="button" className="chat-jump-btn" onClick={() => scrollToBottom('smooth')}>
+              <Icon name="arrow-down" size={13} />
+              {unseenIncoming > 0 ? `${unseenIncoming} nya meddelanden` : 'Senaste meddelanden'}
+            </button>
+          </div>
+        )}
 
         <div className="chat-footer">
           {typingOthers.length > 0 && (
@@ -434,17 +632,32 @@ export default function TeamChatPage() {
           )}
 
           <form className="chat-composer" onSubmit={sendMessage}>
-            <input
-              type="text"
-              className="input"
-              placeholder="Skriv ett meddelande till teamet…"
+            <textarea
+              ref={composerRef}
+              rows={1}
+              className="input chat-textarea"
+              placeholder="Skriv ett meddelande till teamet… (Enter skickar, Shift+Enter ny rad)"
               value={draft}
               maxLength={2000}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  if (pickerFor != null) setPickerFor(null);
+                  else if (replyTo) setReplyTo(null);
+                  return;
+                }
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void submitDraft();
+                }
+              }}
               onChange={(e) => {
                 setDraft(e.target.value);
                 notifyTyping();
               }}
             />
+            {draft.length > 1600 && (
+              <span className="hint num" style={{ alignSelf: 'center', fontSize: 11 }}>{draft.length}/2000</span>
+            )}
             <button type="submit" className="btn btn-primary" disabled={sending || !draft.trim()}>
               <Icon name="send" size={15} /> Skicka
             </button>

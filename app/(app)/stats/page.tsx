@@ -23,7 +23,13 @@ import {
   todayISO,
   workdaysInMonth,
 } from '@/lib/calc';
-import { buildPeriodSeries, computeKpis, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import {
+  buildPeriodSeries,
+  comparePeriod,
+  computeKpis,
+  defaultPeriodSelection,
+  resolvePeriodWindow,
+} from '@/lib/period';
 import type { Entry } from '@/lib/types';
 
 export default function StatsPage() {
@@ -129,6 +135,17 @@ export default function StatsPage() {
   const today = data?.now?.slice(0, 10) || todayISO();
   const benchmarks = useMemo(() => buildBenchmarks(allEntries, today), [allEntries, today]);
 
+  const periodComparison = useMemo(() => {
+    if (!subject || periodFilter !== 'month') return null;
+    const sel = { ...defaultPeriodSelection(today), mode: 'month' as const, month: selectedMonth };
+    return comparePeriod(allEntries, sel, subject.goals, today);
+  }, [subject, periodFilter, today, selectedMonth, allEntries]);
+
+  const callDaysEntries = useMemo(
+    () => filteredEntries.filter((e) => e.calls != null && Number(e.calls) > 0),
+    [filteredEntries],
+  );
+
   if (loading) {
     return (
       <div className="ll-page">
@@ -193,6 +210,66 @@ export default function StatsPage() {
         </div>
       </header>
 
+      {/* 0. Periodjämförelse & Verifierade Snitt */}
+      <section className="ll-strip" aria-label="Periodöversikt och jämförelse">
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Försäljningar i urval</span>
+          <span className="ll-strip-val">{fmt(salesPerHourSummary.sales)} st</span>
+          <span className="ll-strip-sub">
+            {periodComparison?.deltas.sales != null ? (
+              <>
+                <Delta value={periodComparison.deltas.sales} /> mot {periodComparison.window.prevLabel}
+              </>
+            ) : (
+              `${salesPerHourSummary.entriesCount} registrerade dagar`
+            )}
+          </span>
+        </div>
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Total TB i urval</span>
+          <span className="ll-strip-val" style={{ color: 'var(--mint)' }}>
+            {fmtMoney(salesPerHourSummary.tb)}
+          </span>
+          <span className="ll-strip-sub">
+            {periodComparison?.deltas.tb != null ? (
+              <>
+                <Delta value={periodComparison.deltas.tb} /> mot {periodComparison.window.prevLabel}
+              </>
+            ) : funnel.avgTbPerSale != null ? (
+              `Snitt ${fmtMoney(funnel.avgTbPerSale)} / affär`
+            ) : (
+              'Ingen TB registrerad'
+            )}
+          </span>
+        </div>
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Snitt per registrering</span>
+          <span className="ll-strip-val">
+            {salesPerHourSummary.avgSalesPerEntry != null ? f1(salesPerHourSummary.avgSalesPerEntry) : '—'}
+          </span>
+          <span className="ll-strip-sub">
+            {salesPerHourSummary.avgTbPerEntry != null
+              ? `${fmtMoney(salesPerHourSummary.avgTbPerEntry)} TB / reg (${salesPerHourSummary.entriesCount} dgr)`
+              : 'Inga registreringar'}
+          </span>
+        </div>
+        <div className="ll-strip-item">
+          <span className="ll-strip-label">Konvertering</span>
+          <span className="ll-strip-val">
+            {funnel.hasReliableSample && funnel.overallCloseRatePct != null
+              ? `${f1(funnel.overallCloseRatePct)}%`
+              : '—'}
+          </span>
+          <span className="ll-strip-sub">
+            {funnel.hasReliableSample
+              ? `Baserad på ${funnel.telemetryDays} av ${funnel.totalEntriesCount} dgr`
+              : funnel.stages.length > 0
+                ? 'Behöver ≥5 samtal eller ≥3 kontakter'
+                : 'Saknar samtalsdata'}
+          </span>
+        </div>
+      </section>
+
       {/* 1. Adaptive Conversion Funnel */}
       <ConversionFunnelCard funnel={funnel} />
 
@@ -248,6 +325,9 @@ export default function StatsPage() {
 
           <p style={{ fontSize: 11.5, color: 'var(--mu)', marginTop: 12 }}>
             Källa: {salesPerHourSummary.sourceLabel}
+            {salesPerHourSummary.isPartialCoverage && (
+              <> · Beräknad enbart på {salesPerHourSummary.coverageDays} av {salesPerHourSummary.entriesCount} dagar med timdata</>
+            )}
             {salesPerHourSummary.salesPerTalkHour != null && (
               <>
                 {' · '}
@@ -270,12 +350,20 @@ export default function StatsPage() {
 
           <div className="ll-kv-list" style={{ marginTop: 10 }}>
             <div className="ll-kv">
-              <span>Faktiskt arbetade timmar</span>
-              <b>{salesPerHourSummary.workedHours != null ? `${f1(salesPerHourSummary.workedHours)} h` : '—'}</b>
+              <span>Manuellt loggade arbetstimmar</span>
+              <b>
+                {salesPerHourSummary.manualHours != null
+                  ? `${f1(salesPerHourSummary.manualHours)} h (${salesPerHourSummary.manualCoverageDays}/${salesPerHourSummary.entriesCount} dgr)`
+                  : '—'}
+              </b>
             </div>
             <div className="ll-kv">
-              <span>Ready-tid (HeroBase)</span>
-              <b>{salesPerHourSummary.readyHours != null ? `${f1(salesPerHourSummary.readyHours)} h` : '—'}</b>
+              <span>Faktisk inloggad Ready-tid (HeroBase)</span>
+              <b>
+                {salesPerHourSummary.readyHours != null
+                  ? `${f1(salesPerHourSummary.readyHours)} h (${salesPerHourSummary.readyCoverageDays}/${salesPerHourSummary.entriesCount} dgr)`
+                  : '—'}
+              </b>
             </div>
             <div className="ll-kv">
               <span>Aktiv samtalstid (HeroBase)</span>
@@ -330,17 +418,23 @@ export default function StatsPage() {
 
       {/* 5. What-If Simulator */}
       <WhatIfSimulator
+        key={`${subject.username}-${periodFilter}-${selectedMonth}`}
         defaultCallsPerDay={
-          metrics.kpis.calls != null && filteredEntries.length > 0
-            ? metrics.kpis.calls / Math.max(1, filteredEntries.length)
+          metrics.kpis.calls != null && callDaysEntries.length > 0
+            ? metrics.kpis.calls / callDaysEntries.length
             : 45
         }
-        defaultContactRatePct={metrics.answerRate != null ? metrics.answerRate : 35}
-        defaultConversionPct={metrics.kpis.conversionPct != null ? metrics.kpis.conversionPct : 35}
+        defaultContactRatePct={funnel.contactAnswerRatePct ?? (metrics.answerRate != null ? metrics.answerRate : 35)}
+        defaultConversionPct={
+          funnel.hasReliableSample && (funnel.contactCloseRatePct ?? funnel.overallCloseRatePct) != null
+            ? (funnel.contactCloseRatePct ?? funnel.overallCloseRatePct)!
+            : 35
+        }
         defaultAvgTb={metrics.kpis.avgTbPerSale != null ? metrics.kpis.avgTbPerSale : 450}
         workdays={workdays}
         salesTarget={subject.goals.monthly_sales}
         tbTarget={subject.goals.monthly_tb}
+        hasHistoricalTelemetry={funnel.hasReliableSample}
       />
     </div>
   );

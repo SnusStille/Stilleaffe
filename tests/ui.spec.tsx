@@ -549,5 +549,170 @@ describe('Platinum Refinement 2.0 invariants', () => {
     }
     vi.unstubAllGlobals();
   });
+
+  it('enforces Continuous Evolution workspace rules across Dashboard, Team, AI Coach, Team Chat & WhatIfSimulator', async () => {
+    const today = '2026-11-18';
+    const ME = { username: 'stille', display_name: 'Stille', role: 'seller' as const };
+    const MANAGER = { username: 'affe', display_name: 'Andreen', role: 'manager' as const };
+    const { default: DashboardPage } = await import('@/app/(app)/page');
+    const { default: TeamPage } = await import('@/app/(app)/team/page');
+    const { default: AiCoachPage } = await import('@/app/(app)/ai-coach/page');
+    const { default: TeamChatPage } = await import('@/app/(app)/team/chat/page');
+    const { WhatIfSimulator } = await import('@/components/what-if-simulator');
+
+    const sellerEntries = [
+      {
+        id: 1,
+        seller_username: 'stille',
+        entry_date: '2026-11-17',
+        sales: 5,
+        tb_sek: 2500,
+        hours: 5,
+        mood: 'great',
+        rating: 4,
+        tags: [],
+        note: 'PRIVAT SÄLJARNOTIS',
+      },
+      {
+        id: 2,
+        seller_username: 'stille',
+        entry_date: today,
+        sales: 3,
+        tb_sek: 1500,
+        hours: 3,
+        mood: 'ok',
+        rating: 3,
+        tags: [],
+        note: '',
+      },
+    ];
+
+    const payload = {
+      me: ME,
+      team: [
+        {
+          username: 'stille',
+          display_name: 'Stille',
+          role: 'seller',
+          goals: { daily_sales: 6, daily_tb: 3000, weekly_sales: 30, weekly_tb: 15000, monthly_sales: 120, monthly_tb: 60000 },
+          entries: sellerEntries.map(({ note: _n, rating: _r, mood: _m, tags: _t, ...pub }) => pub),
+        },
+        {
+          username: 'affe',
+          display_name: 'Andreen',
+          role: 'manager',
+          goals: { daily_sales: 6, daily_tb: 3000, weekly_sales: 30, weekly_tb: 15000, monthly_sales: 120, monthly_tb: 60000 },
+          entries: [],
+        },
+      ],
+      myEntries: sellerEntries,
+      monthlyGoals: [{ id: 1, month_key: '2026-11', scope: 'team', username: '', sales_target: 120, tb_target: 60000, goal_note: 'Fokus på avslut i november' }],
+      activity: [
+        { id: 101, actor_username: 'stille', actor_name: 'Stille', event: 'entry_new', payload: { entry_date: today, sales: 3 }, created_at: new Date().toISOString() },
+      ],
+      dailyFocusToday: null,
+      dailyFocusHistory: [],
+      chatUnreadCount: 2,
+      now: today,
+    };
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).startsWith('/api/chat')) {
+        return new Response(JSON.stringify({
+          messages: [
+            { id: 1, sender_username: 'stille', sender_name: 'Stille', sender_role: 'seller', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: '2026-11-18T09:00:00Z' },
+          ],
+          presence: [
+            { username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: '2026-11-18T09:05:00Z', last_read_id: 1 },
+            { username: 'affe', display_name: 'Andreen', role: 'manager', online: true, typing: false, last_seen_at: '2026-11-18T09:06:00Z', last_read_id: 1 },
+          ],
+          unreadCount: 0,
+          lastReadId: 1,
+          muted: false,
+        }));
+      }
+      return new Response(JSON.stringify(payload));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Dashboard: Idag vs dagssnitt, remaining to goal, Teamets aktivitet strip
+    const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
+    await waitFor(() => expect(dash.container.textContent).toContain('Idag vs dagssnitt'));
+    expect(dash.container.textContent).toContain('kvar till dagsmål');
+    expect(dash.container.textContent).toContain('Teamets aktivitet');
+    expect(dash.container.textContent).toContain('Gruppchatten (2 olästa)');
+    cleanup();
+
+    // Manager on Dashboard: Chefsöversikt instead of seller Daily Focus check-in
+    const mgrPayload = { ...payload, me: MANAGER, myEntries: [] };
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(mgrPayload)));
+    const mgrDash = render(<AppProvider user={MANAGER}><DashboardPage /></AppProvider>);
+    await waitFor(() => expect(mgrDash.container.textContent).toContain('Chefsöversikt'));
+    expect(mgrDash.container.textContent).not.toContain('Morgonens check-in väntar');
+    cleanup();
+
+    // Team with 1 active seller: shows Teamets fokus & aktivitet instead of self-mirror
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
+    const teamView = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
+    await waitFor(() => expect(teamView.container.textContent).toContain('Fokus på avslut i november'));
+    expect(teamView.container.textContent).not.toContain('Team vs Jag');
+    cleanup();
+
+    // AI Coach: honest status, databaserade fokusområden, Kopiera underlag
+    const aiView = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
+    await waitFor(() => expect(aiView.container.textContent).toContain('API ej ansluten ännu'));
+    expect(aiView.container.textContent).toContain('Fakta att ta med in i dagens pass');
+    expect(aiView.container.textContent).toContain('Kopiera underlag');
+    cleanup();
+
+    // Team Chat: multiline composer, read receipts
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({
+      messages: [
+        { id: 1, sender_username: 'stille', sender_name: 'Stille', sender_role: 'seller', body: 'Hej laget!', reply_to_id: null, reactions: {}, created_at: '2026-11-18T09:00:00Z' },
+      ],
+      presence: [
+        { username: 'stille', display_name: 'Stille', role: 'seller', online: true, typing: false, last_seen_at: '2026-11-18T09:05:00Z', last_read_id: 1 },
+        { username: 'affe', display_name: 'Andreen', role: 'manager', online: true, typing: false, last_seen_at: '2026-11-18T09:06:00Z', last_read_id: 1 },
+      ],
+      unreadCount: 0,
+      lastReadId: 1,
+      muted: false,
+    })));
+    const chatView = render(<AppProvider user={ME}><TeamChatPage /></AppProvider>);
+    await waitFor(() => expect(chatView.container.textContent).toContain('Läst av Andreen'));
+    expect(chatView.container.querySelector('textarea.chat-textarea')).toBeTruthy();
+    cleanup();
+
+    // WhatIfSimulator: syncs when props change & shows baseline badge
+    const sim = render(
+      <WhatIfSimulator
+        defaultCallsPerDay={40}
+        defaultContactRatePct={35}
+        defaultConversionPct={30}
+        defaultAvgTb={450}
+        workdays={20}
+        salesTarget={120}
+        tbTarget={50000}
+        hasHistoricalTelemetry={false}
+      />,
+    );
+    expect(sim.container.textContent).toContain('Riktvärden');
+    sim.rerender(
+      <WhatIfSimulator
+        defaultCallsPerDay={60}
+        defaultContactRatePct={35}
+        defaultConversionPct={30}
+        defaultAvgTb={450}
+        workdays={20}
+        salesTarget={120}
+        tbTarget={50000}
+        hasHistoricalTelemetry={true}
+      />,
+    );
+    expect(sim.container.textContent).toContain('Kalibrerad på historik');
+    expect(sim.container.textContent).toContain('60 st');
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 });
 

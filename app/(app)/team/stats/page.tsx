@@ -21,7 +21,7 @@ import {
   workdaysInMonth,
 } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
-import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
+import { buildPeriodSeries, comparePeriod, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function TeamStatsPage() {
@@ -93,6 +93,19 @@ export default function TeamStatsPage() {
     () => computeSalesPerHourSummary({ entries: filteredEntries, heroBaseStatus: data?.heroBaseStatus }),
     [filteredEntries, data?.heroBaseStatus],
   );
+  const teamComparison = useMemo(() => {
+    if (periodFilter !== 'month') return null;
+    const fakeGoals: Goals = {
+      daily_sales: resolvedGoals.team.sales_target / workdays,
+      daily_tb: resolvedGoals.team.tb_target / workdays,
+      weekly_sales: (resolvedGoals.team.sales_target / workdays) * 5,
+      weekly_tb: (resolvedGoals.team.tb_target / workdays) * 5,
+      monthly_sales: resolvedGoals.team.sales_target,
+      monthly_tb: resolvedGoals.team.tb_target,
+    };
+    const sel = { ...defaultPeriodSelection(today), mode: 'month' as const, month: selectedMonth };
+    return comparePeriod(allTeamEntries, sel, fakeGoals, today);
+  }, [periodFilter, resolvedGoals.team, workdays, today, selectedMonth, allTeamEntries]);
 
   const totalSales = filteredEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const totalTb = filteredEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
@@ -150,24 +163,41 @@ export default function TeamStatsPage() {
         <div className="ll-strip-item">
           <span className="ll-strip-label">Teamets sälj</span>
           <span className="ll-strip-val">{fmt(totalSales)}</span>
-          <span className="ll-strip-sub">{periodFilter === 'all' ? 'Hela historiken' : monthLabel(selectedMonth)}</span>
+          <span className="ll-strip-sub">
+            {teamComparison?.deltas.sales != null
+              ? `${teamComparison.deltas.sales >= 0 ? '+' : ''}${teamComparison.deltas.sales}% mot ${teamComparison.window.prevLabel}`
+              : periodFilter === 'all'
+                ? 'Hela historiken'
+                : monthLabel(selectedMonth)}
+          </span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">Teamets TB</span>
           <span className="ll-strip-val" style={{ color: 'var(--mint)' }}>{fmtMoney(totalTb)}</span>
-          <span className="ll-strip-sub">{totalSales > 0 ? `${fmtMoney(totalTb / totalSales)} / affär` : '—'}</span>
+          <span className="ll-strip-sub">
+            {totalSales > 0 ? `${fmtMoney(totalTb / totalSales)} / affär` : '—'}
+            {hourSummary.avgSalesPerEntry != null ? ` · ${f1(hourSummary.avgSalesPerEntry)} sälj/reg` : ''}
+          </span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">Lagets sälj / timme</span>
           <span className="ll-strip-val">{hourSummary.salesPerHour != null ? f1(hourSummary.salesPerHour) : '—'}</span>
-          <span className="ll-strip-sub">{hourSummary.workedHours != null ? `${f1(hourSummary.workedHours)} h arbetade` : 'Ingen arbetstid loggad'}</span>
+          <span className="ll-strip-sub">
+            {hourSummary.workedHours != null
+              ? `${f1(hourSummary.workedHours)} h (${hourSummary.coverageDays}/${hourSummary.entriesCount} dgr)`
+              : 'Ingen arbetstid loggad'}
+          </span>
         </div>
         <div className="ll-strip-item">
           <span className="ll-strip-label">TB / timme</span>
           <span className="ll-strip-val">{hourSummary.tbPerHour != null ? fmtMoney(hourSummary.tbPerHour) : '—'}</span>
           <span className="ll-strip-sub">
             <Badge tone={hourSummary.sourceMode === 'herobase_verified' ? 'mint' : 'default'}>
-              {hourSummary.sourceMode === 'herobase_verified' ? 'HeroBase verifierad' : 'Verifierad teamdata'}
+              {hourSummary.sourceMode === 'herobase_verified'
+                ? 'HeroBase verifierad'
+                : hourSummary.sourceMode === 'manual_hours'
+                  ? 'Manuell timtid'
+                  : 'Verifierad teamdata'}
             </Badge>
           </span>
         </div>
@@ -179,6 +209,9 @@ export default function TeamStatsPage() {
         dailyGoalSales={resolvedGoals.team.sales_target / workdays}
         dailyGoalTb={resolvedGoals.team.tb_target / workdays}
         windowLabel={periodFilter === 'all' ? 'Hela lagets historik' : `Team · ${monthLabel(selectedMonth)}`}
+        title="Lagets resultatutveckling"
+        defaultMetric="sales"
+        allowedMetrics={['sales', 'tb', 'cum']}
       />
 
       {/* Teamets Dagsrytm + 2D Heatmap */}

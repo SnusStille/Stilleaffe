@@ -526,7 +526,7 @@ export default function MonthPage() {
       <SalesTrendPro
         series={monthSeries}
         dailyGoalSales={isManager ? teamDailyGoalSales : personalDailyGoalSales}
-        dailyGoalTb={teamDailyGoalTb}
+        dailyGoalTb={isManager ? teamDailyGoalTb : personalTarget.tb_target / workdays}
         windowLabel={monthLabel(selectedMonth)}
         title="Månadsloppet & måltakt"
         defaultMetric="cum"
