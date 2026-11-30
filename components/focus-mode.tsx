@@ -48,6 +48,7 @@ export function FocusModeView({
   monthlyRemainingDays,
   monthlyNeedPerDay,
   quietMotion,
+  soundEnabled,
   plussing = false,
   onQuickPlus,
   onOpenRegister,
@@ -58,6 +59,7 @@ export function FocusModeView({
   const remainingSales = Math.max(0, safeTarget - todaySales);
   const salesPct = Math.min(100, pct(todaySales, safeTarget));
   const tbPct = Math.min(100, pct(todayTb, safeTbTarget));
+  const todayAvgTb = todaySales > 0 ? Math.round(todayTb / todaySales) : null;
 
   const targetDayHours = plannedTodayHours != null && plannedTodayHours > 0 ? plannedTodayHours : 7.5;
   const remainingTodayHours = Math.max(0, Math.round((targetDayHours - todayHours) * 10) / 10);
@@ -79,13 +81,35 @@ export function FocusModeView({
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
+          if (soundEnabled && typeof window !== 'undefined') {
+            try {
+              const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+              if (Ctx) {
+                const ctx = new Ctx();
+                const now = ctx.currentTime;
+                [523.25, 659.25].forEach((freq, idx) => {
+                  const osc = ctx.createOscillator();
+                  const gain = ctx.createGain();
+                  osc.frequency.value = freq;
+                  osc.type = 'sine';
+                  gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                  gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.14 + 0.02);
+                  gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.26);
+                  osc.connect(gain);
+                  gain.connect(ctx.destination);
+                  osc.start(now + idx * 0.14);
+                  osc.stop(now + idx * 0.14 + 0.28);
+                });
+              }
+            } catch {}
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(t);
-  }, [timerRunning]);
+  }, [timerRunning, soundEnabled]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,6 +242,11 @@ export function FocusModeView({
             <span><i className="dot aqua" /> Avtal idag ({salesPct}%)</span>
             <span><i className="dot mint" /> TB idag ({tbPct}%)</span>
           </div>
+          {todayAvgTb != null && (
+            <div className="muted num" style={{ fontSize: 12 }}>
+              Snitt-TB idag: <b style={{ color: 'var(--ice)' }}>{fmtMoney(todayAvgTb)}/avtal</b>
+            </div>
+          )}
         </div>
 
         {/* Right Cockpit: Focus Metrics + Call Sprint Timer + Ambient 3D Core */}

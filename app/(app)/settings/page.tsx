@@ -575,16 +575,20 @@ export default function SettingsPage() {
                 </div>
               </section>
 
-              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div className="row-between">
+              <details className="card ll-disclosure">
+                <summary className="ll-disclosure-summary">
                   <div>
                     <span className="ll-kicker ice">HeroBase03 · Outbound API</span>
                     <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Automatisk synk &amp; telemetri</h2>
                   </div>
-                  <Badge tone={hero?.configured ? 'green' : 'gold'}>
-                    {hero?.configured ? 'Ansluten' : 'Väntar på Webservice-konto'}
-                  </Badge>
-                </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <Badge tone={hero?.configured ? 'green' : 'gold'}>
+                      {hero?.configured ? 'Ansluten' : 'Väntar på Webservice-konto'}
+                    </Badge>
+                    <Icon name="chevron-down" size={15} className="ll-disclosure-chev" />
+                  </div>
+                </summary>
+                <div className="ll-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
                 {!hero ? (
                   <Skeleton height={110} />
@@ -712,33 +716,39 @@ export default function SettingsPage() {
                     )}
                   </>
                 )}
-              </section>
+                </div>
+              </details>
 
-              <section className="card">
-                <div className="row-between" style={{ marginBottom: 12 }}>
+              <details className="card ll-disclosure">
+                <summary className="ll-disclosure-summary">
                   <div>
                     <span className="ll-kicker">System</span>
                     <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>Databas &amp; Migration</h2>
                   </div>
-                  <Badge tone={health?.ok ? 'green' : 'red'}>{health?.ok ? 'Drift' : 'Kontrollera'}</Badge>
-                </div>
-                {!health ? (
-                  <Skeleton height={80} />
-                ) : (
-                  <div className="ll-kv-list">
-                    <div className="ll-kv">
-                      <span>Databas</span>
-                      <b>{typeof health.db === 'string' ? health.db : health.db?.status || (health.ok ? 'ok' : 'FEL')}</b>
-                    </div>
-                    {health.migration && Object.entries(health.migration).map(([k, v]) => (
-                      <div key={k} className="ll-kv">
-                        <span>{k}</span>
-                        <Badge tone={v.status === 'ok' ? 'green' : 'red'}>{v.status}</Badge>
-                      </div>
-                    ))}
+                  <div className="row" style={{ gap: 8 }}>
+                    <Badge tone={health?.ok ? 'green' : 'red'}>{health?.ok ? 'Drift' : 'Kontrollera'}</Badge>
+                    <Icon name="chevron-down" size={15} className="ll-disclosure-chev" />
                   </div>
-                )}
-              </section>
+                </summary>
+                <div className="ll-disclosure-body">
+                  {!health ? (
+                    <Skeleton height={80} />
+                  ) : (
+                    <div className="ll-kv-list">
+                      <div className="ll-kv">
+                        <span>Databas</span>
+                        <b>{typeof health.db === 'string' ? health.db : health.db?.status || (health.ok ? 'ok' : 'FEL')}</b>
+                      </div>
+                      {health.migration && Object.entries(health.migration).map(([k, v]) => (
+                        <div key={k} className="ll-kv">
+                          <span>{k}</span>
+                          <Badge tone={v.status === 'ok' ? 'green' : 'red'}>{v.status}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </details>
             </>
           ) : (
             <>

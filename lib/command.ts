@@ -15,6 +15,7 @@ export type CommandAction =
   | { type: 'toggle-motion' }
   | { type: 'toggle-sidebar' }
   | { type: 'toggle-focus' }
+  | { type: 'ask-ai' }
   | { type: 'shortcuts' }
   | { type: 'logout' };
 
@@ -168,6 +169,7 @@ export function buildCommands(): Command[] {
     { id: 'act:copy-report', label: 'Kopiera månadsrapport', group: 'Åtgärder', icon: 'copy', action: { type: 'copy-report' }, keywords: 'dela whatsapp sammanfattning text rapport' },
     { id: 'act:copy-weekly', label: 'Kopiera veckobrev', group: 'Åtgärder', icon: 'mail', action: { type: 'copy-weekly' }, keywords: 'veckobrev fokus sammanfattning veckorapport' },
     { id: 'act:shortcuts', label: 'Visa kortkommandon', group: 'Åtgärder', icon: 'keyboard', action: { type: 'shortcuts' }, keywords: 'hjälp tangentbord shortcuts', hint: '?' },
+    { id: 'act:ask-ai', label: 'Öppna Ask Label Lab (Snabb AI-analys)', group: 'Åtgärder', icon: 'sparkles', action: { type: 'ask-ai' }, keywords: 'ask ai fråga statistik prognos trend svar', hint: 'A' },
     { id: 'act:focus-mode', label: 'Växla Fokusläge (Focus Mode)', group: 'Åtgärder', icon: 'maximize', action: { type: 'toggle-focus' }, keywords: 'fokus focus mode arbetsstation dagens mål radio', hint: 'F' },
     { id: 'set:sidebar', label: 'Växla kompakt sidomeny', group: 'Inställningar', icon: 'panel-left', action: { type: 'toggle-sidebar' }, keywords: 'sidomeny sidebar kollaps rail fokus', hint: '[' },
     { id: 'set:sound', label: 'Slå av/på ljud', group: 'Inställningar', icon: 'volume', action: { type: 'toggle-sound' }, keywords: 'ljud effekt ping notis tyst' },

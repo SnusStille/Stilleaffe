@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { FocusModeView } from '@/components/focus-mode';
+import { SpotlightSurface } from '@/components/experience-primitives';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
@@ -35,8 +36,9 @@ import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function DashboardPage() {
-  const { me, data, loading, openRegister, focusMode, setFocusMode, motionMode, reducedMotion, sound } = useApp();
+  const { me, data, loading, openRegister, focusMode, setFocusMode, setAskOpen, motionMode, reducedMotion, sound } = useApp();
   const { plus, busy: plussing } = useQuickPlus();
+  const [showRadarShortcuts, setShowRadarShortcuts] = useState(false);
   const isManager = me.role === 'manager';
   const today = data?.now?.slice(0, 10) || todayISO();
   const curMonth = currentMonthKey();
@@ -442,7 +444,7 @@ export default function DashboardPage() {
       </header>
 
       {/* 1. DAGENS PRESTATION — Kompakt helhetsbild i ett enda block */}
-      <section className="card ll-today-hero" aria-label="Dagens prestation">
+      <SpotlightSurface className="card ll-today-hero" ariaLabel="Dagens prestation">
         <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
           <div>
             <span className="ll-kicker aqua">Idag · Dagens prestation</span>
@@ -504,7 +506,7 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
-      </section>
+      </SpotlightSurface>
 
       {/* 2. VECKA & MÅNAD — Snabb målstatus utan upprepning av detaljanalys */}
       <section className="grid g-2" aria-label="Vecka och månad i korthet">
@@ -703,7 +705,7 @@ export default function DashboardPage() {
       </section>
 
       {/* 4. SALES RADAR & AI SIGNAL — Kompakt direktlänk till /radar */}
-      <section className="card dash-radar-pulse" aria-label="Sales Radar snabbpuls">
+      <SpotlightSurface className="card dash-radar-pulse" ariaLabel="Sales Radar snabbpuls">
         <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 240 }}>
             <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
@@ -722,21 +724,42 @@ export default function DashboardPage() {
           </div>
 
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAskOpen(true)}>
+              <Icon name="sparkles" size={14} /> Ask AI
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setShowRadarShortcuts((v) => !v)}
+              aria-expanded={showRadarShortcuts}
+            >
+              Moduler <Icon name={showRadarShortcuts ? 'chevron-up' : 'chevron-down'} size={13} />
+            </button>
             <Link href="/radar" className="btn btn-primary btn-sm">
               <Icon name="activity" size={14} /> Öppna Sales Radar
             </Link>
-            <Link href="/radar?view=twin" className="btn btn-sm btn-ghost">
-              Digital Twin
-            </Link>
-            <Link href="/radar?view=replay" className="btn btn-sm btn-ghost">
-              Day Replay
-            </Link>
-            <Link href="/radar?view=impact" className="btn btn-sm btn-ghost">
-              Impact &amp; Anomalier
-            </Link>
           </div>
         </div>
-      </section>
+
+        {showRadarShortcuts && (
+          <div className="ll-dash-radar-drawer">
+            {isManager && (
+              <Link href="/radar?view=twin" className="btn btn-xs btn-ghost">
+                Digital Twin
+              </Link>
+            )}
+            <Link href="/radar?view=replay" className="btn btn-xs btn-ghost">
+              Day Replay
+            </Link>
+            <Link href="/radar?view=impact" className="btn btn-xs btn-ghost">
+              Impact &amp; Anomalier
+            </Link>
+            <Link href="/radar?view=ops" className="btn btn-xs btn-ghost">
+              CRM &amp; Ops Suite
+            </Link>
+          </div>
+        )}
+      </SpotlightSurface>
     </div>
   );
 }
