@@ -3,19 +3,31 @@ import { admin } from '@/lib/secrets';
 import { getUsers } from '@/lib/users';
 import type { ChatMemberPresence, ChatMessage, ChatReactions } from '@/lib/types';
 
-import { ALLOWED_CHAT_REACTIONS } from '@/lib/chat-constants';
+import {
+  ALLOWED_CHAT_REACTIONS,
+  normalizeChatChannel,
+  normalizeMemberStatus,
+  type ChatChannelId,
+  type MemberAvailabilityStatus,
+} from '@/lib/chat-constants';
 export { ALLOWED_CHAT_REACTIONS };
+
 const ONLINE_WINDOW_MS = 90_000;
 const TYPING_WINDOW_MS = 6_000;
 
 const CHAT_FALLBACK_PREFIX = 'team_chat_msg:';
 const READ_FALLBACK_PREFIX = 'team_chat_read:';
 const PINNED_SETTING_KEY = 'team_chat_pinned_ids';
+const CHAT_MSG_META_KEY = 'team_chat_msg_meta_v1';
+const CHAT_STATUS_META_KEY = 'team_chat_status_meta_v1';
 
 type ChatEventPayload = {
   type: 'message' | 'reaction' | 'edit' | 'delete' | 'presence' | 'read' | 'pin';
   ts: string;
 };
+
+type MsgMetaRecord = Record<string, { channel?: ChatChannelId; bot_name?: string | null }>;
+type StatusMetaRecord = Record<string, { status?: MemberAvailabilityStatus; status_text?: string }>;
 
 const bus = globalThis as typeof globalThis & { __llChatBus?: EventEmitter };
 function chatBus(): EventEmitter {
@@ -43,10 +55,68 @@ function isMissingTable(err: any): boolean {
   return code === '42P01' || code === 'PGRST205' || /relation .*team_chat_.* does not exist|could not find the table/i.test(msg);
 }
 
-export function computeUnreadCount(messages: Pick<ChatMessage, 'id' | 'sender_username' | 'deleted_at'>[], username: string, lastReadId: number): number {
+function isMissingColumn(err: any): boolean {
+  const msg = String(err?.message || '');
+  const code = String(err?.code || '');
+  return code === 'PGRST204' || code === '42703' || /column .* does not exist|could not find the .* column/i.test(msg);
+}
+
+function parseJsonObject<T extends Record<string, any>>(raw: unknown, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(String(raw));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as T;
+  } catch {}
+  return fallback;
+}
+
+async function saveMessageMeta(sb: ReturnType<typeof admin>, id: number, channel: ChatChannelId, botName?: string | null) {
+  if (channel === 'allmant' && !botName) return;
+  try {
+    const { data } = await sb.from('app_settings').select('value').eq('key', CHAT_MSG_META_KEY).maybeSingle();
+    const map = parseJsonObject<MsgMetaRecord>(data?.value, {});
+    map[String(id)] = {
+      channel,
+      ...(botName ? { bot_name: botName } : {}),
+    };
+    const keys = Object.keys(map).sort((a, b) => Number(a) - Number(b));
+    if (keys.length > 350) {
+      for (const old of keys.slice(0, keys.length - 350)) delete map[old];
+    }
+    await sb.from('app_settings').upsert(
+      { key: CHAT_MSG_META_KEY, value: JSON.stringify(map), updated_at: new Date().toISOString() },
+      { onConflict: 'key' },
+    );
+  } catch {}
+}
+
+async function saveStatusMeta(
+  sb: ReturnType<typeof admin>,
+  username: string,
+  status: MemberAvailabilityStatus,
+  statusText: string,
+) {
+  try {
+    const { data } = await sb.from('app_settings').select('value').eq('key', CHAT_STATUS_META_KEY).maybeSingle();
+    const map = parseJsonObject<StatusMetaRecord>(data?.value, {});
+    map[username] = { status, status_text: statusText };
+    await sb.from('app_settings').upsert(
+      { key: CHAT_STATUS_META_KEY, value: JSON.stringify(map), updated_at: new Date().toISOString() },
+      { onConflict: 'key' },
+    );
+  } catch {}
+}
+
+export function computeUnreadCount(
+  messages: Pick<ChatMessage, 'id' | 'sender_username' | 'deleted_at' | 'bot_name'>[],
+  username: string,
+  lastReadId: number,
+): number {
   let count = 0;
   for (const m of messages) {
-    if (!m.deleted_at && m.id > lastReadId && m.sender_username !== username) count++;
+    if (!m.deleted_at && m.id > lastReadId && (m.sender_username !== username || Boolean(m.bot_name))) {
+      count++;
+    }
   }
   return count;
 }
@@ -73,7 +143,7 @@ export function toggleReactionMap(
 
 export async function listTeamChatSnapshot(
   viewerUsername: string,
-  limit = 80,
+  limit = 100,
   beforeId?: number | null,
 ): Promise<{
   messages: ChatMessage[];
@@ -88,7 +158,7 @@ export async function listTeamChatSnapshot(
   const users = await getUsers();
   const userMap = new Map(users.map((u) => [u.username, u]));
 
-  const safeLimit = Math.min(120, Math.max(10, Math.round(limit)));
+  const safeLimit = Math.min(160, Math.max(10, Math.round(limit)));
   let msgQuery = sb
     .from('team_chat_messages')
     .select('*')
@@ -104,20 +174,33 @@ export async function listTeamChatSnapshot(
   let hasMore = false;
   let useFallback = false;
   let pinnedIds: number[] = [];
+  let msgMeta: MsgMetaRecord = {};
+  let statusMeta: StatusMetaRecord = {};
 
-  const [msgRes, readRes, pinRes] = await Promise.all([
+  const [msgRes, readRes, metaRes] = await Promise.all([
     msgQuery,
     sb.from('team_chat_reads').select('*'),
-    sb.from('app_settings').select('value').eq('key', PINNED_SETTING_KEY).maybeSingle(),
+    sb
+      .from('app_settings')
+      .select('key,value')
+      .in('key', [PINNED_SETTING_KEY, CHAT_MSG_META_KEY, CHAT_STATUS_META_KEY]),
   ]);
 
-  if (!pinRes?.error && pinRes?.data?.value) {
-    try {
-      const parsed = JSON.parse(String(pinRes.data.value));
-      if (Array.isArray(parsed)) {
-        pinnedIds = parsed.map((n) => Number(n)).filter((n) => Number.isSafeInteger(n) && n > 0);
+  if (!metaRes?.error && Array.isArray(metaRes?.data)) {
+    for (const row of metaRes.data) {
+      if (row.key === PINNED_SETTING_KEY && row.value) {
+        try {
+          const parsed = JSON.parse(String(row.value));
+          if (Array.isArray(parsed)) {
+            pinnedIds = parsed.map((n) => Number(n)).filter((n) => Number.isSafeInteger(n) && n > 0);
+          }
+        } catch {}
+      } else if (row.key === CHAT_MSG_META_KEY) {
+        msgMeta = parseJsonObject<MsgMetaRecord>(row.value, {});
+      } else if (row.key === CHAT_STATUS_META_KEY) {
+        statusMeta = parseJsonObject<StatusMetaRecord>(row.value, {});
       }
-    } catch {}
+    }
   }
 
   if (msgRes.error && isMissingTable(msgRes.error)) {
@@ -148,6 +231,10 @@ export async function listTeamChatSnapshot(
             pinnedIds = parsed.map((n) => Number(n)).filter((n) => Number.isSafeInteger(n) && n > 0);
           }
         } catch {}
+      } else if (k === CHAT_MSG_META_KEY) {
+        msgMeta = parseJsonObject<MsgMetaRecord>(row.value, msgMeta);
+      } else if (k === CHAT_STATUS_META_KEY) {
+        statusMeta = parseJsonObject<StatusMetaRecord>(row.value, statusMeta);
       } else if (k.startsWith(CHAT_FALLBACK_PREFIX)) {
         try {
           const parsed = JSON.parse(String(row.value));
@@ -168,7 +255,6 @@ export async function listTeamChatSnapshot(
   }
 
   const byId = new Map<number, any>(rawMsgs.map((m) => [Number(m.id), m]));
-  // Ensure reply_to parents from older pages still show previews
   if (!useFallback) {
     const missingParents = [
       ...new Set(
@@ -190,21 +276,28 @@ export async function listTeamChatSnapshot(
   const pinnedSet = new Set(pinnedIds);
 
   const messages: ChatMessage[] = rawMsgs.map((m) => {
-    const sender = userMap.get(m.sender_username);
-    const parent = m.reply_to_id ? byId.get(Number(m.reply_to_id)) : null;
-    const parentSender = parent ? userMap.get(parent.sender_username) : null;
     const msgId = Number(m.id);
+    const meta = msgMeta[String(msgId)];
+    const sender = userMap.get(m.sender_username);
+    const botName = (m.bot_name || meta?.bot_name || null) as string | null;
+    const channel = normalizeChatChannel(m.channel || meta?.channel);
+    const parent = m.reply_to_id ? byId.get(Number(m.reply_to_id)) : null;
+    const parentMeta = parent ? msgMeta[String(Number(parent.id))] : undefined;
+    const parentSender = parent ? userMap.get(parent.sender_username) : null;
+    const parentBotName = parent ? (parent.bot_name || parentMeta?.bot_name || null) : null;
     return {
       id: msgId,
+      channel,
+      bot_name: botName,
       sender_username: String(m.sender_username),
-      sender_name: sender?.display_name || String(m.sender_username),
+      sender_name: botName || sender?.display_name || String(m.sender_username),
       sender_role: sender?.role || 'seller',
       body: m.deleted_at ? 'Meddelandet har tagits bort' : String(m.body || ''),
       reply_to_id: m.reply_to_id ? Number(m.reply_to_id) : null,
       reply_preview: parent
         ? {
             id: Number(parent.id),
-            sender_name: parentSender?.display_name || String(parent.sender_username),
+            sender_name: parentBotName || parentSender?.display_name || String(parent.sender_username),
             body: parent.deleted_at ? 'Borttaget meddelande' : String(parent.body || '').slice(0, 120),
           }
         : null,
@@ -220,14 +313,19 @@ export async function listTeamChatSnapshot(
   const readMap = new Map<string, any>(rawReads.map((r) => [String(r.username), r]));
   const presence: ChatMemberPresence[] = users.map((u) => {
     const r = readMap.get(u.username);
+    const sMeta = statusMeta[u.username];
     const seenMs = r?.last_seen_at ? Date.parse(String(r.last_seen_at)) : 0;
     const typingMs = r?.typing_at ? Date.parse(String(r.typing_at)) : 0;
+    const status = normalizeMemberStatus(r?.status || sMeta?.status);
+    const statusText = String(r?.status_text ?? sMeta?.status_text ?? '').slice(0, 60);
     return {
       username: u.username,
       display_name: u.display_name,
       role: u.role,
       online: Boolean(seenMs && nowMs - seenMs < ONLINE_WINDOW_MS),
       typing: Boolean(typingMs && nowMs - typingMs < TYPING_WINDOW_MS),
+      status,
+      status_text: statusText,
       last_seen_at: r?.last_seen_at || null,
       last_read_id: Number(r?.last_read_id || 0),
     };
@@ -252,9 +350,14 @@ export async function sendChatMessage(params: {
   sender_username: string;
   body: string;
   reply_to_id?: number | null;
+  channel?: ChatChannelId;
+  bot_name?: string | null;
 }): Promise<ChatMessage> {
   const clean = params.body.trim().slice(0, 2000);
   if (!clean) throw new Error('Meddelandet kan inte vara tomt.');
+
+  const channel = normalizeChatChannel(params.channel);
+  const botName = params.bot_name ? String(params.bot_name).trim().slice(0, 40) : null;
 
   const sb = admin();
   const users = await getUsers();
@@ -262,24 +365,38 @@ export async function sendChatMessage(params: {
   if (!sender) throw new Error('Behörig användare saknas.');
 
   const nowIso = new Date().toISOString();
-  const insertPayload: Record<string, unknown> = {
+  const basePayload: Record<string, unknown> = {
     sender_username: params.sender_username,
     body: clean,
     reply_to_id: params.reply_to_id || null,
     reactions: {},
     created_at: nowIso,
   };
+  const fullPayload: Record<string, unknown> = {
+    ...basePayload,
+    channel,
+    ...(botName ? { bot_name: botName } : {}),
+  };
 
-  const { data, error } = await sb.from('team_chat_messages').insert(insertPayload).select('*').maybeSingle();
+  let { data, error } = await sb.from('team_chat_messages').insert(fullPayload).select('*').maybeSingle();
+  let usedLegacyColumns = false;
+  if (error && isMissingColumn(error)) {
+    usedLegacyColumns = true;
+    ({ data, error } = await sb.from('team_chat_messages').insert(basePayload).select('*').maybeSingle());
+  }
+
   let created: any;
 
   if (!error && data) {
     created = data;
+    if (usedLegacyColumns || channel !== 'allmant' || botName) {
+      await saveMessageMeta(sb, Number(created.id), channel, botName);
+    }
   } else if (error && !isMissingTable(error)) {
     throw new Error(error.message);
   } else {
-    const id = Date.now();
-    created = { ...insertPayload, id, edited_at: null, deleted_at: null, created_at: nowIso };
+    const id = Date.now() + Math.floor(Math.random() * 100);
+    created = { ...fullPayload, id, edited_at: null, deleted_at: null, created_at: nowIso };
     await sb.from('app_settings').upsert(
       {
         key: `${CHAT_FALLBACK_PREFIX}${String(id).padStart(16, '0')}`,
@@ -288,15 +405,20 @@ export async function sendChatMessage(params: {
       },
       { onConflict: 'key' },
     );
+    await saveMessageMeta(sb, id, channel, botName);
   }
 
-  await updateChatReadCursor({ username: params.sender_username, last_read_id: Number(created.id), typing: false });
+  if (!botName) {
+    await updateChatReadCursor({ username: params.sender_username, last_read_id: Number(created.id), typing: false });
+  }
   emitChatEvent({ type: 'message', ts: new Date().toISOString() });
 
   return {
     id: Number(created.id),
+    channel,
+    bot_name: botName,
     sender_username: sender.username,
-    sender_name: sender.display_name,
+    sender_name: botName || sender.display_name,
     sender_role: sender.role,
     body: String(created.body),
     reply_to_id: created.reply_to_id ? Number(created.reply_to_id) : null,
@@ -427,6 +549,8 @@ export async function updateChatReadCursor(params: {
   last_read_id?: number;
   typing?: boolean;
   muted?: boolean;
+  status?: MemberAvailabilityStatus;
+  status_text?: string;
 }): Promise<void> {
   const sb = admin();
   const nowIso = new Date().toISOString();
@@ -436,7 +560,10 @@ export async function updateChatReadCursor(params: {
     .eq('username', params.username)
     .maybeSingle();
 
-  const merged = {
+  const nextStatus = params.status !== undefined ? normalizeMemberStatus(params.status) : normalizeMemberStatus(cur?.status);
+  const nextStatusText = params.status_text !== undefined ? String(params.status_text).trim().slice(0, 60) : String(cur?.status_text || '');
+
+  const baseMerged = {
     username: params.username,
     last_read_id: Math.max(Number(cur?.last_read_id || 0), Number(params.last_read_id || 0)),
     last_seen_at: nowIso,
@@ -444,11 +571,26 @@ export async function updateChatReadCursor(params: {
     muted: params.muted === undefined ? Boolean(cur?.muted) : params.muted,
     updated_at: nowIso,
   };
+  const fullMerged = {
+    ...baseMerged,
+    status: nextStatus,
+    status_text: nextStatusText,
+  };
 
   if (!readErr || readErr.code === 'PGRST116') {
-    const { error } = await sb.from('team_chat_reads').upsert(merged, { onConflict: 'username' });
+    let { error } = await sb.from('team_chat_reads').upsert(fullMerged, { onConflict: 'username' });
+    if (error && isMissingColumn(error)) {
+      ({ error } = await sb.from('team_chat_reads').upsert(baseMerged, { onConflict: 'username' }));
+      if (!error && (params.status !== undefined || params.status_text !== undefined)) {
+        await saveStatusMeta(sb, params.username, nextStatus, nextStatusText);
+      }
+    } else if (!error && (params.status !== undefined || params.status_text !== undefined)) {
+      await saveStatusMeta(sb, params.username, nextStatus, nextStatusText);
+    }
     if (!error) {
-      if (params.typing !== undefined) emitChatEvent({ type: 'presence', ts: nowIso });
+      if (params.typing !== undefined || params.status !== undefined || params.status_text !== undefined) {
+        emitChatEvent({ type: 'presence', ts: nowIso });
+      }
       return;
     }
     if (!isMissingTable(error)) throw new Error(error.message);
@@ -465,10 +607,17 @@ export async function updateChatReadCursor(params: {
     last_seen_at: nowIso,
     typing_at: params.typing === true ? nowIso : params.typing === false ? null : prev.typing_at ?? null,
     muted: params.muted === undefined ? Boolean(prev.muted) : params.muted,
+    status: params.status !== undefined ? nextStatus : normalizeMemberStatus(prev.status),
+    status_text: params.status_text !== undefined ? nextStatusText : String(prev.status_text || ''),
     updated_at: nowIso,
   };
   await sb.from('app_settings').upsert({ key, value: JSON.stringify(fallbackVal), updated_at: nowIso }, { onConflict: 'key' });
-  if (params.typing !== undefined) emitChatEvent({ type: 'presence', ts: nowIso });
+  if (params.status !== undefined || params.status_text !== undefined) {
+    await saveStatusMeta(sb, params.username, fallbackVal.status, fallbackVal.status_text);
+  }
+  if (params.typing !== undefined || params.status !== undefined || params.status_text !== undefined) {
+    emitChatEvent({ type: 'presence', ts: nowIso });
+  }
 }
 
 export async function togglePinChatMessage(params: { message_id: number }): Promise<number[]> {

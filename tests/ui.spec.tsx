@@ -534,12 +534,14 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(dash.container.textContent).not.toContain('Senaste registrerade dagarna');
     cleanup();
 
-    // 2. Month: simplified workspace tabs (Resultat & TB / Personlig analys & DNA), no duplicate Registrerade dagar table
+    // 2. Month: simplified workspace tabs (Resultat & TB / Personlig analys & DNA), without removed Historik, Mina mål, or CSV header controls
     const monthView = render(<AppProvider user={ME}><MonthPage /></AppProvider>);
     await waitFor(() => expect(monthView.container.textContent).toContain('Resultat & TB'));
     expect(monthView.container.textContent).toContain('Personlig analys & DNA');
     expect(monthView.container.textContent).not.toContain('Registrerade dagar i ');
-    expect(monthView.container.querySelectorAll('a[href="/history"]').length).toBe(1);
+    expect(monthView.container.querySelectorAll('a[href="/history"]').length).toBe(0);
+    expect(monthView.container.querySelectorAll('a[href="/goals"]').length).toBe(0);
+    expect(monthView.container.textContent).not.toContain('CSV');
     fireEvent.click(monthView.getByRole('tab', { name: 'Personlig analys & DNA' }));
     await waitFor(() => expect(monthView.container.textContent).toContain('Öppna What-If Simulator'));
     cleanup();

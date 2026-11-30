@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
 import { todayISO } from '@/lib/calc';
+import { notifySaleRegisteredInChat } from '@/lib/chat-ai';
 import { mergeHourlyBucket, stockholmHourFromIso } from '@/lib/herobase';
 
 export const dynamic = 'force-dynamic';
@@ -233,6 +234,7 @@ async function handle(req: Request) {
     }
 
     const prevSales = Number(existed.data?.sales || 0);
+    const prevTb = Number(existed.data?.tb_sek || 0);
     try {
       if (!existed.data && sales >= 1) {
         await sb.from('activity_log').insert({ author: 'seller', actor_username: me, event: 'entry_new', payload: { entry_date, sales, tb } });
@@ -240,6 +242,21 @@ async function handle(req: Request) {
         await sb.from('activity_log').insert({ author: 'seller', actor_username: me, event: 'entry_updated', payload: { entry_date, sales, delta: sales - prevSales } });
       }
     } catch {}
+
+    if (sales > prevSales) {
+      try {
+        await notifySaleRegisteredInChat({
+          sellerUsername: me,
+          entryDate: entry_date,
+          prevSales,
+          newSales: sales,
+          prevTb,
+          newTb: tb,
+          hours: values.hours as number | null | undefined,
+          calls: values.calls as number | null | undefined,
+        });
+      } catch {}
+    }
 
     return NextResponse.json({ ok: true }, { headers: privateHeaders });
   }

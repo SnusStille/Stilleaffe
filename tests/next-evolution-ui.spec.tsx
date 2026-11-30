@@ -149,7 +149,7 @@ describe('Label Lab Next Evolution UI Suite', () => {
     expect(motView.container.querySelector('iframe')).toBeNull();
   });
 
-  it('Dashboard toggles cleanly into distraction-free Focus Mode and exits back', async () => {
+  it('Topbar toggles Dashboard cleanly into distraction-free Focus Mode and exits back', async () => {
     const today = '2026-11-18';
     const entries = [
       makeEntry('stille', '2026-11-10', 8, 450),
@@ -175,15 +175,25 @@ describe('Label Lab Next Evolution UI Suite', () => {
       ),
     );
 
+    mockPathname = '/';
+    const { Shell } = await import('@/components/shell');
     const { default: DashboardPage } = await import('@/app/(app)/page');
     const view = render(
       <AppProvider user={SELLER_ME}>
-        <DashboardPage />
+        <Shell>
+          <DashboardPage />
+        </Shell>
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('Focus Mode'));
-    const focusBtn = view.container.querySelector('button[aria-label="Aktivera Focus Mode"]') as HTMLButtonElement;
+    await waitFor(() => expect(view.container.textContent).toContain('TEAMETS DAGSMÅL IDAG'));
+    expect(view.container.textContent).toContain('Totalt idag');
+    const dashHeader = view.container.querySelector('.ll-dash-hero');
+    expect(dashHeader?.textContent).not.toContain('Focus Mode');
+    expect(dashHeader?.textContent).not.toContain('Uppdatera idag');
+    expect(dashHeader?.textContent).not.toContain('+1 sälj');
+
+    const focusBtn = view.container.querySelector('.topbar button[aria-label="Aktivera Focus Mode"]') as HTMLButtonElement;
     expect(focusBtn).toBeTruthy();
     fireEvent.click(focusBtn);
 
@@ -192,7 +202,7 @@ describe('Label Lab Next Evolution UI Suite', () => {
     expect(view.container.textContent).toContain('Arbetade / Kvar timmar');
     expect(view.container.textContent).toContain('SAMTALSBLOCK · FOCUS SPRINT');
 
-    const exitBtn = view.container.querySelector('button[aria-label="Lämna Focus Mode"]') as HTMLButtonElement;
+    const exitBtn = view.container.querySelector('main button[aria-label="Lämna Focus Mode"]') as HTMLButtonElement;
     expect(exitBtn).toBeTruthy();
     fireEvent.click(exitBtn);
 

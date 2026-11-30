@@ -74,6 +74,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: 'sales radar överblick signaler prognos takt',
   },
   {
+    href: '/advent',
+    label: 'Julkalendern',
+    icon: 'calendar',
+    section: 'ÖVERSIKT',
+    keywords: 'julkalender julkalendern lucka luckor arbetstid säljmål fokusområde morgondagens arbetspass 10:00 mission',
+  },
+  {
     href: '/month',
     label: 'Månad',
     icon: 'month',
@@ -86,13 +93,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'goals',
     section: 'PERSONLIGT',
     keywords: 'mina mål månadsmål veckomål dagsmål målstyrning fokus budget sätta mål personligt',
-  },
-  {
-    href: '/advent',
-    label: 'Julkalendern',
-    icon: 'calendar',
-    section: 'PERSONLIGT',
-    keywords: 'julkalender julkalendern lucka luckor arbetstid säljmål fokusområde morgondagens arbetspass 10:00 mission',
   },
   {
     href: '/history',

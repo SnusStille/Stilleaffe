@@ -99,8 +99,8 @@ describe('command palette search', () => {
   it('organizes sidebar cleanly into ÖVERSIKT, PERSONLIGT, TEAM, VERKTYG, and KONTO without competing items', () => {
     const bySection = (sec: 'ÖVERSIKT' | 'PERSONLIGT' | 'TEAM' | 'VERKTYG' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
-    expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar']);
-    expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/advent', '/history', '/motivation']);
+    expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar', '/advent']);
+    expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/history', '/motivation']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
     expect(bySection('VERKTYG')).toEqual(['/tools', '/ai-coach']);
     expect(bySection('KONTO')).toEqual(['/settings']);

@@ -71,7 +71,9 @@ describe('Label Lab Calm Radar & Verktyg UI', () => {
     const mgrView = render(<AppProvider user={MANAGER_ME}><SalesRadarPage /></AppProvider>);
     await waitFor(() => expect(mgrView.container.textContent).toContain('SALES RADAR'));
     expect(mgrView.container.textContent).toContain('Lugn lägesbild i 6 dimensioner');
-    expect(mgrView.container.textContent).toContain('Öppna Verktyg');
+    expect(mgrView.container.textContent).not.toContain('Öppna Verktyg');
+    expect(mgrView.container.textContent).toContain('Fokus just nu');
+    expect(mgrView.container.querySelectorAll('article').length).toBeLessThanOrEqual(3);
     expect(mgrView.container.querySelector('.radar-hero-card')).toBeTruthy();
     expect(mgrView.container.querySelector('.command-orb-wrap')).toBeTruthy();
     expect(mgrView.container.textContent).not.toContain('MANAGER LENS');
