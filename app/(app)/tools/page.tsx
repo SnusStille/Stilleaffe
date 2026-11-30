@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/app-provider';
 import { Icon, type IconName } from '@/components/icons';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Badge, Skeleton } from '@/components/ui';
 import { WhatIfSimulator } from '@/components/what-if-simulator';
+import { SmartDayPlannerCard } from '@/components/smart-day-planner';
 import { AskLabelLabWorkspace } from '@/components/ask-label-lab';
 import { TeamDigitalTwinPanel } from '@/components/team-digital-twin';
 import { DayReplayPanel } from '@/components/day-replay';
@@ -22,7 +24,7 @@ import { currentMonthKey, isWorkday, monthBounds, monthLabel, monthOptions, toda
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import type { Entry, Goals } from '@/lib/types';
 
-type ToolTabId = 'simulator' | 'ask' | 'replay' | 'impact' | 'ops' | 'twin';
+type ToolTabId = 'simulator' | 'planner' | 'ask' | 'replay' | 'impact' | 'ops' | 'twin';
 
 const TOOL_TABS: {
   id: ToolTabId;
@@ -33,6 +35,7 @@ const TOOL_TABS: {
   managerOnly?: boolean;
 }[] = [
   { id: 'simulator', label: 'What-If Simulator', sub: 'Simulera timmar, svarsfrekvens och TB', icon: 'sliders' },
+  { id: 'planner', label: 'Dagsplanerare', sub: 'Planera kvarvarande arbetstimmar och ringbehov idag', icon: 'clock' },
   { id: 'ask', label: 'Snabbfråga (AI)', sub: 'Ställ frågor om siffror och takt', icon: 'sparkles', badge: 'AI' },
   { id: 'replay', label: 'Dags-replay', sub: 'Timme-för-timme puls för vald dag', icon: 'play' },
   { id: 'impact', label: 'Pacing & Anomalier', sub: 'Avvikelser och TB-påverkan', icon: 'activity' },
@@ -41,7 +44,8 @@ const TOOL_TABS: {
 ];
 
 export default function ToolsHubPage() {
-  const { me, data, loading, toast } = useApp();
+  const router = useRouter();
+  const { me, data, loading, toast, setFocusMode } = useApp();
   const today = data?.now?.slice(0, 10) || todayISO();
   const isManager = me.role === 'manager';
 
@@ -57,7 +61,7 @@ export default function ToolsHubPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const q = (params.get('tool') || params.get('view') || params.get('tab') || '').toLowerCase();
-    if (q === 'simulator' || q === 'ask' || q === 'replay' || q === 'impact' || q === 'ops' || q === 'twin') {
+    if (q === 'simulator' || q === 'planner' || q === 'ask' || q === 'replay' || q === 'impact' || q === 'ops' || q === 'twin') {
       if (q === 'twin' && !isManager) {
         setActiveTool('simulator');
       } else {
@@ -227,7 +231,25 @@ export default function ToolsHubPage() {
       ? smartGoal.currentSalesPerHour
       : impactBaselineDailySales / Math.max(1, impactDailyHours);
 
+  const todayRows = scopeEntries.filter((e) => e.entry_date === today);
+  const todaySales = todayRows.reduce((s, e) => s + Number(e.sales || 0), 0);
+  const todayTb = todayRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
+  const plannerDailySalesGoal =
+    activeScope === 'team'
+      ? Math.max(1, sellers.reduce((sum, s) => sum + Number(s.goals?.daily_sales || 0), 0) || Math.round(scopeTarget.sales / totalWd))
+      : activeSeller?.goals?.daily_sales || Math.max(1, Math.round(scopeTarget.sales / totalWd));
+  const plannerDailyTbGoal =
+    activeScope === 'team'
+      ? Math.max(1000, sellers.reduce((sum, s) => sum + Number(s.goals?.daily_tb || 0), 0) || Math.round(scopeTarget.tb / totalWd))
+      : activeSeller?.goals?.daily_tb || Math.max(1000, Math.round(scopeTarget.tb / totalWd));
+  const plannerCallsPerSale = totalSWithCalls > 0 ? totalC / totalSWithCalls : null;
+
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTool) || visibleTabs[0];
+
+  function launchFocusMode() {
+    setFocusMode(true);
+    router.push('/');
+  }
 
   return (
     <div className="ll-page">
@@ -273,6 +295,9 @@ export default function ToolsHubPage() {
               ))}
             </select>
 
+            <button type="button" className="btn btn-sm btn-ghost" onClick={launchFocusMode}>
+              <Icon name="maximize" size={14} /> Fokusläge
+            </button>
             <Link href="/ai-coach" className="btn btn-sm btn-ghost">
               <Icon name="ai" size={14} /> AI Coach
             </Link>
@@ -325,6 +350,41 @@ export default function ToolsHubPage() {
           defaultFutureHours={smartGoal.remainingPlannedHours ?? Math.max(8, remainingWorkdays * 6)}
           defaultDealsPerHour={smartGoal.currentSalesPerHour ?? 1.0}
         />
+      )}
+
+      {activeTool === 'planner' && (
+        <div className="stack" style={{ gap: 16 }}>
+          <SmartDayPlannerCard
+            dailySalesGoal={plannerDailySalesGoal}
+            dailyTbGoal={plannerDailyTbGoal}
+            todaySales={todaySales}
+            todayTb={todayTb}
+            historicalSalesPerHour={smartGoal.currentSalesPerHour}
+            historicalCallsPerSale={plannerCallsPerSale}
+            historicalAvgTb={avgTbPerSale}
+          />
+          <section className="card" aria-label="Relaterade arbetsverktyg">
+            <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <span className="ll-kicker aqua">KOPPLAT HJÄLPMEDEL</span>
+                <div style={{ fontSize: 15, fontWeight: 650, marginTop: 3 }}>
+                  Redo för fokuserat ringpass?
+                </div>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
+                  Starta Fokusläge med samtalstimer, live-takt och 3D-kommandozon — eller justera dina dagsmål.
+                </p>
+              </div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-sm btn-primary" onClick={launchFocusMode}>
+                  <Icon name="maximize" size={14} /> Starta Fokusläge
+                </button>
+                <Link href="/goals" className="btn btn-sm btn-ghost">
+                  <Icon name="goals" size={14} /> Mina mål
+                </Link>
+              </div>
+            </div>
+          </section>
+        </div>
       )}
 
       {activeTool === 'ask' && (

@@ -57,7 +57,10 @@ describe('command palette search', () => {
       '/team/chat',
       '/team?view=analys',
       '/tools',
+      '/tools?tool=ask',
+      '/tools?tool=impact',
       '/tools?tool=ops',
+      '/tools?tool=planner',
       '/tools?tool=replay',
       '/tools?tool=simulator',
       '/tools?tool=twin',
@@ -85,6 +88,7 @@ describe('command palette search', () => {
     expect(searchCommands('lucka', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
     expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/tools?tool=simulator')).toBe(true);
+    expect(searchCommands('dagsplanerare', all).some((x) => x.id === 'nav:/tools?tool=planner')).toBe(true);
     expect(searchCommands('verktyg', all).some((x) => x.id === 'nav:/tools')).toBe(true);
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
     expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);

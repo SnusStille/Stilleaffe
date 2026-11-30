@@ -79,7 +79,6 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
   const [view, setView] = useState<MonthViewTab>(defaultView);
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
-  const [scope, setScope] = useState<'personal' | 'team'>(isManager ? 'team' : 'personal');
   const [selectedSeller, setSelectedSeller] = useState<string>('stille');
   const [chartMetric, setChartMetric] = useState<'sales' | 'tb'>('sales');
   const [analysisPeriod, setAnalysisPeriod] = useState<'month' | 'all'>('month');
@@ -156,16 +155,16 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     [allTeamEntries, bounds],
   );
 
-  const activeEntries = scope === 'team' ? teamMonthEntries : personalMonthEntries;
+  const activeEntries = personalMonthEntries;
   const personalTarget = resolvedGoals.personal[activeSellerUsername] || {
     sales_target: activeSeller?.goals.monthly_sales || 140,
     tb_target: activeSeller?.goals.monthly_tb || 60000,
     goal_note: '',
   };
 
-  const activeSalesTarget = scope === 'team' ? resolvedGoals.team.sales_target : personalTarget.sales_target;
-  const activeTbTarget = scope === 'team' ? resolvedGoals.team.tb_target : personalTarget.tb_target;
-  const activeNote = scope === 'team' ? resolvedGoals.team.goal_note : personalTarget.goal_note;
+  const activeSalesTarget = personalTarget.sales_target;
+  const activeTbTarget = personalTarget.tb_target;
+  const activeNote = personalTarget.goal_note;
 
   const sales = useMemo(() => activeEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [activeEntries]);
   const tb = useMemo(() => activeEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [activeEntries]);
@@ -226,18 +225,16 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
   const dailyGoalTb = activeTbTarget / workdays;
 
   const activePlannedHours =
-    scope === 'team'
-      ? resolvedGoals.team.planned_hours
-      : resolvedGoals.personal[activeSellerUsername]?.planned_hours ?? activeSeller?.goals.planned_hours ?? null;
+    resolvedGoals.personal[activeSellerUsername]?.planned_hours ?? activeSeller?.goals.planned_hours ?? null;
 
   const smartGoalSnapshot = useMemo(
     () =>
       buildSmartGoalEngine({
-        scope: scope === 'team' ? 'team' : 'personal',
-        username: scope === 'team' ? 'team' : activeSellerUsername,
-        displayName: scope === 'team' ? 'Teamet' : activeSeller?.display_name || me.display_name,
+        scope: 'personal',
+        username: activeSellerUsername,
+        displayName: activeSeller?.display_name || me.display_name,
         monthKey: selectedMonth,
-        entries: scope === 'team' ? allTeamEntries : personalAllEntries,
+        entries: personalAllEntries,
         targetSales: activeSalesTarget,
         targetTb: activeTbTarget,
         explicitPlannedHours: activePlannedHours,
@@ -246,12 +243,10 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
         today,
       }),
     [
-      scope,
       activeSellerUsername,
       activeSeller?.display_name,
       me.display_name,
       selectedMonth,
-      allTeamEntries,
       personalAllEntries,
       activeSalesTarget,
       activeTbTarget,
@@ -289,10 +284,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
   );
 
   const momentumProfiles = useMemo(() => {
-    const list =
-      scope === 'team'
-        ? sellers
-        : sellers.filter((s) => s.username === activeSellerUsername);
+    const list = sellers.filter((s) => s.username === activeSellerUsername);
     return list.map((s) =>
       computeMomentumProfile({
         username: s.username,
@@ -302,7 +294,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
         today,
       }),
     );
-  }, [scope, sellers, activeSellerUsername, isManager, me.username, data?.myEntries, data?.heroBaseStatus, today]);
+  }, [sellers, activeSellerUsername, isManager, me.username, data?.myEntries, data?.heroBaseStatus, today]);
 
   const sellerDna = useMemo(() => {
     if (!activeSeller) return null;
@@ -363,10 +355,9 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
   // Analysis-tab datasets (real telemetry only)
   const analysisEntries = useMemo(() => {
-    const base = scope === 'team' ? allTeamEntries : personalAllEntries;
-    if (analysisPeriod === 'all') return base;
-    return base.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
-  }, [scope, allTeamEntries, personalAllEntries, analysisPeriod, bounds]);
+    if (analysisPeriod === 'all') return personalAllEntries;
+    return personalAllEntries.filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
+  }, [personalAllEntries, analysisPeriod, bounds]);
 
   const funnel = useMemo(() => computeAdaptiveFunnel(analysisEntries), [analysisEntries]);
   const totalSalesAnalysis = analysisEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
@@ -380,7 +371,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
   function exportCsv() {
     if (!activeEntries.length) return toast('Inga rader att exportera i vald månad.', 'info');
     const members = (data?.team || [])
-      .filter((t) => scope === 'team' || t.username === activeSellerUsername)
+      .filter((t) => t.username === activeSellerUsername)
       .map((t) => ({ ...t, entries: (!isManager && t.username === me.username ? data?.myEntries || [] : t.entries) as Entry[] }));
     downloadText(`label-lab-${selectedMonth}.csv`, buildMonthCsv(selectedMonth, members), 'text/csv;charset=utf-8');
     toast(`Exporterade ${monthLabel(selectedMonth)} som CSV.`);
@@ -396,7 +387,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     );
   }
 
-  const scopeLabel = scope === 'team' ? 'Teamet' : activeSeller?.display_name || me.display_name;
+  const scopeLabel = activeSeller?.display_name || me.display_name;
   const avgSalesPerDay = loggedDays > 0 ? sales / loggedDays : null;
   const avgTbPerDay = loggedDays > 0 ? tb / loggedDays : null;
 
@@ -470,24 +461,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
             </select>
           )}
 
-          <div className="segmented" role="group" aria-label="Välj nivå">
-            <button
-              type="button"
-              className={scope === 'personal' ? 'on' : ''}
-              onClick={() => setScope('personal')}
-            >
-              {isManager ? activeSeller?.display_name || 'Säljare' : 'Mitt resultat'}
-            </button>
-            <button
-              type="button"
-              className={scope === 'team' ? 'on' : ''}
-              onClick={() => setScope('team')}
-            >
-              Teamet
-            </button>
-          </div>
-
-          {isManager && scope === 'personal' && sellers.length > 1 && (
+          {isManager && sellers.length > 0 && (
             <select
               className="select"
               value={activeSellerUsername}
@@ -522,7 +496,12 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
           )}
         </div>
 
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {isManager && (
+            <Link href="/team" className="btn btn-sm btn-ghost">
+              <Icon name="team" size={14} /> Teamöversikt
+            </Link>
+          )}
           {view === 'analys' && (
             <Link href="/tools?tool=simulator" className="btn btn-sm btn-ghost">
               <Icon name="sliders" size={14} /> What-If Simulator
@@ -638,20 +617,16 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               </div>
             </div>
 
-            {(activeNote || scope === 'personal') && (
-              <div className="month-meta-foot">
-                {activeNote && (
-                  <span>
-                    <strong style={{ color: 'var(--ice)' }}>Fokus:</strong> {activeNote}
-                  </span>
-                )}
-                {scope === 'personal' && (
-                  <span className="muted">
-                    Teamets månad: <b>{fmt(teamTotalSales)}</b> / {fmt(resolvedGoals.team.sales_target)} sälj ({pct(teamTotalSales, resolvedGoals.team.sales_target)}%)
-                  </span>
-                )}
-              </div>
-            )}
+            <div className="month-meta-foot">
+              {activeNote && (
+                <span>
+                  <strong style={{ color: 'var(--ice)' }}>Fokus:</strong> {activeNote}
+                </span>
+              )}
+              <span className="muted">
+                Teamets månad: <b>{fmt(teamTotalSales)}</b> / {fmt(resolvedGoals.team.sales_target)} sälj ({pct(teamTotalSales, resolvedGoals.team.sales_target)}%)
+              </span>
+            </div>
           </section>
 
           {/* 1B. GAP ANALYZER — Tydlig visuell gap-bild mot månadsmålet */}
@@ -762,72 +737,103 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
         </>
       ) : (
         <>
-          {/* Personlig analys, Seller DNA & jämförelse mot teamets snitt */}
-          <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
-
-          {teamVsMe.multiSeller && (
-            <TeamVsMeCard
-              summary={teamVsMe}
-              monthLabelText={monthLabel(selectedMonth)}
-              targetSales={resolvedGoals.team.sales_target}
-            />
-          )}
-
-          {sellerDna && (
-            <SellerDnaPanel
-              profile={sellerDna}
-              sellerChoices={isManager ? sellers.map((s) => ({ username: s.username, display_name: s.display_name })) : []}
-              onSelectSeller={(u) => setSelectedSeller(u)}
-            />
-          )}
-
-          <PredictivePerformanceCard
-            report={predictiveReport}
-            focusUsername={scope === 'personal' ? activeSellerUsername : undefined}
-          />
-
-          <MomentumCard profiles={momentumProfiles} />
-
-          <section className="card" aria-label="Genväg till Verktyg och Simulator">
-            <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
-              <div>
-                <span className="ll-kicker aqua">VERKTYG</span>
-                <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
-                  What-If Simulator &amp; Pacing-verktyg
-                </h2>
-                <p className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
-                  Beräkna hur fler arbetstimmar, högre svarsfrekvens eller förbättrat snitt-TB påverkar ditt månadsresultat inne i Verktyg.
-                </p>
-              </div>
-              <div className="row" style={{ gap: 8 }}>
-                <Link href="/tools?tool=simulator" className="btn btn-sm btn-primary">
-                  <Icon name="sliders" size={14} /> Öppna What-If Simulator
-                </Link>
-                <Link href="/tools?tool=impact" className="btn btn-sm btn-ghost">
-                  Pacing &amp; Impact
-                </Link>
-              </div>
+          {/* 1. MÅL, DNA & STÄLLNING */}
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="ll-section-head">
+              <span className="ll-kicker aqua">1 · Mål, DNA &amp; ställning</span>
+              <span className="muted" style={{ fontSize: 12 }}>Takt mot månadsmål och personlig säljprofil</span>
             </div>
-          </section>
 
-          <ConversionFunnelCard funnel={funnel} />
+            <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
 
-          <HourlyPerformanceCard
-            teamEntries={analysisEntries}
-            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-            today={today}
-            dailyGoalSales={Math.max(1, Math.round(dailyGoalSales))}
-          />
+            {(teamVsMe.multiSeller || sellerDna) && (
+              <div className={teamVsMe.multiSeller && sellerDna ? 'grid g-2' : 'stack'}>
+                {teamVsMe.multiSeller && (
+                  <TeamVsMeCard
+                    summary={teamVsMe}
+                    monthLabelText={monthLabel(selectedMonth)}
+                    targetSales={resolvedGoals.team.sales_target}
+                  />
+                )}
+                {sellerDna && (
+                  <SellerDnaPanel
+                    profile={sellerDna}
+                    sellerChoices={isManager ? sellers.map((s) => ({ username: s.username, display_name: s.display_name })) : []}
+                    onSelectSeller={(u) => setSelectedSeller(u)}
+                  />
+                )}
+              </div>
+            )}
+          </div>
 
-          {hasProductSplit && (
-            <ProductMixPro
-              brandSales={brandSales}
-              konsSales={konsSales}
-              unsplitSales={unsplitSales}
-              brandTb={brandTb}
-              konsTb={konsTb}
+          {/* 2. PROGNOS, MOMENTUM & VERKTYG */}
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="ll-section-head">
+              <span className="ll-kicker ice">2 · Prognos, momentum &amp; verktyg</span>
+              <span className="muted" style={{ fontSize: 12 }}>Utveckling över tid och genvägar till simulatorer</span>
+            </div>
+
+            <div className="grid g-2">
+              <PredictivePerformanceCard
+                report={predictiveReport}
+                focusUsername={activeSellerUsername}
+              />
+              <MomentumCard profiles={momentumProfiles} />
+            </div>
+
+            <section className="card" aria-label="Genväg till Verktyg och Simulator">
+              <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
+                <div>
+                  <span className="ll-kicker aqua">VERKTYG</span>
+                  <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
+                    What-If Simulator, Dagsplanerare &amp; Pacing
+                  </h2>
+                  <p className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                    Alla interaktiva simulatorer och dagsplaneringshjälpmedel finns samlade under Verktyg.
+                  </p>
+                </div>
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <Link href="/tools?tool=simulator" className="btn btn-sm btn-primary">
+                    <Icon name="sliders" size={14} /> Öppna What-If Simulator
+                  </Link>
+                  <Link href="/tools?tool=planner" className="btn btn-sm btn-ghost">
+                    <Icon name="clock" size={14} /> Dagsplanerare
+                  </Link>
+                  <Link href="/tools?tool=impact" className="btn btn-sm btn-ghost">
+                    Pacing &amp; Impact
+                  </Link>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* 3. AKTIVITET, KONVERTERING & PRODUKTMIX */}
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="ll-section-head">
+              <span className="ll-kicker">3 · Aktivitet, konvertering &amp; produktmix</span>
+              <span className="muted" style={{ fontSize: 12 }}>Samtal, timmönster och fördelning mellan produkter</span>
+            </div>
+
+            <div className={hasProductSplit ? 'grid g-2' : 'stack'}>
+              <ConversionFunnelCard funnel={funnel} />
+              {hasProductSplit && (
+                <ProductMixPro
+                  brandSales={brandSales}
+                  konsSales={konsSales}
+                  unsplitSales={unsplitSales}
+                  brandTb={brandTb}
+                  konsTb={konsTb}
+                />
+              )}
+            </div>
+
+            <HourlyPerformanceCard
+              teamEntries={analysisEntries}
+              sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+              today={today}
+              dailyGoalSales={Math.max(1, Math.round(dailyGoalSales))}
             />
-          )}
+          </div>
         </>
       )}
     </div>
