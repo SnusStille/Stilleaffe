@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { Icon, type IconName } from '@/components/icons';
 import { SpotlightSurface } from '@/components/experience-primitives';
@@ -45,7 +46,8 @@ const TOOL_TABS: {
 
 export default function ToolsHubPage() {
   const router = useRouter();
-  const { me, data, loading, toast, setFocusMode } = useApp();
+  const { me, data, loading, toast, setFocusMode, motionMode, reducedMotion } = useApp();
+  const quiet = motionMode === 'quiet' || reducedMotion;
   const today = data?.now?.slice(0, 10) || todayISO();
   const isManager = me.role === 'manager';
 
@@ -253,7 +255,7 @@ export default function ToolsHubPage() {
 
   return (
     <div className="ll-page">
-      <SpotlightSurface className="card" ariaLabel="Verktygshubb">
+      <SpotlightSurface className="card" ariaLabel="Verktygshubb" beam>
         <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
           <div>
             <span className="ll-kicker aqua">
@@ -316,12 +318,22 @@ export default function ToolsHubPage() {
               onClick={() => selectTool(tab.id)}
               aria-current={isOn ? 'page' : undefined}
             >
-              <Icon name={tab.icon} size={14} />
-              <span>{tab.label}</span>
-              {tab.badge && <span className="ll-radar-tab-badge">{tab.badge}</span>}
-              {tab.id === 'impact' && anomalies.some((a) => a.classification === 'actual_issue') && (
-                <span className="ll-radar-tab-dot" aria-label="Aktiv avvikelse" />
+              {isOn && !quiet && (
+                <motion.span
+                  layoutId="tools-tab-pill"
+                  className="ll-tab-pill"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                />
               )}
+              <span className="ll-tab-inner">
+                <Icon name={tab.icon} size={14} />
+                <span>{tab.label}</span>
+                {tab.badge && <span className="ll-radar-tab-badge">{tab.badge}</span>}
+                {tab.id === 'impact' && anomalies.some((a) => a.classification === 'actual_issue') && (
+                  <span className="ll-radar-tab-dot" aria-label="Aktiv avvikelse" />
+                )}
+              </span>
             </button>
           );
         })}

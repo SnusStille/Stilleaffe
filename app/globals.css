@@ -45,9 +45,9 @@
   --bd: rgba(145, 160, 170, 0.15);
   --bd-2: rgba(85, 221, 224, 0.36);
 
-  --tx: #F2F7F8;
-  --tx-2: #C7D3DA;
-  --mu: #91A0AA;
+  --tx: #F3F7F9;
+  --tx-2: #C8D4DC;
+  --mu: #8F9FA9;
   --muted: var(--mu);
   --mu-2: #687883;
 
@@ -69,8 +69,8 @@
   --green: #4ade80;
   --red: #f87171;
 
-  --radius: 14px;
-  --radius-sm: 10px;
+  --radius: 15px;
+  --radius-sm: 11px;
   --radius-xs: 8px;
   --shadow:
     0 20px 52px -22px rgba(0, 0, 0, 0.88),
@@ -80,7 +80,8 @@
     0 12px 32px -18px rgba(0, 0, 0, 0.78),
     inset 0 1px 0 rgba(242, 247, 248, 0.05);
   --eio: cubic-bezier(0.22, 1, 0.36, 1);
-  --font: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --nav-w: 236px;
   --topbar-h: 56px;
 
@@ -10049,3 +10050,311 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   NORDIC OBSIDIAN GLASS & KINETIC PRECISION — Visual Takeover
+   ============================================================ */
+
+/* Crisp typographic hierarchy & bundled JetBrains Mono numerals */
+.ll-title {
+  letter-spacing: -0.032em;
+  font-weight: 760;
+  color: #f4f8fa;
+}
+.ll-h2 {
+  letter-spacing: -0.022em;
+  font-weight: 700;
+  color: #eef4f7;
+}
+.ll-subtitle {
+  color: var(--tx-2);
+  opacity: 0.86;
+  line-height: 1.55;
+}
+.num {
+  font-family: var(--mono), var(--font);
+  font-variant-numeric: tabular-nums;
+}
+code {
+  font-family: var(--mono);
+}
+
+/* Spatial layout rhythm across pages */
+.ll-page {
+  gap: 18px;
+}
+
+/* Optical Glass Surface Elevation & Specular Top-Edge Bevel */
+.card,
+.sa-card {
+  background: linear-gradient(
+    168deg,
+    rgba(19, 27, 38, 0.82) 0%,
+    rgba(11, 16, 23, 0.9) 58%,
+    rgba(8, 12, 18, 0.96) 100%
+  );
+  border: 1px solid rgba(186, 206, 218, 0.12);
+  border-radius: var(--radius);
+  box-shadow:
+    0 22px 54px -26px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.085),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+}
+
+/* SpotlightSurface spring aura, optical rim & Magic UI BorderBeam */
+.ll-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+.ll-spotlight-card::before {
+  display: none;
+}
+.ll-spotlight-aura {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+.ll-glass-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(120, 240, 237, 0.14) 22%,
+    rgba(255, 255, 255, 0.025) 52%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.ll-border-beam {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid transparent;
+  pointer-events: none;
+  z-index: 3;
+  -webkit-mask:
+    linear-gradient(transparent, transparent) padding-box,
+    linear-gradient(#000, #000) border-box;
+  -webkit-mask-composite: source-in;
+  mask:
+    linear-gradient(transparent, transparent) padding-box,
+    linear-gradient(#000, #000) border-box;
+  mask-composite: intersect;
+}
+.ll-border-beam-runner {
+  position: absolute;
+  display: block;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+html[data-motion='quiet'] .ll-border-beam,
+html[data-motion='quiet'] .ll-spotlight-aura {
+  display: none;
+}
+
+/* Dashboard Hero Telemetry Module with 3D Astrolabe Core */
+.ll-live-day-headline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(120, 240, 237, 0.2);
+  background: linear-gradient(145deg, rgba(16, 26, 38, 0.86), rgba(9, 14, 22, 0.94));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 12px 28px -18px rgba(0, 0, 0, 0.8);
+}
+.ll-live-day-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.ll-hero-core-3d {
+  flex: none;
+}
+.telemetry-core-wrap .command-orb-glow {
+  background: radial-gradient(circle, rgba(85, 221, 224, 0.22) 0%, rgba(56, 189, 248, 0.05) 48%, transparent 72%);
+  filter: blur(10px);
+}
+.telemetry-core-wrap.is-goal-hit .command-orb-glow {
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.28) 0%, rgba(85, 221, 224, 0.06) 48%, transparent 72%);
+}
+
+/* Kinetic Shared-Layout Tab Pill (Motion Primitives style) */
+.ll-radar-tabs {
+  background: rgba(10, 15, 23, 0.84);
+  border: 1px solid rgba(186, 206, 218, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 5px;
+  gap: 4px;
+}
+.ll-radar-tab {
+  position: relative;
+  overflow: visible;
+  z-index: 1;
+}
+.ll-tab-inner {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ll-tab-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 9px;
+  background: linear-gradient(155deg, rgba(85, 221, 224, 0.18), rgba(56, 189, 248, 0.1));
+  border: 1px solid rgba(120, 240, 237, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 18px -8px rgba(85, 221, 224, 0.45);
+}
+.ll-radar-tab.on:has(.ll-tab-pill) {
+  background: transparent;
+  border-color: transparent;
+  color: #eefafa;
+}
+
+/* Precision Topbar & Sidebar Polish */
+.topbar {
+  background: rgba(7, 10, 15, 0.78);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-bottom: 1px solid rgba(186, 206, 218, 0.09);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+.sidebar {
+  background: linear-gradient(180deg, rgba(10, 14, 21, 0.94) 0%, rgba(7, 10, 15, 0.98) 100%);
+  border-right: 1px solid rgba(186, 206, 218, 0.09);
+}
+.nav-item {
+  border-radius: 10px;
+  transition: background 0.16s var(--eio), color 0.16s var(--eio), border-color 0.16s var(--eio);
+}
+.nav-item.on {
+  background: linear-gradient(90deg, rgba(85, 221, 224, 0.14), rgba(85, 221, 224, 0.04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Progress Bar Optical End-Cap & Clean Buttons */
+.progress {
+  background: rgba(148, 163, 184, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.progress > i {
+  position: relative;
+}
+.progress > i::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42));
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.btn-primary {
+  background: linear-gradient(145deg, #89f7f4 0%, #55dde0 52%, #2ec4c9 100%);
+  color: #041317;
+  font-weight: 720;
+  box-shadow:
+    0 10px 24px -10px rgba(85, 221, 224, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 28px -10px rgba(85, 221, 224, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Frosted Glass Chart Tooltip */
+.cc-tooltip {
+  background: rgba(10, 15, 24, 0.88);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgba(120, 240, 237, 0.24);
+  border-radius: 11px;
+  padding: 10px 12px;
+  box-shadow:
+    0 16px 36px -12px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Login Stage Studio Elevation */
+.login-jerseys-stage {
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 62%, rgba(85, 221, 224, 0.08), rgba(10, 15, 24, 0.35) 58%, transparent 80%);
+}
+.login-card {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(155deg, rgba(22, 31, 44, 0.78) 0%, rgba(10, 15, 23, 0.92) 60%, rgba(7, 10, 16, 0.96) 100%);
+  box-shadow:
+    0 44px 100px -28px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(85, 221, 224, 0.05);
+}
+.login-account-btn {
+  transition: transform 0.18s var(--eio), border-color 0.18s var(--eio), background 0.18s var(--eio), box-shadow 0.18s var(--eio);
+}
+.login-account-btn.on {
+  box-shadow:
+    0 10px 26px -12px rgba(85, 221, 224, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+.login-account-num {
+  font-family: var(--mono);
+}
+
+/* Radar Hero Orb Stage Polish */
+.radar-hero-orb-box {
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 42%, rgba(85, 221, 224, 0.09), rgba(10, 15, 23, 0.55) 72%);
+  border: 1px solid rgba(120, 240, 237, 0.14);
+}
+
+@media (max-width: 960px) {
+  .ll-live-day-headline {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .ll-live-day-copy {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-border-beam,
+  .ll-spotlight-aura {
+    display: none !important;
+  }
+}
+

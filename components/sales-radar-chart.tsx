@@ -119,9 +119,12 @@ export function SalesRadarCard({
           >
             <defs>
               <radialGradient id="radar-fill-aqua" cx="50%" cy="50%" r="55%">
-                <stop offset="0%" stopColor="rgba(120, 240, 237, 0.34)" />
+                <stop offset="0%" stopColor="rgba(120, 240, 237, 0.36)" />
                 <stop offset="100%" stopColor="rgba(56, 189, 248, 0.08)" />
               </radialGradient>
+              <filter id="radar-glow" x="-25%" y="-25%" width="150%" height="150%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="rgba(85, 221, 224, 0.45)" />
+              </filter>
             </defs>
 
             {/* Concentric grid polygons */}
@@ -176,9 +179,10 @@ export function SalesRadarCard({
             <polygon
               points={currentPoly}
               fill="url(#radar-fill-aqua)"
-              stroke="#55DDE0"
+              stroke="#78F0ED"
               strokeWidth="2"
               strokeLinejoin="round"
+              filter="url(#radar-glow)"
             />
 
             {/* Interactive axis nodes & labels */}
@@ -194,6 +198,16 @@ export function SalesRadarCard({
                   onMouseEnter={() => setActiveAxisKey(a.key)}
                   style={{ cursor: 'pointer' }}
                 >
+                  {isSelected && (
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={10.5}
+                      fill="rgba(120, 240, 237, 0.14)"
+                      stroke="rgba(120, 240, 237, 0.42)"
+                      strokeWidth="1"
+                    />
+                  )}
                   <circle
                     cx={p.x}
                     cy={p.y}

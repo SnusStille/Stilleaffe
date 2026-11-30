@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import { useApp, type ChatSnapshot } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
@@ -111,7 +112,10 @@ export default function TeamChatPage() {
     chatSnapshot,
     setChatSnapshot,
     chatStreamState,
+    motionMode,
+    reducedMotion,
   } = useApp();
+  const quiet = motionMode === 'quiet' || reducedMotion;
 
   const [snap, setSnap] = useState<ChatSnapshot | null>(chatSnapshot);
   const [olderMessages, setOlderMessages] = useState<ChatMessage[]>([]);
@@ -884,9 +888,19 @@ export default function TeamChatPage() {
               }}
               title={ch.description}
             >
-              <span className="chat-tab-hash" aria-hidden="true">#</span>
-              <span>{ch.label}</span>
-              {cnt > 0 && <span className="ll-radar-tab-badge">{cnt}</span>}
+              {isOn && !quiet && (
+                <motion.span
+                  layoutId="chat-channel-pill"
+                  className="ll-tab-pill"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                />
+              )}
+              <span className="ll-tab-inner">
+                <span className="chat-tab-hash" aria-hidden="true">#</span>
+                <span>{ch.label}</span>
+                {cnt > 0 && <span className="ll-radar-tab-badge">{cnt}</span>}
+              </span>
             </button>
           );
         })}

@@ -42,15 +42,18 @@ export function GoalGauge({
       <svg viewBox="0 0 200 112" className="goal-gauge-svg" role="img" aria-label={`${label}: ${pct}%`}>
         <defs>
           <linearGradient id={`gg-${id}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#78F0ED" />
+            <stop offset="0%" stopColor="#89F7F4" />
             <stop offset="55%" stopColor="#55DDE0" />
             <stop offset="100%" stopColor="#20BFC7" />
           </linearGradient>
+          <filter id={`gg-glow-${id}`} x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="0" stdDeviation="2.6" floodColor="rgba(85, 221, 224, 0.42)" />
+          </filter>
         </defs>
         <path
           d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
           fill="none"
-          stroke="rgba(148, 163, 184, 0.14)"
+          stroke="rgba(148, 163, 184, 0.12)"
           strokeWidth="10"
           strokeLinecap="round"
         />
@@ -62,6 +65,7 @@ export function GoalGauge({
           strokeLinecap="round"
           strokeDasharray={arcLen}
           strokeDashoffset={dashOffset}
+          filter={`url(#gg-glow-${id})`}
           style={{ transition: 'stroke-dashoffset 640ms cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
         {tickInner && tickOuter && (

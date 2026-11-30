@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon } from '@/components/icons';
@@ -30,7 +31,8 @@ function nextMonthKey(monthKey: string): string {
 }
 
 export default function GoalsPage() {
-  const { me, data, loading, reload, toast } = useApp();
+  const { me, data, loading, reload, toast, motionMode, reducedMotion } = useApp();
+  const quiet = motionMode === 'quiet' || reducedMotion;
   const isManager = me.role === 'manager';
 
   const today = data?.now?.slice(0, 10) || todayISO();
@@ -382,7 +384,7 @@ export default function GoalsPage() {
 
   return (
     <div className="ll-page">
-      <SpotlightSurface className="card" ariaLabel="Målstyrningshuvud">
+      <SpotlightSurface className="card" ariaLabel="Målstyrningshuvud" beam>
         <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
           <div>
             <span className="ll-kicker aqua">
@@ -445,8 +447,18 @@ export default function GoalsPage() {
             className={`ll-radar-tab ${activeGoalTab === 'personal' ? 'on' : ''}`}
             onClick={() => setActiveGoalTab('personal')}
           >
-            <Icon name="goals" size={14} />
-            <span>Mina mål &amp; Takt</span>
+            {activeGoalTab === 'personal' && !quiet && (
+              <motion.span
+                layoutId="goals-tab-pill"
+                className="ll-tab-pill"
+                aria-hidden="true"
+                transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+              />
+            )}
+            <span className="ll-tab-inner">
+              <Icon name="goals" size={14} />
+              <span>Mina mål &amp; Takt</span>
+            </span>
           </button>
           <button
             type="button"
@@ -455,8 +467,18 @@ export default function GoalsPage() {
             className={`ll-radar-tab ${activeGoalTab === 'team' ? 'on' : ''}`}
             onClick={() => setActiveGoalTab('team')}
           >
-            <Icon name="team" size={14} />
-            <span>Teammål (Chef)</span>
+            {activeGoalTab === 'team' && !quiet && (
+              <motion.span
+                layoutId="goals-tab-pill"
+                className="ll-tab-pill"
+                aria-hidden="true"
+                transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+              />
+            )}
+            <span className="ll-tab-inner">
+              <Icon name="team" size={14} />
+              <span>Teammål (Chef)</span>
+            </span>
           </button>
         </nav>
       )}

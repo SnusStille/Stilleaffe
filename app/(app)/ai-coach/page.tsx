@@ -480,7 +480,7 @@ export default function AiCoachPage() {
   return (
     <div className="ll-page ai-clean-page">
       {/* Studio Command Header i samma rena stil som Verktyg */}
-      <SpotlightSurface className="card ai-studio-header" ariaLabel="AI Coach Studio">
+      <SpotlightSurface className="card ai-studio-header" ariaLabel="AI Coach Studio" beam>
         <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
           <div className="row" style={{ gap: 14, alignItems: 'center' }}>
             <div className="ai-header-prism-slot" aria-hidden="true">
