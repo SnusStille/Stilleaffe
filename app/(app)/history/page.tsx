@@ -285,7 +285,7 @@ export default function HistoryPage() {
 
   return (
     <div className="ll-page">
-      <SpotlightSurface className="card hist-hero" ariaLabel="Historikhuvud">
+      <SpotlightSurface className="card hist-hero" ariaLabel="Historikhuvud" beam>
         <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
           <div>
             <span className="ll-kicker aqua">

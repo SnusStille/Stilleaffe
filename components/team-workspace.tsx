@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon, type IconName } from '@/components/icons';
@@ -59,7 +60,8 @@ const TEAM_TABS: { id: TeamViewTab; label: string; sub: string; icon: IconName }
 const WEEKDAY_NAMES = ['Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag'];
 
 export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: TeamViewTab }) {
-  const { data, loading, me, openRegister, reload, toast } = useApp();
+  const { data, loading, me, openRegister, reload, toast, motionMode, reducedMotion } = useApp();
+  const quiet = motionMode === 'quiet' || reducedMotion;
   const isManager = me.role === 'manager';
   const curMonth = currentMonthKey();
 
@@ -345,7 +347,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
 
   return (
     <div className="ll-page">
-      <SpotlightSurface className="card" ariaLabel="Teamöversiktshuvud">
+      <SpotlightSurface className="card" ariaLabel="Teamöversiktshuvud" beam>
         <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
           <div>
             <span className="ll-kicker aqua">TEAM · {monthLabel(selectedMonth).toUpperCase()}</span>
@@ -397,8 +399,18 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               className={`ll-radar-tab ${isOn ? 'on' : ''}`}
               onClick={() => setView(tab.id)}
             >
-              <Icon name={tab.icon} size={14} />
-              <span>{tab.label}</span>
+              {isOn && !quiet && (
+                <motion.span
+                  layoutId="team-tab-pill"
+                  className="ll-tab-pill"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                />
+              )}
+              <span className="ll-tab-inner">
+                <Icon name={tab.icon} size={14} />
+                <span>{tab.label}</span>
+              </span>
             </button>
           );
         })}

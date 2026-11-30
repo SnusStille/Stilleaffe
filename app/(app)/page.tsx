@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { FocusModeView } from '@/components/focus-mode';
 import { DailyBrainCard } from '@/components/daily-brain-card';
 import { SpotlightSurface } from '@/components/experience-primitives';
+import { TelemetryCore3D } from '@/components/three/telemetry-core-3d';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import { buildDailyBrain } from '@/lib/ascension';
@@ -471,8 +473,8 @@ export default function DashboardPage() {
   return (
     <div className="ll-page">
       {/* Header med live exakta siffror för dagen & teamets dagsmål */}
-      <SpotlightSurface className="card ll-dash-hero" ariaLabel="Översiktshuvud">
-        <div className="row-between" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+      <SpotlightSurface className="card ll-dash-hero" ariaLabel="Översiktshuvud" beam>
+        <div className="row-between" style={{ gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
           <div>
             <div className="ll-kicker aqua num">
               <span className="live-dot aqua" />
@@ -483,22 +485,30 @@ export default function DashboardPage() {
           </div>
 
           <div className="ll-live-day-headline">
-            <span className="ll-live-day-kicker">TEAMETS DAGSMÅL IDAG</span>
-            <div className="ll-live-day-nums num">
-              <strong>{fmt(teamTodaySales)}</strong>
-              <span className="muted"> / {fmt(teamDailySalesGoal)} sälj</span>
-              <span className="ll-live-day-sep">·</span>
-              <span style={{ color: 'var(--aqua-2)', fontWeight: 700 }}>{fmtMoney(teamTodayTb)}</span>
-              <span className="muted"> / {fmtMoney(teamDailyTbGoal)} TB</span>
-            </div>
-            <div className="ll-live-day-sub num">
-              <span>{teamTodayPct}% av dagsmål</span>
-              <span>·</span>
-              <span>
-                {teamTodaySales >= teamDailySalesGoal
-                  ? 'Dagsmål nått!'
-                  : `${fmt(Math.max(0, teamDailySalesGoal - teamTodaySales))} kvar`}
-              </span>
+            <TelemetryCore3D
+              size={76}
+              score={teamTodayPct}
+              quiet={motionMode === 'quiet' || reducedMotion}
+              className="ll-hero-core-3d"
+            />
+            <div className="ll-live-day-copy">
+              <span className="ll-live-day-kicker">TEAMETS DAGSMÅL IDAG</span>
+              <div className="ll-live-day-nums num">
+                <strong>{fmt(teamTodaySales)}</strong>
+                <span className="muted"> / {fmt(teamDailySalesGoal)} sälj</span>
+                <span className="ll-live-day-sep">·</span>
+                <span style={{ color: 'var(--aqua-2)', fontWeight: 700 }}>{fmtMoney(teamTodayTb)}</span>
+                <span className="muted"> / {fmtMoney(teamDailyTbGoal)} TB</span>
+              </div>
+              <div className="ll-live-day-sub num">
+                <span>{teamTodayPct}% av dagsmål</span>
+                <span>·</span>
+                <span>
+                  {teamTodaySales >= teamDailySalesGoal
+                    ? 'Dagsmål nått!'
+                    : `${fmt(Math.max(0, teamDailySalesGoal - teamTodaySales))} kvar`}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -561,11 +571,21 @@ export default function DashboardPage() {
               className={`ll-radar-tab ${isOn ? 'on' : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
-              <Icon name={tab.icon} size={14} />
-              <span>{tab.label}</span>
-              {tab.id === 'priorities' && dailyBrain.topInsights.length > 0 && (
-                <span className="ll-radar-tab-badge">{dailyBrain.topInsights.length}</span>
+              {isOn && !(motionMode === 'quiet' || reducedMotion) && (
+                <motion.span
+                  layoutId="dash-tab-pill"
+                  className="ll-tab-pill"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                />
               )}
+              <span className="ll-tab-inner">
+                <Icon name={tab.icon} size={14} />
+                <span>{tab.label}</span>
+                {tab.id === 'priorities' && dailyBrain.topInsights.length > 0 && (
+                  <span className="ll-radar-tab-badge">{dailyBrain.topInsights.length}</span>
+                )}
+              </span>
             </button>
           );
         })}

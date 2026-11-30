@@ -180,4 +180,24 @@ describe('Label Lab Calm Radar & Verktyg UI', () => {
       vi.resetModules();
     }
   });
+
+  it('TelemetryCore3D renders goal-hit state and SpotlightSurface renders optical glass rim & BorderBeam', async () => {
+    const { TelemetryCore3D } = await import('@/components/three/telemetry-core-3d');
+    const { SpotlightSurface } = await import('@/components/experience-primitives');
+
+    const core = render(<TelemetryCore3D quiet score={105} size={84} />);
+    expect(core.container.querySelector('.telemetry-core-wrap.is-goal-hit')).toBeTruthy();
+    expect(core.container.querySelector('svg.command-orb-svg')).toBeTruthy();
+    cleanup();
+
+    const surface = render(
+      <SpotlightSurface className="card" beam>
+        <span>Innehåll</span>
+      </SpotlightSurface>,
+    );
+    expect(surface.container.querySelector('.ll-glass-rim')).toBeTruthy();
+    expect(surface.container.textContent).toContain('Innehåll');
+    cleanup();
+  });
 });
+

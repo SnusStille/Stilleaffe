@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/app-provider';
+import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon } from '@/components/icons';
 import { CommandOrb3D } from '@/components/three/command-orb';
 import { Badge, Skeleton } from '@/components/ui';
@@ -141,14 +142,14 @@ export default function SalesRadarPage() {
 
   return (
     <div className="ll-page">
-      <header className="card radar-hero-card">
+      <SpotlightSurface className="card radar-hero-card" ariaLabel="Sales Radar huvud" beam>
         <div className="radar-hero-left">
           <div className="ll-kicker aqua">SALES RADAR · {monthLabel(selectedMonth).toUpperCase()}</div>
           <h1 className="ll-title" style={{ marginTop: 4 }}>
             Lugn lägesbild i 6 dimensioner
           </h1>
-          <p className="muted" style={{ fontSize: 13, marginTop: 4, maxWidth: 540 }}>
-            Visuell 3D-lägesbild över volym, takt, konvertering, TB, uthållighet och fokus.
+          <p className="ll-subtitle" style={{ marginTop: 4, maxWidth: 540 }}>
+            Fysisk 3D-lägesbild över volym, takt, konvertering, TB, uthållighet och fokus.
           </p>
 
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
@@ -172,14 +173,14 @@ export default function SalesRadarPage() {
           <CommandOrb3D
             quiet={motionMode === 'quiet' || reducedMotion}
             score={radar.overallScore}
-            size={140}
+            size={148}
           />
           <div className="radar-hero-orb-meta num">
             <strong>{radar.overallScore}</strong>
             <span className="muted" style={{ fontSize: 11.5 }}>/ 100 radarindex</span>
           </div>
         </div>
-      </header>
+      </SpotlightSurface>
 
       <SalesRadarCard
         radar={radar}

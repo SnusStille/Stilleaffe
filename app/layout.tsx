@@ -1,3 +1,5 @@
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/jetbrains-mono';
 import type { Metadata, Viewport } from 'next';
 import { CookieProvider } from '@/components/cookie-consent';
 import './globals.css';
@@ -22,7 +24,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#080B10',
+  themeColor: '#06080C',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

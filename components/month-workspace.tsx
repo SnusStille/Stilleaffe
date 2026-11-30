@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -79,7 +80,8 @@ function useCanChart() {
 }
 
 export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: MonthViewTab }) {
-  const { data, loading, me, openRegister } = useApp();
+  const { data, loading, me, openRegister, motionMode, reducedMotion } = useApp();
+  const quiet = motionMode === 'quiet' || reducedMotion;
   const isManager = me.role === 'manager';
   const curMonth = currentMonthKey();
   const canChart = useCanChart();
@@ -402,7 +404,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
   return (
     <div className="ll-page">
-      <SpotlightSurface className="card" ariaLabel="Månadsöversiktshuvud">
+      <SpotlightSurface className="card" ariaLabel="Månadsöversiktshuvud" beam>
         <div className="row-between" style={{ gap: 16, flexWrap: 'wrap' }}>
           <div>
             <span className="ll-kicker aqua">PERSONLIGT · {monthLabel(selectedMonth).toUpperCase()}</span>
@@ -470,8 +472,18 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               className={`ll-radar-tab ${isOn ? 'on' : ''}`}
               onClick={() => setView(tab.id)}
             >
-              <Icon name={tab.icon} size={14} />
-              <span>{tab.label}</span>
+              {isOn && !quiet && (
+                <motion.span
+                  layoutId="month-tab-pill"
+                  className="ll-tab-pill"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                />
+              )}
+              <span className="ll-tab-inner">
+                <Icon name={tab.icon} size={14} />
+                <span>{tab.label}</span>
+              </span>
             </button>
           );
         })}
