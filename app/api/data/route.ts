@@ -95,6 +95,7 @@ function publicEntry(e: Entry): PublicEntry {
 export async function GET(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return fail('Inte inloggad', 401);
+  if (session.username === 'kvist') return fail('Ditt konto är inaktiverat.', 403);
 
   let sb: ReturnType<typeof admin>;
   try {

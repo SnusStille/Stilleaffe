@@ -55,6 +55,7 @@ export async function POST(req: Request) {
 async function handle(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
+  if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
   if (session.role !== 'seller') return err('Bara säljaren kan ändra sina registreringar.', 403);
 
   let b: any;

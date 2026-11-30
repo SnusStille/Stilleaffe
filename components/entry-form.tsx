@@ -369,7 +369,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
       )}
 
       {restoredDraftDate === date && !activeEntry && (
-        <div className="ll-info-box mint row-between" style={{ gap: 10, flexWrap: 'wrap' }} role="status">
+        <div className="ll-info-box row-between" style={{ gap: 10, flexWrap: 'wrap' }} role="status">
           <span>Osparat utkast återställt för {dateLabel(date).toLowerCase()}.</span>
           <button type="button" className="btn btn-xs btn-ghost" onClick={clearDraft}>Rensa utkast</button>
         </div>
@@ -434,7 +434,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
           <label className="label" htmlFor="ef-sales">Totalt antal sälj</label>
           <div className="stepper stepper-lg">
             <button type="button" onClick={() => setSalesInt(salesN - 1)} disabled={busy || salesN <= 0} aria-label="Minska med 1"><Icon name="minus" size={15} /></button>
-            <input id="ef-sales" type="number" min="0" step="1" inputMode="numeric" value={sales} onChange={(e) => setSales(e.target.value.replace(/^0+(?=\d)/, ''))} onBlur={() => { setSales(salesN ? String(salesN) : ''); suggestTb(); }} required disabled={busy} aria-label="Antal sälj" />
+            <input id="ef-sales" autoFocus={!activeEntry} type="number" min="0" step="1" inputMode="numeric" value={sales} onChange={(e) => setSales(e.target.value.replace(/^0+(?=\d)/, ''))} onBlur={() => { setSales(salesN ? String(salesN) : ''); suggestTb(); }} required disabled={busy} aria-label="Antal sälj" />
             <button type="button" className="plus" onClick={() => setSalesInt(salesN + 1)} disabled={busy} aria-label="Öka med 1"><Icon name="plus" size={15} /></button>
           </div>
         </div>
@@ -493,12 +493,12 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         <div className="row-between" style={{ marginBottom: 10 }}>
           <div>
             <div className="card-kicker">Samtalsaktivitet (valfritt)</div>
-            <div className="card-note">Låser upp konverteringsgrad och samtalsdata i Statistik.</div>
+            <div className="card-note">Låser upp konverteringsgrad och timmönster under Månad → Analys.</div>
           </div>
           <div className="row" style={{ gap: 5 }}>
             {liveAnswerRate != null && <span className="badge ice">{liveAnswerRate}% svar</span>}
-            {liveConv != null && <span className="badge mint">{liveConv}% konv.</span>}
-            {liveTbPerCall != null && <span className="badge gold">{liveTbPerCall} kr/samtal</span>}
+            {liveConv != null && <span className="badge aqua">{liveConv}% konv.</span>}
+            {liveTbPerCall != null && <span className="badge aqua">{liveTbPerCall} kr/samtal</span>}
           </div>
         </div>
         <div className="ll-call-grid">

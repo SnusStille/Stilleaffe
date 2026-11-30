@@ -50,6 +50,8 @@ export async function GET(req: Request) {
     HEROBASE_USERNAME: !!process.env.HEROBASE_USERNAME?.trim(),
     HEROBASE_PASSWORD: !!process.env.HEROBASE_PASSWORD?.trim(),
     HEROBASE_WEBHOOK_SECRET: !!process.env.HEROBASE_WEBHOOK_SECRET?.trim(),
+    ANTHROPIC_API_KEY: !!process.env.ANTHROPIC_API_KEY?.trim(),
+    RESEND_API_KEY: !!process.env.RESEND_API_KEY?.trim(),
   };
   const adminKey = { source: config.keySource, type: classifySupabaseAdminKey(config.key) };
 
@@ -60,7 +62,7 @@ export async function GET(req: Request) {
   if (config.url) {
     try {
       const sb = admin();
-      const [sales, activityCols, heroCols, hourlyCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns, dailyFocusProbe, teamChatProbe] = await Promise.all([
+      const [sales, activityCols, heroCols, hourlyCols, goals, userGoals, monthlyGoals, users, activity, audit, advent, heroRuns, dailyFocusProbe, teamChatProbe, aiThreadsProbe, aiMessagesProbe] = await Promise.all([
         probe(() => sb.from('sales_entries').select('id,seller_username,entry_date,sales,brandkollen_sales,konsumentkollen_sales', { head: true })),
         probe(() => sb.from('sales_entries').select('calls,contacts,avg_call_minutes', { head: true })),
         probe(() => sb.from('sales_entries').select('logged_in_minutes,active_talk_minutes,pause_minutes,answered_calls,unanswered_calls,herobase_synced_at', { head: true })),
@@ -75,6 +77,8 @@ export async function GET(req: Request) {
         probe(() => sb.from('herobase_sync_runs').select('id', { head: true })),
         probe(() => sb.from('daily_focus').select('id', { head: true })),
         probe(() => sb.from('team_chat_messages').select('id', { head: true })),
+        probe(() => sb.from('ai_coach_threads').select('id', { head: true })),
+        probe(() => sb.from('ai_coach_messages').select('id', { head: true })),
       ]);
       tables.sales_entries = sales;
       tables.goals = goals;
@@ -87,6 +91,8 @@ export async function GET(req: Request) {
       tables.herobase_sync_runs = heroRuns;
       tables.daily_focus = dailyFocusProbe;
       tables.team_chat_messages = teamChatProbe;
+      tables.ai_coach_threads = aiThreadsProbe;
+      tables.ai_coach_messages = aiMessagesProbe;
 
       const failed = Object.values(tables).filter((t) => t.status === 'FEL');
       db = failed.length ? { status: 'FEL', detail: failed.map((t) => t.detail).join('; ') } : { status: 'ok' };
@@ -102,6 +108,8 @@ export async function GET(req: Request) {
         sales_audit: audit,
         daily_focus: dailyFocusProbe,
         team_chat_messages: teamChatProbe,
+        ai_coach_threads: aiThreadsProbe,
+        ai_coach_messages: aiMessagesProbe,
       };
     } catch (e: any) {
       db = { status: 'FEL', detail: e?.message || String(e) };

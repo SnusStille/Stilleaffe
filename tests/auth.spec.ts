@@ -50,11 +50,13 @@ describe('signed sessions', () => {
     expect(await verifySession(token, 'another-secret-another-secret-another-32')).toBeNull();
   });
 
-  it('rejects expired sessions and invalid roles', async () => {
+  it('rejects expired sessions, deactivated kvist, and invalid roles', async () => {
     const expired = await signSession({ u: 'stille', r: 'seller', e: Date.now() - 1 }, 's');
     expect(await verifySession(expired, 's')).toBeNull();
     const forged = await signSession({ u: 'stille', r: 'admin' as any, e: Date.now() + 1000 }, 's');
     expect(await verifySession(forged, 's')).toBeNull();
+    const kvistTok = await signSession({ u: 'kvist', r: 'seller', e: Date.now() + 60_000 }, 's');
+    expect(await verifySession(kvistTok, 's')).toBeNull();
     expect(await verifySession('', 's')).toBeNull();
     expect(await verifySession('abc', 's')).toBeNull();
   });

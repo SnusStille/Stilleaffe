@@ -790,7 +790,27 @@ export default function AiCoachPage() {
               </div>
             </div>
 
-            <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+            <div className="row" style={{ gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+              {threads.length > 0 && (
+                <select
+                  className="ai-thread-select"
+                  value={activeThreadId || ''}
+                  onChange={(e) => {
+                    if (streaming) return;
+                    if (e.target.value === '') startNewChat();
+                    else setActiveThreadId(e.target.value);
+                  }}
+                  aria-label="Byt konversation"
+                  title="Välj tidigare konversation"
+                >
+                  <option value="">Ny coaching-session</option>
+                  {threads.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title.length > 26 ? `${t.title.slice(0, 26)}…` : t.title} ({t.messages.length})
+                    </option>
+                  ))}
+                </select>
+              )}
               {messages.length > 0 && (
                 <>
                   <button
@@ -956,6 +976,11 @@ export default function AiCoachPage() {
                 e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
               }}
               onKeyDown={(e) => {
+                if (e.key === 'Escape' && streaming) {
+                  e.preventDefault();
+                  cancelGeneration();
+                  return;
+                }
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void sendPrompt(draft);

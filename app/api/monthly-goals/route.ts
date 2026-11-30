@@ -16,6 +16,7 @@ const err = (m: string, s = 400) => NextResponse.json({ error: m }, { status: s,
 export async function GET(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
+  if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
 
   const url = new URL(req.url);
   const monthParam = url.searchParams.get('month') || currentMonthKey();
@@ -53,6 +54,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
+  if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
 
   let b: any;
   try {
