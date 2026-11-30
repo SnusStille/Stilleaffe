@@ -448,7 +448,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
             {isManager && (
               <Link href="/team" className="btn btn-sm btn-ghost">
-                <Icon name="team" size={14} /> Teamöversikt
+                <Icon name="team" size={14} /> Team
               </Link>
             )}
             {!isManager && (

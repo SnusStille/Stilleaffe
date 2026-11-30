@@ -53,72 +53,12 @@ describe('Spotify Official Embed parser', () => {
 });
 
 describe('Clean Rebuild UI & Workflow Invariants', () => {
-  it('AI Coach sends one-click starter prompt immediately and streams reply cleanly', async () => {
-    const today = todayISO();
-    const { default: AiCoachPage } = await import('@/app/(app)/ai-coach/page');
-    let postBody: any = null;
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url === '/api/ai-coach' && (!init || !init.method || init.method === 'GET')) {
-          return new Response(
-            JSON.stringify({
-              connected: true,
-              provider: 'Anthropic Claude',
-              model: 'claude-sonnet-4-5-20250929',
-              source: 'env',
-              reason: 'Redo',
-            }),
-            { status: 200, headers: { 'content-type': 'application/json' } },
-          );
-        }
-        if (url.startsWith('/api/ai-coach/threads')) {
-          return new Response(JSON.stringify({ ok: true, threads: [] }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          });
-        }
-        if (url === '/api/ai-coach' && init?.method === 'POST') {
-          postBody = JSON.parse(String(init.body || '{}'));
-          const enc = new TextEncoder();
-          const stream = new ReadableStream({
-            start(c) {
-              c.enqueue(enc.encode('data: {"type":"delta","text":"Svar baserat på din riktiga data."}\n\n'));
-              c.enqueue(enc.encode('data: {"type":"done","model":"claude-sonnet-4-5-20250929"}\n\n'));
-              c.close();
-            },
-          });
-          return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
-        }
-        return new Response(
-          JSON.stringify({
-            me: ME,
-            team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
-            myEntries: [],
-            monthlyGoals: [],
-            activity: [],
-            now: today,
-          }),
-        );
-      }),
-    );
-
-    const view = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
-    await waitFor(() => expect(view.container.textContent).toContain('Ansluten'));
-
-    const starters = view.container.querySelectorAll('.ai-starter-btn');
-    expect(starters.length).toBe(4);
-    await act(async () => {
-      fireEvent.click(starters[0]);
-    });
-
-    await waitFor(() => expect(view.container.textContent).toContain('Svar baserat på din riktiga data.'));
-    expect(postBody?.messages?.[0]?.role).toBe('user');
+  it('/ai-coach route redirects cleanly to /tools after AI Coach removal', async () => {
+    const { default: RemovedAiCoachRedirect } = await import('@/app/(app)/ai-coach/page');
+    expect(() => RemovedAiCoachRedirect()).toThrow(/NEXT_REDIRECT/);
   });
 
-  it('TeamChat supports Slack-like inline edit on own message & loads older messages via pagination', async () => {
+  it('TeamChat supports inline edit, older message pagination, Dela status & Takt', async () => {
     const today = todayISO();
     const { default: TeamChatPage } = await import('@/app/(app)/team/chat/page');
     const calls: { url: string; body?: any }[] = [];
@@ -202,13 +142,13 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Äldre meddelande från igår'));
 
     // Edit own message inline
-    const editBtn = screen.getByTitle('Redigera');
+    const editBtn = screen.getByTitle('Redigera meddelande');
     fireEvent.click(editBtn);
     const editArea = view.container.querySelector('textarea.chat-edit-input') as HTMLTextAreaElement;
     expect(editArea).toBeTruthy();
     fireEvent.change(editArea, { target: { value: 'Uppdaterat meddelande' } });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Spara' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Spara ändring' }));
     });
     expect(calls.some((c) => c.body?.action === 'edit' && c.body?.body === 'Uppdaterat meddelande')).toBe(true);
   });

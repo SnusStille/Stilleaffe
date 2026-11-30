@@ -51,9 +51,10 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if a
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== Platinum 14 pages render for stille (plus /mission redirect) =="
-for p in / /radar /month /goals /stats /history /ai-coach /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+echo "== Platinum 13 pages render for stille (plus /mission & /ai-coach redirects) =="
+for p in / /radar /month /goals /stats /history /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+C=$(code "$STILLE" /ai-coach); check "GET /ai-coach → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 
 echo "== Julkalendern RBAC, Click-to-Open & Cron Security =="
 DM_S=$(api "$STILLE" GET /api/advent)
@@ -81,7 +82,7 @@ MOT_HTML=$(curl -s "$BASE/motivation" -H "cookie: ll_session=$STILLE")
 echo "$MOT_HTML" | grep -q 'Spela Label Lab Radio'; check "/motivation renders dedicated Label Lab Radio launcher" $?
 RADAR_HTML=$(curl -s "$BASE/radar" -H "cookie: ll_session=$STILLE")
 echo "$RADAR_HTML" | grep -q '/_next/static/chunks/' && ! echo "$RADAR_HTML" | grep -q 'Application error'; check "/radar SSR renders clean app shell without runtime error" $?
-for v in simulator planner ask twin replay impact ops; do C=$(code "$STILLE" "/tools?tool=$v"); check "GET /tools?tool=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for v in simulator planner twin replay impact ops; do C=$(code "$STILLE" "/tools?tool=$v"); check "GET /tools?tool=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== Daily Focus, Team Chat, AI Coach & Password Change (Supabase Auth) =="
 R=$(api "$STILLE" POST /api/daily-focus '{"sales_target":8,"tb_target":3600,"goal_text":"Nå 8 starka avslut","focus_area":"Avslutsfrekvens"}')
@@ -139,7 +140,8 @@ C=$(code "$A" /api/herobase/status); check "manager /api/herobase/status → 200
 F=$(cookie_of fredland 'FredlandTest2026!')
 [ -n "$F" ]; check "fredland login ok" $?
 R=$(api "$F" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "fredland cannot write entries (403)" $?
-for p in / /radar /month /stats /history /ai-coach /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for p in / /radar /month /stats /history /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+C=$(code "$F" /ai-coach); check "manager GET /ai-coach → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 
 echo "== logout =="
 LO=$(curl -s -i -X POST "$BASE/api/logout" -H "cookie: ll_session=$STILLE"); echo "$LO" | grep -qi 'll_session=;'; check "logout clears cookie" $?

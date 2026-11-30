@@ -314,24 +314,6 @@ export default function HistoryPage() {
         {/* Stilren kontrollrad integrerad direkt i headern */}
         <div className="hist-controls">
           <div className="hist-filter-pills">
-            <button
-              type="button"
-              className={`hist-pill ${selectedMonth === 'all' ? 'on' : ''}`}
-              onClick={() => setSelectedMonth('all')}
-            >
-              Alla
-            </button>
-            {months.slice(0, 3).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`hist-pill ${selectedMonth === m ? 'on' : ''}`}
-                onClick={() => setSelectedMonth(m)}
-              >
-                {monthLabel(m, 'short')}
-              </button>
-            ))}
-
             <select
               className="select hist-month-select"
               value={selectedMonth}

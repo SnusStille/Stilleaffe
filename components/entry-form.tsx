@@ -558,7 +558,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
           <div className="rating" role="radiogroup" aria-label="Dagens rating">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" role="radio" aria-checked={Number(rating) === n} className={`rating-star ${rating !== '' && Number(rating) >= n ? 'on' : ''}`} onClick={() => setRating(rating === String(n) ? '' : String(n))} aria-label={`${n} av 5`} disabled={busy}>
-                ★
+                <Icon name="star" size={14} />
               </button>
             ))}
           </div>

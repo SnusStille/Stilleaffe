@@ -783,7 +783,7 @@ export function buildAiSalesIntelligence(params: {
         ? 'Ett kortsiktigt momentumskifte håller i sig när öppningar och uppföljningsrutiner sitter.'
         : 'En tidig 7-dagarssvacka hinner korrigeras innan den slår igenom på månadsprognosen.',
       recommendation: up
-        ? 'Dokumentera i anteckningar eller AI Coach vilket argument/tidsslot som gav mest utfall senaste veckan.'
+        ? 'Dokumentera i anteckningar vilket argument/tidsslot som gav mest utfall senaste veckan.'
         : 'Granska samtalsvolym och konvertering per timme i värmekartan för att se var bortfallet sker.',
     });
   } else if (tr30.pct != null) {

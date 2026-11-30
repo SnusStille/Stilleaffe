@@ -58,7 +58,7 @@ describe('Chat AI helper', () => {
       prompt: 'Hur ligger vi till idag?',
     });
     expect(typeof reply).toBe('string');
-    expect(reply).toContain('Målpuls');
+    expect(reply).toContain('MÅLPULS');
     expect(reply).toContain('4/7');
   });
 });

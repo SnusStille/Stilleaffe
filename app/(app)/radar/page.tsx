@@ -142,14 +142,14 @@ export default function SalesRadarPage() {
 
   return (
     <div className="ll-page">
-      <SpotlightSurface className="card radar-hero-card" ariaLabel="Sales Radar huvud" beam>
+      <SpotlightSurface className="card radar-hero-card" ariaLabel="Radar huvud" beam>
         <div className="radar-hero-left">
-          <div className="ll-kicker aqua">SALES RADAR · {monthLabel(selectedMonth).toUpperCase()}</div>
+          <div className="ll-kicker aqua">RADAR · {monthLabel(selectedMonth).toUpperCase()}</div>
           <h1 className="ll-title" style={{ marginTop: 4 }}>
-            Lugn lägesbild i 6 dimensioner
+            Radar
           </h1>
           <p className="ll-subtitle" style={{ marginTop: 4, maxWidth: 540 }}>
-            Fysisk 3D-lägesbild över volym, takt, konvertering, TB, uthållighet och fokus.
+            Tydlig lägesbild i 6 dimensioner över volym, takt, konvertering, TB, uthållighet och fokus.
           </p>
 
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   COOKIE_CONSENT_STORAGE_KEY,
   CREATOR_LABEL,
@@ -145,112 +145,34 @@ describe('<CookieProvider/>, <CookieBanner/>, <CookieSettingsModal/> & <SiteFoot
     expect(updated?.necessary).toBe(true);
   });
 
-  it('<PlatinumAurora/> renders route-aware 3D atmosphere with safe CSS fallback when WebGL is absent or quiet', () => {
+  it('<PlatinumAurora/> renders lightweight CSS aurora atmosphere with zero WebGL canvas overhead', () => {
     const { container, unmount } = render(<PlatinumAurora mode="radar" />);
     expect(container.querySelector('.platinum-aurora-canvas')).toBeTruthy();
-    expect(container.querySelector('.studio-3d-host')).toBeTruthy();
-    // In JSDOM without WebGL, safely falls back to CSS without throwing or creating stray canvases
+    expect(container.querySelector('.studio-css-aurora')).toBeTruthy();
     expect(container.querySelector('canvas')).toBeNull();
     unmount();
 
     const quietView = render(<PlatinumAurora active={false} />);
-    expect(quietView.container.querySelector('.platinum-aurora-canvas')).toBeNull();
+    expect(quietView.container.querySelector('.platinum-aurora-canvas.is-quiet')).toBeTruthy();
+    expect(quietView.container.querySelector('.studio-css-aurora.is-static')).toBeTruthy();
   });
 
-  it('<StudioBackdrop3D/> maps routes to tailored 3D modes and mounts/unmounts WebGL cleanly in isolated host', async () => {
-    vi.resetModules();
-    vi.doMock('three', () => {
-      const mkObj = () => ({
-        rotation: { x: 0, y: 0, z: 0, set: () => {} },
-        position: { x: 0, y: 0, z: 0, set: () => {}, copy: () => {} },
-        scale: { setScalar: () => {} },
-        visible: true,
-        add: () => {},
-      });
-      class MockGeo {
-        attributes = { position: { array: new Float32Array(300), count: 50, setZ: () => {}, needsUpdate: false } };
-        setAttribute() {}
-        setFromPoints() { return this; }
-        dispose() {}
-      }
-      class MockMat { dispose() {} }
-      class MockGroup {
-        rotation = { x: 0, y: 0, z: 0, set: () => {} };
-        position = { x: 0, y: 0, z: 0, set: () => {} };
-        visible = true;
-        add() {}
-      }
-      class MockScene extends MockGroup { fog = null; }
-      class MockCamera {
-        aspect = 1;
-        position = { x: 0, y: 0, z: 0, set: () => {} };
-        updateProjectionMatrix() {}
-        lookAt() {}
-      }
-      class MockRenderer {
-        domElement = document.createElement('canvas');
-        setPixelRatio() {}
-        setSize() {}
-        setClearColor() {}
-        render() {}
-        dispose() {}
-      }
-      class MockVec3 {
-        x = 0; y = 0; z = 0;
-        constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
-        distanceTo() { return 1; }
-      }
-      return {
-        Scene: MockScene,
-        PerspectiveCamera: MockCamera,
-        WebGLRenderer: MockRenderer,
-        FogExp2: function FogExp2() {},
-        Group: MockGroup,
-        BufferGeometry: MockGeo,
-        BufferAttribute: function BufferAttribute() {},
-        PointsMaterial: MockMat,
-        Points: function Points() { return mkObj(); },
-        PlaneGeometry: MockGeo,
-        MeshBasicMaterial: MockMat,
-        Mesh: function Mesh() { return mkObj(); },
-        IcosahedronGeometry: MockGeo,
-        EdgesGeometry: MockGeo,
-        LineBasicMaterial: MockMat,
-        LineSegments: function LineSegments() { return mkObj(); },
-        LineLoop: function LineLoop() { return mkObj(); },
-        Line: function Line() { return mkObj(); },
-        TorusGeometry: MockGeo,
-        CircleGeometry: MockGeo,
-        OctahedronGeometry: MockGeo,
-        TorusKnotGeometry: MockGeo,
-        DodecahedronGeometry: MockGeo,
-        Vector3: MockVec3,
-        DoubleSide: 2,
-      };
-    });
+  it('<StudioBackdrop3D/> maps routes to tailored CSS mesh modes and handles quiet/paused state cleanly', async () => {
+    const { StudioBackdrop3D, studioSceneModeForPath } = await import('@/components/three/studio-backdrop-3d');
+    expect(studioSceneModeForPath('/')).toBe('overview');
+    expect(studioSceneModeForPath('/radar')).toBe('radar');
+    expect(studioSceneModeForPath('/month')).toBe('personal');
+    expect(studioSceneModeForPath('/advent')).toBe('advent');
+    expect(studioSceneModeForPath('/motivation')).toBe('motivation');
+    expect(studioSceneModeForPath('/team/chat')).toBe('team');
+    expect(studioSceneModeForPath('/tools')).toBe('tools');
+    expect(studioSceneModeForPath('/settings')).toBe('settings');
 
-    const canvasProto = HTMLCanvasElement.prototype as any;
-    const origGetContext = canvasProto.getContext;
-    canvasProto.getContext = vi.fn(() => ({ getParameter: () => 1 }));
-
-    try {
-      const { StudioBackdrop3D, studioSceneModeForPath } = await import('@/components/three/studio-backdrop-3d');
-      expect(studioSceneModeForPath('/')).toBe('overview');
-      expect(studioSceneModeForPath('/radar')).toBe('radar');
-      expect(studioSceneModeForPath('/month')).toBe('personal');
-      expect(studioSceneModeForPath('/advent')).toBe('advent');
-      expect(studioSceneModeForPath('/motivation')).toBe('motivation');
-      expect(studioSceneModeForPath('/team/chat')).toBe('team');
-      expect(studioSceneModeForPath('/tools')).toBe('tools');
-      expect(studioSceneModeForPath('/settings')).toBe('settings');
-
-      const view = render(<StudioBackdrop3D mode="radar" quiet={false} />);
-      await vi.waitFor(() => expect(view.container.querySelector('canvas.studio-3d-canvas')).toBeTruthy());
-      expect(() => view.unmount()).not.toThrow();
-    } finally {
-      canvasProto.getContext = origGetContext;
-      vi.doUnmock('three');
-      vi.resetModules();
-    }
+    const view = render(<StudioBackdrop3D mode="radar" quiet={false} />);
+    expect(view.container.querySelector('.studio-css-aurora[data-scene-mode="radar"]')).toBeTruthy();
+    expect(view.container.querySelector('canvas')).toBeNull();
+    view.rerender(<StudioBackdrop3D mode="team" quiet />);
+    expect(view.container.querySelector('.studio-css-aurora.is-static')).toBeTruthy();
+    expect(() => view.unmount()).not.toThrow();
   });
 });

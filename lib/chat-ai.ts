@@ -126,8 +126,8 @@ export async function notifySaleRegisteredInChat(params: {
 
   const saleHeadline =
     deltaSales === 1
-      ? `🎉 ${displayName} stängde just ett nytt sälj! (${fmt(newSales)}/${fmt(dailyTarget)} idag · ${fmtMoney(newTb)} TB)`
-      : `🎉 ${displayName} loggade +${fmt(deltaSales)} sälj! (${fmt(newSales)}/${fmt(dailyTarget)} idag · ${fmtMoney(newTb)} TB)`;
+      ? `NYTT SÄLJ: ${displayName} stängde just ett nytt sälj (${fmt(newSales)}/${fmt(dailyTarget)} idag · ${fmtMoney(newTb)} TB)`
+      : `NYTT SÄLJ: ${displayName} loggade +${fmt(deltaSales)} sälj (${fmt(newSales)}/${fmt(dailyTarget)} idag · ${fmtMoney(newTb)} TB)`;
 
   await sendChatMessage({
     sender_username: sellerUsername,
@@ -142,21 +142,21 @@ export async function notifySaleRegisteredInChat(params: {
       sender_username: sellerUsername,
       channel: 'mal',
       bot_name: 'Mål-AI',
-      body: `📊 Dagsmål nått! ${displayName} nådde ${fmt(newSales)}/${fmt(dailyTarget)} sälj idag (${fmtMoney(newTb)} TB) — totalt ${fmt(monthSalesTotal)}/${fmt(monthTarget)} denna månad.`,
+      body: `DAGSMÅL NÅTT: ${displayName} nådde ${fmt(newSales)}/${fmt(dailyTarget)} sälj idag (${fmtMoney(newTb)} TB) — totalt ${fmt(monthSalesTotal)}/${fmt(monthTarget)} denna månad.`,
     });
   }
 
-  // Auto celebration in #rekord-pepp when beating personal daily high or reaching 10+ in a day
+  // Auto milestone post in #rekord-pepp when beating personal daily high or reaching 10+ in a day
   if ((allTimeBestDaySales > 0 && newSales > allTimeBestDaySales && prevSales <= allTimeBestDaySales) || (prevSales < 10 && newSales >= 10)) {
     const reason =
       allTimeBestDaySales > 0 && newSales > allTimeBestDaySales
-        ? `Nytt personbästa för en enskild dag (${fmt(newSales)} sälj — slog tidigare ${fmt(allTimeBestDaySales)})!`
-        : `Dubbelsiffrigt idag (${fmt(newSales)} sälj & ${fmtMoney(newTb)} TB)!`;
+        ? `Nytt personbästa för en enskild dag (${fmt(newSales)} sälj — slog tidigare ${fmt(allTimeBestDaySales)}).`
+        : `Dubbelsiffrigt idag (${fmt(newSales)} sälj & ${fmtMoney(newTb)} TB).`;
     await sendChatMessage({
       sender_username: sellerUsername,
       channel: 'pepp',
       bot_name: 'Rekord-AI',
-      body: `🏆 ${displayName}: ${reason} Starkt jobbat @team!`,
+      body: `REKORD · ${displayName}: ${reason} Starkt jobbat @team!`,
     });
   }
 }
@@ -193,7 +193,7 @@ export async function generateChatBotReply(params: {
 
   const cleanPrompt = prompt.trim();
   const aiAnswer = await generateQuickAiLine(
-    `Du är Label Lab AI i teamchattkanalen #${channel}. Svara kort, konkret och action-inriktat på svenska (max 4 meningar). Hitta aldrig på siffror.`,
+    `Du är Label Lab AI i teamchattkanalen #${channel}. Svara kort, konkret och action-inriktat på svenska (max 4 meningar, utan emojis). Hitta aldrig på siffror.`,
     `Fråga från ${name} i #${channel}: "${cleanPrompt || 'Ge mig ett konkret fokus för nästa pass'}"\nRiktiga siffror: Teamet idag ${teamTodaySales} sälj (${Math.round(teamTodayTb)} kr TB). Månad totalt ${monthSales} sälj (${Math.round(monthTb)} kr TB). ${calls > 0 ? `Samtal ${calls}, kontakter ${contacts}.` : ''} ${user?.role === 'seller' ? `${name} idag: ${myTodaySales}/${myDailyGoal} sälj.` : ''}`,
   );
 
@@ -201,10 +201,10 @@ export async function generateChatBotReply(params: {
 
   const avgTb = monthSales > 0 ? Math.round(monthTb / monthSales) : 0;
   if (channel === 'taktik') {
-    return `💡 Taktikråd till ${name}: Med snitt-TB på ${fmtMoney(avgTb)}/affär denna månad ger varje extra avslut i dag stor hävstång. Testa att öppna nästa 10 samtal med värdet först och stäng tydligt mot konkret beslut (${teamTodaySales} team-sälj loggade idag).`;
+    return `TAKTIKRÅD (${name}): Med snitt-TB på ${fmtMoney(avgTb)}/affär denna månad ger varje extra avslut i dag stor hävstång. Öppna nästa 10 samtal med värdet först och stäng tydligt mot konkret beslut (${teamTodaySales} team-sälj loggade idag).`;
   }
   if (channel === 'mal') {
-    return `📊 Målpuls (${name}): Teamet har ${fmt(teamTodaySales)} sälj (${fmtMoney(teamTodayTb)} TB) idag och ${fmt(monthSales)} sälj denna månad.${user?.role === 'seller' ? ` Ditt dagsmål är ${fmt(myTodaySales)}/${fmt(myDailyGoal)} sälj — ${myTodaySales >= myDailyGoal ? 'redan nått!' : `${fmt(myDailyGoal - myTodaySales)} kvar idag.`}` : ''}`;
+    return `MÅLPULS (${name}): Teamet har ${fmt(teamTodaySales)} sälj (${fmtMoney(teamTodayTb)} TB) idag och ${fmt(monthSales)} sälj denna månad.${user?.role === 'seller' ? ` Ditt dagsmål är ${fmt(myTodaySales)}/${fmt(myDailyGoal)} sälj — ${myTodaySales >= myDailyGoal ? 'redan nått!' : `${fmt(myDailyGoal - myTodaySales)} kvar idag.`}` : ''}`;
   }
-  return `🤖 Label Lab AI: Teamet står på ${fmt(teamTodaySales)} sälj (${fmtMoney(teamTodayTb)} TB) idag och ${fmt(monthSales)} sälj hittills denna månad. Håll blocken korta och fokuserade!`;
+  return `STATUS TEAM (${name}): Teamet står på ${fmt(teamTodaySales)} sälj (${fmtMoney(teamTodayTb)} TB) idag och ${fmt(monthSales)} sälj hittills denna månad. Håll blocken korta och fokuserade.`;
 }

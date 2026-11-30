@@ -149,7 +149,7 @@ describe('Label Lab Next Evolution UI Suite', () => {
     expect(motView.container.querySelector('iframe')).toBeNull();
   });
 
-  it('Topbar toggles Dashboard cleanly into distraction-free Focus Mode and exits back', async () => {
+  it('Shell topbar displays HeroBase03 NOT CONNECTED / CONNECTED pill and Dashboard Control Center answers key questions at a glance', async () => {
     const today = '2026-11-18';
     const entries = [
       makeEntry('stille', '2026-11-10', 8, 450),
@@ -169,6 +169,7 @@ describe('Label Lab Next Evolution UI Suite', () => {
             myEntries: entries,
             monthlyGoals: [],
             activity: [],
+            heroBaseStatus: { configured: false, verifiedSyncedDays: 0, hasHourlyData: false, lastSyncedAt: null },
             now: `${today}T13:00:00.000Z`,
           }),
         ),
@@ -186,28 +187,16 @@ describe('Label Lab Next Evolution UI Suite', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('TEAMETS DAGSMÅL IDAG'));
-    expect(view.container.textContent).toContain('Totalt idag');
-    const dashHeader = view.container.querySelector('.ll-dash-hero');
-    expect(dashHeader?.textContent).not.toContain('Focus Mode');
-    expect(dashHeader?.textContent).not.toContain('Uppdatera idag');
-    expect(dashHeader?.textContent).not.toContain('+1 sälj');
-
-    const focusBtn = view.container.querySelector('.topbar button[aria-label="Aktivera Focus Mode"]') as HTMLButtonElement;
-    expect(focusBtn).toBeTruthy();
-    fireEvent.click(focusBtn);
-
-    await waitFor(() => expect(view.container.textContent).toContain('FOCUS MODE · ARBETSSTATION'));
-    expect(view.container.textContent).toContain('Återstående avtal');
-    expect(view.container.textContent).toContain('Arbetade / Kvar timmar');
-    expect(view.container.textContent).toContain('SAMTALSBLOCK · FOCUS SPRINT');
-
-    const exitBtn = view.container.querySelector('main button[aria-label="Lämna Focus Mode"]') as HTMLButtonElement;
-    expect(exitBtn).toBeTruthy();
-    fireEvent.click(exitBtn);
-
-    await waitFor(() => expect(view.container.textContent).toContain('ÖVERSIKT'));
-    expect(view.container.textContent).toContain('Hej Stille');
+    await waitFor(() => expect(view.container.textContent).toContain('TEAMETS DAGSMÅL'));
+    expect(view.container.textContent).toContain('HEROBASE03 · NOT CONNECTED');
+    expect(view.container.textContent).toContain('HUR LIGGER JAG TILL');
+    expect(view.container.textContent).toContain('HUR LIGGER TEAMET TILL');
+    expect(view.container.textContent).toContain('VAD BEHÖVS PER DAG');
+    expect(view.container.textContent).toContain('ÅTERSTÅR & PROGNOS');
+    expect(view.container.textContent).toContain('Leaderboard');
+    expect(view.container.textContent).not.toContain('Totalt idag');
+    expect(view.container.querySelector('.topbar .ll-topbar-focus-btn')).toBeNull();
+    expect(view.container.querySelector('.topbar .ll-topbar-ask-btn')).toBeNull();
   });
 
   it('AskLabelLabWorkspace answers questions with explicit period and data provenance', async () => {
@@ -374,21 +363,25 @@ describe('Label Lab Next Evolution UI Suite', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('Fästa (1)'));
-    expect(view.container.textContent).toContain('@Omnämnd (1)');
-    expect(view.container.textContent).toContain('Status & Fira (1)');
-    expect(view.container.querySelector('.chat-kpi-card.is-status')).toBeTruthy();
+    await waitFor(() => expect(view.container.textContent).toContain('Kör hårt idag @Stille!'));
     expect(view.container.querySelector('.chat-pinned-banner')).toBeTruthy();
 
-    // Test @mention autocomplete popup
-    const textarea = view.container.querySelector('textarea.chat-textarea') as HTMLTextAreaElement;
+    // Test @mention autocomplete popup on clean composer textarea
+    const textarea = view.container.querySelector('textarea.chat-slack-textarea') as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: 'Tja @an' } });
     await waitFor(() => expect(view.container.querySelector('.chat-mention-menu')).toBeTruthy());
     expect(view.container.querySelector('.chat-mention-menu')?.textContent).toContain('@Andreen');
 
-    // Filter to pinned messages only
-    const pinnedTab = view.getByRole('tab', { name: /Fästa/i });
-    fireEvent.click(pinnedTab);
+    // Open Alternativ popover & filter to pinned messages
+    const optsBtn = view.container.querySelector('button[aria-label="Visa filter och alternativ"]') as HTMLButtonElement;
+    expect(optsBtn).toBeTruthy();
+    fireEvent.click(optsBtn);
+    await waitFor(() => expect(view.container.textContent).toContain('Fästa (1)'));
+    expect(view.container.textContent).toContain('@Omnämnd (1)');
+    expect(view.container.textContent).toContain('Status & Takt (1)');
+
+    const pinnedItem = [...view.container.querySelectorAll('.ll-popover-item')].find((b) => b.textContent?.includes('Fästa (1)')) as HTMLButtonElement;
+    fireEvent.click(pinnedItem);
     expect(view.container.textContent).toContain('Kör hårt idag');
     expect(view.container.textContent).not.toContain('2 700 kr TB');
   });
