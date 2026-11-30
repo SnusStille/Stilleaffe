@@ -1,0 +1,262 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppProvider } from '@/components/app-provider';
+import { Shell } from '@/components/shell';
+import { FocusModeView } from '@/components/focus-mode';
+import type { AuthUser, Entry, Goals } from '@/lib/types';
+
+let mockPathname = '/';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockPathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+vi.mock('@/components/charts/echarts-view', () => ({
+  EChartsView: ({ height = 240 }: { height?: number }) => (
+    <div data-testid="mock-echarts" style={{ height }} />
+  ),
+}));
+
+const SELLER_ME: AuthUser = { username: 'stille', display_name: 'Stille', role: 'seller' };
+const MANAGER_ME: AuthUser = { username: 'affe', display_name: 'Andreen', role: 'manager' };
+
+const GOALS: Goals = {
+  daily_sales: 7,
+  daily_tb: 3000,
+  weekly_sales: 35,
+  weekly_tb: 15000,
+  monthly_sales: 140,
+  monthly_tb: 60000,
+  planned_hours: 120,
+};
+
+function makeEntry(seller: string, date: string, sales: number, tbPerSale = 450): Entry {
+  return {
+    id: Math.floor(Math.random() * 1e9),
+    seller_username: seller,
+    entry_date: date,
+    sales,
+    tb_sek: sales * tbPerSale,
+    hours: 6.5,
+    calls: 54,
+    contacts: 18,
+    note: null,
+    rating: 4,
+    mood: 'great',
+    tags: [],
+    brandkollen_sales: null,
+    konsumentkollen_sales: null,
+    brandkollen_tb: null,
+    konsumentkollen_tb: null,
+  };
+}
+
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 640; } });
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as any;
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  mockPathname = '/';
+  localStorage.clear();
+});
+
+describe('Label Lab Continuous Evolution Invariants', () => {
+  it('Shell houses Ask AI & Command trigger in topbar without any floating bottom-left FAB obstacle', async () => {
+    const today = '2026-11-18';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            me: SELLER_ME,
+            team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [makeEntry('stille', today, 4)] }],
+            myEntries: [makeEntry('stille', today, 4)],
+            monthlyGoals: [],
+            activity: [],
+            now: `${today}T12:00:00Z`,
+          }),
+        ),
+      ),
+    );
+
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <Shell>
+          <div>Arbetsyta</div>
+        </Shell>
+      </AppProvider>,
+    );
+
+    await waitFor(() => expect(view.container.querySelector('.ll-topbar-ask-btn')).toBeTruthy());
+    // Zero bottom-left floating obstacle
+    expect(view.container.querySelector('.ll-ask-fab')).toBeNull();
+    // Clean topbar Command trigger without .topbar-cmd-pill legacy text
+    expect(view.container.querySelector('button[aria-label="Globalt kommandocenter (⌘K)"]')).toBeTruthy();
+
+    // Clicking Topbar Ask AI opens the verified AI drawer
+    fireEvent.click(view.container.querySelector('.ll-topbar-ask-btn')!);
+    await waitFor(() => expect(view.container.textContent).toContain('ASK LABEL LAB · VERIFIERAD AI'));
+
+    // Esc closes the drawer cleanly
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(view.container.querySelector('.ll-ask-drawer')).toBeNull());
+  });
+
+  it('Dashboard uses progressive disclosure for Radar modules and keeps manager-only Digital Twin hidden for sellers', async () => {
+    const today = '2026-11-18';
+    const entries = [makeEntry('stille', '2026-11-12', 7), makeEntry('stille', today, 5)];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            me: SELLER_ME,
+            team: [
+              { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries },
+              { username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] },
+            ],
+            myEntries: entries,
+            monthlyGoals: [],
+            activity: [],
+            now: `${today}T13:00:00Z`,
+          }),
+        ),
+      ),
+    );
+
+    const { default: DashboardPage } = await import('@/app/(app)/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <DashboardPage />
+      </AppProvider>,
+    );
+
+    await waitFor(() => expect(view.container.textContent).toContain('Öppna Sales Radar'));
+    expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeNull();
+
+    const toggleBtn = view.getByRole('button', { name: /Moduler/i });
+    fireEvent.click(toggleBtn);
+    await waitFor(() => expect(view.container.querySelector('.ll-dash-radar-drawer')).toBeTruthy());
+    expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).toContain('Day Replay');
+    expect(view.container.querySelector('.ll-dash-radar-drawer')?.textContent).not.toContain('Digital Twin');
+  });
+
+  it('SalesRadarPage keeps Team Digital Twin out of seller tab bar and collapses deep diagnostics behind one toggle', async () => {
+    mockPathname = '/radar';
+    const today = '2026-11-18';
+    const entries = [makeEntry('stille', '2026-11-10', 8), makeEntry('stille', today, 6)];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            me: SELLER_ME,
+            team: [
+              { username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries },
+              { username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] },
+            ],
+            myEntries: entries,
+            monthlyGoals: [],
+            activity: [],
+            now: `${today}T14:00:00Z`,
+          }),
+        ),
+      ),
+    );
+
+    const { default: SalesRadarPage } = await import('@/app/(app)/radar/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <SalesRadarPage />
+      </AppProvider>,
+    );
+
+    await waitFor(() => expect(view.container.textContent).toContain('SELLER DNA'));
+    expect(view.container.textContent).toContain('COMMAND CENTER');
+    // Seller tab bar excludes manager-only Team Digital Twin
+    const tabsText = [...view.container.querySelectorAll('.ll-radar-tab')].map((b) => b.textContent).join(' | ');
+    expect(tabsText).not.toContain('Team Digital Twin');
+
+    // Deep DNA/Feed details stay progressively hidden until user clicks "Visa detaljer"
+    expect(view.container.textContent).not.toContain('INDIVIDUELL PRESTATIONSPROFIL');
+    fireEvent.click(view.getByRole('button', { name: /Visa detaljer/i }));
+    await waitFor(() => expect(view.container.textContent).toContain('INDIVIDUELL PRESTATIONSPROFIL'));
+    expect(view.container.textContent).toContain('COMMAND CENTER · HÄNDELSEFLÖDE');
+  });
+
+  it('SettingsPage puts technical HeroBase03 and System Database details inside collapsible disclosure cards', async () => {
+    mockPathname = '/settings';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.includes('/api/herobase/status')) {
+          return new Response(JSON.stringify({ configured: false, tablesReady: true, baseUrl: 'https://hb.example', sellers: [], userMap: [], syncRuns: [] }));
+        }
+        if (u.includes('/api/health')) {
+          return new Response(JSON.stringify({ ok: true, db: 'ok' }));
+        }
+        return new Response(
+          JSON.stringify({
+            me: MANAGER_ME,
+            team: [{ username: 'affe', display_name: 'Andreen', role: 'manager', goals: GOALS, entries: [] }],
+            myEntries: [],
+            monthlyGoals: [],
+            activity: [],
+            now: '2026-11-18T12:00:00Z',
+          }),
+        );
+      }),
+    );
+
+    const { default: SettingsPage } = await import('@/app/(app)/settings/page');
+    const view = render(
+      <AppProvider user={MANAGER_ME}>
+        <SettingsPage />
+      </AppProvider>,
+    );
+
+    await waitFor(() => expect(view.container.textContent).toContain('Automatisk synk & telemetri'));
+    const disclosures = [...view.container.querySelectorAll('details.ll-disclosure')];
+    expect(disclosures.length).toBe(2);
+    expect(disclosures.every((d) => !d.hasAttribute('open'))).toBe(true);
+  });
+
+  it('FocusModeView renders live avg TB per sale cue when deals are logged today', () => {
+    const view = render(
+      <FocusModeView
+        displayName="Stille"
+        today="2026-11-18"
+        isSeller
+        dailySalesTarget={7}
+        dailyTbTarget={3000}
+        todaySales={4}
+        todayTb={2000}
+        todayHours={4}
+        plannedTodayHours={7.5}
+        monthWorkedHours={48}
+        monthPlannedHours={120}
+        monthRemainingPlannedHours={72}
+        hoursSourceLabel="Manuell"
+        monthlyRemainingDays={8}
+        monthlyNeedPerDay={5.5}
+        quietMotion
+        soundEnabled={false}
+        onExit={() => {}}
+      />,
+    );
+    expect(view.container.textContent).toContain('Snitt-TB idag:');
+    expect(view.container.textContent).toContain('500');
+  });
+});

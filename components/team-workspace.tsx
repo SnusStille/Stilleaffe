@@ -370,6 +370,11 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
         </div>
 
         <div className="ll-actions">
+          {isManager && view === 'analys' && (
+            <Link href="/radar?view=twin" className="btn btn-sm btn-ghost">
+              <Icon name="sliders" size={14} /> Digital Twin
+            </Link>
+          )}
           {isManager && (
             <>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copyWeeklyDigest()}>

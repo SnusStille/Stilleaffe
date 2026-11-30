@@ -7831,7 +7831,7 @@ button.ll-rhythm-day:hover:not(:disabled) {
   position: fixed;
   right: 20px;
   bottom: 20px;
-  width: 348px;
+  width: 316px;
   max-width: calc(100vw - 24px);
   z-index: 44;
   border-radius: 14px;
@@ -7845,7 +7845,7 @@ button.ll-rhythm-day:hover:not(:disabled) {
 }
 
 .ll-radio-dock.is-expanded {
-  width: 380px;
+  width: 372px;
 }
 
 .ll-radio-dock.is-playing {
@@ -8705,7 +8705,83 @@ button.ll-rhythm-day:hover:not(:disabled) {
   }
 }
 
+/* --- TOPBAR ASK AI & PROGRESSIVE DISCLOSURE POLISH --- */
+.ll-topbar-ask-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 221, 224, 0.28);
+  background: rgba(85, 221, 224, 0.08);
+  color: var(--ice);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.ll-topbar-ask-btn:hover,
+.ll-topbar-ask-btn.on {
+  background: rgba(85, 221, 224, 0.16);
+  border-color: rgba(85, 221, 224, 0.52);
+  color: #fff;
+}
+
+.ll-dash-radar-drawer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ll-diagnostics-bar {
+  padding: 15px 18px;
+  border-color: rgba(85, 221, 224, 0.16);
+}
+
+.ll-disclosure {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ll-disclosure-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ll-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ll-disclosure-chev {
+  color: var(--mu);
+  transition: transform 180ms ease;
+}
+
+.ll-disclosure[open] .ll-disclosure-chev {
+  transform: rotate(180deg);
+}
+
+.ll-disclosure-body {
+  padding: 0 20px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 16px;
+}
+
 @media (max-width: 768px) {
+  .ll-topbar-ask-btn {
+    padding: 0 9px;
+  }
   .ll-radio-dock {
     right: 12px;
     left: 12px;
@@ -8715,13 +8791,6 @@ button.ll-rhythm-day:hover:not(:disabled) {
   .ll-radio-launcher {
     right: 12px;
     bottom: 74px;
-  }
-  .ll-ask-fab,
-  .app-shell.is-collapsed .ll-ask-fab {
-    left: 12px;
-    bottom: 202px;
-    padding: 8px 13px;
-    font-size: 12px;
   }
   .ll-focus-kpi-grid,
   .ll-twin-summary-grid,

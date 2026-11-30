@@ -48,6 +48,8 @@ type Ctx = {
   closeDailyFocus: () => void;
   paletteOpen: boolean;
   setPaletteOpen: (v: boolean) => void;
+  askOpen: boolean;
+  setAskOpen: (v: boolean) => void;
   helpOpen: boolean;
   setHelpOpen: (v: boolean) => void;
   unreadChatCount: number;
@@ -74,6 +76,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
   const [register, setRegister] = useState<RegisterRequest | null>(null);
   const [dailyFocusOpen, setDailyFocusOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [chatSnapshot, setChatSnapshot] = useState<ChatSnapshot | null>(null);
@@ -288,6 +291,8 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       closeDailyFocus,
       paletteOpen,
       setPaletteOpen,
+      askOpen,
+      setAskOpen,
       helpOpen,
       setHelpOpen,
       unreadChatCount,
@@ -296,7 +301,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setChatSnapshot,
       chatStreamState,
     }),
-    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, focusMode, register, openRegister, closeRegister, dailyFocusOpen, openDailyFocus, closeDailyFocus, paletteOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
+    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, focusMode, register, openRegister, closeRegister, dailyFocusOpen, openDailyFocus, closeDailyFocus, paletteOpen, askOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
   );
 
   return (

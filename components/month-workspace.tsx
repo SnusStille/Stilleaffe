@@ -455,6 +455,11 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
         </div>
 
         <div className="row" style={{ gap: 8 }}>
+          {view === 'analys' && (
+            <Link href="/radar?view=impact" className="btn btn-sm btn-ghost">
+              <Icon name="sparkles" size={14} /> Revenue Impact
+            </Link>
+          )}
           <Link href="/goals" className="btn btn-sm btn-ghost">
             <Icon name="goals" size={14} /> Mina mål
           </Link>

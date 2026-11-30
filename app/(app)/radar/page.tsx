@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
+import { SpotlightSurface } from '@/components/experience-primitives';
 import { Badge, Skeleton } from '@/components/ui';
 import { CommandOrb3D } from '@/components/three/command-orb';
 import { SalesRadarCard } from '@/components/sales-radar-chart';
@@ -54,6 +55,12 @@ export default function SalesRadarPage() {
   const [activeTab, setActiveTab] = useState<RadarViewTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
   const [selectedScope, setSelectedScope] = useState<string>(isManager ? 'team' : me.username);
+  const [showDeepDiagnostics, setShowDeepDiagnostics] = useState(false);
+
+  const visibleTabs = useMemo(
+    () => RADAR_TABS.filter((t) => t.id !== 'twin' || isManager || activeTab === 'twin'),
+    [isManager, activeTab],
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -314,7 +321,7 @@ export default function SalesRadarPage() {
   return (
     <div className="ll-page">
       {/* Executive Command Header with discrete 3D Signature Orb */}
-      <header className="card radar-hero-card">
+      <SpotlightSurface className="card radar-hero-card" ariaLabel="Sales Radar översikt">
         <div className="radar-hero-left">
           <div className="ll-kicker aqua num">
             <span className="live-dot aqua" />
@@ -324,7 +331,7 @@ export default function SalesRadarPage() {
             Label Lab Intelligence
           </h1>
           <p className="ll-subtitle" style={{ maxWidth: 660 }}>
-            Multi-dimensionell säljradar, Ask Label Lab AI, Team Digital Twin, Day Replay, Anomaly Detector och Revenue Impact — allt i ett sammanhållet arbetsverktyg.
+            Multi-dimensionell säljradar, Ask Label Lab AI, {isManager ? 'Team Digital Twin, ' : ''}Day Replay, Anomaly Detector och Revenue Impact — allt i ett samlat arbetsverktyg.
           </p>
 
           <div className="row" style={{ gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
@@ -359,11 +366,11 @@ export default function SalesRadarPage() {
             <strong>{radar.overallScore}/100</strong>
           </div>
         </div>
-      </header>
+      </SpotlightSurface>
 
       {/* Experience Engine Suite Navigation Tabs */}
       <nav className="ll-radar-tabs" aria-label="Intelligensmoduler">
-        {RADAR_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const isOn = activeTab === tab.id;
           return (
             <button
@@ -412,18 +419,50 @@ export default function SalesRadarPage() {
 
           <AiIntelligencePanel insights={insights} radar={radar} />
 
-          {sellerDna && (
-            <SellerDnaPanel
-              profile={sellerDna}
-              sellerChoices={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-              onSelectSeller={(u) => setSelectedScope(u)}
-            />
-          )}
+          {/* Progressive disclosure for deeper Seller DNA & Command Center Live Feed */}
+          <section className="card ll-diagnostics-bar" aria-label="Utökad diagnostik">
+            <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className="ll-kicker ice" style={{ margin: 0 }}>SELLER DNA</span>
+                  <span className="muted">·</span>
+                  <span className="ll-kicker aqua" style={{ margin: 0 }}>COMMAND CENTER</span>
+                  <Badge tone="default">{commandFeed.length} händelser</Badge>
+                </div>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                  {sellerDna
+                    ? `${sellerDna.displayName}: ${sellerDna.strengths[0] || `${sellerDna.lifetimeSales} totala sälj`} — öppna för full DNA-profil och live händelsefeed.`
+                    : 'Öppna för djupare säljar-DNA och fullständig händelsefeed.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setShowDeepDiagnostics((v) => !v)}
+                aria-expanded={showDeepDiagnostics}
+              >
+                {showDeepDiagnostics ? 'Dölj detaljer' : 'Visa detaljer'}{' '}
+                <Icon name={showDeepDiagnostics ? 'chevron-up' : 'chevron-down'} size={13} />
+              </button>
+            </div>
+          </section>
 
-          <CommandCenterFeed
-            events={commandFeed}
-            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-          />
+          {showDeepDiagnostics && (
+            <>
+              {sellerDna && (
+                <SellerDnaPanel
+                  profile={sellerDna}
+                  sellerChoices={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+                  onSelectSeller={(u) => setSelectedScope(u)}
+                />
+              )}
+
+              <CommandCenterFeed
+                events={commandFeed}
+                sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+              />
+            </>
+          )}
         </>
       )}
 

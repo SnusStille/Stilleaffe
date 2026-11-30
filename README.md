@@ -12,8 +12,8 @@ och en högkontrast obsidian-design.
 1. `npm install`
 2. Kopiera `.env.example` till `.env.local` och fyll i variablerna.
 3. Kör SQL-migreringarna i Supabase Dashboard → SQL Editor:
-   - befintlig databas: kör `supabase/migrations/20261129020000_command_center_metrics.sql` (uppgraderar befintligt schema idempotent)
    - ny, tom databas: `supabase/schema.sql`
+   - befintlig databas (senaste): `supabase/migrations/20261130030000_smart_goal_planned_hours.sql` (`planned_hours` för `user_goals` & `monthly_goals`) samt tidigare migreringar i `supabase/migrations/` inbördes ordning (alla idempotenta)
 4. `npm run dev` → http://localhost:3000
 
 Utan Supabase? `npm run build && node scripts/local-server.mjs` startar appen mot en in-memory
@@ -69,12 +69,19 @@ Regler som koden och testerna garanterar:
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # 131+ tester: beräkningar, periodmotor, behörigheter, sessioner, Spelguide, kommandopalett, rapporter, coach, UI
+npm test            # 241 tester (32 sviter): beräkningar, periodmotor, behörigheter, Smart Goal, Ask AI, Digital Twin, Replay, Anomalier, UI & RBAC
 npm run build
-bash scripts/e2e-local.sh   # smoke-tester mot lokal server + mock: inloggning, rollskydd, aktivitet, RLS på route-nivå
+bash scripts/e2e-local.sh   # 92 smoke-tester mot lokal server + mock: inloggning, rollskydd, Julkalendern, Chat, AI Coach, mål & E2E-flöden
 ```
 
 `/api/health` visar liveness publikt (`ok`, `db`, `v`) och miljö/tabellstatus endast för chefer.
+
+## Experience Engine & Kontinuerlig Evolution
+
+- **Globalt Kommandocenter & Ask AI i Topbar (`⌘K` / `A`)**: Snabb åtkomst till verifierad AI-analys (`Ask Label Lab`), sidhopp och åtgärder utan flytande overlay-knappar över innehållet.
+- **Focus Mode (`F` / Dashboard)**: Distraktionsfri arbetsstation med samtalsblock-timer, timnormaliserad dagstakt och live snitt-TB.
+- **Sales Radar (`/radar`)**: Rollmedveten intelligens med `Command Center`, `Ask Label Lab`, `Team Digital Twin` (chefsverktyg), `Day Replay`, `Anomaly Detector`, `Revenue Impact` och `CRM & Ops Suite`, med progressiv detaljvisning för lugnare överblick.
+- **Label Lab Radio (`M`)**: En enda beständig Spotify-docka med officiell spellista som automatiskt pausar/döljs på `/motivation`.
 
 ## Spelguide och produktfakta
 

@@ -217,53 +217,39 @@ export function AskLabelLabWorkspace({
 }
 
 export function AskLabelLabFloating() {
-  const { motionMode, reducedMotion, data } = useApp();
+  const { motionMode, reducedMotion, data, askOpen, setAskOpen } = useApp();
   const quiet = motionMode === 'quiet' || reducedMotion;
-  const [open, setOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
 
   if (!data) return null;
 
   return (
-    <>
-      <button
-        type="button"
-        className="ll-ask-fab"
-        onClick={() => setOpen(true)}
-        aria-label="Öppna Ask Label Lab AI-assistent"
-        title="Ask Label Lab — Fråga om statistik & prognos"
-      >
-        <Icon name="sparkles" size={15} />
-        <span>Ask Label Lab</span>
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <div
-            className="ll-ask-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Ask Label Lab AI-assistent"
-            onClick={() => setOpen(false)}
+    <AnimatePresence>
+      {askOpen && (
+        <div
+          className="ll-ask-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ask Label Lab AI-assistent"
+          onClick={() => setAskOpen(false)}
+        >
+          <motion.div
+            className={`ll-ask-drawer ${fullscreen ? 'is-fullscreen' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+            initial={quiet ? false : { opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={quiet ? undefined : { opacity: 0, x: 20 }}
+            transition={{ duration: quiet ? 0 : 0.22 }}
           >
-            <motion.div
-              className={`ll-ask-drawer ${fullscreen ? 'is-fullscreen' : ''}`}
-              onClick={(e) => e.stopPropagation()}
-              initial={quiet ? false : { opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={quiet ? undefined : { opacity: 0, x: 20 }}
-              transition={{ duration: quiet ? 0 : 0.22 }}
-            >
-              <AskLabelLabWorkspace
-                compact={!fullscreen}
-                isFullscreen={fullscreen}
-                onToggleFullscreen={() => setFullscreen((f) => !f)}
-                onClose={() => setOpen(false)}
-              />
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-    </>
+            <AskLabelLabWorkspace
+              compact={!fullscreen}
+              isFullscreen={fullscreen}
+              onToggleFullscreen={() => setFullscreen((f) => !f)}
+              onClose={() => setAskOpen(false)}
+            />
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -90,6 +90,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     closeDailyFocus,
     paletteOpen,
     setPaletteOpen,
+    askOpen,
+    setAskOpen,
     helpOpen,
     setHelpOpen,
     unreadChatCount,
@@ -293,6 +295,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         if (next && pathname !== '/') router.push('/');
         return toast(next ? 'Focus Mode aktiverat.' : 'Återgick till vanlig vy.', 'info');
       }
+      case 'ask-ai':
+        setAskOpen(true);
+        return;
       case 'shortcuts': return setHelpOpen(true);
       case 'logout': return logout();
     }
@@ -314,6 +319,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       }
       if (e.key === 'Escape') {
         setPaletteOpen(false);
+        setAskOpen(false);
         setHelpOpen(false);
         setMenuOpen(false);
         setAccountMenuOpen(false);
@@ -323,6 +329,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault();
         setHelpOpen(!helpOpen);
+      } else if (e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        setAskOpen(!askOpen);
       } else if (e.key === 'n' || e.key === 'N') {
         if (isSeller) { e.preventDefault(); openRegister(); }
       } else if (e.key === 'r' || e.key === 'R') {
@@ -341,7 +350,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed, focusMode, setFocusMode, pathname]);
+  }, [isSeller, openRegister, setPaletteOpen, setAskOpen, askOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed, focusMode, setFocusMode, pathname]);
 
   function renderNavLink(item: NavItem) {
     const isOn = active(item.href);
@@ -514,6 +523,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className={`ll-topbar-ask-btn${askOpen ? ' on' : ''}`}
+              onClick={() => setAskOpen(!askOpen)}
+              aria-label="Öppna Ask Label Lab AI-assistent"
+              title="Ask Label Lab AI (A)"
+            >
+              <Icon name="sparkles" size={14} />
+              <span className="hide-mobile">Ask AI</span>
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn hide-mobile"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Globalt kommandocenter (⌘K)"
+              title="Kommandocenter (⌘K)"
+            >
+              <Icon name="search" size={15} />
+            </button>
+
             <NotificationCenter />
 
             <Link href="/team/chat" className="icon-btn chat-top-btn" aria-label="Gruppchatt" title="Gruppchatt">
