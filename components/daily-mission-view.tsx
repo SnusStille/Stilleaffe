@@ -426,87 +426,66 @@ export function DailyMissionView({
         </section>
       ) : isSeller && primary && !sellerDoorOpened ? (
         <section
-          className="card ll-cal-door-closed"
+          className="card ll-cal-door-closed is-compact"
           aria-label="Morgondagens arbetspass — lucka att öppna"
         >
           <div className="ll-cal-door-num num">{dayNumberOf(primary.missionDate)}</div>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <span className="ll-kicker aqua">{sellerShiftTitle}</span>
-            <h2 className="ll-cal-hero-title" style={{ marginTop: 6 }}>
-              Luckan för {dateLabel(primary.missionDate)} är redo att öppnas
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <span className="ll-kicker aqua">{sellerShiftTitle} · {primary.missionDate}</span>
+            <h2 className="ll-cal-hero-title" style={{ marginTop: 3 }}>
+              Lucka {dayNumberOf(primary.missionDate)} är redo att öppnas
             </h2>
-            <p className="muted" style={{ fontSize: 13.5, marginTop: 6, maxWidth: '52ch' }}>
-              Öppna din lucka för att se arbetstid, dagens säljmål och fokusområde.
-            </p>
           </div>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-sm btn-primary"
             onClick={() => void openSellerDoor(primary.missionDate)}
             disabled={openingDoor}
           >
-            <Icon name="sparkles" size={16} />
+            <Icon name="sparkles" size={14} />
             {openingDoor ? 'Öppnar…' : 'Öppna lucka'}
           </button>
         </section>
       ) : primary && primaryRevealed ? (
         <section
-          className={`card ll-cal-hero${justUnlocked ? ' just-unlocked' : ''}`}
+          className={`card ll-cal-hero is-compact${justUnlocked ? ' just-unlocked' : ''}`}
           aria-label={isSeller ? sellerShiftTitle : 'Dagens öppna lucka'}
         >
-          <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <span className="ll-kicker aqua">
-                {isSeller ? sellerShiftTitle : 'Dagens lucka · Öppen'}
+          <div className="row-between" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className="ll-cal-day-pill num">Lucka {dayNumberOf(primary.missionDate)}</span>
+              <span className="ll-kicker aqua" style={{ margin: 0 }}>
+                {isSeller ? sellerShiftTitle : 'Dagens lucka'} · {primary.missionDate}
               </span>
-              <h2 className="ll-cal-hero-title" style={{ marginTop: 6 }}>
-                {dateLabel(primary.missionDate)}
-              </h2>
             </div>
-            <div className="ll-cal-day-pill num">
-              Lucka {dayNumberOf(primary.missionDate)}
-            </div>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {primary.concreteAction}
+            </span>
           </div>
 
-          <div className="ll-cal-essentials">
-            <div className="ll-cal-essential-card">
-              <div className="ll-cal-essential-head">
-                <Icon name="clock" size={15} />
-                <span>Arbetstid</span>
-              </div>
-              <div className="ll-cal-essential-val num">{primary.workHours} timmar</div>
-              <div className="ll-cal-essential-sub num">{primary.shiftLabel}</div>
+          <div className="ll-cal-compact-bar">
+            <div className="ll-cal-compact-stat">
+              <span className="ll-cal-compact-k"><Icon name="clock" size={13} /> Arbetstid</span>
+              <strong className="num">{primary.workHours}h · {primary.shiftLabel}</strong>
             </div>
-
-            <div className="ll-cal-essential-card accent">
-              <div className="ll-cal-essential-head">
-                <Icon name="target" size={15} />
-                <span>Dagens säljmål</span>
-              </div>
-              <div className="ll-cal-essential-val num">{primary.salesTarget} avtal</div>
-              <div className="ll-cal-essential-sub">Tydligt dagsfokus</div>
+            <div className="ll-cal-compact-stat accent">
+              <span className="ll-cal-compact-k"><Icon name="target" size={13} /> Säljmål</span>
+              <strong className="num">{primary.salesTarget} avtal</strong>
             </div>
-
-            <div className="ll-cal-essential-card focus">
-              <div className="ll-cal-essential-head">
-                <Icon name="sparkles" size={15} />
-                <span>Fokusområde</span>
-              </div>
-              <div className="ll-cal-essential-val">{primary.focusTitle}</div>
-              <p className="ll-cal-focus-desc">{primary.focusDescription}</p>
-              <div className="ll-cal-concrete">
-                <span className="ll-cal-concrete-lbl">Att tänka på idag</span>
-                <span>{primary.concreteAction}</span>
-              </div>
+            <div className="ll-cal-compact-stat">
+              <span className="ll-cal-compact-k"><Icon name="sparkles" size={13} /> Fokus</span>
+              <strong>{primary.focusTitle}</strong>
             </div>
           </div>
         </section>
       ) : (
-        <section className="card">
-          <h2 style={{ fontSize: 17, fontWeight: 650 }}>Ingen lucka att visa ännu</h2>
-          <p className="muted" style={{ fontSize: 13.5, marginTop: 6 }}>
-            Nästa lucka skapas automatiskt för nästkommande arbetsdag måndag–fredag.
-          </p>
+        <section className="card is-compact" style={{ padding: '14px 18px' }}>
+          <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 14.5 }}>Ingen lucka att visa ännu</strong>
+            <span className="muted" style={{ fontSize: 12.5 }}>
+              Nästa lucka skapas automatiskt måndag–fredag.
+            </span>
+          </div>
         </section>
       )}
 

@@ -4,8 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
-import { DailyFocusSection } from '@/components/daily-focus';
-import { Badge, Progress, Skeleton } from '@/components/ui';
+import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
   buildBenchmarks,
@@ -16,7 +15,6 @@ import { openWorkdays } from '@/lib/analysis';
 import {
   addDays,
   currentMonthKey,
-  dateLabel,
   f1,
   fmt,
   fmtMoney,
@@ -232,10 +230,43 @@ export default function DashboardPage() {
       (data?.activity || [])
         .map((a) => formatPublicTeamActivity(a))
         .filter((x): x is NonNullable<typeof x> => x !== null)
-        .slice(0, 3),
+        .slice(0, 4),
     [data?.activity],
   );
   const unreadChatCount = data?.chatUnreadCount || 0;
+
+  const teamSellerStats = useMemo(() => {
+    return sellers
+      .map((s) => {
+        const sEntries = (s.entries as Entry[]).filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
+        const sSales = sEntries.reduce((sum, e) => sum + Number(e.sales || 0), 0);
+        const sTb = sEntries.reduce((sum, e) => sum + Number(e.tb_sek || 0), 0);
+        const sTodaySales = sEntries
+          .filter((e) => e.entry_date === today)
+          .reduce((sum, e) => sum + Number(e.sales || 0), 0);
+        const sTarget =
+          resolvedGoals.personal[s.username]?.sales_target ??
+          s.goals.monthly_sales ??
+          140;
+        const sPct = pct(sSales, sTarget);
+        const sNeed = requiredDailyRate({ current: sSales, target: sTarget, remainingWorkdays: remainingDays });
+        return {
+          username: s.username,
+          displayName: s.display_name,
+          sales: sSales,
+          tb: sTb,
+          todaySales: sTodaySales,
+          loggedDays: sEntries.length,
+          target: sTarget,
+          pct: sPct,
+          need: sNeed,
+        };
+      })
+      .sort((a, b) => b.sales - a.sales || b.tb - a.tb);
+  }, [sellers, bounds, today, resolvedGoals.personal, remainingDays]);
+
+  const teamTotalPct = pct(teamSales, resolvedGoals.team.sales_target);
+  const teamTbTotalPct = pct(teamTb, resolvedGoals.team.tb_target);
 
   if (loading) {
     return (
@@ -265,9 +296,9 @@ export default function DashboardPage() {
       {/* Header */}
       <header className="ll-header">
         <div>
-          <div className="ll-kicker aqua">
+          <div className="ll-kicker aqua num">
             <span className="live-dot aqua" />
-            ÖVERSIKT · {dateLabel(today)}
+            ÖVERSIKT · {today}
           </div>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Hej {me.display_name}</h1>
           <p className="ll-subtitle">{paceHeadline}</p>
@@ -438,80 +469,99 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* 3. DAGENS FOKUS */}
-      <DailyFocusSection
-        todaySales={todaySales}
-        todayTb={todayTb}
-        defaultSalesTarget={fallbackDailySales}
-        defaultTbTarget={fallbackDailyTb}
-      />
-
-      {/* 4. JULKALENDERN SNABBLÄNK */}
-      {data?.dailyMissionBridge && (
-        <section className="card ll-mission-bridge" aria-label="Julkalendern snabblänk">
-          <div className="ll-mission-bridge-inner">
-            <div style={{ minWidth: 0 }}>
-              <span className="ll-kicker aqua" style={{ marginBottom: 4 }}>JULKALENDERN</span>
-              {data.dailyMissionBridge.viewerRole === 'seller' && data.dailyMissionBridge.revealed ? (
-                <div style={{ fontSize: 13.5, color: 'var(--tx)' }}>
-                  <strong>Morgondagens arbetspass ({dateLabel(data.dailyMissionBridge.missionDate)}):</strong>{' '}
-                  {data.dailyMissionBridge.shiftLabel} ({data.dailyMissionBridge.workHours} h) ·{' '}
-                  <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>
-                    {data.dailyMissionBridge.salesTarget} avtal
-                  </span>{' '}
-                  · Fokus: {data.dailyMissionBridge.focusTitle}
-                </div>
-              ) : data.dailyMissionBridge.revealed ? (
-                <div style={{ fontSize: 13.5, color: 'var(--tx)' }}>
-                  <strong>Dagens lucka ({dateLabel(data.dailyMissionBridge.missionDate)}):</strong>{' '}
-                  {data.dailyMissionBridge.shiftLabel} ({data.dailyMissionBridge.workHours} h) ·{' '}
-                  <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>
-                    {data.dailyMissionBridge.salesTarget} avtal
-                  </span>{' '}
-                  · Fokus: {data.dailyMissionBridge.focusTitle}
-                </div>
-              ) : (
-                <div style={{ fontSize: 13.5, color: 'var(--tx-2)' }}>
-                  Dagens lucka i Julkalendern låses upp kl <strong>10:00 svensk tid</strong>.
-                </div>
-              )}
-            </div>
-            <Link href="/advent" className="btn btn-sm btn-primary" style={{ flexShrink: 0 }}>
-              Öppna Julkalendern <Icon name="arrow-right" size={13} />
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {/* 5. OLOGGADE DAGAR & TEAMETS AKTIVITET */}
+      {/* 3. OLOGGADE ARBETSDAGAR */}
       {!isManager && missingDays.length > 0 && (
         <div className="ll-missing-inline" aria-label="Ologgade arbetsdagar">
           <span style={{ fontSize: 12, color: 'var(--mu)' }}>Ologgade arbetsdagar:</span>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {missingDays.map((iso) => (
-              <button key={iso} type="button" className="cc-preset-btn" onClick={() => openRegister({ date: iso })}>
-                + {dateLabel(iso)}
+              <button key={iso} type="button" className="cc-preset-btn num" onClick={() => openRegister({ date: iso })}>
+                + {iso}
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {(recentTeamActivity.length > 0 || unreadChatCount > 0) && (
-        <section className="ll-activity-strip" aria-label="Teamets aktivitet">
-          <div className="ll-activity-head">
-            <span className="ll-kicker">Teamets aktivitet</span>
-            <div className="row" style={{ gap: 8 }}>
-              <Link href="/team/chat" className="btn btn-xs btn-ghost">
-                <Icon name="comments" size={12} />
-                {unreadChatCount > 0 ? `Gruppchatt (${unreadChatCount} olästa)` : 'Gruppchatt'}
-              </Link>
-              <Link href="/team" className="btn btn-xs btn-ghost">
-                Teamöversikt →
-              </Link>
+      {/* 4. TEAMÖVERSIKT & AKTIVITET — Live puls, måluppfyllelse & händelser */}
+      <section className="card ll-team-pulse-card" aria-label="Teamets aktivitet">
+        <div className="row-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+          <div>
+            <span className="ll-kicker aqua">Teamets aktivitet · Teamöversikt ({monthLabel(curMonth, 'short')})</span>
+            <div className="row" style={{ gap: 10, marginTop: 5, alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 20, fontWeight: 740, letterSpacing: '-0.02em' }} className="num">
+                {fmt(teamSales)} <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)} sälj</span>
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--aqua-2)' }} className="num">
+                {fmtMoney(teamTb)} <span style={{ color: 'var(--mu)', fontWeight: 400 }}>/ {fmtMoney(resolvedGoals.team.tb_target)} TB</span>
+              </span>
+              <Badge tone={teamTotalPct >= expectedPacePct ? 'mint' : 'aqua'}>{teamTotalPct}% teammål</Badge>
             </div>
           </div>
-          {recentTeamActivity.length > 0 && (
+
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <Link href="/team/chat" className={`btn btn-sm ${unreadChatCount > 0 ? 'btn-primary' : 'btn-ghost'}`}>
+              <Icon name="comments" size={13} />
+              {unreadChatCount > 0 ? `Gruppchatt (${unreadChatCount} olästa)` : 'Gruppchatt'}
+            </Link>
+            <Link href="/team" className="btn btn-sm btn-ghost">
+              Teamöversikt <Icon name="arrow-right" size={13} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="ll-pace-bar-wrap" title={`Teamets säljmål ${teamTotalPct}% · TB ${teamTbTotalPct}% · Förväntad takt ${expectedPacePct}%`}>
+          <Progress value={teamTotalPct} tone="aqua" />
+          <span className="ll-pace-marker" style={{ left: `${Math.min(100, expectedPacePct)}%` }} />
+        </div>
+
+        {teamSellerStats.length > 0 && (
+          <div className="ll-team-dash-grid">
+            {teamSellerStats.map((s, idx) => (
+              <div key={s.username} className={`ll-team-dash-seller ${s.username === me.username ? 'is-me' : ''}`}>
+                <div className="row-between" style={{ gap: 8 }}>
+                  <div className="row" style={{ gap: 9, minWidth: 0 }}>
+                    <Avatar name={s.displayName} role="seller" size="sm" />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="row" style={{ gap: 5, alignItems: 'center' }}>
+                        <strong style={{ fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {s.displayName}
+                        </strong>
+                        {idx === 0 && s.sales > 0 && (
+                          <Icon name="crown" size={12} style={{ color: 'var(--aqua-2)', flexShrink: 0 }} />
+                        )}
+                      </div>
+                      <span className="muted num" style={{ fontSize: 11.5 }}>
+                        {s.loggedDays} dgr · idag {fmt(s.todaySales)} st
+                      </span>
+                    </div>
+                  </div>
+                  <Badge tone={s.pct >= 100 ? 'mint' : 'aqua'}>{s.pct}%</Badge>
+                </div>
+
+                <Progress value={s.pct} tone="aqua" />
+
+                <div className="row-between num" style={{ fontSize: 12, color: 'var(--tx-2)' }}>
+                  <span>
+                    <b>{fmt(s.sales)}</b> / {fmt(s.target)} sälj
+                  </span>
+                  <span style={{ color: 'var(--aqua-2)', fontWeight: 600 }}>{fmtMoney(s.tb)}</span>
+                </div>
+                <div className="muted num" style={{ fontSize: 11 }}>
+                  {s.need.done
+                    ? 'Månadsmålet är nått!'
+                    : s.need.perDay != null
+                      ? `Behov: ${f1(s.need.perDay)}/dag (${fmt(remainingDays)} dgr kvar)`
+                      : `${fmt(s.need.remaining)} sälj kvar`}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {recentTeamActivity.length > 0 && (
+          <div className="ll-team-pulse-feed">
+            <span className="ll-kicker" style={{ marginBottom: 6 }}>Senaste händelser</span>
             <div className="ll-activity-list">
               {recentTeamActivity.map((act) => (
                 <div key={act.id} className="ll-activity-item">
@@ -519,13 +569,13 @@ export default function DashboardPage() {
                   <span className="ll-activity-text">
                     <b>{act.actorName}</b> {act.summary}
                   </span>
-                  {act.when && <span className="ll-activity-when">{act.when}</span>}
+                  {act.when && <span className="ll-activity-when num">{act.when}</span>}
                 </div>
               ))}
             </div>
-          )}
-        </section>
-      )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

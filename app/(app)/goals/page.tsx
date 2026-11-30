@@ -21,7 +21,6 @@ import {
   workdaysBetween,
   workdaysInMonth,
 } from '@/lib/calc';
-import { FOCUS_AREA_SUGGESTIONS } from '@/lib/daily-focus-helpers';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
@@ -89,18 +88,15 @@ export default function GoalsPage() {
     goal_note: '',
   };
 
-  // Unified Mina mål form state
+  // Unified Mina mål form state (endast antal sälj & TB)
   const [monthSales, setMonthSales] = useState('');
   const [monthTb, setMonthTb] = useState('');
-  const [monthNote, setMonthNote] = useState('');
 
   const [weekSales, setWeekSales] = useState('');
   const [weekTb, setWeekTb] = useState('');
 
   const [daySales, setDaySales] = useState('');
   const [dayTb, setDayTb] = useState('');
-  const [dayGoalText, setDayGoalText] = useState('');
-  const [dayFocusArea, setDayFocusArea] = useState('');
 
   // Manager team target state
   const [teamMonthSales, setTeamMonthSales] = useState('');
@@ -118,7 +114,6 @@ export default function GoalsPage() {
 
     setMonthSales(String(personalMonthGoal.sales_target ?? 140));
     setMonthTb(String(personalMonthGoal.tb_target ?? 60000));
-    setMonthNote(personalMonthGoal.goal_note || '');
   }, [
     selectedMonth,
     activeSellerUsername,
@@ -127,7 +122,6 @@ export default function GoalsPage() {
     resolvedGoals.team.goal_note,
     personalMonthGoal.sales_target,
     personalMonthGoal.tb_target,
-    personalMonthGoal.goal_note,
   ]);
 
   // Sync week & day targets
@@ -148,8 +142,6 @@ export default function GoalsPage() {
 
   useEffect(() => {
     if (isManager) return;
-    setDayGoalText(data?.dailyFocusToday?.goal_text || '');
-    setDayFocusArea(data?.dailyFocusToday?.focus_area || '');
     if (data?.dailyFocusToday?.sales_target) setDaySales(String(data.dailyFocusToday.sales_target));
     if (data?.dailyFocusToday?.tb_target) setDayTb(String(data.dailyFocusToday.tb_target));
   }, [isManager, data?.dailyFocusToday]);
@@ -434,7 +426,7 @@ export default function GoalsPage() {
             username: activeSellerUsername,
             sales_target: ms,
             tb_target: mt,
-            goal_note: monthNote.trim(),
+            goal_note: personalMonthGoal.goal_note || '',
           }),
         }),
         fetch('/api/goals', {
@@ -452,23 +444,6 @@ export default function GoalsPage() {
           }),
         }),
       ];
-
-      if (!isManager) {
-        calls.push(
-          fetch('/api/daily-focus', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              focus_date: today,
-              sales_target: ds,
-              tb_target: dt,
-              focus_area: dayFocusArea.trim() || 'Dagens fokus',
-              goal_text: dayGoalText.trim(),
-            }),
-          }),
-        );
-      }
 
       const responses = await Promise.all(calls);
       for (const r of responses) {
@@ -544,195 +519,7 @@ export default function GoalsPage() {
         </div>
       </header>
 
-      {/* Samlad panel: Månad, Vecka & Dag */}
-      <form className="card goals-unified-card" onSubmit={saveAll}>
-        <div className="row-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-          <div>
-            <span className="ll-kicker aqua">
-              {isManager ? activeSeller?.display_name || 'Säljare' : 'Personliga mål'} · {monthLabel(selectedMonth)}
-            </span>
-            <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4 }}>
-              Månad, vecka &amp; dag
-            </h2>
-          </div>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={applySuggestedBreakdown}>
-            <Icon name="zap" size={13} /> Räkna ut vecka &amp; dag från månadsmål
-          </button>
-        </div>
-
-        <div className="goals-unified-grid">
-          {/* Månadsmål */}
-          <div className="goals-col">
-            <div className="row-between" style={{ marginBottom: 10 }}>
-              <strong style={{ fontSize: 14 }}>Månadsmål</strong>
-              <Badge tone="aqua">{workdays} dgr</Badge>
-            </div>
-            <div className="stack" style={{ gap: 10 }}>
-              <div>
-                <label className="label" htmlFor="goal-month-sales">Säljmål ({monthLabel(selectedMonth, 'short')})</label>
-                <input
-                  id="goal-month-sales"
-                  type="number"
-                  min={0}
-                  step={1}
-                  className="input"
-                  value={monthSales}
-                  onChange={(e) => setMonthSales(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="goal-month-tb">TB-mål (kr)</label>
-                <input
-                  id="goal-month-tb"
-                  type="number"
-                  min={0}
-                  step={500}
-                  className="input"
-                  value={monthTb}
-                  onChange={(e) => setMonthTb(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="goal-month-note">Månadsfokus (valfritt)</label>
-                <input
-                  id="goal-month-note"
-                  type="text"
-                  maxLength={160}
-                  className="input"
-                  placeholder="T.ex. Hög svarsfrekvens på förmiddagar"
-                  value={monthNote}
-                  onChange={(e) => setMonthNote(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Veckomål */}
-          <div className="goals-col">
-            <div className="row-between" style={{ marginBottom: 10 }}>
-              <strong style={{ fontSize: 14 }}>Veckomål</strong>
-              <span className="muted" style={{ fontSize: 12 }}>Mån–Fre</span>
-            </div>
-            <div className="stack" style={{ gap: 10 }}>
-              <div>
-                <label className="label" htmlFor="goal-week-sales">Säljmål / vecka</label>
-                <input
-                  id="goal-week-sales"
-                  type="number"
-                  min={0}
-                  step={1}
-                  className="input"
-                  value={weekSales}
-                  onChange={(e) => setWeekSales(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="goal-week-tb">TB-mål / vecka (kr)</label>
-                <input
-                  id="goal-week-tb"
-                  type="number"
-                  min={0}
-                  step={500}
-                  className="input"
-                  value={weekTb}
-                  onChange={(e) => setWeekTb(e.target.value)}
-                />
-              </div>
-              <div className="goals-hint-box">
-                <span className="muted" style={{ fontSize: 12 }}>
-                  Denna vecka: <b>{fmt(actualWeekSales)}</b> / {fmt(parsedWeekSales)} sälj ({fmtMoney(actualWeekTb)})
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Dagsmål */}
-          <div className="goals-col">
-            <div className="row-between" style={{ marginBottom: 10 }}>
-              <strong style={{ fontSize: 14 }}>Dagsmål</strong>
-              <span className="muted" style={{ fontSize: 12 }}>Per arbetsdag</span>
-            </div>
-            <div className="stack" style={{ gap: 10 }}>
-              <div>
-                <label className="label" htmlFor="goal-day-sales">Säljmål / dag</label>
-                <input
-                  id="goal-day-sales"
-                  type="number"
-                  min={0}
-                  step={1}
-                  className="input"
-                  value={daySales}
-                  onChange={(e) => setDaySales(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="goal-day-tb">TB-mål / dag (kr)</label>
-                <input
-                  id="goal-day-tb"
-                  type="number"
-                  min={0}
-                  step={100}
-                  className="input"
-                  value={dayTb}
-                  onChange={(e) => setDayTb(e.target.value)}
-                />
-              </div>
-              {!isManager && (
-                <div>
-                  <label className="label" htmlFor="goal-day-focus">Fokusområde idag</label>
-                  <input
-                    id="goal-day-focus"
-                    type="text"
-                    maxLength={80}
-                    className="input"
-                    placeholder="T.ex. Avslutsfrekvens"
-                    value={dayFocusArea}
-                    onChange={(e) => setDayFocusArea(e.target.value)}
-                  />
-                  <div className="goals-chip-row">
-                    {FOCUS_AREA_SUGGESTIONS.slice(0, 4).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className={`cc-preset-btn ${dayFocusArea === s ? 'on' : ''}`}
-                        onClick={() => setDayFocusArea(s)}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {!isManager && (
-          <div style={{ marginTop: 14 }}>
-            <label className="label" htmlFor="goal-day-text">Dagens målanteckning (valfritt)</label>
-            <input
-              id="goal-day-text"
-              type="text"
-              maxLength={140}
-              className="input"
-              placeholder="T.ex. Boka 25 beslutsmöten före 14:30"
-              value={dayGoalText}
-              onChange={(e) => setDayGoalText(e.target.value)}
-            />
-          </div>
-        )}
-
-        <div className="goals-form-foot">
-          <span className="muted" style={{ fontSize: 12 }}>
-            Månadsmålet sparas isolerat för {monthLabel(selectedMonth)} och påverkar inte tidigare månader.
-          </span>
-          <button type="submit" className="btn btn-primary" disabled={savingAll}>
-            <Icon name="check" size={15} /> {savingAll ? 'Sparar…' : 'Spara Mina mål'}
-          </button>
-        </div>
-      </form>
-
-      {/* Smart måltakt — verklighetsbaserad rekommendation utan grafstapling */}
+      {/* 1. Smart måltakt — högst upp direkt under rubriken */}
       <section className="card smart-pace-card" aria-label="Smart måltakt">
         <div className="row-between" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
           <div>
@@ -778,7 +565,6 @@ export default function GoalsPage() {
           </div>
         </div>
 
-        {/* Enkel översikt för Månad, Vecka & Idag */}
         <div className="goals-progress-list">
           <div className="goals-progress-row">
             <div className="row-between" style={{ fontSize: 12.5 }}>
@@ -809,6 +595,151 @@ export default function GoalsPage() {
           </div>
         </div>
       </section>
+
+      {/* 2. Samlad panel under Smart måltakt: Enbart antal sälj & TB för månad, vecka & dag */}
+      <form className="card goals-unified-card" onSubmit={saveAll}>
+        <div className="row-between" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+          <div>
+            <span className="ll-kicker aqua">
+              {isManager ? activeSeller?.display_name || 'Säljare' : 'Personliga mål'} · {monthLabel(selectedMonth)}
+            </span>
+            <h2 style={{ fontSize: 18, fontWeight: 650, marginTop: 4 }}>
+              Månad, vecka &amp; dag
+            </h2>
+          </div>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={applySuggestedBreakdown}>
+            <Icon name="zap" size={13} /> Räkna ut vecka &amp; dag från månadsmål
+          </button>
+        </div>
+
+        <div className="goals-unified-grid">
+          {/* Månadsmål */}
+          <div className="goals-col">
+            <div className="row-between" style={{ marginBottom: 10 }}>
+              <strong style={{ fontSize: 14 }}>Månadsmål</strong>
+              <Badge tone="aqua">{workdays} dgr</Badge>
+            </div>
+            <div className="stack" style={{ gap: 10 }}>
+              <div>
+                <label className="label" htmlFor="goal-month-sales">Antal sälj ({monthLabel(selectedMonth, 'short')})</label>
+                <input
+                  id="goal-month-sales"
+                  type="number"
+                  min={0}
+                  step={1}
+                  className="input num"
+                  value={monthSales}
+                  onChange={(e) => setMonthSales(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="goal-month-tb">TB-mål (kr)</label>
+                <input
+                  id="goal-month-tb"
+                  type="number"
+                  min={0}
+                  step={500}
+                  className="input num"
+                  value={monthTb}
+                  onChange={(e) => setMonthTb(e.target.value)}
+                />
+              </div>
+              <div className="goals-hint-box">
+                <span className="muted num" style={{ fontSize: 12 }}>
+                  Hittills: <b>{fmt(actualMonthSales)}</b> / {fmt(parsedMonthSales)} sälj ({fmtMoney(actualMonthTb)})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Veckomål */}
+          <div className="goals-col">
+            <div className="row-between" style={{ marginBottom: 10 }}>
+              <strong style={{ fontSize: 14 }}>Veckomål</strong>
+              <span className="muted" style={{ fontSize: 12 }}>Mån–Fre</span>
+            </div>
+            <div className="stack" style={{ gap: 10 }}>
+              <div>
+                <label className="label" htmlFor="goal-week-sales">Antal sälj / vecka</label>
+                <input
+                  id="goal-week-sales"
+                  type="number"
+                  min={0}
+                  step={1}
+                  className="input num"
+                  value={weekSales}
+                  onChange={(e) => setWeekSales(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="goal-week-tb">TB-mål / vecka (kr)</label>
+                <input
+                  id="goal-week-tb"
+                  type="number"
+                  min={0}
+                  step={500}
+                  className="input num"
+                  value={weekTb}
+                  onChange={(e) => setWeekTb(e.target.value)}
+                />
+              </div>
+              <div className="goals-hint-box">
+                <span className="muted num" style={{ fontSize: 12 }}>
+                  Denna vecka: <b>{fmt(actualWeekSales)}</b> / {fmt(parsedWeekSales)} sälj ({fmtMoney(actualWeekTb)})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Dagsmål */}
+          <div className="goals-col">
+            <div className="row-between" style={{ marginBottom: 10 }}>
+              <strong style={{ fontSize: 14 }}>Dagsmål</strong>
+              <span className="muted" style={{ fontSize: 12 }}>Per arbetsdag</span>
+            </div>
+            <div className="stack" style={{ gap: 10 }}>
+              <div>
+                <label className="label" htmlFor="goal-day-sales">Antal sälj / dag</label>
+                <input
+                  id="goal-day-sales"
+                  type="number"
+                  min={0}
+                  step={1}
+                  className="input num"
+                  value={daySales}
+                  onChange={(e) => setDaySales(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="goal-day-tb">TB-mål / dag (kr)</label>
+                <input
+                  id="goal-day-tb"
+                  type="number"
+                  min={0}
+                  step={100}
+                  className="input num"
+                  value={dayTb}
+                  onChange={(e) => setDayTb(e.target.value)}
+                />
+              </div>
+              <div className="goals-hint-box">
+                <span className="muted num" style={{ fontSize: 12 }}>
+                  Idag: <b>{fmt(actualDaySales)}</b> / {fmt(parsedDaySales)} sälj ({fmtMoney(actualDayTb)})
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="goals-form-foot">
+          <span className="muted" style={{ fontSize: 12 }}>
+            Månadsmålet sparas isolerat för {monthLabel(selectedMonth)} och påverkar inte tidigare månader.
+          </span>
+          <button type="submit" className="btn btn-primary" disabled={savingAll}>
+            <Icon name="check" size={15} /> {savingAll ? 'Sparar…' : 'Spara Mina mål'}
+          </button>
+        </div>
+      </form>
 
       {/* Chef: gemensamt teammål för vald månad */}
       {isManager && (

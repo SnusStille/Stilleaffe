@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { useCookieConsent } from '@/components/cookie-consent';
 import { Icon } from '@/components/icons';
+import { SHORTCUTS } from '@/components/shortcuts';
 import { Avatar, Badge, Skeleton } from '@/components/ui';
 import { addDays, downloadText, todayISO } from '@/lib/calc';
 import { PRIVACY_POLICY_URL } from '@/lib/cookie-consent';
@@ -495,6 +496,31 @@ export default function SettingsPage() {
                   Policy
                 </a>
               </div>
+            </div>
+          </section>
+
+          <section className="card" aria-label="Kortkommandon">
+            <div className="card-head">
+              <div>
+                <span className="ll-kicker aqua">Navigering</span>
+                <h3>Kortkommandon</h3>
+              </div>
+            </div>
+            <p className="muted" style={{ fontSize: 12.5, marginTop: 0, marginBottom: 12 }}>
+              Snabba tangentbordsgenvägar som fungerar i hela appen när du inte skriver i ett fält.
+            </p>
+            <div className="kbd-list">
+              {SHORTCUTS.map((s) => (
+                <div className="kbd-row" key={s.label}>
+                  <span className="kbd-keys">
+                    {s.keys.map((k, i) => (
+                      <kbd className="kbd" key={i}>{k === 'mod' ? '⌘/Ctrl' : k}</kbd>
+                    ))}
+                  </span>
+                  <span className="kbd-label">{s.label}</span>
+                  <span className="kbd-where">{s.where}</span>
+                </div>
+              ))}
             </div>
           </section>
         </div>

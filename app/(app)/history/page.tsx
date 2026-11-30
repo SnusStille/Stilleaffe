@@ -137,7 +137,7 @@ export default function HistoryPage() {
           const isToday = row.entry_date === today;
           return (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 600 }}>{dateLabel(row.entry_date)}</span>
+              <span className="num" style={{ fontWeight: 600 }}>{row.entry_date}</span>
               {isToday && <Badge tone="aqua">Idag</Badge>}
               {isManager && scope === 'all' && (
                 <span className="muted" style={{ fontSize: 12 }}>· {row.seller_name}</span>
@@ -190,7 +190,7 @@ export default function HistoryPage() {
                 type="button"
                 className="btn btn-xs btn-ghost hist-edit-btn"
                 onClick={() => openRegister({ date: row.entry_date, entry: row })}
-                aria-label={`Redigera ${dateLabel(row.entry_date)}`}
+                aria-label={`Redigera ${row.entry_date}`}
               >
                 <Icon name="edit" size={13} /> Redigera
               </button>
@@ -470,7 +470,7 @@ export default function HistoryPage() {
                   >
                     <div className="row-between" style={{ gap: 8 }}>
                       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: 14 }}>{dateLabel(r.entry_date)}</strong>
+                        <strong className="num" style={{ fontSize: 14 }}>{r.entry_date}</strong>
                         {r.entry_date === today && <Badge tone="aqua">Idag</Badge>}
                         {isManager && scope === 'all' && (
                           <span className="muted" style={{ fontSize: 12 }}>· {r.seller_name}</span>

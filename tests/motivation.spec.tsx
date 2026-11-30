@@ -6,11 +6,13 @@ import { MOTIVATION_CATEGORIES, MOTIVATION_QUOTES } from '@/lib/motivation-quote
 
 let mockReduced = false;
 let mockMotionMode: 'studio' | 'quiet' = 'studio';
+const mockToast = vi.fn();
 
 vi.mock('@/components/app-provider', () => ({
   useApp: () => ({
     motionMode: mockMotionMode,
     reducedMotion: mockReduced,
+    toast: mockToast,
   }),
 }));
 
@@ -41,32 +43,34 @@ describe('MOTIVATION_QUOTES dataset', () => {
   });
 });
 
-describe('MotivationPage UI', () => {
+describe('MotivationPage UI (Real Spotify Music + Quote Stage)', () => {
   afterEach(() => {
     cleanup();
+    localStorage.clear();
     mockReduced = false;
     mockMotionMode = 'studio';
+    mockToast.mockClear();
   });
 
-  it('renders clean intro, floating lanes (not 1000 DOM nodes), pause/resume, and calm mode toggle', async () => {
+  it('renders clean intro, 8 floating lanes, pause/resume, and calm mode toggle', async () => {
     const view = render(<MotivationPage />);
 
     expect(view.container.textContent).toContain('Din inställning avgör nästa steg.');
     expect(view.container.querySelectorAll('.mot-lane').length).toBe(8);
-    expect(view.container.querySelectorAll('.mot-pill').length).toBe(8);
+    expect(view.container.querySelector('.mot-spotlight-quote')).toBeTruthy();
 
-    const pauseBtn = view.getByRole('button', { name: /Pausa rörelse/i });
+    const pauseBtn = view.getByRole('button', { name: /Pausa flöde/i });
     fireEvent.click(pauseBtn);
     expect(view.container.querySelector('.mot-stage')?.classList.contains('is-paused')).toBe(true);
 
-    const resumeBtn = view.getByRole('button', { name: /Starta igen/i });
+    const resumeBtn = view.getByRole('button', { name: /Fortsätt flöde/i });
     fireEvent.click(resumeBtn);
     expect(view.container.querySelector('.mot-stage')?.classList.contains('is-paused')).toBe(false);
 
     const calmBtn = view.getByRole('button', { name: /Lugnt läge/i });
     fireEvent.click(calmBtn);
     await waitFor(() => {
-      expect(view.container.querySelector('.mot-calm-quote')).toBeTruthy();
+      expect(view.container.querySelector('.mot-stage')?.classList.contains('is-calm')).toBe(true);
       expect(view.container.querySelectorAll('.mot-lane').length).toBe(0);
     });
   });
@@ -74,53 +78,61 @@ describe('MotivationPage UI', () => {
   it('respects prefers-reduced-motion / quiet mode by starting cleanly in Lugnt läge', () => {
     mockReduced = true;
     const view = render(<MotivationPage />);
-    expect(view.container.querySelector('.mot-calm-quote')).toBeTruthy();
+    expect(view.container.querySelector('.mot-stage')?.classList.contains('is-calm')).toBe(true);
     expect(view.container.querySelectorAll('.mot-lane').length).toBe(0);
   });
 
-  it('surfaces instant stream flash card when clicking Ny mening in stream mode', async () => {
+  it('surfaces instant stream flash state and updates quote when clicking Nytt citat', async () => {
     const view = render(<MotivationPage />);
-    const newBtn = view.getByRole('button', { name: /Ny mening/i });
+    const newBtn = view.getByRole('button', { name: /Nytt citat/i });
     fireEvent.click(newBtn);
     await waitFor(() => {
-      expect(view.container.querySelector('.mot-flash-card')).toBeTruthy();
-      expect(view.container.querySelector('.mot-flash-quote')?.textContent).toBeTruthy();
+      expect(view.container.querySelector('.mot-stage')?.classList.contains('is-flashed')).toBe(true);
+      expect(view.container.querySelector('.mot-spotlight-quote')?.textContent).toBeTruthy();
     });
   });
 
-  it('filters by category and surfaces new quotes immediately on button click', () => {
+  it('filters by category and cycles quotes immediately on button click', () => {
     mockReduced = true;
     const view = render(<MotivationPage />);
 
-    const salesChip = view.getByRole('button', { name: 'Försäljning' });
-    fireEvent.click(salesChip);
-    expect(view.container.querySelector('.mot-calm-cat')?.textContent).toBe('Försäljning');
+    const salesTab = view.getByRole('tab', { name: 'Försäljning' });
+    fireEvent.click(salesTab);
+    expect(view.container.querySelector('.mot-spotlight-pill')?.textContent).toContain('Försäljning');
 
-    const newBtn = view.getByRole('button', { name: /Ny mening/i });
-    const firstText = view.container.querySelector('.mot-calm-quote')?.textContent;
+    const newBtn = view.getByRole('button', { name: /Nytt citat/i });
+    const firstText = view.container.querySelector('.mot-spotlight-quote')?.textContent;
     fireEvent.click(newBtn);
-    const secondText = view.container.querySelector('.mot-calm-quote')?.textContent;
+    const secondText = view.container.querySelector('.mot-spotlight-quote')?.textContent;
     expect(secondText).toBeTruthy();
     expect(secondText).not.toEqual(firstText);
   });
 
-  it('renders clean compact classic house player with track switcher and without cluttered bottom tracklist', async () => {
+  it('delivers real Spotify playlists with zero synthetic melody tracks and opens Spotify account connect modal', async () => {
     const view = render(<MotivationPage />);
-    expect(view.container.querySelector('.mot-library-card')).toBeNull();
-    expect(view.container.textContent).not.toContain('ORIGINALALBUM · 8 INSTRUMENTALER');
-    expect(view.container.textContent).toContain('CHICAGO NIGHTS');
 
-    const trackSelect = view.getByLabelText(/Byt house-låt/i) as HTMLSelectElement;
-    expect(trackSelect.querySelectorAll('option').length).toBe(5);
-    fireEvent.change(trackSelect, { target: { value: 'riviera-funk' } });
-    expect(view.container.textContent).toContain('RIVIERA FUNK');
+    // Synthetic melody tracks are removed completely from /motivation
+    expect(view.container.textContent).not.toContain('CHICAGO NIGHTS');
+    expect(view.container.textContent).not.toContain('RIVIERA FUNK');
+    expect(view.container.textContent).not.toContain('Dynamisk kurva');
 
-    const dynBtn = view.getByRole('button', { name: /Dynamisk kurva: På/i });
-    fireEvent.click(dynBtn);
-    expect(view.getByRole('button', { name: /Dynamisk kurva: Av/i })).toBeTruthy();
+    // Curated real Spotify playlist loaded out of the box
+    const iframe = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
+    expect(iframe).toBeTruthy();
+    expect(iframe.src).toContain('open.spotify.com/embed/playlist/');
 
-    const volSlider = view.getByLabelText(/Manuell volym/i) as HTMLInputElement;
-    fireEvent.change(volSlider, { target: { value: '62' } });
-    expect(view.container.textContent).toContain('62%');
+    // Clicking another curated playlist switches the live Spotify embed immediately
+    fireEvent.click(view.getByText('Beast Mode'));
+    await waitFor(() => {
+      const updated = view.container.querySelector('iframe[title="Spotify Musikspelare"]') as HTMLIFrameElement;
+      expect(updated.src).toContain('37i9dQZF1DX76Wlfdnj7AP');
+    });
+
+    // Opens "Koppla ditt Spotify-konto" modal cleanly
+    fireEvent.click(view.getByRole('button', { name: /Koppla ditt Spotify-konto/i }));
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('Spotify Client ID');
+      expect(document.body.textContent).toContain('Logga in på Spotify');
+    });
   });
 });

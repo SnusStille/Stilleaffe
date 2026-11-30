@@ -642,9 +642,10 @@ describe('Platinum Refinement 2.0 invariants', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    // Dashboard: clear top-level Month -> Week -> Day hierarchy, no intrusive startup modal
+    // Dashboard: clear top-level Month -> Week -> Day hierarchy, numeric date, rich Teamöversikt, no Daily Focus / Julkalendern boxes
     const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
     await waitFor(() => expect(dash.container.textContent).toContain('Idag vs dagssnitt'));
+    expect(dash.container.textContent).toContain(`ÖVERSIKT · ${today}`);
     expect(dash.container.textContent).toContain('SÅ GÅR MÅNADEN');
     expect(dash.container.textContent).toContain('Antal sälj');
     expect(dash.container.textContent).toContain('TB denna månad');
@@ -655,21 +656,24 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(dash.container.textContent).toContain('Gruppchatt (2 olästa)');
     expect(dash.container.textContent).toContain('Öppna Månad');
     expect(dash.container.textContent).toContain('Öppna Team');
+    expect(dash.container.textContent).not.toContain('Morgonens check-in väntar');
+    expect(dash.container.querySelector('.ll-mission-bridge')).toBeNull();
     expect(dash.container.querySelector('.modal-backdrop')).toBeNull();
     cleanup();
 
-    // Manager on Dashboard: Chefsöversikt instead of seller Daily Focus check-in
+    // Manager on Dashboard: clean numeric date & team overview without Dagens Fokus box
     const mgrPayload = { ...payload, me: MANAGER, myEntries: [] };
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(mgrPayload)));
     const mgrDash = render(<AppProvider user={MANAGER}><DashboardPage /></AppProvider>);
-    await waitFor(() => expect(mgrDash.container.textContent).toContain('Chefsöversikt'));
+    await waitFor(() => expect(mgrDash.container.textContent).toContain(`ÖVERSIKT · ${today}`));
     expect(mgrDash.container.textContent).not.toContain('Morgonens check-in väntar');
     cleanup();
 
-    // Team with 1 active seller: shows Teamets fokus & aktivitet instead of self-mirror
+    // Team with 1 active seller: shows clean Teamets måltakt without Teamets fokus & aktivitet clutter
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
     const teamView = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
-    await waitFor(() => expect(teamView.container.textContent).toContain('Fokus på avslut i november'));
+    await waitFor(() => expect(teamView.container.textContent).toContain('Teamets måltakt'));
+    expect(teamView.container.textContent).not.toContain('Teamets fokus & aktivitet');
     expect(teamView.container.textContent).not.toContain('Team vs Jag');
     cleanup();
 
@@ -869,6 +873,22 @@ describe('Platinum Refinement 2.0 invariants', () => {
       myEntries: [],
       monthlyGoals: [],
       activity: [],
+      dailyFocusToday: null,
+      dailyMissionBridge: {
+        viewerRole: 'seller',
+        missionDate: today,
+        revealed: true,
+        openedBySellerAt: null,
+        unlockIsoUtc: `${today}T09:00:00Z`,
+        remainingSeconds: 0,
+        shiftLabel: '10:00–17:00',
+        workHours: 7,
+        salesTarget: 5,
+        focusTitle: 'Tempo och aktivitet',
+        paceStatus: null,
+        paceLabel: null,
+        paceHeadline: null,
+      },
       heroBaseStatus: { configured: true, verifiedSyncedDays: 3, hasHourlyData: false, lastSyncedAt: `${today}T10:00:00Z` },
       chatUnreadCount: 2,
       now: `${today}T12:00:00Z`,
@@ -888,6 +908,8 @@ describe('Platinum Refinement 2.0 invariants', () => {
     fireEvent.click(nc.getByTitle('Notifikationscenter'));
     expect(nc.container.textContent).toContain('Teamchatt');
     expect(nc.container.textContent).toContain('Mål & milstolpar');
+    expect(nc.container.textContent).toContain('Glöm inte sätta dagens mål & fokus');
+    expect(nc.container.textContent).toContain('Du har en lucka att öppna i Julkalendern');
     expect(nc.container.textContent).toContain('Markera allt som läst');
     fireEvent.click(nc.getByText('Markera allt som läst'));
     await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeNull());
@@ -922,6 +944,8 @@ describe('Platinum Refinement 2.0 invariants', () => {
     fireEvent.change(hist.container.querySelector('select[aria-label="Välj historisk månad"]')!, { target: { value: '2026-11' } });
     await waitFor(() => expect(hist.container.querySelector('.tbl-history')).toBeTruthy());
     expect(hist.container.textContent).toContain('Datum');
+    expect(hist.container.textContent).toContain('2026-11-18');
+    expect(hist.container.textContent).toContain('2026-11-20');
     expect(hist.container.textContent).toContain('Sälj');
     expect(hist.container.textContent).toContain('TB');
     expect(hist.container.textContent).toContain('Timmar');
@@ -931,11 +955,12 @@ describe('Platinum Refinement 2.0 invariants', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders simplified 4-group navigation (ÖVERSIKT, ARBETE, TEAM, KONTO) in Shell', async () => {
+  it('renders simplified 4-group navigation (ÖVERSIKT, ARBETE, TEAM, KONTO) in Shell and moves Shortcuts into Konto', async () => {
     const { Shell } = await import('@/components/shell');
+    const today = todayISO();
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ me: ME, team: [], myEntries: [], monthlyGoals: [], activity: [], now: todayISO() }))),
+      vi.fn(async () => new Response(JSON.stringify({ me: ME, team: [], myEntries: [], monthlyGoals: [], activity: [], now: today }))),
     );
     const view = render(
       <AppProvider user={ME}>
@@ -957,11 +982,18 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.querySelector('a[href="/settings"]')?.textContent).toContain('Konto');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();
+    expect(view.container.querySelector('button[title="Kortkommandon (?)"]')).toBeNull();
+    expect(view.container.querySelector('.topbar-date')?.textContent).toContain(today);
+    cleanup();
+
+    const settingsView = render(<AppProvider user={ME}><SettingsPage /></AppProvider>);
+    await waitFor(() => expect(settingsView.container.textContent).toContain('Kortkommandon'));
+    expect(settingsView.container.textContent).toContain('Kortkommandon');
     cleanup();
     vi.unstubAllGlobals();
   });
 
-  it('GoalsPage (/goals) renders unified Mina mål + Smart måltakt without STEG 1-3 clutter and saves via /api/monthly-goals & /api/goals', async () => {
+  it('GoalsPage (/goals) places Smart måltakt first and limits Månad/Vecka/Dag inputs strictly to sales & TB', async () => {
     const today = todayISO();
     const { default: GoalsPage } = await import('@/app/(app)/goals/page');
     const calls: { url: string; body: any }[] = [];
@@ -993,6 +1025,18 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(view.container.textContent).not.toContain('STEG 1 · MÅNAD');
     expect(view.container.textContent).not.toContain('STEG 2 · VECKA');
     expect(view.container.textContent).not.toContain('STEG 3 · DAG');
+
+    // Smart måltakt sits BEFORE Månad, vecka & dag in DOM order
+    const paceCard = view.container.querySelector('.smart-pace-card')!;
+    const formCard = view.container.querySelector('.goals-unified-card')!;
+    expect(paceCard).toBeTruthy();
+    expect(formCard).toBeTruthy();
+    expect(paceCard.compareDocumentPosition(formCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Only sales & TB inputs exist (no Månadsfokus / Fokusområde / Dagens målanteckning)
+    expect(view.container.querySelector('#goal-month-note')).toBeNull();
+    expect(view.container.querySelector('#goal-day-focus')).toBeNull();
+    expect(view.container.querySelector('#goal-day-text')).toBeNull();
 
     const monthSalesInput = view.container.querySelector('#goal-month-sales') as HTMLInputElement;
     const weekSalesInput = view.container.querySelector('#goal-week-sales') as HTMLInputElement;
