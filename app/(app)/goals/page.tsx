@@ -652,7 +652,7 @@ export default function GoalsPage() {
             <form onSubmit={saveTeamMonthGoal} className="ll-goal-subbox">
               <div className="row-between" style={{ marginBottom: 10 }}>
                 <div style={{ fontWeight: 650, fontSize: 15 }}>Teamets månadsmål (Chefsinställning)</div>
-                <Badge tone="mint">Team</Badge>
+                <Badge tone="aqua">Team</Badge>
               </div>
               <div className="grid g-2" style={{ gap: 12 }}>
                 <label className="field">

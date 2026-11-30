@@ -363,7 +363,7 @@ export function DailyMissionView({
       {/* Diskret toppinfo & eventuell manager-hantering */}
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <Badge tone={isSeller || primaryRevealed ? 'mint' : 'gold'}>
+          <Badge tone={isSeller || primaryRevealed ? 'aqua' : 'gold'}>
             {isSeller
               ? `1 arbetsdag i förväg · ${dateLabel(data.primaryDate)}`
               : primaryRevealed

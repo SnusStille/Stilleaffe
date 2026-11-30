@@ -349,7 +349,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               <span className="ll-strip-val">
                 <AnimatedNumber value={teamSales} /> <small style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmt(resolvedGoals.team.sales_target)}</small>
               </span>
-              <span className="ll-strip-sub" style={{ color: 'var(--mint)' }}>{teamSalesPct}% uppfyllt</span>
+              <span className="ll-strip-sub" style={{ color: 'var(--aqua-2)' }}>{teamSalesPct}% uppfyllt</span>
             </div>
             <div className="ll-strip-item">
               <span className="ll-strip-label">Teamets TB</span>
@@ -424,7 +424,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
                 <span className="ll-kicker aqua">Säljranking</span>
                 <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 2 }}>Topplista · {monthLabel(selectedMonth)}</h2>
               </div>
-              <Badge tone="mint">{sellerRows.length} aktiva säljare</Badge>
+              <Badge tone="aqua">{sellerRows.length} aktiva säljare</Badge>
             </div>
 
             <div className="stack">

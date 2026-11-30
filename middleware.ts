@@ -16,6 +16,7 @@ function isOpen(pathname: string): boolean {
   if (OPEN_PATHS.has(pathname)) return true;
   return (
     pathname.startsWith('/_next/') ||
+    pathname.startsWith('/audio/') ||
     pathname.startsWith('/brand/') ||
     pathname.startsWith('/icon') ||
     pathname.startsWith('/manifest')
@@ -75,5 +76,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)'],
+  matcher: ['/((?!_next/static|_next/image|audio/|favicon.ico|icon.svg|manifest.webmanifest).*)'],
 };

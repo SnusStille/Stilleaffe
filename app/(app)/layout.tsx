@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { verifySession, SESSION_COOKIE } from '@/lib/session';
 import { getUsers } from '@/lib/users';
 import { AppProvider } from '@/components/app-provider';
+import { MusicPlayerProvider } from '@/components/music-player-provider';
 import { Shell } from '@/components/shell';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppProvider user={me}>
-      <Shell>{children}</Shell>
+      <MusicPlayerProvider>
+        <Shell>{children}</Shell>
+      </MusicPlayerProvider>
     </AppProvider>
   );
 }
