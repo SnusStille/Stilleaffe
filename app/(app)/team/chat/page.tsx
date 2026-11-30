@@ -1,19 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useApp } from '@/components/app-provider';
+import { useApp, type ChatSnapshot } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Avatar, Badge, Skeleton } from '@/components/ui';
 import { ALLOWED_CHAT_REACTIONS } from '@/lib/chat-constants';
-import type { ChatMemberPresence, ChatMessage } from '@/lib/types';
-
-type ChatSnapshot = {
-  messages: ChatMessage[];
-  presence: ChatMemberPresence[];
-  unreadCount: number;
-  lastReadId: number;
-  muted: boolean;
-};
+import type { ChatMessage } from '@/lib/types';
 
 const STOCKHOLM = 'Europe/Stockholm';
 
@@ -67,17 +59,25 @@ function formatDayHeading(iso: string): string {
 }
 
 export default function TeamChatPage() {
-  const { me, setUnreadChatCount, toast } = useApp();
-  const [snap, setSnap] = useState<ChatSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { me, setUnreadChatCount, chatSnapshot, setChatSnapshot, chatStreamState, toast } = useApp();
+  const [localSnap, setLocalSnap] = useState<ChatSnapshot | null>(null);
+  const snap = chatSnapshot ?? localSnap;
+  const setSnap = useCallback(
+    (next: ChatSnapshot | null) => {
+      setLocalSnap(next);
+      setChatSnapshot(next);
+    },
+    [setChatSnapshot],
+  );
+  const [loading, setLoading] = useState(!chatSnapshot);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [streamState, setStreamState] = useState<'live' | 'reconnecting'>('live');
+  const streamState = chatStreamState;
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
   const [highlightId, setHighlightId] = useState<number | null>(null);
-  const [initialUnreadBoundary, setInitialUnreadBoundary] = useState<number>(0);
+  const [initialUnreadBoundary, setInitialUnreadBoundary] = useState<number>(() => Number(chatSnapshot?.lastReadId || 0));
   const [nearBottom, setNearBottom] = useState(true);
   const [unseenIncoming, setUnseenIncoming] = useState(0);
 
@@ -111,7 +111,7 @@ export default function TeamChatPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [setSnap, toast]);
 
   const markRead = useCallback(
     async (latestId: number) => {
@@ -130,29 +130,16 @@ export default function TeamChatPage() {
   );
 
   useEffect(() => {
-    void loadSnapshot();
-  }, [loadSnapshot]);
+    if (!chatSnapshot) {
+      void loadSnapshot();
+    } else {
+      setLoading(false);
+      setLoadError(null);
+      setInitialUnreadBoundary((prev) => (prev === 0 ? Number(chatSnapshot.lastReadId || 0) : prev));
+    }
+  }, [chatSnapshot, loadSnapshot]);
 
-  // Real-time SSE stream for instant messages, reactions & online/typing presence
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
-    const es = new EventSource('/api/chat/stream');
-    es.onopen = () => setStreamState('live');
-    es.onerror = () => setStreamState('reconnecting');
-    es.addEventListener('snapshot', (ev) => {
-      try {
-        setStreamState('live');
-        setLoadError(null);
-        const next: ChatSnapshot = JSON.parse((ev as MessageEvent).data);
-        setSnap(next);
-        const latestId = next.messages[next.messages.length - 1]?.id || 0;
-        if (latestId > 0) void markRead(latestId);
-      } catch {}
-    });
-    return () => es.close();
-  }, [markRead]);
-
-  // Fallback poll only while SSE is reconnecting
+  // Fallback poll only while the shared SSE stream is reconnecting
   useEffect(() => {
     if (streamState !== 'reconnecting') return;
     const t = window.setInterval(() => {

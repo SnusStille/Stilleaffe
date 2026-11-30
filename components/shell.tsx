@@ -45,7 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
-    me, data, reload, toast, motionMode, sound, setSound, setMotionMode,
+    me, data, error, isOffline, reload, toast, motionMode, sound, setSound, setMotionMode,
     register, openRegister, closeRegister, paletteOpen, setPaletteOpen, helpOpen, setHelpOpen,
     unreadChatCount,
   } = useApp();
@@ -317,19 +317,33 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Icon name="comments" size={16} />
               {unreadChatCount > 0 && <span className="top-dot-badge">{unreadChatCount > 9 ? '9+' : unreadChatCount}</span>}
             </Link>
-            <button className="icon-btn" onClick={() => setHelpOpen(true)} aria-label="Kortkommandon (?)" title="Kortkommandon (?)">
+            <button className="icon-btn hide-mobile" onClick={() => setHelpOpen(true)} aria-label="Kortkommandon (?)" title="Kortkommandon (?)">
               <Icon name="keyboard" size={16} />
             </button>
             <button className="icon-btn" onClick={() => refresh()} aria-label="Uppdatera (R)" title="Uppdatera (R)">
               <Icon name="refresh" size={16} className={refreshing ? 'spin-icon' : ''} />
             </button>
             {isSeller && (
-              <button className="btn btn-primary btn-sm" onClick={() => openRegister()}>
+              <button className="btn btn-primary btn-sm hide-mobile" onClick={() => openRegister()}>
                 <Icon name="plus" size={14} /> Registrera dag
               </button>
             )}
           </div>
         </header>
+
+        {(isOffline || error) && (
+          <div className={`shell-status-bar ${isOffline ? 'offline' : 'error'}`} role="status">
+            <Icon name="alert-circle" size={15} />
+            <span className="shell-status-text">
+              {isOffline
+                ? 'Ingen nätverksanslutning — väntar på uppkoppling. Eventuella formulärutkast sparas lokalt.'
+                : `Kunde inte synka senaste datan: ${error}`}
+            </span>
+            <button type="button" className="btn btn-xs btn-ghost" onClick={() => void refresh()}>
+              Försök igen
+            </button>
+          </div>
+        )}
 
         <main className="page page-enter" key={pathname} id="main">{children}</main>
         <SiteFooter />

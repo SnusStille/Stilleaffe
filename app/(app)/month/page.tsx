@@ -104,7 +104,9 @@ export default function MonthPage() {
 
   const mySales = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.sales || 0), 0), [personalEntries]);
   const myTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [personalEntries]);
-  const myHours = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.hours || 0), 0), [personalEntries]);
+  const myHourRows = useMemo(() => personalEntries.filter((e) => e.hours != null && Number(e.hours) > 0), [personalEntries]);
+  const myHours = useMemo(() => myHourRows.reduce((s, e) => s + Number(e.hours || 0), 0), [myHourRows]);
+  const myMatchedHourTb = useMemo(() => myHourRows.reduce((s, e) => s + Number(e.tb_sek || 0), 0), [myHourRows]);
   const myBrandTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0), [personalEntries]);
   const myKonsTb = useMemo(() => personalEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0), [personalEntries]);
 
@@ -386,7 +388,9 @@ export default function MonthPage() {
               </div>
               <div>
                 <div className="ll-card-foot-label">TB / arbetad h</div>
-                <div className="ll-card-foot-val">{myHours > 0 ? fmtMoney(myTb / myHours) : '—'}</div>
+                <div className="ll-card-foot-val">
+                  {myHours > 0 ? fmtMoney(myMatchedHourTb / myHours) : '—'}
+                </div>
               </div>
               <div>
                 <div className="ll-card-foot-label">Brandkollen TB</div>

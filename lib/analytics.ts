@@ -1,5 +1,6 @@
 import {
   addDays,
+  isWorkday,
   monthBounds,
   monthLabel,
   monthOf,
@@ -1300,3 +1301,82 @@ export function buildBenchmarks(
         : null,
   };
 }
+
+/* ------------------------------------------------------------------
+ * 8. Manager Activity Coverage & Low-Activity Detection (strictly public data)
+ * ------------------------------------------------------------------ */
+export type SellerCoverageRow = {
+  username: string;
+  displayName: string;
+  loggedWorkdays: number;
+  elapsedWorkdays: number;
+  coveragePct: number | null;
+  missingDates: string[];
+  zeroSalesDates: string[];
+  lastLoggedDate: string | null;
+};
+
+export type ManagerCoverageSummary = {
+  monthKey: string;
+  elapsedWorkdays: number;
+  overallCoveragePct: number | null;
+  totalMissingWorkdays: number;
+  totalZeroSalesDays: number;
+  sellers: SellerCoverageRow[];
+};
+
+export function computeManagerCoverage(params: {
+  sellers: Pick<TeamMember, 'username' | 'display_name' | 'entries'>[];
+  monthKey: string;
+  today?: string;
+}): ManagerCoverageSummary {
+  const { sellers, monthKey } = params;
+  const today = params.today || todayISO();
+  const bounds = monthBounds(monthKey);
+  const cutoff = today < bounds.start ? null : today > bounds.end ? bounds.end : today;
+
+  const elapsedDates: string[] = [];
+  if (cutoff) {
+    for (let d = bounds.start; d <= cutoff; d = addDays(d, 1)) {
+      if (isWorkday(d)) elapsedDates.push(d);
+    }
+  }
+
+  const elapsedWorkdays = elapsedDates.length;
+  const rows: SellerCoverageRow[] = sellers.map((s) => {
+    const inMonth = (s.entries || []).filter((e) => e.entry_date >= bounds.start && e.entry_date <= bounds.end);
+    const loggedSet = new Set(inMonth.map((e) => e.entry_date));
+    const missingDates = elapsedDates.filter((d) => !loggedSet.has(d));
+    const loggedWorkdays = elapsedDates.filter((d) => loggedSet.has(d)).length;
+    const zeroSalesDates = inMonth
+      .filter((e) => Number(e.sales || 0) === 0 && e.entry_date <= (cutoff || bounds.end))
+      .map((e) => e.entry_date)
+      .sort();
+    const sortedDates = inMonth.map((e) => e.entry_date).sort();
+    const lastLoggedDate = sortedDates.length > 0 ? sortedDates[sortedDates.length - 1] : null;
+    const coveragePct = elapsedWorkdays > 0 ? pct(loggedWorkdays, elapsedWorkdays) : null;
+
+    return {
+      username: s.username,
+      displayName: s.display_name,
+      loggedWorkdays,
+      elapsedWorkdays,
+      coveragePct,
+      missingDates,
+      zeroSalesDates,
+      lastLoggedDate,
+    };
+  });
+
+  const expectedTotal = elapsedWorkdays * rows.length;
+  const loggedTotal = rows.reduce((sum, r) => sum + r.loggedWorkdays, 0);
+  return {
+    monthKey,
+    elapsedWorkdays,
+    overallCoveragePct: expectedTotal > 0 ? pct(loggedTotal, expectedTotal) : null,
+    totalMissingWorkdays: rows.reduce((sum, r) => sum + r.missingDates.length, 0),
+    totalZeroSalesDays: rows.reduce((sum, r) => sum + r.zeroSalesDates.length, 0),
+    sellers: rows,
+  };
+}
+

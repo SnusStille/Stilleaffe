@@ -60,6 +60,12 @@ export function SalesTrendPro({
   const [cumMode, setCumMode] = useState<'sales' | 'tb'>('sales');
   const [showMa, setShowMa] = useState(true);
 
+  useEffect(() => {
+    if (!allowedMetrics.includes(metric)) {
+      setMetric(allowedMetrics[0] || 'tb');
+    }
+  }, [allowedMetrics, metric]);
+
   const regPoints = useMemo(() => series.filter((s) => s.isRegistered), [series]);
   const convPointsCount = useMemo(() => series.filter((s) => s.convPct != null).length, [series]);
 

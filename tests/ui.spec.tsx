@@ -712,6 +712,45 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(sim.container.textContent).toContain('Kalibrerad på historik');
     expect(sim.container.textContent).toContain('60 st');
     cleanup();
+
+    // Next Level Development checks:
+    // 1) EntryForm warns when switching to a date that already has an entry and lets the user load it
+    sessionStorage.clear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
+    const formView = render(
+      <AppProvider user={ME}>
+        <EntryForm date={today} />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(formView.container.querySelector('#ef-date')).toBeTruthy());
+    fireEvent.change(formView.container.querySelector('#ef-date')!, { target: { value: '2026-11-18' } });
+    await waitFor(() => expect(formView.container.textContent).toContain('har redan 3 sälj'));
+    fireEvent.click(screen.getByRole('button', { name: 'Ladda befintlig dag' }));
+    expect((formView.container.querySelector('#ef-sales') as HTMLInputElement).value).toBe('3');
+    expect(formView.container.textContent).toContain('Uppdatera registrering');
+    cleanup();
+
+    // 2) Manager HistoryPage hides private note filter/column and Daily Focus archive, showing Snitt-TB/sälj instead
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(mgrPayload)));
+    const mgrHist = render(<AppProvider user={MANAGER}><HistoryPage /></AppProvider>);
+    await waitFor(() => expect(mgrHist.container.querySelector('select[aria-label="Välj historisk månad"]')).toBeTruthy());
+    fireEvent.change(mgrHist.container.querySelector('select[aria-label="Välj historisk månad"]')!, { target: { value: '2026-11' } });
+    await waitFor(() => expect(mgrHist.container.textContent).toContain('Snitt-TB/sälj'));
+    expect(mgrHist.container.textContent).not.toContain('Med anteckning');
+    expect(mgrHist.container.textContent).not.toContain('Daily Focus-arkiv');
+    cleanup();
+
+    // 3) Manager TeamPage shows Aktivitets- & täckningskontroll while Seller TeamPage keeps it exclusive to managers
+    const mgrTeam = render(<AppProvider user={MANAGER}><TeamPage /></AppProvider>);
+    await waitFor(() => expect(mgrTeam.container.textContent).toContain('Täckning & lågaktivitetsdagar'));
+    cleanup();
+
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload)));
+    const sellerTeam = render(<AppProvider user={ME}><TeamPage /></AppProvider>);
+    await waitFor(() => expect(sellerTeam.container.textContent).toContain('Topplista'));
+    expect(sellerTeam.container.textContent).not.toContain('Täckning & lågaktivitetsdagar');
+    cleanup();
+
     vi.unstubAllGlobals();
   });
 });

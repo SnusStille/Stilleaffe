@@ -5,6 +5,7 @@ import {
   buildHourlyPerformanceMatrix,
   buildMonthlyComparison,
   computeAdaptiveFunnel,
+  computeManagerCoverage,
   computeMonthlyForecast,
   computeSalesPerHourSummary,
   computeTeamVsMe,
@@ -425,6 +426,42 @@ describe('8. Matched-denominator & time-source honesty', () => {
 
     const tiny = computeAdaptiveFunnel([makeEntry('2026-11-12', 2, { calls: 3 })]);
     expect(tiny.hasReliableSample).toBe(false);
+  });
+});
+
+describe('9. computeManagerCoverage', () => {
+  it('identifies unlogged elapsed workdays and zero-sales days without fabricating gaps', () => {
+    // Nov 2026: Mon 2, Tue 3, Wed 4, Thu 5, Fri 6 => 5 workdays up to 2026-11-06
+    const sellers = [
+      {
+        username: 'stille',
+        display_name: 'Stille',
+        entries: [
+          makeEntry('2026-11-02', 4),
+          makeEntry('2026-11-04', 0),
+          makeEntry('2026-11-06', 6),
+        ],
+      },
+    ];
+    const cov = computeManagerCoverage({ sellers, monthKey: '2026-11', today: '2026-11-06' });
+    expect(cov.elapsedWorkdays).toBe(5);
+    expect(cov.totalMissingWorkdays).toBe(2);
+    expect(cov.totalZeroSalesDays).toBe(1);
+    expect(cov.overallCoveragePct).toBe(60);
+    expect(cov.sellers[0]?.missingDates).toEqual(['2026-11-03', '2026-11-05']);
+    expect(cov.sellers[0]?.zeroSalesDates).toEqual(['2026-11-04']);
+    expect(cov.sellers[0]?.lastLoggedDate).toBe('2026-11-06');
+  });
+
+  it('handles future months cleanly with null coveragePct', () => {
+    const cov = computeManagerCoverage({
+      sellers: [{ username: 'stille', display_name: 'Stille', entries: [] }],
+      monthKey: '2026-12',
+      today: '2026-11-29',
+    });
+    expect(cov.elapsedWorkdays).toBe(0);
+    expect(cov.overallCoveragePct).toBeNull();
+    expect(cov.totalMissingWorkdays).toBe(0);
   });
 });
 

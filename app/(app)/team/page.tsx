@@ -9,7 +9,7 @@ import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { TeamVsMeCard } from '@/components/team-vs-me';
-import { computeTeamVsMe } from '@/lib/analytics';
+import { computeManagerCoverage, computeTeamVsMe } from '@/lib/analytics';
 import { weekDuel } from '@/lib/analysis';
 import {
   currentMonthKey,
@@ -166,6 +166,15 @@ export default function TeamPage() {
       today,
     );
   }, [data?.team, today]);
+
+  const managerCoverage = useMemo(() => {
+    if (!isManager) return null;
+    return computeManagerCoverage({
+      sellers,
+      monthKey: selectedMonth,
+      today,
+    });
+  }, [isManager, sellers, selectedMonth, today]);
 
   if (loading) {
     return (
@@ -395,6 +404,76 @@ export default function TeamPage() {
           ))}
         </div>
       </section>
+
+      {/* Manager-only: Aktivitets- & täckningskontroll */}
+      {isManager && managerCoverage && (
+        <section className="card" aria-label="Chefens aktivitets- och täckningskontroll">
+          <div className="row-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <span className="ll-kicker gold">Chefsöversikt · Aktivitetskontroll</span>
+              <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
+                Täckning &amp; lågaktivitetsdagar i {monthLabel(selectedMonth)}
+              </h2>
+            </div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <Badge tone={managerCoverage.totalMissingWorkdays === 0 ? 'mint' : 'gold'}>
+                {managerCoverage.overallCoveragePct != null
+                  ? `${managerCoverage.overallCoveragePct}% arbetsdagar loggade`
+                  : 'Månaden har inte börjat'}
+              </Badge>
+              {managerCoverage.totalZeroSalesDays > 0 && (
+                <Badge tone="default">{managerCoverage.totalZeroSalesDays} dagar med 0 sälj</Badge>
+              )}
+            </div>
+          </div>
+
+          <div className="manager-coverage-grid">
+            {managerCoverage.sellers.map((cov) => (
+              <div key={cov.username} className="manager-coverage-card">
+                <div className="row-between" style={{ gap: 8, marginBottom: 6 }}>
+                  <strong style={{ fontSize: 14 }}>{cov.displayName}</strong>
+                  <span
+                    className="num"
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 650,
+                      color:
+                        cov.coveragePct == null
+                          ? 'var(--mu)'
+                          : cov.coveragePct >= 90
+                            ? 'var(--mint)'
+                            : 'var(--gold)',
+                    }}
+                  >
+                    {cov.elapsedWorkdays > 0 ? `${cov.loggedWorkdays}/${cov.elapsedWorkdays} dgr` : 'Ej startad'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--tx-2)', lineHeight: 1.5 }}>
+                  {cov.elapsedWorkdays === 0 ? (
+                    'Inga passerade arbetsdagar ännu.'
+                  ) : cov.missingDates.length === 0 ? (
+                    <span style={{ color: 'var(--mint)' }}>100% inrapporterad t.o.m. senaste arbetsdag.</span>
+                  ) : (
+                    <span>
+                      <b>{cov.missingDates.length} ologgade arbetsdagar:</b>{' '}
+                      {cov.missingDates.slice(-4).map((d) => dateLabel(d)).join(', ')}
+                      {cov.missingDates.length > 4 ? ` (+${cov.missingDates.length - 4} till)` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="row-between" style={{ marginTop: 8, fontSize: 11.5, color: 'var(--mu)' }}>
+                  <span>
+                    {cov.lastLoggedDate ? `Senaste logg: ${dateLabel(cov.lastLoggedDate)}` : 'Ingen logg i månaden'}
+                  </span>
+                  {cov.zeroSalesDates.length > 0 && (
+                    <span style={{ color: 'var(--gold)' }}>{cov.zeroSalesDates.length} noll-dag</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Historical Highs */}
       <section aria-label="Historiska toppnoteringar">

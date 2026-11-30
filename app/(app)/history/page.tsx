@@ -120,7 +120,9 @@ export default function HistoryPage() {
 
   const monthSales = scopedEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const monthTb = scopedEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-  const monthHours = scopedEntries.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const hourRows = scopedEntries.filter((e) => e.hours != null && Number(e.hours) > 0);
+  const monthHours = hourRows.reduce((s, e) => s + Number(e.hours || 0), 0);
+  const matchedHourSales = hourRows.reduce((s, e) => s + Number(e.sales || 0), 0);
   const goalForScope =
     effectiveScope === 'team'
       ? resolvedGoals.team
@@ -320,8 +322,10 @@ export default function HistoryPage() {
 
           <div className="history-kpi-block compact">
             <span className="ll-strip-label">Sälj / timme</span>
-            <div className="ll-strip-val">{monthHours > 0 ? f1(monthSales / monthHours) : '—'}</div>
-            <span className="ll-strip-sub">{monthHours > 0 ? `${f1(monthHours)} h arbetade` : 'Ingen tid loggad'}</span>
+            <div className="ll-strip-val">{monthHours > 0 ? f1(matchedHourSales / monthHours) : '—'}</div>
+            <span className="ll-strip-sub">
+              {monthHours > 0 ? `${f1(monthHours)} h (${hourRows.length}/${scopedEntries.length} dgr)` : 'Ingen tid loggad'}
+            </span>
           </div>
         </div>
 
@@ -352,17 +356,19 @@ export default function HistoryPage() {
                     className="input history-search-input"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Sök anteckning eller tagg…"
+                    placeholder={isManager ? 'Sök datum eller säljare…' : 'Sök anteckning eller tagg…'}
                     aria-label="Sök i registrerade dagar"
                   />
                 </div>
-                <button
-                  type="button"
-                  className={`cc-preset-btn ${onlyWithNotes ? 'on' : ''}`}
-                  onClick={() => setOnlyWithNotes((v) => !v)}
-                >
-                  Med anteckning
-                </button>
+                {!isManager && (
+                  <button
+                    type="button"
+                    className={`cc-preset-btn ${onlyWithNotes ? 'on' : ''}`}
+                    onClick={() => setOnlyWithNotes((v) => !v)}
+                  >
+                    Med anteckning
+                  </button>
+                )}
                 <div className="segmented" aria-label="Sortera dagar">
                   <button type="button" className={sortBy === 'date_desc' ? 'on' : ''} onClick={() => setSortBy('date_desc')}>
                     Nyast
@@ -413,7 +419,7 @@ export default function HistoryPage() {
                     <th className="r">TB</th>
                     <th className="r">Timmar</th>
                     <th className="r">Samtal</th>
-                    <th>Anteckning</th>
+                    {isManager ? <th className="r">Snitt-TB/sälj</th> : <th>Anteckning</th>}
                     {!isManager && <th className="r">Åtgärder</th>}
                   </tr>
                 </thead>
@@ -428,7 +434,7 @@ export default function HistoryPage() {
                           <div className="nowrap" style={{ fontWeight: 600, color: 'var(--tx)' }}>
                             {dateLabel(e.entry_date)}
                           </div>
-                          {(moodLabel || tagList.length > 0) && (
+                          {!isManager && (moodLabel || tagList.length > 0) && (
                             <div className="history-sub-meta">
                               {moodLabel && (
                                 <span className="history-mood-pill" title={`Status: ${moodLabel}`}>
@@ -447,13 +453,19 @@ export default function HistoryPage() {
                         <td className="r num" style={{ color: 'var(--mint)' }}>{fmtMoney(e.tb_sek)}</td>
                         <td className="r num">{e.hours != null ? `${f1(e.hours)} h` : '—'}</td>
                         <td className="r num">{e.calls != null ? fmt(e.calls) : '—'}</td>
-                        <td className="history-col-note">
-                          {e.note ? (
-                            <span className="history-note-text">{e.note}</span>
-                          ) : (
-                            <span className="muted">—</span>
-                          )}
-                        </td>
+                        {isManager ? (
+                          <td className="r num" style={{ color: 'var(--tx-2)' }}>
+                            {Number(e.sales || 0) > 0 ? fmtMoney(Number(e.tb_sek || 0) / Number(e.sales)) : '—'}
+                          </td>
+                        ) : (
+                          <td className="history-col-note">
+                            {e.note ? (
+                              <span className="history-note-text">{e.note}</span>
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
+                          </td>
+                        )}
                         {!isManager && (
                           <td className="r nowrap">
                             <button
@@ -555,8 +567,8 @@ export default function HistoryPage() {
         showSelectedSummary={false}
       />
 
-      {/* Streamlined Daily Focus-arkiv (kompakt & diskret när tomt, full tabell när loggar finns) */}
-      {dailyFocusHistory.length === 0 ? (
+      {/* Streamlined Daily Focus-arkiv (endast för säljare — chefer har inga personliga fokusloggar) */}
+      {!isManager && (dailyFocusHistory.length === 0 ? (
         <section className="ll-discreet-empty" aria-label="Historik för dagliga fokusmål">
           <div className="row" style={{ gap: 8 }}>
             <span className="ll-kicker">Daily Focus-arkiv</span>
@@ -600,7 +612,7 @@ export default function HistoryPage() {
             </table>
           </div>
         </section>
-      )}
+      ))}
     </div>
   );
 }
