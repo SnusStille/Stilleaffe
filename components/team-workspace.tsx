@@ -6,7 +6,6 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
-import { TiltCard } from '@/components/tilt-card';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { TeamVsMeCard } from '@/components/team-vs-me';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
@@ -430,8 +429,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
 
             <div className="stack">
               {sellerRows.map((row, idx) => (
-                <TiltCard key={row.username} maxTilt={2.5}>
-                  <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <section key={row.username} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                     <div className="row-between" style={{ flexWrap: 'wrap' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <span className={`rank-pill rank-${idx + 1}`}>#{idx + 1}</span>
@@ -439,7 +437,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
                         <div>
                           <div style={{ fontSize: 17, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 6 }}>
                             <span>{row.display_name}</span>
-                            {idx === 0 && row.sales > 0 && <Icon name="crown" size={14} style={{ color: '#fbbf24' }} />}
+                            {idx === 0 && row.sales > 0 && <Icon name="crown" size={14} style={{ color: 'var(--aqua-2)' }} />}
                             {row.username === me.username && <span style={{ fontSize: 12, color: 'var(--mu)' }}>(du)</span>}
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--mu)' }}>
@@ -449,14 +447,14 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
                           </div>
                           {row.goalNote && (
                             <div style={{ fontSize: 12, color: 'var(--tx-2)', marginTop: 3 }}>
-                              <span style={{ color: 'var(--ice)', fontWeight: 600 }}>Målnotis:</span> {row.goalNote}
+                              <span style={{ color: 'var(--aqua)', fontWeight: 600 }}>Målnotis:</span> {row.goalNote}
                             </div>
                           )}
                         </div>
                       </div>
 
                       <div className="row" style={{ gap: 8 }}>
-                        <Badge tone={row.salesPct >= 100 ? 'mint' : 'ice'}>{row.salesPct}% säljmål</Badge>
+                        <Badge tone={row.salesPct >= 100 ? 'mint' : 'aqua'}>{row.salesPct}% säljmål</Badge>
                         {(isManager || row.username === me.username) && (
                           <button
                             type="button"
@@ -469,7 +467,7 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
                       </div>
                     </div>
 
-                    <Progress value={row.salesPct} />
+                    <Progress value={row.salesPct} tone="aqua" />
 
                     <div className="ll-card-foot cols-4">
                       <div>
@@ -496,7 +494,6 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
                       </div>
                     </div>
                   </section>
-                </TiltCard>
               ))}
             </div>
           </section>
@@ -571,7 +568,46 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
             </section>
           )}
 
-          {/* Historical Highs */}
+          {/* Factual Weekly Table */}
+          {weeklyGrid && (
+            <section className="card" aria-label="Veckans tabell per säljare">
+              <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <span className="ll-kicker aqua">Arbetsvecka · {weeklyGrid.rangeLabel}</span>
+                  <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>Daglig översikt per säljare</h2>
+                </div>
+                <Badge tone="aqua">{weeklyGrid.weekKey}</Badge>
+              </div>
+              <div className="table-wrap">
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th>Säljare</th>
+                      {weeklyGrid.days.map((d) => <th key={d.date} className="r">{d.label}</th>)}
+                      <th className="r">Totalt</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {weeklyGrid.sellers.map((s, si) => (
+                      <tr key={s.username}>
+                        <td><b>{s.display_name}</b></td>
+                        {weeklyGrid.days.map((d) => (
+                          <td key={d.date} className="r num">
+                            {d.future ? '·' : d.values[si] == null ? '—' : fmt(d.values[si]!)}
+                          </td>
+                        ))}
+                        <td className="r num"><b>{fmt(s.week)}</b></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Historical Highs & Teamets analys — zero duplication with Översikt or Dashboard */}
           <section aria-label="Historiska toppnoteringar">
             <div className="row-between" style={{ marginBottom: 12 }}>
               <h2 style={{ fontSize: 16, fontWeight: 650 }}>Lagets historiska toppnoteringar</h2>
@@ -609,46 +645,6 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
             </div>
           </section>
 
-          {/* Factual Weekly Table */}
-          {weeklyGrid && (
-            <section className="card" aria-label="Veckans tabell per säljare">
-              <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                <div>
-                  <span className="ll-kicker ice">Arbetsvecka · {weeklyGrid.rangeLabel}</span>
-                  <h2 style={{ fontSize: 16, fontWeight: 650, marginTop: 3 }}>Daglig översikt per säljare</h2>
-                </div>
-                <Badge tone="ice">{weeklyGrid.weekKey}</Badge>
-              </div>
-              <div className="table-wrap">
-                <table className="tbl">
-                  <thead>
-                    <tr>
-                      <th>Säljare</th>
-                      {weeklyGrid.days.map((d) => <th key={d.date} className="r">{d.label}</th>)}
-                      <th className="r">Totalt</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {weeklyGrid.sellers.map((s, si) => (
-                      <tr key={s.username}>
-                        <td><b>{s.display_name}</b></td>
-                        {weeklyGrid.days.map((d) => (
-                          <td key={d.date} className="r num">
-                            {d.future ? '·' : d.values[si] == null ? '—' : fmt(d.values[si]!)}
-                          </td>
-                        ))}
-                        <td className="r num"><b>{fmt(s.week)}</b></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-        </>
-      ) : (
-        <>
-          {/* Teamets analys — zero duplication with Översikt or Dashboard */}
           <SalesTrendPro
             series={teamSeries}
             dailyGoalSales={resolvedGoals.team.sales_target / workdays}

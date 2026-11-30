@@ -705,7 +705,7 @@ export default function HistoryPage() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>{fmt(e.sales)} sälj</div>
-                        <div className="num" style={{ fontSize: 12.5, color: 'var(--mint)' }}>{fmtMoney(e.tb_sek)}</div>
+                        <div className="num" style={{ fontSize: 12.5, color: 'var(--aqua-2)' }}>{fmtMoney(e.tb_sek)}</div>
                       </div>
                     </div>
 

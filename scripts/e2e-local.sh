@@ -51,8 +51,8 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if a
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== Platinum 11 pages render for stille (plus /mission redirect) =="
-for p in / /month /goals /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+echo "== Platinum 12 pages render for stille (plus /mission redirect) =="
+for p in / /month /goals /stats /history /ai-coach /motivation /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 
 echo "== Julkalendern RBAC, Click-to-Open & Cron Security =="
@@ -131,7 +131,7 @@ C=$(code "$A" /api/herobase/status); check "manager /api/herobase/status → 200
 F=$(cookie_of fredland 'FredlandTest2026!')
 [ -n "$F" ]; check "fredland login ok" $?
 R=$(api "$F" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "fredland cannot write entries (403)" $?
-for p in / /month /stats /history /ai-coach /team /team/stats /team/chat /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for p in / /month /stats /history /ai-coach /motivation /team /team/stats /team/chat /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== logout =="
 LO=$(curl -s -i -X POST "$BASE/api/logout" -H "cookie: ll_session=$STILLE"); echo "$LO" | grep -qi 'll_session=;'; check "logout clears cookie" $?

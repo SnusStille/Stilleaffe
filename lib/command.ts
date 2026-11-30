@@ -109,6 +109,13 @@ export const NAV_ITEMS: NavItem[] = [
     badge: 'ai',
   },
   {
+    href: '/motivation',
+    label: 'Motivation',
+    icon: 'flame',
+    section: 'KONTO',
+    keywords: 'motivation energi citat fokus driv disciplin försäljning mentalitet inspiration',
+  },
+  {
     href: '/settings',
     label: 'Mina inställningar',
     icon: 'settings',

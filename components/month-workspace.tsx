@@ -510,10 +510,10 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
                         <span style={{ fontSize: 12.5, color: 'var(--mu)' }}>Detaljerat TB (Täckningsbidrag)</span>
                         <span style={{ fontSize: 12.5, fontWeight: 650, color: myTbPct >= 100 ? 'var(--mint)' : 'var(--tx)' }}>{myTbPct}%</span>
                       </div>
-                      <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6, color: 'var(--mint)' }}>
+                      <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 6, color: 'var(--aqua-2)' }}>
                         <AnimatedNumber value={myTb} format={(n) => fmtMoney(n)} /> <span style={{ fontSize: 13, color: 'var(--mu)', fontWeight: 500 }}>/ {fmtMoney(personalTarget.tb_target)}</span>
                       </div>
-                      <Progress value={myTbPct} />
+                      <Progress value={myTbPct} tone="aqua" />
                     </div>
                   </div>
 
@@ -727,9 +727,9 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
                   </div>
                 </div>
                 <div className="ll-dual-col ll-dual-divider">
-                  <div className="ll-dual-big" style={{ color: 'var(--mint)' }}>
-                    {salesPerHourSummary.tbPerHour != null ? fmtMoney(salesPerHourSummary.tbPerHour) : '—'}
-                  </div>
+                    <div className="ll-dual-big" style={{ color: 'var(--aqua-2)' }}>
+                      {salesPerHourSummary.tbPerHour != null ? fmtMoney(salesPerHourSummary.tbPerHour) : '—'}
+                    </div>
                   <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 2 }}>TB / arbetad timme</div>
                   <div style={{ fontSize: 11.5, color: 'var(--tx-2)', marginTop: 8 }}>
                     Snitt / affär: <b style={{ color: 'var(--tx)' }}>{benchmarks.avgTbPerSale != null ? fmtMoney(benchmarks.avgTbPerSale) : '—'}</b>
