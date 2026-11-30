@@ -42,7 +42,7 @@ import type { Entry, Goals } from '@/lib/types';
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/': { section: 'Översikt', title: 'Dashboard' },
   '/month': { section: 'Arbete', title: 'Månad' },
-  '/goals': { section: 'Arbete', title: 'Mål' },
+  '/goals': { section: 'Arbete', title: 'Mina mål' },
   '/stats': { section: 'Arbete', title: 'Månad · Analys' },
   '/history': { section: 'Arbete', title: 'Historik' },
   '/ai-coach': { section: 'Konto', title: 'AI Coach' },
@@ -52,7 +52,7 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/team/chat': { section: 'Team', title: 'Gruppchatt' },
   '/advent': { section: 'Arbete', title: 'Julkalendern' },
   '/mission': { section: 'Arbete', title: 'Julkalendern' },
-  '/settings': { section: 'Konto', title: 'Mina inställningar' },
+  '/settings': { section: 'Konto', title: 'Konto' },
 };
 
 function isMac() {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { sessionFromRequest } from '@/lib/auth';
 import {
   deleteChatMessage,
+  editChatMessage,
   listTeamChatSnapshot,
   sendChatMessage,
   toggleChatReaction,
@@ -38,7 +39,14 @@ export async function GET(req: Request) {
   try {
     const auth = await requireActiveTeamSession(req);
     if ('error' in auth && auth.error) return auth.error;
-    const snapshot = await listTeamChatSnapshot(session.username, 100);
+    const url = new URL(req.url);
+    const limitParam = Number(url.searchParams.get('limit') || 60);
+    const beforeParam = url.searchParams.get('before_id');
+    const limit = Number.isFinite(limitParam) ? Math.min(120, Math.max(10, Math.round(limitParam))) : 60;
+    const beforeId = beforeParam && Number.isSafeInteger(Number(beforeParam)) && Number(beforeParam) > 0
+      ? Number(beforeParam)
+      : null;
+    const snapshot = await listTeamChatSnapshot(session.username, limit, beforeId);
     return NextResponse.json(snapshot, { headers: noStore });
   } catch (e: any) {
     const msg = e?.message || 'okänt fel';
@@ -66,6 +74,11 @@ export async function POST(req: Request) {
     if (body?.reply_to_id != null && (!Number.isSafeInteger(Number(body.reply_to_id)) || Number(body.reply_to_id) < 1)) {
       return fail('Ogiltigt svars-id.');
     }
+  } else if (action === 'edit') {
+    if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
+    const text = String(body?.body || '').trim();
+    if (!text) return fail('Meddelandet kan inte vara tomt.');
+    if (text.length > 2000) return fail('Meddelandet får vara högst 2000 tecken.');
   } else if (action === 'react') {
     if (!Number.isSafeInteger(Number(body?.message_id)) || Number(body.message_id) < 1) return fail('Ogiltigt meddelande-id.');
     if (!body?.emoji || typeof body.emoji !== 'string') return fail('Ogiltig reaktion.');
@@ -86,6 +99,14 @@ export async function POST(req: Request) {
         reply_to_id: body?.reply_to_id ? Number(body.reply_to_id) : null,
       });
       return NextResponse.json({ ok: true, message }, { headers: noStore });
+    }
+    if (action === 'edit') {
+      const updated = await editChatMessage({
+        message_id: Number(body.message_id),
+        body: String(body.body),
+        username: session.username,
+      });
+      return NextResponse.json({ ok: true, updated }, { headers: noStore });
     }
     if (action === 'react') {
       const reactions = await toggleChatReaction({
@@ -127,7 +148,13 @@ export async function POST(req: Request) {
     return fail('Okänd chattåtgärd.');
   } catch (e: any) {
     const msg = e?.message || 'okänt fel';
-    const status = /bara ta bort dina egna/i.test(msg) ? 403 : /hittades inte/i.test(msg) ? 404 : /NEXT_PUBLIC_SUPABASE_URL|SUPABASE/i.test(msg) ? 503 : 400;
+    const status = /bara (ta bort|redigera) dina egna/i.test(msg)
+      ? 403
+      : /hittades inte/i.test(msg)
+        ? 404
+        : /NEXT_PUBLIC_SUPABASE_URL|SUPABASE/i.test(msg)
+          ? 503
+          : 400;
     return fail(msg, status);
   }
 }

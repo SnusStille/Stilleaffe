@@ -1,1006 +1,672 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { AiCoachPrism } from '@/components/platinum-backdrop';
-import { AiMarkdown } from '@/components/ai-markdown';
-import { Badge } from '@/components/ui';
-import {
-  buildAiCoachContext,
-  getAiCoachStatus,
-  getSuggestionsForRole,
-} from '@/lib/ai-coach';
-import { f1, fmt, fmtMoney, todayISO } from '@/lib/calc';
-import type { AiCoachStatus, Entry, Goals } from '@/lib/types';
+import { Badge, Skeleton } from '@/components/ui';
+import type { AiCoachStatus } from '@/lib/types';
 
-type CoachMessage = {
+type ChatMessage = {
   id: string;
   role: 'user' | 'assistant' | 'error';
   content: string;
-  ts?: string;
-  createdAt?: string;
-  model?: string | null;
+  model?: string;
+  createdAt: string;
 };
 
-function formatMsgTime(m: CoachMessage): string {
-  if (m.ts) return m.ts;
-  if (m.createdAt) {
-    try {
-      return new Date(m.createdAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-    } catch {
-      return '';
-    }
-  }
-  return '';
-}
-
-type CoachThread = {
+type ChatThread = {
   id: string;
   title: string;
-  subject?: string;
+  subject: string;
   updatedAt: string;
-  messages: CoachMessage[];
+  messages: ChatMessage[];
 };
 
-const MAX_THREADS = 16;
+type StarterQuestion = {
+  id: string;
+  title: string;
+  prompt: string;
+};
 
-function threadStorageKey(username: string, role: string): string {
-  return `ll_ai_threads:${username}:${role}`;
+const SELLER_STARTERS: StarterQuestion[] = [
+  {
+    id: 'month-pace',
+    title: 'Hur ligger jag till mot månadsmålet?',
+    prompt: 'Analysera hur jag ligger till mot mitt månadsmål i sälj och TB, och vad som krävs per kvarvarande arbetsdag.',
+  },
+  {
+    id: 'today-focus',
+    title: 'Vad bör jag fokusera på idag?',
+    prompt: 'Vad bör jag prioritera idag utifrån mina senaste registreringar, mitt dagsmål och min takt?',
+  },
+  {
+    id: 'tb-quality',
+    title: 'Var kan jag höja mitt TB?',
+    prompt: 'Gå igenom mitt snitt-TB, mina bästa dagar och var jag har störst potential att förbättra resultatet.',
+  },
+  {
+    id: 'week-plan',
+    title: 'Gör en enkel plan för veckan',
+    prompt: 'Skapa en konkret och realistisk handlingsplan för resten av arbetsveckan baserad enbart på mina faktiska siffror.',
+  },
+];
+
+const MANAGER_STARTERS: StarterQuestion[] = [
+  {
+    id: 'team-pace',
+    title: 'Hur ligger teamet till mot månadsmålet?',
+    prompt: 'Analysera teamets nuvarande takt mot månadens mål för både antal sälj och TB.',
+  },
+  {
+    id: 'team-tb',
+    title: 'Vad visar teamets snitt-TB och takt?',
+    prompt: 'Gå igenom teamets snitt-TB per affär, arbetade timmar och senaste registrerade dagar utifrån verifierad data.',
+  },
+  {
+    id: 'coach-questions',
+    title: '3 coachfrågor till nästa avstämning',
+    prompt: 'Ge mig 3 konkreta och konstruktiva coachfrågor att ta upp med säljarna baserat på våra verkliga nyckeltal.',
+  },
+  {
+    id: 'team-gaps',
+    title: 'Var tappar vi fart just nu?',
+    prompt: 'Var finns de tydligaste möjligheterna att höja veckans takt utifrån teamets aktuella siffror?',
+  },
+];
+
+const STORAGE_PREFIX = 'll_ai_coach_threads_v2';
+
+function makeId(prefix = 't') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function nowHHMM(): string {
+function makeThread(subject: string): ChatThread {
+  return {
+    id: makeId('chat'),
+    title: 'Ny konversation',
+    subject,
+    updatedAt: new Date().toISOString(),
+    messages: [],
+  };
+}
+
+function loadLocalThreads(username: string): ChatThread[] {
   try {
-    return new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    const raw = localStorage.getItem(`${STORAGE_PREFIX}:${username}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((t) => t && typeof t.id === 'string' && Array.isArray(t.messages)).slice(0, 15);
   } catch {
-    return '';
+    return [];
   }
 }
 
-function shortModelLabel(model?: string | null): string {
-  if (!model) return 'Claude';
-  return model.replace(/-\d{8}$/, '');
-}
-
-function parseSseDataLines(frame: string): string | null {
-  const lines = frame.split('\n').filter((l) => l.startsWith('data:'));
-  if (!lines.length) return null;
-  const payload = lines.map((l) => l.slice(5).replace(/^ /, '')).join('\n').trim();
-  if (!payload || payload === '[DONE]') return null;
-  return payload;
+function saveLocalThreads(username: string, threads: ChatThread[]) {
+  try {
+    localStorage.setItem(`${STORAGE_PREFIX}:${username}`, JSON.stringify(threads.slice(0, 15)));
+  } catch {}
 }
 
 export default function AiCoachPage() {
-  const { me, data, motionMode, toast } = useApp();
+  const { me, data, loading, motionMode, reducedMotion, toast } = useApp();
   const isManager = me.role === 'manager';
+  const prefersQuiet = reducedMotion || motionMode === 'quiet';
 
-  const [status, setStatus] = useState<AiCoachStatus>(() => getAiCoachStatus());
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [probing, setProbing] = useState(false);
-  const [threads, setThreads] = useState<CoachThread[]>([]);
-  const [activeThreadId, setActiveThreadId] = useState<string>('');
-  const [draft, setDraft] = useState('');
+  const sellers = useMemo(() => (data?.team || []).filter((t) => t.role === 'seller'), [data?.team]);
+  const [subject, setSubject] = useState<string>(isManager ? 'team' : me.username);
+
+  useEffect(() => {
+    if (!isManager) setSubject(me.username);
+  }, [isManager, me.username]);
+
+  const [status, setStatus] = useState<AiCoachStatus | null>(null);
+  const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [activeId, setActiveId] = useState<string>('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
-  const [streamingText, setStreamingText] = useState('');
-  const [managerScope, setManagerScope] = useState<string>('team');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [showSignals, setShowSignals] = useState(false);
-  const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [autoStick, setAutoStick] = useState(true);
+  const [streamStartTs, setStreamStartTs] = useState<number>(0);
 
   const abortRef = useRef<AbortController | null>(null);
-  const messagesBoxRef = useRef<HTMLDivElement>(null);
-  const threadEndRef = useRef<HTMLDivElement>(null);
+  const chatBottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const threadsRef = useRef<CoachThread[]>([]);
-  threadsRef.current = threads;
+  const historyMenuRef = useRef<HTMLDivElement>(null);
 
-  const storageKey = useMemo(() => threadStorageKey(me.username, me.role), [me.username, me.role]);
-  const suggestions = useMemo(() => getSuggestionsForRole(me.role), [me.role]);
-
-  // Fetch real server configuration status without leaking secrets
   useEffect(() => {
-    let alive = true;
-    setStatusLoading(true);
+    let cancelled = false;
     fetch('/api/ai-coach', { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (r) => {
-        const j = await r.json().catch(() => null);
-        if (!alive) return;
-        if (r.ok && j && typeof j.connected === 'boolean') {
-          setStatus({
-            connected: Boolean(j.connected),
-            provider: String(j.provider || 'Anthropic Claude'),
-            model: j.model ? String(j.model) : null,
-            reason: String(j.reason || ''),
-          });
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setStatusLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  // Load saved threads from local cache + Supabase per authenticated user
-  useEffect(() => {
-    let alive = true;
-    let localThreads: CoachThread[] = [];
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          localThreads = parsed.filter(
-            (t: any) => t && typeof t.id === 'string' && Array.isArray(t.messages),
-          ) as CoachThread[];
-        }
-      }
-    } catch {}
-
-    setThreads(localThreads.slice(0, MAX_THREADS));
-    setActiveThreadId(localThreads[0]?.id || '');
-
-    fetch('/api/ai-coach/threads', { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (r) => {
-        if (!r.ok) return null;
-        return r.json().catch(() => null);
-      })
-      .then((json) => {
-        if (!alive || !json || json.storage !== 'supabase' || !Array.isArray(json.threads)) return;
-        const remote = json.threads as CoachThread[];
-        if (remote.length === 0) return;
-        const map = new Map<string, CoachThread>();
-        for (const t of [...remote, ...localThreads]) {
-          const existing = map.get(t.id);
-          if (!existing || String(t.updatedAt) > String(existing.updatedAt)) {
-            map.set(t.id, t);
-          }
-        }
-        const merged = [...map.values()]
-          .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
-          .slice(0, MAX_THREADS);
-        setThreads(merged);
-        try {
-          window.localStorage.setItem(storageKey, JSON.stringify(merged));
-        } catch {}
-        setActiveThreadId((prev) => (prev && merged.some((x) => x.id === prev) ? prev : merged[0]?.id || ''));
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!cancelled && j && typeof j.connected === 'boolean') setStatus(j);
       })
       .catch(() => {});
-
     return () => {
-      alive = false;
+      cancelled = true;
     };
-  }, [storageKey]);
-
-  const syncThreadToServer = useCallback(async (thread: CoachThread) => {
-    try {
-      await fetch('/api/ai-coach/threads', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          threadId: thread.id,
-          title: thread.title,
-          subject: thread.subject || 'self',
-          messages: thread.messages,
-        }),
-      });
-    } catch {}
   }, []);
 
-  const persistThreads = useCallback(
-    (next: CoachThread[], threadToSync?: CoachThread) => {
-      const trimmed = next.slice(0, MAX_THREADS);
-      setThreads(trimmed);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(trimmed));
-      } catch {}
-      if (threadToSync) void syncThreadToServer(threadToSync);
-    },
-    [storageKey, syncThreadToServer],
-  );
+  useEffect(() => {
+    const local = loadLocalThreads(me.username);
+    if (local.length > 0) {
+      setThreads(local);
+      setActiveId(local[0].id);
+    } else {
+      const fresh = makeThread(isManager ? 'team' : me.username);
+      setThreads([fresh]);
+      setActiveId(fresh.id);
+    }
+
+    let cancelled = false;
+    fetch('/api/ai-coach/threads', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled || !j?.ok || !Array.isArray(j.threads) || j.threads.length === 0) return;
+        const remote = j.threads as ChatThread[];
+        setThreads(remote);
+        setActiveId(remote[0].id);
+        saveLocalThreads(me.username, remote);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [me.username, isManager]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (historyMenuRef.current && !historyMenuRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [historyOpen]);
 
   const activeThread = useMemo(
-    () => threads.find((t) => t.id === activeThreadId) || null,
-    [threads, activeThreadId],
+    () => threads.find((t) => t.id === activeId) || threads[0] || makeThread(subject),
+    [threads, activeId, subject],
   );
 
-  const messages = activeThread?.messages || [];
-
-  useEffect(() => {
-    if (!autoStick) return;
-    threadEndRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth', block: 'end' });
-  }, [messages.length, streamingText, streaming, autoStick]);
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
+  const persistRemoteThread = useCallback((thread: ChatThread) => {
+    if (!thread.messages.length) return;
+    fetch('/api/ai-coach/threads', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(thread),
+    }).catch(() => {});
   }, []);
 
-  function handleScrollMessages() {
-    const el = messagesBoxRef.current;
-    if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const nearBottom = distanceFromBottom < 84;
-    setAutoStick(nearBottom);
-    setShowScrollBottom(!nearBottom && el.scrollHeight > el.clientHeight + 80);
-  }
-
-  function scrollToBottom() {
-    setAutoStick(true);
-    setShowScrollBottom(false);
-    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }
-
-  const sellers = useMemo(() => (data?.team || []).filter((m) => m.role === 'seller'), [data?.team]);
-
-  const goalsByUser = useMemo(() => {
-    const map: Record<string, Goals> = {};
-    for (const m of data?.team || []) map[m.username] = m.goals;
-    return map;
-  }, [data?.team]);
-
-  const coachContext = useMemo(
-    () =>
-      buildAiCoachContext({
-        viewerRole: me.role,
-        viewerUsername: me.username,
-        viewerDisplayName: me.display_name,
-        subjectUsername: isManager ? managerScope : me.username,
-        myEntries: (data?.myEntries || []) as Entry[],
-        teamMembers: data?.team || [],
-        monthlyGoals: data?.monthlyGoals || [],
-        goalsByUser,
-        dailyFocusToday: data?.dailyFocusToday ?? null,
-        heroBaseStatus: data?.heroBaseStatus,
-        today: data?.now?.slice(0, 10) || todayISO(),
-      }),
-    [me, isManager, managerScope, data, goalsByUser],
+  const updateActiveThread = useCallback(
+    (updater: (prev: ChatThread) => ChatThread, syncRemote = false) => {
+      let updatedSnapshot: ChatThread | null = null;
+      setThreads((prevList) => {
+        const nextList = prevList.map((t) => {
+          if (t.id !== activeThread.id) return t;
+          const next = updater(t);
+          updatedSnapshot = next;
+          return next;
+        });
+        saveLocalThreads(me.username, nextList);
+        return nextList;
+      });
+      if (syncRemote && updatedSnapshot) persistRemoteThread(updatedSnapshot);
+    },
+    [activeThread.id, me.username, persistRemoteThread],
   );
 
-  async function probeLiveConnection() {
-    if (probing) return;
-    setProbing(true);
-    try {
-      const res = await fetch('/api/ai-coach?probe=1', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      const json = await res.json().catch(() => null);
-      if (json && typeof json.connected === 'boolean') {
-        setStatus({
-          connected: Boolean(json.connected),
-          provider: String(json.provider || 'Anthropic Claude'),
-          model: json.model ? String(json.model) : null,
-          reason: String(json.reason || ''),
-        });
-      }
-      if (json?.liveProbe?.ok) {
-        toast(`Anslutning verifierad (${shortModelLabel(json.liveProbe.modelUsed)}, ${json.liveProbe.latencyMs} ms).`);
-      } else {
-        toast(json?.liveProbe?.error || 'Kunde inte verifiera anslutning mot Anthropic Claude.', 'err');
-      }
-    } catch {
-      toast('Nätverksfel vid kontroll mot AI-tjänsten.', 'err');
-    } finally {
-      setProbing(false);
+  useEffect(() => {
+    const el = chatBottomRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: prefersQuiet ? 'auto' : 'smooth', block: 'end' });
     }
-  }
+  }, [activeThread.messages.length, streaming, prefersQuiet]);
 
-  function startNewChat() {
-    if (streaming) cancelGeneration();
-    setActiveThreadId('');
-    setDraft('');
-    setAutoStick(true);
+  const starters = isManager ? MANAGER_STARTERS : SELLER_STARTERS;
+  const savedNonEmptyThreads = useMemo(() => threads.filter((t) => t.messages.length > 0), [threads]);
+
+  function startNewThread() {
+    if (streaming) abortRef.current?.abort();
+    const fresh = makeThread(subject);
+    setThreads((prev) => {
+      const cleaned = prev.filter((t) => t.messages.length > 0);
+      const next = [fresh, ...cleaned].slice(0, 15);
+      saveLocalThreads(me.username, next);
+      return next;
+    });
+    setActiveId(fresh.id);
+    setHistoryOpen(false);
+    setInput('');
     textareaRef.current?.focus();
   }
 
-  function deleteThread(id: string) {
-    const next = threads.filter((t) => t.id !== id);
-    persistThreads(next);
-    if (activeThreadId === id) {
-      setActiveThreadId(next[0]?.id || '');
-    }
-    fetch(`/api/ai-coach/threads?id=${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      credentials: 'same-origin',
-    }).catch(() => {});
-  }
+  async function sendQuestion(rawText: string, replaceFromIndex?: number) {
+    const clean = rawText.trim();
+    if (!clean || streaming) return;
 
-  function cancelGeneration() {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    if (streamingText.trim() && activeThreadId) {
-      const partial: CoachMessage = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content: `${streamingText.trim()}\n\n*(Generering avbruten)*`,
-        ts: nowHHMM(),
-        model: status.model,
+    const baseMessages =
+      typeof replaceFromIndex === 'number'
+        ? activeThread.messages.slice(0, replaceFromIndex)
+        : activeThread.messages;
+
+    const userMsg: ChatMessage = {
+      id: makeId('u'),
+      role: 'user',
+      content: clean,
+      createdAt: new Date().toISOString(),
+    };
+    const assistantMsgId = makeId('a');
+    const placeholderAssistant: ChatMessage = {
+      id: assistantMsgId,
+      role: 'assistant',
+      content: '',
+      model: status?.model || undefined,
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextTitle =
+      baseMessages.length === 0 ? clean.slice(0, 48) + (clean.length > 48 ? '…' : '') : activeThread.title;
+
+    updateActiveThread((t) => ({
+      ...t,
+      title: nextTitle,
+      subject,
+      updatedAt: new Date().toISOString(),
+      messages: [...baseMessages, userMsg, placeholderAssistant],
+    }));
+
+    setInput('');
+    setStreaming(true);
+    setStreamStartTs(Date.now());
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const apiHistory = [...baseMessages, userMsg]
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    try {
+      const res = await fetch('/api/ai-coach', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'content-type': 'application/json',
+          Accept: 'text/event-stream',
+        },
+        body: JSON.stringify({
+          subject,
+          stream: true,
+          messages: apiHistory,
+        }),
+        signal: controller.signal,
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+
+      if (!res.ok || !contentType.includes('text/event-stream') || !res.body) {
+        const j = await res.json().catch(() => ({}));
+        const errText = j?.error || `Kunde inte få svar från AI Coach (${res.status}).`;
+        updateActiveThread(
+          (t) => ({
+            ...t,
+            updatedAt: new Date().toISOString(),
+            messages: t.messages.map((m) =>
+              m.id === assistantMsgId ? { ...m, role: 'error', content: errText } : m,
+            ),
+          }),
+          true,
+        );
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+      let activeModel = status?.model || undefined;
+
+      const handleEventLine = (frame: string) => {
+        const dataLines = frame
+          .split('\n')
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).replace(/^ /, ''));
+        if (!dataLines.length) return;
+        const payloadStr = dataLines.join('\n').trim();
+        if (!payloadStr || payloadStr === '[DONE]') return;
+        try {
+          const evt = JSON.parse(payloadStr);
+          if (evt?.type === 'start' && evt?.model) {
+            activeModel = String(evt.model);
+          } else if (evt?.type === 'delta' && typeof evt?.text === 'string') {
+            fullText += evt.text;
+            updateActiveThread((t) => ({
+              ...t,
+              messages: t.messages.map((m) =>
+                m.id === assistantMsgId ? { ...m, content: fullText, model: activeModel } : m,
+              ),
+            }));
+          } else if (evt?.type === 'done' && evt?.model) {
+            activeModel = String(evt.model);
+          } else if (evt?.type === 'error') {
+            throw new Error(evt.error || 'Strömningsfel från AI-tjänsten.');
+          }
+        } catch (err: any) {
+          if (err?.message && !/JSON/i.test(err.message)) {
+            throw err;
+          }
+        }
       };
-      const target = threadsRef.current.find((t) => t.id === activeThreadId);
-      if (target) {
-        const updatedThread: CoachThread = {
-          ...target,
+
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+        buffer = buffer.replace(/\r\n/g, '\n');
+
+        let sep: number;
+        while ((sep = buffer.indexOf('\n\n')) !== -1) {
+          const frame = buffer.slice(0, sep);
+          buffer = buffer.slice(sep + 2);
+          handleEventLine(frame);
+        }
+        if (done) {
+          if (buffer.trim()) handleEventLine(buffer);
+          break;
+        }
+      }
+
+      updateActiveThread(
+        (t) => ({
+          ...t,
           updatedAt: new Date().toISOString(),
-          messages: [...target.messages, partial],
-        };
-        persistThreads(
-          threadsRef.current.map((t) => (t.id === activeThreadId ? updatedThread : t)),
-          updatedThread,
+          messages: t.messages.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  content: fullText.trim() || 'Inget svar mottogs från AI Coach. Försök igen.',
+                  model: activeModel,
+                }
+              : m,
+          ),
+        }),
+        true,
+      );
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        updateActiveThread(
+          (t) => ({
+            ...t,
+            updatedAt: new Date().toISOString(),
+            messages: t.messages.map((m) =>
+              m.id === assistantMsgId && !m.content.trim()
+                ? { ...m, role: 'error', content: 'Svaret stoppades.' }
+                : m,
+            ),
+          }),
+          true,
+        );
+      } else {
+        updateActiveThread(
+          (t) => ({
+            ...t,
+            updatedAt: new Date().toISOString(),
+            messages: t.messages.map((m) =>
+              m.id === assistantMsgId
+                ? { ...m, role: 'error', content: err?.message || 'Anslutningen bröts. Försök igen.' }
+                : m,
+            ),
+          }),
+          true,
         );
       }
+    } finally {
+      abortRef.current = null;
+      setStreaming(false);
     }
-    setStreaming(false);
-    setStreamingText('');
   }
 
-  async function copyContextBrief(customPrompt?: string) {
-    const text = customPrompt
-      ? `${coachContext.contextBriefText}\n\nFRÅGA:\n${customPrompt}`
-      : coachContext.contextBriefText;
+  function regenerateAt(assistantIndex: number) {
+    for (let i = assistantIndex - 1; i >= 0; i--) {
+      if (activeThread.messages[i].role === 'user') {
+        void sendQuestion(activeThread.messages[i].content, i);
+        return;
+      }
+    }
+  }
+
+  async function copyReply(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      toast('Dataunderlaget är kopierat till urklipp.');
+      toast('Svaret kopierades.');
     } catch {
       toast('Kunde inte kopiera automatiskt.', 'err');
     }
   }
 
-  async function copyMessage(id: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600);
-    } catch {
-      toast('Kunde inte kopiera texten.', 'err');
-    }
-  }
-
-  async function copyConversation() {
-    if (!messages.length) return;
-    const formatted = messages
-      .map((m) => `${m.role === 'user' ? me.display_name : 'AI Coach'}:\n${m.content}`)
-      .join('\n\n---\n\n');
-    try {
-      await navigator.clipboard.writeText(formatted);
-      toast('Konversationen kopierades.');
-    } catch {
-      toast('Kunde inte kopiera konversationen.', 'err');
-    }
-  }
-
-  const runPrompt = useCallback(
-    async (baseMessages: CoachMessage[], targetThreadId: string, threadTitle: string) => {
-      const apiTurns = baseMessages
-        .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
-
-      if (!apiTurns.length || apiTurns[apiTurns.length - 1].role !== 'user') return;
-
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setStreaming(true);
-      setStreamingText('');
-      setAutoStick(true);
-
-      const commitMessage = (msg: CoachMessage) => {
-        const subject = isManager ? managerScope : me.username;
-        const nextThread: CoachThread = {
-          id: targetThreadId,
-          title: threadTitle,
-          subject,
-          updatedAt: new Date().toISOString(),
-          messages: [...baseMessages, msg],
-        };
-        setThreads((prev) => {
-          const exists = prev.some((t) => t.id === targetThreadId);
-          const updated = (exists
-            ? prev.map((t) => (t.id === targetThreadId ? nextThread : t))
-            : [nextThread, ...prev]
-          ).slice(0, MAX_THREADS);
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-        void syncThreadToServer(nextThread);
-      };
-
-      try {
-        const res = await fetch('/api/ai-coach', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'content-type': 'application/json',
-            accept: 'text/event-stream',
-          },
-          body: JSON.stringify({
-            messages: apiTurns,
-            subject: isManager ? managerScope : undefined,
-            stream: true,
-          }),
-          signal: controller.signal,
-        });
-
-        const contentType = res.headers.get('content-type') || '';
-
-        if (!res.ok || !contentType.includes('text/event-stream')) {
-          const json = await res.json().catch(() => ({}));
-          if (json?.connected === false) {
-            setStatus((prev) => ({
-              ...prev,
-              connected: false,
-              reason: json.error || prev.reason,
-            }));
-          }
-          commitMessage({
-            id: `e-${Date.now()}`,
-            role: 'error',
-            content: json?.error || status.reason || 'Kunde inte nå AI Coach just nu.',
-            ts: nowHHMM(),
-          });
-          return;
-        }
-
-        const reader = res.body?.getReader();
-        if (!reader) {
-          commitMessage({
-            id: `e-${Date.now()}`,
-            role: 'error',
-            content: 'Tom svarsström från AI Coach.',
-            ts: nowHHMM(),
-          });
-          return;
-        }
-
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let accumulated = '';
-        let resolvedModel = status.model;
-        let streamErr = '';
-
-        const handleEvent = (rawData: string) => {
-          let evt: any;
-          try {
-            evt = JSON.parse(rawData);
-          } catch {
-            return;
-          }
-          if (evt?.type === 'start' && evt.model) {
-            resolvedModel = String(evt.model);
-          } else if (evt?.type === 'delta' && typeof evt.text === 'string') {
-            accumulated += evt.text;
-            setStreamingText(accumulated);
-          } else if (evt?.type === 'error' && evt.error) {
-            streamErr = String(evt.error);
-          } else if (evt?.type === 'done' && evt.model) {
-            resolvedModel = String(evt.model);
-          }
-        };
-
-        while (true) {
-          const { value, done } = await reader.read();
-          buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
-          buffer = buffer.replace(/\r\n/g, '\n');
-
-          let sep: number;
-          while ((sep = buffer.indexOf('\n\n')) !== -1) {
-            const frame = buffer.slice(0, sep);
-            buffer = buffer.slice(sep + 2);
-            const raw = parseSseDataLines(frame);
-            if (raw) handleEvent(raw);
-          }
-
-          if (done) {
-            const trailing = parseSseDataLines(buffer);
-            if (trailing) handleEvent(trailing);
-            break;
-          }
-        }
-
-        if (streamErr && !accumulated.trim()) {
-          commitMessage({
-            id: `e-${Date.now()}`,
-            role: 'error',
-            content: streamErr,
-            ts: nowHHMM(),
-          });
-        } else {
-          setStatus((prev) => ({ ...prev, connected: true, model: resolvedModel || prev.model }));
-          commitMessage({
-            id: `a-${Date.now()}`,
-            role: 'assistant',
-            content: accumulated.trim() || 'Inget svar mottogs från AI-modellen.',
-            ts: nowHHMM(),
-            model: resolvedModel,
-          });
-        }
-      } catch (err: any) {
-        if (err?.name !== 'AbortError') {
-          commitMessage({
-            id: `e-${Date.now()}`,
-            role: 'error',
-            content: 'Anslutningen bröts. Försök igen om en stund.',
-            ts: nowHHMM(),
-          });
-        }
-      } finally {
-        abortRef.current = null;
-        setStreaming(false);
-        setStreamingText('');
-      }
-    },
-    [isManager, managerScope, me.username, status.model, status.reason, storageKey, syncThreadToServer],
-  );
-
-  async function sendPrompt(rawText: string) {
-    const clean = rawText.trim();
-    if (!clean || streaming) return;
-
-    const userMsg: CoachMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      content: clean,
-      ts: nowHHMM(),
-    };
-
-    const existingThread = activeThread;
-    const threadId = existingThread?.id || `th-${Date.now()}`;
-    const title = existingThread?.title || (clean.length > 44 ? `${clean.slice(0, 44)}…` : clean);
-    const nextMessages = [...(existingThread?.messages || []), userMsg];
-
-    const nextThread: CoachThread = {
-      id: threadId,
-      title,
-      subject: isManager ? managerScope : me.username,
-      updatedAt: new Date().toISOString(),
-      messages: nextMessages,
-    };
-
-    const nextThreads = existingThread
-      ? threads.map((t) => (t.id === threadId ? nextThread : t))
-      : [nextThread, ...threads];
-
-    persistThreads(nextThreads, nextThread);
-    setActiveThreadId(threadId);
-    setDraft('');
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
-
-    await runPrompt(nextMessages, threadId, title);
-  }
-
-  async function regenerateAt(messageIndex: number) {
-    if (!activeThread || streaming) return;
-    let userIdx = messageIndex;
-    while (userIdx >= 0 && activeThread.messages[userIdx]?.role !== 'user') {
-      userIdx -= 1;
-    }
-    if (userIdx < 0) return;
-    const truncated = activeThread.messages.slice(0, userIdx + 1);
-    const updatedThread: CoachThread = {
-      ...activeThread,
-      messages: truncated,
-      updatedAt: new Date().toISOString(),
-    };
-    persistThreads(
-      threads.map((t) => (t.id === activeThread.id ? updatedThread : t)),
-      updatedThread,
+  if (loading) {
+    return (
+      <div className="ll-page ai-clean-page">
+        <Skeleton height={48} />
+        <Skeleton height={380} />
+      </div>
     );
-    await runPrompt(truncated, activeThread.id, activeThread.title);
   }
+
+  const isConnected = status ? status.connected : true;
+  const hasMessages = activeThread.messages.length > 0;
 
   return (
-    <div className="ll-page">
-      <header className="ll-header">
-        <div>
-          <span className="ll-kicker aqua">KONTO · PERSONLIG COACHING</span>
-          <h1 className="ll-title" style={{ marginTop: 6 }}>AI Coach</h1>
-          <p className="ll-subtitle">
-            Analysera resultat, hitta förbättringsområden och planera pass utifrån din verifierade Label Lab-data.
-          </p>
-        </div>
-
-        <div className="ll-actions">
-          {isManager && sellers.length > 0 && (
+    <div className="ll-page ai-clean-page">
+      {/* Minimal topp-rad utan sidopaneler eller brussiffror */}
+      <div className="ai-topbar">
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <Badge tone={isConnected ? 'mint' : 'gold'}>
+            {status ? (isConnected ? `Ansluten · ${status.model}` : 'Saknar AI-nyckel') : 'Ansluter…'}
+          </Badge>
+          {isManager && (
             <select
               className="select"
-              value={managerScope}
-              onChange={(e) => setManagerScope(e.target.value)}
-              aria-label="Välj datakontext"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              aria-label="Välj coachingperspektiv"
+              style={{ minHeight: 32, padding: '4px 10px', fontSize: 12.5 }}
             >
-              <option value="team">Hela teamet (aggregerat)</option>
+              <option value="team">Hela teamet</option>
               {sellers.map((s) => (
                 <option key={s.username} value={s.username}>
-                  {s.display_name} (offentliga KPI:er)
+                  {s.display_name}
                 </option>
               ))}
             </select>
           )}
-          <Badge tone={status.connected ? 'aqua' : 'gold'}>
-            {statusLoading
-              ? 'Kontrollerar…'
-              : status.connected
-                ? `Ansluten · ${shortModelLabel(status.model)}`
-                : 'Nyckel saknas i miljö'}
-          </Badge>
-          {status.connected && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={() => void probeLiveConnection()}
-              disabled={probing || streaming}
-              title="Gör ett skarpt testanrop mot Anthropic Claude"
-            >
-              <Icon name="refresh" size={13} /> {probing ? 'Testar…' : 'Testa AI'}
+        </div>
+
+        <div className="row" style={{ gap: 8 }}>
+          {savedNonEmptyThreads.length > 0 && (
+            <div ref={historyMenuRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost"
+                onClick={() => setHistoryOpen((v) => !v)}
+              >
+                <Icon name="history" size={13} /> Tidigare ({savedNonEmptyThreads.length})
+              </button>
+              {historyOpen && (
+                <div className="ai-history-popover" role="menu" aria-label="Tidigare chattar">
+                  {savedNonEmptyThreads.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`ai-history-item ${t.id === activeThread.id ? 'on' : ''}`}
+                      onClick={() => {
+                        setActiveId(t.id);
+                        setHistoryOpen(false);
+                      }}
+                    >
+                      <span>{t.title}</span>
+                      <small>{t.messages.filter((m) => m.role === 'user').length} frågor</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {hasMessages && (
+            <button type="button" className="btn btn-xs btn-ghost" onClick={startNewThread}>
+              <Icon name="plus" size={13} /> Ny chatt
             </button>
           )}
         </div>
-      </header>
+      </div>
 
-      {!statusLoading && !status.connected && (
-        <div className="ai-status-banner" role="status">
-          <div className="ai-status-dot" />
-          <div style={{ flex: 1 }}>
-            <strong>{status.reason}</strong>
-            <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
-              {status.provider} använder serverns miljövariabel <code>ANTHROPIC_API_KEY</code> (konfigurerad för Produktion i Vercel). Lägg till nyckeln i <code>.env.local</code> eller i Vercel-miljön (Production &amp; Preview) för live-chatt.
-            </div>
-          </div>
-          <span className="tag">{status.provider}</span>
+      {status && !status.connected && (
+        <div className="auth-alert" role="status">
+          <Icon name="alert-circle" size={15} />
+          <span>{status.reason}</span>
         </div>
       )}
 
-      <div className="ai-layout">
-        {/* Vänster: RBAC-verifierad kontext & Konversationshistorik */}
-        <aside className="stack ai-sidebar-col" style={{ gap: 16 }}>
-          <section className="card ai-context-card">
-            <div className="ai-prism-row">
-              <AiCoachPrism quiet={motionMode === 'quiet'} />
-              <div>
-                <div className="kicker">Verifierat dataunderlag</div>
-                <div style={{ fontSize: 15, fontWeight: 650, marginTop: 4 }}>{coachContext.scopeLabel}</div>
-                <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>
-                  {isManager
-                    ? 'Endast offentliga team-KPI:er — privata anteckningar delas aldrig.'
-                    : 'Dina egna siffror, mål och fokus — strikt privat.'}
-                </p>
-              </div>
+      {/* Fokuserad coaching-chatt */}
+      <section className="ai-focus-shell" aria-label="Din personliga säljcoach">
+        {!hasMessages ? (
+          <div className="ai-welcome-stage">
+            <div className="ai-welcome-prism" aria-hidden="true">
+              <AiCoachPrism quiet={prefersQuiet} />
             </div>
+            <h1 className="ai-welcome-title">Din personliga säljcoach</h1>
+            <p className="ai-welcome-desc">
+              Lugn och konkret coaching som alltid utgår från dina verkliga sälj, ditt TB och dina mål.
+            </p>
 
-            <div className="ll-kv-list" style={{ marginTop: 14 }}>
-              <div className="ll-kv">
-                <span>Sälj i månaden ({coachContext.salesPct}%)</span>
-                <b>{fmt(coachContext.sales)} / {fmt(coachContext.salesTarget)} st</b>
-              </div>
-              <div className="ll-kv">
-                <span>TB i månaden ({coachContext.tbPct}%)</span>
-                <b style={{ color: 'var(--aqua-2)' }}>{fmtMoney(coachContext.tb)}</b>
-              </div>
-              <div className="ll-kv">
-                <span>Behov / arbetsdag ({coachContext.remainingWorkdays} kvar)</span>
-                <b>{coachContext.neededSalesPerDay != null ? `${f1(coachContext.neededSalesPerDay)} st/dag` : '—'}</b>
-              </div>
-              <div className="ll-kv">
-                <span>Sälj / arbetad timme</span>
-                <b>{coachContext.salesPerHour != null ? f1(coachContext.salesPerHour) : '—'}</b>
-              </div>
-              <div className="ll-kv">
-                <span>Konvertering</span>
-                <b>{coachContext.hasReliableConversion && coachContext.conversionPct != null ? `${f1(coachContext.conversionPct)}%` : 'Tunt underlag'}</b>
-              </div>
-            </div>
-
-            {coachContext.recommendations.length > 0 && (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--bd)' }}>
+            <div className="ai-starter-grid" role="group" aria-label="Startfrågor">
+              {starters.map((s) => (
                 <button
+                  key={s.id}
                   type="button"
-                  className="btn btn-xs btn-ghost"
-                  style={{ width: '100%', justifyContent: 'space-between' }}
-                  onClick={() => setShowSignals((v) => !v)}
-                  aria-expanded={showSignals}
+                  className="ai-starter-btn"
+                  disabled={!isConnected || streaming}
+                  onClick={() => void sendQuestion(s.prompt)}
                 >
-                  <span>Databaserade signaler ({coachContext.recommendations.length})</span>
-                  <Icon name={showSignals ? 'chevron-up' : 'chevron-down'} size={13} />
+                  <span>{s.title}</span>
+                  <Icon name="arrow-right" size={14} />
                 </button>
-                {showSignals && (
-                  <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-                    {coachContext.recommendations.map((rec) => (
-                      <div key={rec.id} className="ai-roadmap-item">
-                        <div className="ll-kicker" style={{ fontSize: 9.5 }}>{rec.area}</div>
-                        <div style={{ fontSize: 12.5, fontWeight: 650, marginTop: 2 }}>{rec.title}</div>
-                        <p className="muted" style={{ fontSize: 11.5, margin: '3px 0 0', lineHeight: 1.45 }}>{rec.detail}</p>
-                      </div>
-                    ))}
-                    {!isManager && !coachContext.todayFocusText && (
-                      <Link href="/" className="btn btn-xs btn-ghost">
-                        <Icon name="target" size={12} /> Sätt dagens fokus på Dashboard →
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* Sparade konversationer */}
-          <section className="card" aria-label="Konversationshistorik">
-            <div className="row-between" style={{ marginBottom: 10 }}>
-              <span className="ll-kicker">Konversationer</span>
-              <button type="button" className="btn btn-xs btn-primary" onClick={startNewChat}>
-                <Icon name="plus" size={12} /> Ny chatt
-              </button>
-            </div>
-            {threads.length === 0 ? (
-              <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                Dina tidigare coach-samtal sparas automatiskt här per konto.
-              </p>
-            ) : (
-              <div className="ai-history-list">
-                {threads.map((t) => (
-                  <div key={t.id} className={`ai-history-item ${t.id === activeThreadId ? 'on' : ''}`}>
-                    <button
-                      type="button"
-                      className="ai-history-btn"
-                      onClick={() => !streaming && setActiveThreadId(t.id)}
-                      title={t.title}
-                    >
-                      <span className="ai-history-title">{t.title}</span>
-                      <span className="ai-history-meta">{t.messages.length} inlägg</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="ai-history-del"
-                      onClick={() => deleteThread(t.id)}
-                      aria-label={`Ta bort ${t.title}`}
-                      title="Ta bort konversation"
-                    >
-                      <Icon name="x" size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </aside>
-
-        {/* Höger: AI Chat Studio */}
-        <section className="card ai-chat-panel" aria-label="AI Coach konversationsyta">
-          <div className="ai-chat-head">
-            <div className="row" style={{ gap: 10, minWidth: 0 }}>
-              <div className="ai-avatar">
-                <Icon name="ai" size={16} />
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {activeThread ? activeThread.title : 'Ny coaching-session'}
-                </div>
-                <div className="muted" style={{ fontSize: 11.5 }}>
-                  {streaming
-                    ? 'Analyserar dina siffror och skriver svar…'
-                    : status.connected
-                      ? `${status.provider} · Verifierad ${coachContext.scopeLabel}`
-                      : 'Väntar på API-nyckel i miljön'}
-                </div>
-              </div>
-            </div>
-
-            <div className="row" style={{ gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
-              {threads.length > 0 && (
-                <select
-                  className="ai-thread-select"
-                  value={activeThreadId || ''}
-                  onChange={(e) => {
-                    if (streaming) return;
-                    if (e.target.value === '') startNewChat();
-                    else setActiveThreadId(e.target.value);
-                  }}
-                  aria-label="Byt konversation"
-                  title="Välj tidigare konversation"
-                >
-                  <option value="">Ny coaching-session</option>
-                  {threads.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title.length > 26 ? `${t.title.slice(0, 26)}…` : t.title} ({t.messages.length})
-                    </option>
-                  ))}
-                </select>
-              )}
-              {messages.length > 0 && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => void copyConversation()}
-                    title="Kopiera hela chatten"
-                  >
-                    <Icon name="copy" size={13} /> Chatt
-                  </button>
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={startNewChat} disabled={streaming}>
-                    <Icon name="plus" size={13} /> Ny chatt
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost"
-                onClick={() => void copyContextBrief(draft.trim() || undefined)}
-              >
-                <Icon name="copy" size={13} /> Kopiera underlag
-              </button>
+              ))}
             </div>
           </div>
-
-          <div
-            ref={messagesBoxRef}
-            className="ai-messages"
-            onScroll={handleScrollMessages}
-          >
-            {messages.length === 0 && !streaming ? (
-              <div className="ai-empty">
-                <div className="ai-empty-badge">
-                  <Icon name="sparkles" size={18} />
-                </div>
-                <h3>Vad vill du vässa idag, {me.display_name}?</h3>
-                <p className="muted" style={{ maxWidth: 460, margin: '6px auto 18px', fontSize: 13 }}>
-                  Ställ en egen fråga nedan eller starta med ett av förslagen. AI Coachen skiljer alltid på fakta, beräkningar och uppskattningar.
-                </p>
-
-                <div className="ai-suggestions-grid">
-                  {suggestions.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className="ai-suggestion-btn"
-                      onClick={() => void sendPrompt(s.prompt)}
-                    >
-                      <span className="ll-kicker aqua" style={{ fontSize: 9.5 }}>{s.categoryLabel}</span>
-                      <span className="ai-suggestion-title">{s.title}</span>
-                      <span className="ai-suggestion-text">{s.prompt}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="ai-thread">
-                {messages.map((m, idx) => (
-                  <div key={`${m.id}-${idx}`} className={`ai-msg ${m.role}`}>
-                    <div className="ai-msg-meta">
-                      <span>
-                        {m.role === 'user'
-                          ? me.display_name
-                          : m.role === 'error'
-                            ? 'Kunde inte svara'
-                            : 'Label Lab AI Coach'}
-                      </span>
-                      {m.role === 'assistant' && m.model && (
-                        <span className="ai-model-tag">{shortModelLabel(m.model)}</span>
-                      )}
-                      {formatMsgTime(m) && <span>{formatMsgTime(m)}</span>}
+        ) : (
+          <div className="ai-messages-scroll">
+            {activeThread.messages.map((m, idx) => {
+              if (m.role === 'user') {
+                return (
+                  <div key={m.id} className="ai-msg-row is-user">
+                    <div className="ai-user-bubble">{m.content}</div>
+                  </div>
+                );
+              }
+              if (m.role === 'error') {
+                return (
+                  <div key={m.id} className="ai-msg-row is-assistant">
+                    <div className="auth-alert" role="alert" style={{ width: '100%' }}>
+                      <Icon name="alert-circle" size={15} />
+                      <span>{m.content}</span>
                     </div>
-
-                    <div className="ai-msg-bubble">
-                      {m.role === 'assistant' ? (
-                        <AiMarkdown content={m.content} />
-                      ) : (
-                        <span style={{ whiteSpace: 'pre-wrap' }}>{m.content}</span>
-                      )}
+                  </div>
+                );
+              }
+              const isLastStreaming = streaming && idx === activeThread.messages.length - 1;
+              return (
+                <div key={m.id} className="ai-msg-row is-assistant">
+                  <div className="ai-assistant-card">
+                    <div className="ai-assistant-head">
+                      <span className="ll-kicker aqua">Säljcoach</span>
+                      {m.model && <span className="muted" style={{ fontSize: 11 }}>{m.model}</span>}
                     </div>
-
-                    {(m.role === 'assistant' || m.role === 'error') && !streaming && (
+                    <div className="ai-md">
+                      {m.content ? (
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                      ) : isLastStreaming ? (
+                        <div className="ai-typing-line">
+                          <span className="live-dot aqua" /> Läser dina siffror…
+                        </div>
+                      ) : null}
+                    </div>
+                    {!isLastStreaming && m.content && (
                       <div className="ai-msg-actions">
-                        {m.role === 'assistant' && (
-                          <button
-                            type="button"
-                            className="ai-msg-act-btn"
-                            onClick={() => void copyMessage(m.id, m.content)}
-                          >
-                            <Icon name={copiedId === m.id ? 'check' : 'copy'} size={12} />
-                            {copiedId === m.id ? 'Kopierad' : 'Kopiera'}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="ai-msg-act-btn"
-                          onClick={() => void regenerateAt(idx)}
-                        >
-                          <Icon name="refresh" size={12} />
-                          {m.role === 'error' ? 'Försök igen' : 'Regenerera'}
+                        <button type="button" className="btn btn-xs btn-ghost" onClick={() => void copyReply(m.content)}>
+                          <Icon name="copy" size={12} /> Kopiera
+                        </button>
+                        <button type="button" className="btn btn-xs btn-ghost" onClick={() => regenerateAt(idx)}>
+                          <Icon name="refresh" size={12} /> Regenerera
                         </button>
                       </div>
                     )}
                   </div>
-                ))}
-
-                {streaming && (
-                  <div className="ai-msg assistant" key="streaming-turn">
-                    <div className="ai-msg-meta">
-                      <span>Label Lab AI Coach</span>
-                      <span className="ai-typing-label">
-                        <span className="ai-typing-dot" /> Skriver…
-                      </span>
-                    </div>
-                    <div className="ai-msg-bubble">
-                      {streamingText ? (
-                        <div key="stream-md" className="ai-stream-wrap">
-                          <AiMarkdown content={streamingText} />
-                          <span className="ai-stream-cursor" aria-hidden="true" />
-                        </div>
-                      ) : (
-                        <div key="stream-wait" className="ai-thinking">
-                          <span className="ai-typing-dot" />
-                          <span>Läser verifierade siffror för {coachContext.scopeLabel}…</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div ref={threadEndRef} />
-              </div>
-            )}
-
-            {showScrollBottom && (
-              <button
-                type="button"
-                className="ai-scroll-bottom"
-                onClick={scrollToBottom}
-                aria-label="Hoppa till senaste meddelandet"
-              >
-                <Icon name="chevron-down" size={14} /> Senaste
-              </button>
-            )}
+                </div>
+              );
+            })}
+            <div ref={chatBottomRef} />
           </div>
+        )}
 
-          <form
-            className="ai-composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendPrompt(draft);
+        <form
+          className="ai-clean-composer"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendQuestion(input);
+          }}
+        >
+          <textarea
+            ref={textareaRef}
+            className="ai-textarea"
+            rows={2}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void sendQuestion(input);
+              }
             }}
-          >
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              className="ai-textarea"
-              placeholder="Skriv en fråga till AI Coach… (Enter skickar, Shift+Enter ger ny rad)"
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                e.target.style.height = 'auto';
-                e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape' && streaming) {
-                  e.preventDefault();
-                  cancelGeneration();
-                  return;
-                }
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void sendPrompt(draft);
-                }
-              }}
-              maxLength={2200}
-              disabled={streaming}
-            />
-            {streaming ? (
-              <button type="button" className="btn btn-danger" onClick={cancelGeneration}>
-                <Icon name="x" size={15} /> Avbryt
-              </button>
-            ) : (
-              <button type="submit" className="btn btn-primary" disabled={!draft.trim()}>
-                <Icon name="send" size={15} /> Skicka
-              </button>
-            )}
-          </form>
-        </section>
-      </div>
+            placeholder={isConnected ? 'Ställ en fråga till din säljcoach…' : 'ANTHROPIC_API_KEY saknas…'}
+            disabled={!isConnected || streaming}
+            aria-label="Fråga till din personliga säljcoach"
+          />
+          <div className="ai-composer-foot">
+            <span className="muted" style={{ fontSize: 11.5 }}>
+              {streaming
+                ? `Svarar… (${Math.max(1, Math.round((Date.now() - streamStartTs) / 1000))}s)`
+                : 'Enter skickar · Shift+Enter ny rad'}
+            </span>
+            <div className="row" style={{ gap: 8 }}>
+              {streaming ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => abortRef.current?.abort()}
+                >
+                  Stoppa
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="btn btn-sm btn-primary"
+                  disabled={!isConnected || !input.trim()}
+                >
+                  Skicka <Icon name="arrow-right" size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

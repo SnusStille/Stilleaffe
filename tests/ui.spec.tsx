@@ -544,12 +544,13 @@ describe('Platinum Refinement 2.0 invariants', () => {
     await waitFor(() => expect(monthView.container.textContent).toContain('What-If Simulator'));
     cleanup();
 
-    // 3. History: clean Anteckning column, no mood emojis, discreet empty Daily Focus-arkiv
+    // 3. History: clean columns (Datum, Sälj, TB, Timmar, Anteckning, Redigera), zero mood emojis, zero Historisk resultatutveckling & zero Daily Focus-arkiv
     const histView = render(<AppProvider user={ME}><HistoryPage /></AppProvider>);
     await waitFor(() => expect(histView.container.textContent).toContain('Kanonbra kundsamtal med tydligt avslut'));
-    expect(histView.container.textContent).toContain('Månadssammanfattning');
-    expect(histView.container.textContent).toContain('På topp');
-    expect(histView.container.textContent).toContain('0 sparade dagar');
+    expect(histView.container.textContent).toContain('Registrerade dagar');
+    expect(histView.container.textContent).not.toContain('Historisk resultatutveckling');
+    expect(histView.container.textContent).not.toContain('Daily Focus-arkiv');
+    expect(histView.container.textContent).not.toContain('0 sparade dagar');
     for (const emoji of ['🔥', '🙂', '😐', '😴', '😫']) {
       expect(histView.container.textContent).not.toContain(emoji);
     }
@@ -672,11 +673,32 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(teamView.container.textContent).not.toContain('Team vs Jag');
     cleanup();
 
-    // AI Coach: honest disconnected state when key is missing + databaserade signaler + Kopiera underlag
+    // AI Coach: pure personal coaching chat, honest disconnected state when key is missing, 4 one-click starter questions, zero clutter sidebars
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/ai-coach') {
+        return new Response(
+          JSON.stringify({
+            connected: false,
+            provider: 'Anthropic Claude',
+            model: 'claude-sonnet-4-5-20250929',
+            source: 'none',
+            reason: 'ANTHROPIC_API_KEY saknas i denna miljö.',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.startsWith('/api/ai-coach/threads')) {
+        return new Response(JSON.stringify({ ok: true, threads: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(payload));
+    });
     const aiView = render(<AppProvider user={ME}><AiCoachPage /></AppProvider>);
     await waitFor(() => expect(aiView.container.textContent).toContain('ANTHROPIC_API_KEY saknas'));
-    expect(aiView.container.textContent).toContain('Databaserade signaler');
-    expect(aiView.container.textContent).toContain('Kopiera underlag');
+    expect(aiView.container.textContent).toContain('Din personliga säljcoach');
+    expect(aiView.container.querySelectorAll('.ai-starter-btn').length).toBe(4);
+    expect(aiView.container.textContent).not.toContain('Databaserade signaler');
+    expect(aiView.container.textContent).not.toContain('Kopiera underlag');
     cleanup();
 
     // AI Coach Live Streaming Studio: connects when API reports connected: true, streams SSE Markdown reply & saves thread
@@ -871,7 +893,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     await waitFor(() => expect(nc.container.querySelector('.notif-dot-badge')).toBeNull());
     cleanup();
 
-    // 4) HistoryPage TanStack DataGrid supports column toggle, compact density, and column header sorting
+    // 4) HistoryPage clean table supports month filtering and column header sorting without DataGrid clutter
     const histPayload = {
       me: ME,
       team: [
@@ -899,16 +921,12 @@ describe('Platinum Refinement 2.0 invariants', () => {
     await waitFor(() => expect(hist.container.querySelector('select[aria-label="Välj historisk månad"]')).toBeTruthy());
     fireEvent.change(hist.container.querySelector('select[aria-label="Välj historisk månad"]')!, { target: { value: '2026-11' } });
     await waitFor(() => expect(hist.container.querySelector('.tbl-history')).toBeTruthy());
-
-    // Toggle density compact/comfortable
-    fireEvent.click(hist.getByText('Kompakt'));
-    expect(hist.container.querySelector('.tbl-history.is-compact')).toBeTruthy();
-
-    // Toggle Kolumner popover & hide Samtal column
-    fireEvent.click(hist.getByText('Kolumner'));
-    const checkbox = hist.container.querySelector('.datagrid-col-pop input[type="checkbox"]') as HTMLInputElement;
-    expect(checkbox).toBeTruthy();
-    fireEvent.click(checkbox);
+    expect(hist.container.textContent).toContain('Datum');
+    expect(hist.container.textContent).toContain('Sälj');
+    expect(hist.container.textContent).toContain('TB');
+    expect(hist.container.textContent).toContain('Timmar');
+    expect(hist.container.textContent).toContain('Anteckning');
+    fireEvent.click(hist.getByRole('button', { name: /Sälj/ }));
     cleanup();
     vi.unstubAllGlobals();
   });
@@ -934,15 +952,16 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.textContent).toContain('KONTO');
     expect(nav?.textContent).not.toContain('PERSONLIGT');
     expect(nav?.querySelectorAll('a.nav-item').length).toBe(10);
-    expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mål');
+    expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mina mål');
     expect(nav?.querySelector('a[href="/motivation"]')?.textContent).toContain('Motivation');
+    expect(nav?.querySelector('a[href="/settings"]')?.textContent).toContain('Konto');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();
     cleanup();
     vi.unstubAllGlobals();
   });
 
-  it('GoalsPage (/goals) manages Month, Week and Day goals and saves via /api/monthly-goals & /api/goals', async () => {
+  it('GoalsPage (/goals) renders unified Mina mål + Smart måltakt without STEG 1-3 clutter and saves via /api/monthly-goals & /api/goals', async () => {
     const today = todayISO();
     const { default: GoalsPage } = await import('@/app/(app)/goals/page');
     const calls: { url: string; body: any }[] = [];
@@ -968,10 +987,12 @@ describe('Platinum Refinement 2.0 invariants', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const view = render(<AppProvider user={ME}><GoalsPage /></AppProvider>);
-    await waitFor(() => expect(view.container.textContent).toContain('Mål för månad, vecka & dag'));
-    expect(view.container.textContent).toContain('STEG 1 · MÅNAD');
-    expect(view.container.textContent).toContain('STEG 2 · VECKA');
-    expect(view.container.textContent).toContain('STEG 3 · DAG');
+    await waitFor(() => expect(view.container.textContent).toContain('Planera din månad, vecka och arbetsdag på ett ställe.'));
+    expect(view.container.textContent).toContain('Mina mål');
+    expect(view.container.textContent).toContain('Smart måltakt');
+    expect(view.container.textContent).not.toContain('STEG 1 · MÅNAD');
+    expect(view.container.textContent).not.toContain('STEG 2 · VECKA');
+    expect(view.container.textContent).not.toContain('STEG 3 · DAG');
 
     const monthSalesInput = view.container.querySelector('#goal-month-sales') as HTMLInputElement;
     const weekSalesInput = view.container.querySelector('#goal-week-sales') as HTMLInputElement;
@@ -985,7 +1006,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     fireEvent.change(daySalesInput, { target: { value: '8' } });
 
     await act(async () => {
-      fireEvent.click(view.getByText('Spara alla mål'));
+      fireEvent.click(view.getByText('Spara Mina mål'));
     });
 
     await waitFor(() => expect(calls.some((c) => c.url === '/api/monthly-goals')).toBe(true));

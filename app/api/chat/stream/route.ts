@@ -44,6 +44,7 @@ export async function GET(req: Request) {
             snap.messages.length,
             snap.messages[snap.messages.length - 1]?.id || 0,
             snap.messages.filter((m) => Boolean(m.deleted_at)).length,
+            snap.messages.map((m) => m.edited_at || '').join(','),
             snap.unreadCount,
             snap.lastReadId,
             snap.muted ? 1 : 0,
