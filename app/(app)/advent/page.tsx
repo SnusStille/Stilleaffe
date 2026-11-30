@@ -32,7 +32,7 @@ export default function JulkalendernPage() {
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">ARBETE · MÅNDAG–FREDAG</span>
+          <span className="ll-kicker aqua">PERSONLIGT · MÅNDAG–FREDAG</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>
             Julkalendern
           </h1>

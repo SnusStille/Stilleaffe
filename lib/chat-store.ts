@@ -10,9 +10,10 @@ const TYPING_WINDOW_MS = 6_000;
 
 const CHAT_FALLBACK_PREFIX = 'team_chat_msg:';
 const READ_FALLBACK_PREFIX = 'team_chat_read:';
+const PINNED_SETTING_KEY = 'team_chat_pinned_ids';
 
 type ChatEventPayload = {
-  type: 'message' | 'reaction' | 'edit' | 'delete' | 'presence' | 'read';
+  type: 'message' | 'reaction' | 'edit' | 'delete' | 'presence' | 'read' | 'pin';
   ts: string;
 };
 
@@ -81,6 +82,7 @@ export async function listTeamChatSnapshot(
   lastReadId: number;
   muted: boolean;
   hasMore: boolean;
+  pinnedIds: number[];
 }> {
   const sb = admin();
   const users = await getUsers();
@@ -101,8 +103,22 @@ export async function listTeamChatSnapshot(
   let rawReads: any[] = [];
   let hasMore = false;
   let useFallback = false;
+  let pinnedIds: number[] = [];
 
-  const [msgRes, readRes] = await Promise.all([msgQuery, sb.from('team_chat_reads').select('*')]);
+  const [msgRes, readRes, pinRes] = await Promise.all([
+    msgQuery,
+    sb.from('team_chat_reads').select('*'),
+    sb.from('app_settings').select('value').eq('key', PINNED_SETTING_KEY).maybeSingle(),
+  ]);
+
+  if (!pinRes?.error && pinRes?.data?.value) {
+    try {
+      const parsed = JSON.parse(String(pinRes.data.value));
+      if (Array.isArray(parsed)) {
+        pinnedIds = parsed.map((n) => Number(n)).filter((n) => Number.isSafeInteger(n) && n > 0);
+      }
+    } catch {}
+  }
 
   if (msgRes.error && isMissingTable(msgRes.error)) {
     useFallback = true;
@@ -125,7 +141,14 @@ export async function listTeamChatSnapshot(
     const reads: any[] = [];
     for (const row of settings || []) {
       const k = String(row.key || '');
-      if (k.startsWith(CHAT_FALLBACK_PREFIX)) {
+      if (k === PINNED_SETTING_KEY && row.value) {
+        try {
+          const parsed = JSON.parse(String(row.value));
+          if (Array.isArray(parsed)) {
+            pinnedIds = parsed.map((n) => Number(n)).filter((n) => Number.isSafeInteger(n) && n > 0);
+          }
+        } catch {}
+      } else if (k.startsWith(CHAT_FALLBACK_PREFIX)) {
         try {
           const parsed = JSON.parse(String(row.value));
           msgs.push(parsed);
@@ -164,12 +187,15 @@ export async function listTeamChatSnapshot(
     }
   }
 
+  const pinnedSet = new Set(pinnedIds);
+
   const messages: ChatMessage[] = rawMsgs.map((m) => {
     const sender = userMap.get(m.sender_username);
     const parent = m.reply_to_id ? byId.get(Number(m.reply_to_id)) : null;
     const parentSender = parent ? userMap.get(parent.sender_username) : null;
+    const msgId = Number(m.id);
     return {
-      id: Number(m.id),
+      id: msgId,
       sender_username: String(m.sender_username),
       sender_name: sender?.display_name || String(m.sender_username),
       sender_role: sender?.role || 'seller',
@@ -183,6 +209,7 @@ export async function listTeamChatSnapshot(
           }
         : null,
       reactions: (m.reactions && typeof m.reactions === 'object' ? m.reactions : {}) as ChatReactions,
+      pinned: !m.deleted_at && pinnedSet.has(msgId),
       edited_at: m.edited_at || null,
       deleted_at: m.deleted_at || null,
       created_at: String(m.created_at || new Date().toISOString()),
@@ -217,6 +244,7 @@ export async function listTeamChatSnapshot(
     lastReadId,
     muted: Boolean(myRead?.muted),
     hasMore,
+    pinnedIds,
   };
 }
 
@@ -441,4 +469,35 @@ export async function updateChatReadCursor(params: {
   };
   await sb.from('app_settings').upsert({ key, value: JSON.stringify(fallbackVal), updated_at: nowIso }, { onConflict: 'key' });
   if (params.typing !== undefined) emitChatEvent({ type: 'presence', ts: nowIso });
+}
+
+export async function togglePinChatMessage(params: { message_id: number }): Promise<number[]> {
+  const sb = admin();
+  const { data: existing } = await sb
+    .from('app_settings')
+    .select('value')
+    .eq('key', PINNED_SETTING_KEY)
+    .maybeSingle();
+
+  let current: number[] = [];
+  if (existing?.value) {
+    try {
+      const parsed = JSON.parse(String(existing.value));
+      if (Array.isArray(parsed)) {
+        current = parsed.map((n) => Number(n)).filter((n) => Number.isSafeInteger(n) && n > 0);
+      }
+    } catch {}
+  }
+
+  const next = current.includes(params.message_id)
+    ? current.filter((id) => id !== params.message_id)
+    : [...current.slice(-19), params.message_id];
+
+  const nowIso = new Date().toISOString();
+  const { error } = await sb
+    .from('app_settings')
+    .upsert({ key: PINNED_SETTING_KEY, value: JSON.stringify(next), updated_at: nowIso }, { onConflict: 'key' });
+  if (error) throw new Error(error.message);
+  emitChatEvent({ type: 'pin', ts: nowIso });
+  return next;
 }

@@ -14,11 +14,14 @@ import {
 import {
   LABEL_LAB_RADIO_PLAYLIST,
   LABEL_LAB_RADIO_SHARE_URL,
+  RADIO_EVENT,
   SPOTIFY_PKCE_CLIENT_KEY,
   SPOTIFY_PKCE_VERIFIER_KEY,
   SPOTIFY_TOKEN_STORAGE_KEY,
   exchangeSpotifyPkceCode,
   fetchSpotifyUserLibrary,
+  readRadioSession,
+  setRadioSession,
   startSpotifyPkceAuth,
   type SpotifyEmbedTarget,
   type SpotifyUserPlaylist,
@@ -75,6 +78,96 @@ export default function MotivationPage() {
   const [activeTitle, setActiveTitle] = useState<string>(LABEL_LAB_RADIO_PLAYLIST.name);
   const [activeSub, setActiveSub] = useState<string>(LABEL_LAB_RADIO_PLAYLIST.tag);
   const [spotifyTarget, setSpotifyTarget] = useState<SpotifyEmbedTarget>(LABEL_LAB_RADIO_PLAYLIST.target);
+  const [radioDockActive, setRadioDockActive] = useState(false);
+  const [studioPlaying, setStudioPlaying] = useState(false);
+  const [studioApiReady, setStudioApiReady] = useState(false);
+  const studioMountRef = useRef<HTMLDivElement | null>(null);
+  const studioControllerRef = useRef<{ togglePlay?: () => void; pause?: () => void; destroy?: () => void; addListener?: (e: string, cb: (ev: any) => void) => void } | null>(null);
+
+  useEffect(() => {
+    const sync = () => setRadioDockActive(readRadioSession().active);
+    sync();
+    window.addEventListener(RADIO_EVENT, sync);
+    return () => window.removeEventListener(RADIO_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    const host = studioMountRef.current;
+    if (!host || typeof window === 'undefined') return;
+    const uri = `spotify:${spotifyTarget.type}:${spotifyTarget.id}`;
+    let cancelled = false;
+
+    const attach = (api: any) => {
+      if (cancelled || !studioMountRef.current) return;
+      try {
+        studioMountRef.current.innerHTML = '';
+        api.createController(
+          studioMountRef.current,
+          { uri, width: '100%', height: 380, theme: 'dark' },
+          (ctrl: any) => {
+            studioControllerRef.current = ctrl;
+            setStudioApiReady(true);
+            ctrl.addListener?.('playback_update', (ev: any) => {
+              if (typeof ev?.data?.isPaused === 'boolean') {
+                const playing = !ev.data.isPaused;
+                setStudioPlaying(playing);
+                if (playing) {
+                  setRadioSession({ active: true, uri, title: activeTitle });
+                  setRadioDockActive(true);
+                }
+              }
+            });
+          },
+        );
+      } catch {
+        setStudioApiReady(false);
+      }
+    };
+
+    if (window.__llSpotifyIframeApi) {
+      attach(window.__llSpotifyIframeApi);
+    } else {
+      const prev = window.onSpotifyIframeApiReady;
+      window.onSpotifyIframeApiReady = (api) => {
+        window.__llSpotifyIframeApi = api;
+        try { prev?.(api); } catch {}
+        attach(api);
+      };
+      if (!document.querySelector('script[data-ll-spotify-api="1"]')) {
+        const s = document.createElement('script');
+        s.src = 'https://open.spotify.com/embed/iframe-api/v1';
+        s.async = true;
+        s.dataset.llSpotifyApi = '1';
+        document.head.appendChild(s);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      try { studioControllerRef.current?.destroy?.(); } catch {}
+      studioControllerRef.current = null;
+      setStudioApiReady(false);
+    };
+  }, [spotifyTarget.id, spotifyTarget.type, activeTitle]);
+
+  function startOrToggleMotivationRadio() {
+    const uri = `spotify:${spotifyTarget.type}:${spotifyTarget.id}`;
+    if (studioControllerRef.current?.togglePlay) {
+      try {
+        studioControllerRef.current.togglePlay();
+      } catch {}
+    }
+    const nextActive = !radioDockActive || !studioPlaying;
+    setRadioSession({ active: nextActive, uri, title: activeTitle });
+    setRadioDockActive(nextActive);
+    if (!studioApiReady) setStudioPlaying(nextActive);
+    toast(
+      nextActive
+        ? 'Label Lab Radio är igång! Minispelaren visas nu nere i hörnet på alla sidor.'
+        : 'Label Lab Radio pausad och dold på övriga sidor.',
+      'info',
+    );
+  }
 
   const envClientId = (process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || '').trim();
   const [connectModalOpen, setConnectModalOpen] = useState(false);
@@ -401,6 +494,14 @@ export default function MotivationPage() {
           </div>
 
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${radioDockActive ? 'on-aqua' : 'btn-primary'}`}
+              onClick={startOrToggleMotivationRadio}
+            >
+              <Icon name={radioDockActive && studioPlaying ? 'pause' : 'play'} size={13} />
+              {radioDockActive ? 'Radio aktiv i bakgrunden' : 'Spela Label Lab Radio'}
+            </button>
             <a
               href={spotifyTarget.id === LABEL_LAB_RADIO_PLAYLIST.id ? LABEL_LAB_RADIO_SHARE_URL : spotifyTarget.shareUrl}
               target="_blank"
@@ -416,7 +517,7 @@ export default function MotivationPage() {
             ) : (
               <button
                 type="button"
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm btn-ghost"
                 onClick={() => setConnectModalOpen(true)}
                 disabled={connectingSpotify}
               >
@@ -437,6 +538,13 @@ export default function MotivationPage() {
                   setSpotifyTarget(LABEL_LAB_RADIO_PLAYLIST.target);
                   setActiveTitle(LABEL_LAB_RADIO_PLAYLIST.name);
                   setActiveSub(LABEL_LAB_RADIO_PLAYLIST.tag);
+                  if (radioDockActive) {
+                    setRadioSession({
+                      active: true,
+                      uri: `spotify:${LABEL_LAB_RADIO_PLAYLIST.target.type}:${LABEL_LAB_RADIO_PLAYLIST.target.id}`,
+                      title: LABEL_LAB_RADIO_PLAYLIST.name,
+                    });
+                  }
                 }}
               >
                 <strong>{LABEL_LAB_RADIO_PLAYLIST.name}</strong>
@@ -451,6 +559,13 @@ export default function MotivationPage() {
                     setSpotifyTarget(pl.target);
                     setActiveTitle(pl.name);
                     setActiveSub(`${pl.owner} · ${pl.tracksTotal} låtar`);
+                    if (radioDockActive) {
+                      setRadioSession({
+                        active: true,
+                        uri: `spotify:${pl.target.type}:${pl.target.id}`,
+                        title: pl.name,
+                      });
+                    }
                   }}
                 >
                   <strong>{pl.name}</strong>
@@ -462,17 +577,23 @@ export default function MotivationPage() {
         )}
 
         <div className="mot-spotify-embed-wrap">
-          <iframe
-            key={spotifyTarget.embedUrl}
-            title="Spotify Musikspelare"
-            src={spotifyTarget.embedUrl}
-            width="100%"
-            height={380}
-            frameBorder="0"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-            style={{ borderRadius: 12, display: 'block' }}
+          <div
+            ref={studioMountRef}
+            style={{ display: studioApiReady ? 'block' : 'none', minHeight: studioApiReady ? 380 : 0, borderRadius: 12, overflow: 'hidden' }}
           />
+          {!studioApiReady && (
+            <iframe
+              key={spotifyTarget.embedUrl}
+              title="Spotify Musikspelare"
+              src={spotifyTarget.embedUrl}
+              width="100%"
+              height={380}
+              frameBorder="0"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+              style={{ borderRadius: 12, display: 'block' }}
+            />
+          )}
         </div>
       </section>
 

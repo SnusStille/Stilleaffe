@@ -51,8 +51,8 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if a
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== Platinum 13 pages render for stille (plus /mission redirect) =="
-for p in / /radar /month /goals /stats /history /ai-coach /motivation /team /team/stats /team/chat /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+echo "== Platinum 14 pages render for stille (plus /mission redirect) =="
+for p in / /radar /month /goals /stats /history /ai-coach /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 
 echo "== Julkalendern RBAC, Click-to-Open & Cron Security =="
@@ -74,12 +74,14 @@ echo "$DM_S3" | grep -q '"viewerEmail":"stille@stilledev.se"'; check "Seller /ap
 CRON_ANON=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/missions/cron")
 check "POST /api/missions/cron without secret → 401" $([ "$CRON_ANON" = "401" ] && echo 0 || echo 1) "$CRON_ANON"
 HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
-echo "$HTML" | grep -q 'ÖVERSIKT' && echo "$HTML" | grep -q 'ARBETE' && echo "$HTML" | grep -q 'TEAM' && echo "$HTML" | grep -q 'KONTO'; check "shell renders simplified ÖVERSIKT, ARBETE, TEAM and KONTO sections" $?
+echo "$HTML" | grep -q 'ÖVERSIKT' && echo "$HTML" | grep -q 'PERSONLIGT' && echo "$HTML" | grep -q 'TEAM' && echo "$HTML" | grep -q 'VERKTYG' && echo "$HTML" | grep -q 'KONTO'; check "shell renders 5-group ÖVERSIKT, PERSONLIGT, TEAM, VERKTYG and KONTO sections" $?
 echo "$HTML" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$HTML" | grep -q 'Cookie-inställningar' && echo "$HTML" | grep -q 'https://stilledev.se/'; check "app footer renders policy, cookie settings & Stilledev attribution" $?
-echo "$HTML" | grep -q 'll-radio-dock' && echo "$HTML" | grep -q 'Label Lab Radio'; check "shell mounts persistent Label Lab Radio dock" $?
+! echo "$HTML" | grep -q 'll-radio-dock'; check "Label Lab Radio dock is hidden on / before music starts in /motivation" $?
+MOT_HTML=$(curl -s "$BASE/motivation" -H "cookie: ll_session=$STILLE")
+echo "$MOT_HTML" | grep -q 'Spela Label Lab Radio'; check "/motivation renders dedicated Label Lab Radio launcher" $?
 RADAR_HTML=$(curl -s "$BASE/radar" -H "cookie: ll_session=$STILLE")
 echo "$RADAR_HTML" | grep -q '/_next/static/chunks/' && ! echo "$RADAR_HTML" | grep -q 'Application error'; check "/radar SSR renders clean app shell without runtime error" $?
-for v in ask twin replay impact ops; do C=$(code "$STILLE" "/radar?view=$v"); check "GET /radar?view=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for v in simulator ask twin replay impact ops; do C=$(code "$STILLE" "/tools?tool=$v"); check "GET /tools?tool=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== Daily Focus, Team Chat, AI Coach & Password Change (Supabase Auth) =="
 R=$(api "$STILLE" POST /api/daily-focus '{"sales_target":8,"tb_target":3600,"goal_text":"Nå 8 starka avslut","focus_area":"Avslutsfrekvens"}')
@@ -90,6 +92,8 @@ echo "$CHAT_SEND" | grep -q '"ok":true'; check "Team Chat send ok" $?
 MSG_ID=$(echo "$CHAT_SEND" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('message',{}).get('id',0))")
 CHAT_REACT=$(api "$STILLE" POST /api/chat "{\"action\":\"react\",\"message_id\":$MSG_ID,\"emoji\":\"🔥\"}")
 echo "$CHAT_REACT" | grep -q '"ok":true'; check "Team Chat emoji reaction ok" $?
+CHAT_PIN=$(api "$STILLE" POST /api/chat "{\"action\":\"pin\",\"message_id\":$MSG_ID}")
+echo "$CHAT_PIN" | grep -q '"ok":true' && echo "$CHAT_PIN" | grep -q "$MSG_ID"; check "Team Chat pin message ok" $?
 CHAT_ANON=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/chat")
 check "Team Chat anonymous → 401" $([ "$CHAT_ANON" = "401" ] && echo 0 || echo 1) "$CHAT_ANON"
 
@@ -135,7 +139,7 @@ C=$(code "$A" /api/herobase/status); check "manager /api/herobase/status → 200
 F=$(cookie_of fredland 'FredlandTest2026!')
 [ -n "$F" ]; check "fredland login ok" $?
 R=$(api "$F" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "fredland cannot write entries (403)" $?
-for p in / /radar /month /stats /history /ai-coach /motivation /team /team/stats /team/chat /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for p in / /radar /month /stats /history /ai-coach /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== logout =="
 LO=$(curl -s -i -X POST "$BASE/api/logout" -H "cookie: ll_session=$STILLE"); echo "$LO" | grep -qi 'll_session=;'; check "logout clears cookie" $?

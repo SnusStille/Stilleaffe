@@ -20,8 +20,9 @@ import { Badge, Progress, Skeleton } from '@/components/ui';
 import { ProductMixPro } from '@/components/charts-pro';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
-import { WhatIfSimulator } from '@/components/what-if-simulator';
 import { SmartGoalEngineCard } from '@/components/smart-goal-engine-card';
+import { SellerDnaPanel } from '@/components/seller-dna-panel';
+import { TeamVsMeCard } from '@/components/team-vs-me';
 import {
   GapAnalyzerCard,
   MomentumCard,
@@ -53,8 +54,9 @@ import {
   computeAdaptiveFunnel,
   computeMonthlyForecast,
   computeSalesPerHourSummary,
+  computeTeamVsMe,
 } from '@/lib/analytics';
-import { buildSmartGoalEngine } from '@/lib/evolution-engine';
+import { buildSellerDnaProfile, buildSmartGoalEngine } from '@/lib/evolution-engine';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
@@ -302,6 +304,35 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     );
   }, [scope, sellers, activeSellerUsername, isManager, me.username, data?.myEntries, data?.heroBaseStatus, today]);
 
+  const sellerDna = useMemo(() => {
+    if (!activeSeller) return null;
+    const entries =
+      !isManager && activeSeller.username === me.username && data?.myEntries
+        ? data.myEntries
+        : (activeSeller.entries as Entry[]);
+    return buildSellerDnaProfile({
+      username: activeSeller.username,
+      displayName: activeSeller.display_name,
+      monthKey: selectedMonth,
+      entries,
+      monthlyGoals: data?.monthlyGoals || [],
+      baselineGoals: activeSeller.goals,
+      heroBaseStatus: data?.heroBaseStatus,
+      today,
+    });
+  }, [activeSeller, isManager, me.username, data?.myEntries, selectedMonth, data?.monthlyGoals, data?.heroBaseStatus, today]);
+
+  const teamVsMe = useMemo(
+    () =>
+      computeTeamVsMe({
+        subjectUsername: activeSellerUsername,
+        members: data?.team || [],
+        start: bounds.start,
+        end: bounds.end,
+      }),
+    [activeSellerUsername, data?.team, bounds],
+  );
+
   // Clean daily chart points for selected month
   const dailyChartData = useMemo(() => {
     const byDate = new Map<string, { sales: number; tb: number }>();
@@ -346,25 +377,6 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
   const konsTb = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
   const hasProductSplit = brandSales > 0 || konsSales > 0;
 
-  const simDefaults = useMemo(() => {
-    const withCalls = analysisEntries.filter((e) => (e.calls || 0) > 0);
-    const totalC = withCalls.reduce((s, e) => s + Number(e.calls || 0), 0);
-    const totalK = withCalls.reduce((s, e) => s + Number(e.contacts || 0), 0);
-    const totalS = withCalls.reduce((s, e) => s + Number(e.sales || 0), 0);
-    const totalT = analysisEntries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
-    const callsPerDay = withCalls.length ? Math.round(totalC / withCalls.length) : 45;
-    const contactRatePct = totalC > 0 ? Math.min(95, Math.max(5, Math.round((totalK / totalC) * 100))) : 35;
-    const conversionPct = totalK > 0 ? Math.min(85, Math.max(5, Math.round((totalS / totalK) * 100))) : 30;
-    const avgTb = totalSalesAnalysis > 0 ? Math.round(totalT / totalSalesAnalysis) : 450;
-    return {
-      callsPerDay,
-      contactRatePct,
-      conversionPct,
-      avgTb,
-      hasTelemetry: withCalls.length >= 2 && totalK > 0,
-    };
-  }, [analysisEntries, totalSalesAnalysis]);
-
   function exportCsv() {
     if (!activeEntries.length) return toast('Inga rader att exportera i vald månad.', 'info');
     const members = (data?.team || [])
@@ -401,7 +413,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
     <div className="ll-page">
       <header className="ll-header">
         <div>
-          <span className="ll-kicker aqua">ARBETE · {monthLabel(selectedMonth).toUpperCase()}</span>
+          <span className="ll-kicker aqua">PERSONLIGT · {monthLabel(selectedMonth).toUpperCase()}</span>
           <h1 className="ll-title" style={{ marginTop: 6 }}>Månad</h1>
           <p className="ll-subtitle">
             {view === 'overview'
@@ -428,7 +440,7 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               className={view === 'analys' ? 'on' : ''}
               onClick={() => setView('analys')}
             >
-              Analys &amp; Simulator
+              Personlig analys &amp; DNA
             </button>
           </div>
           {!isManager && (
@@ -512,8 +524,8 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
         <div className="row" style={{ gap: 8 }}>
           {view === 'analys' && (
-            <Link href="/radar?view=impact" className="btn btn-sm btn-ghost">
-              <Icon name="sparkles" size={14} /> Revenue Impact
+            <Link href="/tools?tool=simulator" className="btn btn-sm btn-ghost">
+              <Icon name="sliders" size={14} /> What-If Simulator
             </Link>
           )}
           <Link href="/goals" className="btn btn-sm btn-ghost">
@@ -750,8 +762,24 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
         </>
       ) : (
         <>
-          {/* Analys & Simulator — fördjupning utan dubbletter från översikten */}
+          {/* Personlig analys, Seller DNA & jämförelse mot teamets snitt */}
           <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
+
+          {teamVsMe.multiSeller && (
+            <TeamVsMeCard
+              summary={teamVsMe}
+              monthLabelText={monthLabel(selectedMonth)}
+              targetSales={resolvedGoals.team.sales_target}
+            />
+          )}
+
+          {sellerDna && (
+            <SellerDnaPanel
+              profile={sellerDna}
+              sellerChoices={isManager ? sellers.map((s) => ({ username: s.username, display_name: s.display_name })) : []}
+              onSelectSeller={(u) => setSelectedSeller(u)}
+            />
+          )}
 
           <PredictivePerformanceCard
             report={predictiveReport}
@@ -760,21 +788,27 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
           <MomentumCard profiles={momentumProfiles} />
 
-          <WhatIfSimulator
-            defaultCallsPerDay={simDefaults.callsPerDay}
-            defaultContactRatePct={simDefaults.contactRatePct}
-            defaultConversionPct={simDefaults.conversionPct}
-            defaultAvgTb={simDefaults.avgTb}
-            workdays={workdays}
-            salesTarget={activeSalesTarget}
-            tbTarget={activeTbTarget}
-            hasHistoricalTelemetry={simDefaults.hasTelemetry}
-            actualSales={sales}
-            actualTb={tb}
-            defaultRemainingWorkdays={Math.max(1, remainingWorkdays)}
-            defaultFutureHours={smartGoalSnapshot.remainingPlannedHours ?? Math.max(8, remainingWorkdays * 6)}
-            defaultDealsPerHour={smartGoalSnapshot.currentSalesPerHour ?? 1.0}
-          />
+          <section className="card" aria-label="Genväg till Verktyg och Simulator">
+            <div className="row-between" style={{ gap: 14, flexWrap: 'wrap' }}>
+              <div>
+                <span className="ll-kicker aqua">VERKTYG</span>
+                <h2 style={{ fontSize: 16.5, fontWeight: 650, marginTop: 3 }}>
+                  What-If Simulator &amp; Pacing-verktyg
+                </h2>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+                  Beräkna hur fler arbetstimmar, högre svarsfrekvens eller förbättrat snitt-TB påverkar ditt månadsresultat inne i Verktyg.
+                </p>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <Link href="/tools?tool=simulator" className="btn btn-sm btn-primary">
+                  <Icon name="sliders" size={14} /> Öppna What-If Simulator
+                </Link>
+                <Link href="/tools?tool=impact" className="btn btn-sm btn-ghost">
+                  Pacing &amp; Impact
+                </Link>
+              </div>
+            </div>
+          </section>
 
           <ConversionFunnelCard funnel={funnel} />
 

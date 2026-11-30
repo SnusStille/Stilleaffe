@@ -162,6 +162,7 @@ export type ChatMessage = {
     body: string;
   } | null;
   reactions: ChatReactions;
+  pinned?: boolean;
   edited_at?: string | null;
   deleted_at?: string | null;
   created_at: string;

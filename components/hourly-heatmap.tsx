@@ -19,6 +19,7 @@ export function HourlyPerformanceCard({
   dailyGoalSales,
   canEdit,
   defaultFilter = 'team',
+  hideSellerFilter = false,
   onSelectDate,
 }: {
   teamEntries: Entry[];
@@ -27,6 +28,7 @@ export function HourlyPerformanceCard({
   dailyGoalSales: number;
   canEdit?: boolean;
   defaultFilter?: string;
+  hideSellerFilter?: boolean;
   onSelectDate?: (iso: string) => void;
 }) {
   const [sellerFilter, setSellerFilter] = useState<string>(defaultFilter);
@@ -80,7 +82,7 @@ export function HourlyPerformanceCard({
         </div>
 
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {sellers.length > 0 && (
+          {!hideSellerFilter && sellers.length > 0 && (
             <select
               className="select"
               value={sellerFilter}

@@ -50,6 +50,7 @@ export async function GET(req: Request) {
             snap.muted ? 1 : 0,
             snap.presence.map((p) => `${p.last_read_id}:${p.online ? 1 : 0}${p.typing ? 1 : 0}`).join(','),
             snap.messages.map((m) => Object.entries(m.reactions || {}).map(([k, v]) => k + v.length).join(',')).join('|'),
+            (snap.pinnedIds || []).join(','),
           ].join('::');
           if (sig !== lastSignature) {
             lastSignature = sig;

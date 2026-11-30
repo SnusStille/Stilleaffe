@@ -44,8 +44,8 @@ function makeEntry(date: string, sales: number, hours = 6): Entry {
   };
 }
 
-describe('Label Lab Evolution UI & RBAC', () => {
-  it('enforces Manager Lens RBAC: visible to Andreen (manager) and hidden for sellers', async () => {
+describe('Label Lab Calm Radar & Verktyg UI', () => {
+  it('SalesRadarPage renders a calm, uncluttered radar overview with max 3 focus signals and link to Verktyg', async () => {
     const today = '2026-11-15';
     const entries = [makeEntry('2026-11-10', 8, 6), makeEntry('2026-11-12', 7, 6)];
     vi.stubGlobal(
@@ -69,11 +69,12 @@ describe('Label Lab Evolution UI & RBAC', () => {
 
     const { default: SalesRadarPage } = await import('@/app/(app)/radar/page');
     const mgrView = render(<AppProvider user={MANAGER_ME}><SalesRadarPage /></AppProvider>);
-    await waitFor(() => expect(mgrView.container.textContent).toContain('MANAGER LENS'));
-    expect(mgrView.container.textContent).toContain('SALES RADAR');
-    expect(mgrView.container.textContent).toContain('AI SALES INTELLIGENCE');
-    expect(mgrView.container.textContent).toContain('SELLER DNA');
-    expect(mgrView.container.textContent).toContain('COMMAND CENTER');
+    await waitFor(() => expect(mgrView.container.textContent).toContain('SALES RADAR'));
+    expect(mgrView.container.textContent).toContain('Lugn lägesbild i 6 dimensioner');
+    expect(mgrView.container.textContent).toContain('Öppna Verktyg');
+    expect(mgrView.container.textContent).not.toContain('MANAGER LENS');
+    expect(mgrView.container.textContent).not.toContain('COMMAND CENTER');
+    expect(mgrView.container.textContent).not.toContain('SELLER DNA');
     cleanup();
     vi.unstubAllGlobals();
 
@@ -98,7 +99,7 @@ describe('Label Lab Evolution UI & RBAC', () => {
 
     const sellerView = render(<AppProvider user={SELLER_ME}><SalesRadarPage /></AppProvider>);
     await waitFor(() => expect(sellerView.container.textContent).toContain('SALES RADAR'));
-    expect(sellerView.container.textContent).not.toContain('MANAGER LENS');
+    expect(sellerView.container.querySelectorAll('article').length).toBeLessThanOrEqual(3);
     cleanup();
     vi.unstubAllGlobals();
   });

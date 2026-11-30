@@ -238,9 +238,9 @@ describe('Project Ascension — Core Intelligence & UI Suite', () => {
       today: '2026-11-29',
     });
     expect(sellerCmds.some((c) => c.label.includes('Smart Day Planner'))).toBe(true);
-    expect(searchCommands('stille', sellerCmds)[0]?.action).toEqual({
+    expect(searchCommands('seller dna', sellerCmds)[0]?.action).toEqual({
       type: 'navigate',
-      href: '/team?seller=stille',
+      href: '/month?view=analys',
     });
     expect(searchCommands('statistikperiod', sellerCmds).length).toBeGreaterThanOrEqual(2);
 
@@ -251,5 +251,9 @@ describe('Project Ascension — Core Intelligence & UI Suite', () => {
     });
     expect(managerCmds.some((c) => c.label.includes('Smart Day Planner'))).toBe(false);
     expect(managerCmds.some((c) => c.id === 'seller:affe')).toBe(false);
+    expect(searchCommands('stille', managerCmds)[0]?.action).toEqual({
+      type: 'navigate',
+      href: '/tools?tool=twin',
+    });
   });
 });

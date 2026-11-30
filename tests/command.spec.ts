@@ -39,7 +39,7 @@ describe('command palette search', () => {
     expect(searchCommands('kopiera månad', list).map((x) => x.id)).toEqual(['a']);
   });
 
-  it('built-in commands cover the simplified 4-group navigation plus analysis deep links and respect roles', () => {
+  it('built-in commands cover the 5-group navigation plus tool/analysis deep links and respect roles', () => {
     const all = buildCommands();
     const hrefs = all.filter((x) => x.action.type === 'navigate').map((x) => (x.action as { href: string }).href);
     expect(hrefs.sort()).toEqual([
@@ -56,16 +56,23 @@ describe('command palette search', () => {
       '/team',
       '/team/chat',
       '/team?view=analys',
+      '/tools',
+      '/tools?tool=ops',
+      '/tools?tool=replay',
+      '/tools?tool=simulator',
+      '/tools?tool=twin',
     ]);
     expect(new Set(all.map((x) => x.id)).size).toBe(all.length);
     const seller = commandsFor(all, 'seller');
     const manager = commandsFor(all, 'manager');
     expect(seller.some((x) => x.action.type === 'register')).toBe(true);
+    expect(seller.some((x) => x.id === 'nav:/tools?tool=twin')).toBe(false);
     expect(manager.some((x) => x.action.type === 'register')).toBe(false);
     expect(manager.some((x) => x.action.type === 'quick-plus')).toBe(false);
+    expect(manager.some((x) => x.id === 'nav:/tools?tool=twin')).toBe(true);
   });
 
-  it('search finds register, month goals, history, ai coach, chat, calendar, heatmap, simulator, records, and settings by synonym', () => {
+  it('search finds register, month goals, history, ai coach, chat, calendar, heatmap, simulator, records, tools, and settings by synonym', () => {
     const all = commandsFor(buildCommands(), 'seller');
     expect(searchCommands('spara', all).some((x) => x.action.type === 'register')).toBe(true);
     expect(searchCommands('ljud', all).some((x) => x.action.type === 'toggle-sound')).toBe(true);
@@ -77,20 +84,22 @@ describe('command palette search', () => {
     expect(searchCommands('julkalender', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('lucka', all).some((x) => x.id === 'nav:/advent')).toBe(true);
     expect(searchCommands('heatmap', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
-    expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/month?view=analys')).toBe(true);
+    expect(searchCommands('simulator', all).some((x) => x.id === 'nav:/tools?tool=simulator')).toBe(true);
+    expect(searchCommands('verktyg', all).some((x) => x.id === 'nav:/tools')).toBe(true);
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
     expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);
     expect(searchCommands('avstämning', all).some((x) => x.action.type === 'copy-day')).toBe(true);
     expect(searchCommands('motivation', all).some((x) => x.id === 'nav:/motivation')).toBe(true);
   });
 
-  it('organizes sidebar cleanly into ÖVERSIKT, ARBETE, TEAM, and KONTO without competing items', () => {
-    const bySection = (sec: 'ÖVERSIKT' | 'ARBETE' | 'TEAM' | 'KONTO') =>
+  it('organizes sidebar cleanly into ÖVERSIKT, PERSONLIGT, TEAM, VERKTYG, and KONTO without competing items', () => {
+    const bySection = (sec: 'ÖVERSIKT' | 'PERSONLIGT' | 'TEAM' | 'VERKTYG' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
     expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar']);
-    expect(bySection('ARBETE')).toEqual(['/month', '/goals', '/advent', '/history']);
+    expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/advent', '/history', '/motivation']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
-    expect(bySection('KONTO')).toEqual(['/ai-coach', '/motivation', '/settings']);
+    expect(bySection('VERKTYG')).toEqual(['/tools', '/ai-coach']);
+    expect(bySection('KONTO')).toEqual(['/settings']);
   });
 
   it('buildDynamicEntryCommands searches personal entries for sellers and public team entries for managers without private notes', () => {

@@ -124,6 +124,93 @@ export const SPOTIFY_PKCE_VERIFIER_KEY = 'll_spotify_pkce_verifier';
 export const SPOTIFY_PKCE_CLIENT_KEY = 'll_spotify_pkce_client_id';
 export const SPOTIFY_TOKEN_STORAGE_KEY = 'll_spotify_oauth_session_v1';
 
+export const RADIO_ACTIVE_KEY = 'll_radio_active_v1';
+export const RADIO_URI_KEY = 'll_radio_uri_v1';
+export const RADIO_TITLE_KEY = 'll_radio_title_v1';
+export const RADIO_EVENT = 'll-radio-activation';
+
+export type LabelLabRadioSession = {
+  active: boolean;
+  uri: string;
+  title: string;
+};
+
+export function readRadioSession(): LabelLabRadioSession {
+  const defaultUri = `spotify:playlist:${LABEL_LAB_RADIO_PLAYLIST.id}`;
+  if (typeof window === 'undefined') {
+    return { active: false, uri: defaultUri, title: LABEL_LAB_RADIO_PLAYLIST.name };
+  }
+  try {
+    const active =
+      window.sessionStorage.getItem(RADIO_ACTIVE_KEY) === '1' ||
+      window.localStorage.getItem(RADIO_ACTIVE_KEY) === '1';
+    const uri =
+      window.sessionStorage.getItem(RADIO_URI_KEY) ||
+      window.localStorage.getItem(RADIO_URI_KEY) ||
+      defaultUri;
+    const title =
+      window.sessionStorage.getItem(RADIO_TITLE_KEY) ||
+      window.localStorage.getItem(RADIO_TITLE_KEY) ||
+      LABEL_LAB_RADIO_PLAYLIST.name;
+    return { active, uri, title };
+  } catch {
+    return { active: false, uri: defaultUri, title: LABEL_LAB_RADIO_PLAYLIST.name };
+  }
+}
+
+export type SpotifyEmbedController = {
+  togglePlay?: () => void;
+  pause?: () => void;
+  resume?: () => void;
+  restart?: () => void;
+  seek?: (seconds: number) => void;
+  next?: () => void;
+  loadUri?: (uri: string) => void;
+  destroy?: () => void;
+  addListener?: (
+    event: string,
+    cb: (ev: { data?: { isPaused?: boolean; position?: number; duration?: number } }) => void,
+  ) => void;
+};
+
+export type SpotifyIframeApi = {
+  createController: (
+    element: HTMLElement,
+    options: { uri: string; width?: string | number; height?: string | number; theme?: string },
+    callback: (controller: SpotifyEmbedController) => void,
+  ) => void;
+};
+
+declare global {
+  interface Window {
+    onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
+    __llSpotifyIframeApi?: SpotifyIframeApi;
+  }
+}
+
+export function setRadioSession(opts: { active: boolean; uri?: string; title?: string }): void {
+  if (typeof window === 'undefined') return;
+  const defaultUri = `spotify:playlist:${LABEL_LAB_RADIO_PLAYLIST.id}`;
+  const uri = opts.uri || defaultUri;
+  const title = opts.title || LABEL_LAB_RADIO_PLAYLIST.name;
+  try {
+    if (opts.active) {
+      window.sessionStorage.setItem(RADIO_ACTIVE_KEY, '1');
+      window.localStorage.setItem(RADIO_ACTIVE_KEY, '1');
+      window.sessionStorage.setItem(RADIO_URI_KEY, uri);
+      window.localStorage.setItem(RADIO_URI_KEY, uri);
+      window.sessionStorage.setItem(RADIO_TITLE_KEY, title);
+      window.localStorage.setItem(RADIO_TITLE_KEY, title);
+    } else {
+      window.sessionStorage.removeItem(RADIO_ACTIVE_KEY);
+      window.localStorage.removeItem(RADIO_ACTIVE_KEY);
+    }
+  } catch {}
+  window.dispatchEvent(
+    new CustomEvent(RADIO_EVENT, { detail: { active: opts.active, uri, title } }),
+  );
+}
+
 function randomVerifier(length = 64): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
   const bytes = new Uint8Array(length);
