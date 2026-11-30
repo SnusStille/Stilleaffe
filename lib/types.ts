@@ -24,6 +24,7 @@ export type Goals = {
   weekly_tb: number;
   monthly_sales: number;
   monthly_tb: number;
+  planned_hours?: number | null;
 };
 
 export type MonthlyGoalRow = {
@@ -32,6 +33,7 @@ export type MonthlyGoalRow = {
   username: string;
   sales_target: number;
   tb_target: number;
+  planned_hours?: number | null;
   goal_note: string;
   updated_by?: string | null;
   updated_at?: string | null;
@@ -40,6 +42,7 @@ export type MonthlyGoalRow = {
 export type ResolvedMonthlyTarget = {
   sales_target: number;
   tb_target: number;
+  planned_hours: number | null;
   goal_note: string;
   isExplicit: boolean;
   updated_by: string | null;

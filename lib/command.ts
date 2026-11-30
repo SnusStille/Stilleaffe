@@ -44,10 +44,10 @@ export type NavItem = {
 
 /**
  * Simplified, clear 4-group navigation without competing or duplicate entries:
- * - ÖVERSIKT: Dashboard (hur går det idag?)
- * - ARBETE: Månad (hur går månaden, mål, TB & analys), Historik (tidigare resultat)
- * - TEAM: Teamöversikt (teamets mål, ranking & analys), Gruppchatt (kommunikation)
- * - KONTO: AI Coach, Julkalender, Mina inställningar
+ * - ÖVERSIKT: Dashboard (idag), Sales Radar (AI Sales Intelligence, Command Center & Manager Lens)
+ * - ARBETE: Månad (hur går månaden, mål, TB & analys), Mina mål, Julkalendern, Historik
+ * - TEAM: Teamöversikt (teamets mål, Seller DNA & analys), Gruppchatt (kommunikation)
+ * - KONTO: AI Coach, Motivation, Konto
  */
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -56,6 +56,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'overview',
     section: 'ÖVERSIKT',
     keywords: 'hem översikt start idag ring behov daily focus morgonmål puls',
+  },
+  {
+    href: '/radar',
+    label: 'Sales Radar',
+    icon: 'activity',
+    section: 'ÖVERSIKT',
+    keywords: 'sales radar ai intelligence command center manager lens seller dna signaler prognos takt',
   },
   {
     href: '/month',

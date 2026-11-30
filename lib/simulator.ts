@@ -61,3 +61,86 @@ export function requiredDailyRate(params: {
     perDay: Math.round((remaining / days) * 10) / 10,
   };
 }
+
+export type HoursSimulatorInput = {
+  actualSales: number;
+  actualTb: number;
+  futureHours: number;
+  dealsPerHour: number;
+  avgTbPerSale: number;
+  remainingWorkdays: number;
+  salesTarget: number;
+  tbTarget: number;
+};
+
+export type HoursSimulatorOutput = {
+  projectedFutureSales: number;
+  projectedFutureTb: number;
+  finalSales: number;
+  finalTb: number;
+  salesGoalPct: number;
+  tbGoalPct: number;
+  salesDelta: number;
+  tbDelta: number;
+  impliedHoursPerDay: number | null;
+  impliedSalesPerDay: number | null;
+  outcomeLabel: string;
+  outcomeTone: 'mint' | 'aqua' | 'gold' | 'red';
+};
+
+/**
+ * Pure non-destructive What-If Engine combining verified current results with
+ * simulated future worked hours, deals/hour, average TB, and remaining workdays.
+ */
+export function simulateHoursMonth(input: HoursSimulatorInput): HoursSimulatorOutput {
+  const actualSales = Math.max(0, Math.round(Number(input.actualSales) || 0));
+  const actualTb = Math.max(0, Number(input.actualTb) || 0);
+  const futureHours = Math.max(0, Number(input.futureHours) || 0);
+  const dealsPerHour = Math.max(0, Number(input.dealsPerHour) || 0);
+  const avgTb = Math.max(0, Number(input.avgTbPerSale) || 0);
+  const workdays = Math.max(0, Math.round(Number(input.remainingWorkdays) || 0));
+  const salesTarget = Math.max(0, Math.round(Number(input.salesTarget) || 0));
+  const tbTarget = Math.max(0, Number(input.tbTarget) || 0);
+
+  const projectedFutureSales = Math.round(futureHours * dealsPerHour);
+  const projectedFutureTb = Math.round(projectedFutureSales * avgTb);
+
+  const finalSales = actualSales + projectedFutureSales;
+  const finalTb = Math.round(actualTb + projectedFutureTb);
+
+  const salesGoalPct = salesTarget > 0 ? Math.round((finalSales / salesTarget) * 100) : 0;
+  const tbGoalPct = tbTarget > 0 ? Math.round((finalTb / tbTarget) * 100) : 0;
+  const salesDelta = finalSales - salesTarget;
+  const tbDelta = Math.round(finalTb - tbTarget);
+
+  const impliedHoursPerDay = workdays > 0 ? Math.round((futureHours / workdays) * 10) / 10 : null;
+  const impliedSalesPerDay = workdays > 0 ? Math.round((projectedFutureSales / workdays) * 10) / 10 : null;
+
+  let outcomeLabel = 'Under målprognos';
+  let outcomeTone: HoursSimulatorOutput['outcomeTone'] = 'red';
+  if (salesGoalPct >= 110) {
+    outcomeLabel = 'Överträffar målet med marginal';
+    outcomeTone = 'mint';
+  } else if (salesGoalPct >= 100) {
+    outcomeLabel = 'Månadsmålet uppnås';
+    outcomeTone = 'aqua';
+  } else if (salesGoalPct >= 88) {
+    outcomeLabel = 'Nära mål — liten ökning räcker';
+    outcomeTone = 'gold';
+  }
+
+  return {
+    projectedFutureSales,
+    projectedFutureTb,
+    finalSales,
+    finalTb,
+    salesGoalPct,
+    tbGoalPct,
+    salesDelta,
+    tbDelta,
+    impliedHoursPerDay,
+    impliedSalesPerDay,
+    outcomeLabel,
+    outcomeTone,
+  };
+}

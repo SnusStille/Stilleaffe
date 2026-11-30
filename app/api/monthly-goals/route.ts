@@ -83,12 +83,23 @@ export async function POST(req: Request) {
   const sales_target = Number(b?.sales_target);
   const tb_target = Number(b?.tb_target);
   const goal_note = typeof b?.goal_note === 'string' ? b.goal_note.trim().slice(0, 300) : '';
+  const hasPlannedHours = b?.planned_hours !== undefined;
+  const rawPlanned = b?.planned_hours === null || b?.planned_hours === '' ? null : Number(b?.planned_hours);
+  const planned_hours =
+    !hasPlannedHours || rawPlanned === null
+      ? null
+      : Number.isFinite(rawPlanned) && rawPlanned >= 0 && rawPlanned <= 744
+        ? Math.round(rawPlanned * 10) / 10
+        : NaN;
 
   if (!Number.isInteger(sales_target) || sales_target < 0 || sales_target > 100_000) {
     return err('Försäljningsmål måste vara ett heltal ≥ 0.');
   }
   if (!Number.isFinite(tb_target) || tb_target < 0 || tb_target > 100_000_000) {
     return err('TB-mål måste vara ett giltigt belopp ≥ 0.');
+  }
+  if (Number.isNaN(planned_hours)) {
+    return err('Planerade timmar måste vara mellan 0 och 744.');
   }
 
   try {
@@ -100,7 +111,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const row = {
+    const row: Record<string, any> = {
       month_key,
       scope,
       username: targetUser,
@@ -110,8 +121,15 @@ export async function POST(req: Request) {
       updated_by: session.username,
       updated_at: new Date().toISOString(),
     };
+    if (hasPlannedHours) {
+      row.planned_hours = planned_hours;
+    }
 
-    const upsertRes = await sb.from('monthly_goals').upsert(row, { onConflict: 'month_key,scope,username' });
+    let upsertRes = await sb.from('monthly_goals').upsert(row, { onConflict: 'month_key,scope,username' });
+    if (upsertRes.error && /planned_hours/i.test(upsertRes.error.message || '')) {
+      const { planned_hours: _ignored, ...legacyRow } = row;
+      upsertRes = await sb.from('monthly_goals').upsert(legacyRow, { onConflict: 'month_key,scope,username' });
+    }
     if (upsertRes.error) {
       const hint = /monthly_goals/i.test(upsertRes.error.message)
         ? ' Kör databasmigreringen (supabase/migrations/20261129040000_monthly_goals_and_herobase.sql) först.'
@@ -121,18 +139,22 @@ export async function POST(req: Request) {
 
     // Also update current baseline user_goals only when editing the current month's personal goal
     if (scope === 'personal' && month_key === currentMonthKey()) {
+      const basePatch: Record<string, any> = {
+        username: targetUser,
+        monthly_sales: sales_target,
+        monthly_tb: row.tb_target,
+        updated_at: row.updated_at,
+      };
+      if (hasPlannedHours) basePatch.planned_hours = planned_hours;
       await sb
         .from('user_goals')
-        .upsert(
-          {
-            username: targetUser,
-            monthly_sales: sales_target,
-            monthly_tb: row.tb_target,
-            updated_at: row.updated_at,
-          },
-          { onConflict: 'username' },
-        )
-        .then(() => {})
+        .upsert(basePatch, { onConflict: 'username' })
+        .then(async (res) => {
+          if (res?.error && /planned_hours/i.test(res.error.message || '')) {
+            const { planned_hours: _ignored, ...legacyBase } = basePatch;
+            await sb.from('user_goals').upsert(legacyBase, { onConflict: 'username' });
+          }
+        })
         .catch(() => {});
     }
 

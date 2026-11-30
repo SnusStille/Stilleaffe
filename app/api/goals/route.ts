@@ -38,6 +38,9 @@ export async function POST(req: Request) {
   if (!Number.isInteger(goals.weekly_sales) || goals.weekly_sales < 0) return err('Ogiltigt veckomål.');
   if (!Number.isInteger(goals.monthly_sales) || goals.monthly_sales < 0) return err('Ogiltigt månadsmål.');
   if (goals.daily_tb < 0 || goals.weekly_tb < 0 || goals.monthly_tb < 0) return err('Ogiltigt TB-mål.');
+  if (goals.planned_hours != null && (goals.planned_hours < 0 || goals.planned_hours > 744)) {
+    return err('Ogiltigt antal planerade timmar.');
+  }
 
   let sb: ReturnType<typeof admin>;
   try {
@@ -46,9 +49,18 @@ export async function POST(req: Request) {
     return err('Databasen är inte konfigurerad: ' + (e?.message || 'okänt fel'), 503);
   }
 
-  const { error } = await sb
+  const now = new Date().toISOString();
+  const payloadWithPlanned = { username: targetUsername, ...goals, updated_at: now };
+  let { error } = await sb
     .from('user_goals')
-    .upsert({ username: targetUsername, ...goals, updated_at: new Date().toISOString() }, { onConflict: 'username' });
+    .upsert(payloadWithPlanned, { onConflict: 'username' });
+  if (error && /planned_hours/i.test(error.message || '')) {
+    const { planned_hours: _ignored, ...legacyGoals } = goals;
+    const retry = await sb
+      .from('user_goals')
+      .upsert({ username: targetUsername, ...legacyGoals, updated_at: now }, { onConflict: 'username' });
+    error = retry.error;
+  }
   if (error) return err('Kunde inte spara mål: ' + error.message, 500);
   return NextResponse.json({ ok: true, username: targetUsername, goals }, { headers: privateHeaders });
 }

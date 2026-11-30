@@ -21,6 +21,7 @@ import { ProductMixPro } from '@/components/charts-pro';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { WhatIfSimulator } from '@/components/what-if-simulator';
+import { SmartGoalEngineCard } from '@/components/smart-goal-engine-card';
 import {
   buildMonthCsv,
   currentMonthKey,
@@ -43,6 +44,7 @@ import {
   computeMonthlyForecast,
   computeSalesPerHourSummary,
 } from '@/lib/analytics';
+import { buildSmartGoalEngine } from '@/lib/evolution-engine';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
@@ -206,6 +208,43 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
 
   const dailyGoalSales = activeSalesTarget / workdays;
   const dailyGoalTb = activeTbTarget / workdays;
+
+  const activePlannedHours =
+    scope === 'team'
+      ? resolvedGoals.team.planned_hours
+      : resolvedGoals.personal[activeSellerUsername]?.planned_hours ?? activeSeller?.goals.planned_hours ?? null;
+
+  const smartGoalSnapshot = useMemo(
+    () =>
+      buildSmartGoalEngine({
+        scope: scope === 'team' ? 'team' : 'personal',
+        username: scope === 'team' ? 'team' : activeSellerUsername,
+        displayName: scope === 'team' ? 'Teamet' : activeSeller?.display_name || me.display_name,
+        monthKey: selectedMonth,
+        entries: scope === 'team' ? allTeamEntries : personalAllEntries,
+        targetSales: activeSalesTarget,
+        targetTb: activeTbTarget,
+        explicitPlannedHours: activePlannedHours,
+        defaultHoursPerWorkday: data?.dailyMissionBridge?.workHours ?? null,
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [
+      scope,
+      activeSellerUsername,
+      activeSeller?.display_name,
+      me.display_name,
+      selectedMonth,
+      allTeamEntries,
+      personalAllEntries,
+      activeSalesTarget,
+      activeTbTarget,
+      activePlannedHours,
+      data?.dailyMissionBridge?.workHours,
+      data?.heroBaseStatus,
+      today,
+    ],
+  );
 
   // Clean daily chart points for selected month
   const dailyChartData = useMemo(() => {
@@ -645,6 +684,8 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
       ) : (
         <>
           {/* Analys & Simulator — fördjupning utan dubbletter från översikten */}
+          <SmartGoalEngineCard snapshot={smartGoalSnapshot} />
+
           <WhatIfSimulator
             defaultCallsPerDay={simDefaults.callsPerDay}
             defaultContactRatePct={simDefaults.contactRatePct}
@@ -654,6 +695,11 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
             salesTarget={activeSalesTarget}
             tbTarget={activeTbTarget}
             hasHistoricalTelemetry={simDefaults.hasTelemetry}
+            actualSales={sales}
+            actualTb={tb}
+            defaultRemainingWorkdays={Math.max(1, remainingWorkdays)}
+            defaultFutureHours={smartGoalSnapshot.remainingPlannedHours ?? Math.max(8, remainingWorkdays * 6)}
+            defaultDealsPerHour={smartGoalSnapshot.currentSalesPerHour ?? 1.0}
           />
 
           <ConversionFunnelCard funnel={funnel} />

@@ -42,6 +42,7 @@ import type { Entry, Goals } from '@/lib/types';
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/': { section: 'Översikt', title: 'Dashboard' },
+  '/radar': { section: 'Översikt', title: 'Sales Radar' },
   '/month': { section: 'Arbete', title: 'Månad' },
   '/goals': { section: 'Arbete', title: 'Mina mål' },
   '/stats': { section: 'Arbete', title: 'Månad · Analys' },

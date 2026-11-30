@@ -7303,6 +7303,472 @@ button.ll-rhythm-day:hover:not(:disabled) {
   }
 }
 
+/* ============================================================
+   LABEL LAB — EVOLUTION PROTOCOL (Sales Radar · AI · DNA · Lens)
+   Deep Obsidian · Dark Graphite · Aqua Specular Glass
+   ============================================================ */
+
+.radar-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background:
+    radial-gradient(560px 240px at 96% 18%, rgba(85, 221, 224, 0.13), transparent 70%),
+    linear-gradient(168deg, rgba(20, 29, 41, 0.94), rgba(10, 14, 21, 0.98));
+  border-color: rgba(85, 221, 224, 0.22);
+}
+
+.radar-hero-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.radar-hero-orb-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: rgba(7, 10, 16, 0.72);
+  border: 1px solid rgba(85, 221, 224, 0.18);
+}
+
+.radar-hero-orb-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.radar-hero-orb-meta strong {
+  font-size: 16px;
+  font-weight: 760;
+  color: var(--aqua-2);
+}
+
+.command-orb-wrap {
+  position: relative;
+  width: 156px;
+  height: 156px;
+  display: grid;
+  place-items: center;
+}
+
+.command-orb-glow {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(85, 221, 224, 0.26), rgba(56, 189, 248, 0.05) 62%, transparent 74%);
+  filter: blur(14px);
+  pointer-events: none;
+}
+
+.command-orb-host {
+  position: relative;
+  width: 156px;
+  height: 156px;
+}
+
+.command-orb-canvas,
+.command-orb-svg {
+  position: relative;
+  width: 156px;
+  height: 156px;
+}
+
+.command-orb-svg {
+  position: absolute;
+  inset: 0;
+}
+
+.radar-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.radar-svg-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: rgba(7, 10, 16, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.radar-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  overflow: visible;
+}
+
+.radar-axis-text {
+  fill: var(--tx-2);
+  font-size: 11px;
+  font-weight: 600;
+  transition: fill 140ms ease;
+}
+
+.radar-axis-text.active {
+  fill: var(--aqua-2);
+  font-weight: 720;
+}
+
+.radar-axis-score {
+  fill: var(--mu);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.radar-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--mu);
+}
+
+.radar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.radar-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.radar-swatch.aqua {
+  background: var(--aqua);
+  box-shadow: 0 0 8px rgba(85, 221, 224, 0.55);
+}
+
+.radar-swatch.base {
+  border: 1.5px dashed rgba(145, 160, 170, 0.7);
+  background: rgba(145, 160, 170, 0.14);
+}
+
+.radar-inspector-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.radar-axes-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.radar-axis-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(14, 20, 29, 0.72);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.radar-axis-btn:hover {
+  border-color: rgba(85, 221, 224, 0.35);
+  background: rgba(20, 30, 42, 0.85);
+}
+
+.radar-axis-btn.on {
+  border-color: rgba(85, 221, 224, 0.58);
+  background: linear-gradient(155deg, rgba(85, 221, 224, 0.14), rgba(14, 20, 29, 0.9));
+}
+
+.radar-detail-box {
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(85, 221, 224, 0.22);
+  background: rgba(9, 13, 20, 0.82);
+}
+
+/* AI Sales Intelligence */
+.ai-intel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.ai-insight-item {
+  padding: 14px 15px;
+  border-radius: 12px;
+  background: rgba(11, 16, 23, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-left: 3px solid var(--aqua);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-insight-item.priority-positive {
+  border-left-color: var(--mint);
+}
+
+.ai-insight-item.priority-high {
+  border-left-color: var(--amber);
+}
+
+.ai-insight-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ai-insight-dl > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ai-insight-dl dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mu);
+}
+
+.ai-insight-dl dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tx-2);
+}
+
+.ai-insight-rec {
+  color: var(--aqua-2) !important;
+  font-weight: 560;
+}
+
+.ai-intel-callout {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(85, 221, 224, 0.28);
+  background: rgba(85, 221, 224, 0.06);
+}
+
+.ai-intel-callout.err {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.08);
+  color: #fecaca;
+}
+
+/* Smart Goal Engine */
+.smart-goal-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.smart-goal-cell {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(10, 14, 21, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.smart-goal-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.smart-goal-val {
+  font-size: 16.5px;
+  font-weight: 730;
+  letter-spacing: -0.02em;
+  color: var(--tx);
+}
+
+.smart-goal-sub {
+  font-size: 11.5px;
+  color: var(--tx-2);
+}
+
+/* Seller DNA */
+.seller-dna-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.seller-dna-kpi {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(10, 14, 21, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.seller-dna-kpi strong {
+  font-size: 16px;
+  font-weight: 730;
+}
+
+.seller-dna-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.seller-dna-subcard {
+  padding: 13px 15px;
+  border-radius: 11px;
+  background: rgba(10, 14, 21, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+.seller-dna-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tx-2);
+}
+
+.seller-dna-list.improve li::marker {
+  color: var(--aqua);
+}
+
+/* Command Center Feed */
+.cmd-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cmd-feed-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(11, 16, 23, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+.cmd-feed-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--aqua);
+  flex-shrink: 0;
+}
+
+.cmd-feed-row.tone-mint .cmd-feed-dot {
+  background: var(--mint);
+}
+
+.cmd-feed-row.tone-gold .cmd-feed-dot {
+  background: var(--amber);
+}
+
+.cmd-feed-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cmd-feed-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.empty-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(11, 16, 23, 0.6);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  color: var(--mu);
+  font-size: 12.5px;
+}
+
+.manager-lens-card {
+  border-color: rgba(85, 221, 224, 0.25);
+  background:
+    radial-gradient(480px 180px at 8% 0%, rgba(85, 221, 224, 0.07), transparent 65%),
+    var(--glass-bg);
+}
+
+.manager-row-selected {
+  background: rgba(85, 221, 224, 0.06);
+}
+
+.dash-radar-pulse {
+  border-color: rgba(85, 221, 224, 0.22);
+  background:
+    radial-gradient(420px 160px at 95% 40%, rgba(85, 221, 224, 0.08), transparent 70%),
+    var(--glass-bg);
+}
+
+@media (max-width: 960px) {
+  .radar-layout {
+    grid-template-columns: 1fr;
+  }
+  .smart-goal-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .seller-dna-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .seller-dna-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .radar-hero-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .radar-axes-list,
+  .smart-goal-metrics-grid,
+  .seller-dna-kpis {
+    grid-template-columns: 1fr;
+  }
+  .cmd-feed-row {
+    flex-wrap: wrap;
+  }
+  .cmd-feed-meta {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
 
 
 
