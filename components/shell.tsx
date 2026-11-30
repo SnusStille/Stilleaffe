@@ -13,6 +13,8 @@ import { CommandPalette } from './command-palette';
 import { ShortcutsModal } from './shortcuts';
 import { PlatinumAurora } from './platinum-backdrop';
 import { NotificationCenter } from './notification-center';
+import { MiniMusicPlayer } from './mini-player';
+import { PageTransition } from './page-transition';
 import { useQuickPlus } from './use-quick-plus';
 import {
   buildCommands,
@@ -542,7 +544,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="page page-enter" key={pathname} id="main">{children}</main>
+        <main className="page" id="main">
+          <PageTransition motionMode={motionMode}>{children}</PageTransition>
+        </main>
+        <MiniMusicPlayer />
         <SiteFooter />
       </div>
 

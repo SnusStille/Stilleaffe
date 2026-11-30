@@ -103,4 +103,21 @@ describe('MotivationPage UI', () => {
     expect(secondText).toBeTruthy();
     expect(secondText).not.toEqual(firstText);
   });
+
+  it('renders LABEL LAB — THE DRIVE album library, dynamic curve toggle, and volume slider', async () => {
+    const view = render(<MotivationPage />);
+    expect(view.container.textContent).toContain('LABEL LAB — THE DRIVE');
+    expect(view.container.textContent).toContain('No excuses. Just execution.');
+    expect(view.container.querySelectorAll('.mot-track-card').length).toBe(8);
+    expect(view.container.textContent).toContain('LOCK IN');
+    expect(view.container.textContent).toContain('UNSTOPPABLE');
+
+    const dynBtn = view.getByRole('button', { name: /Dynamisk kurva: På/i });
+    fireEvent.click(dynBtn);
+    expect(view.getByRole('button', { name: /Dynamisk kurva: Av/i })).toBeTruthy();
+
+    const volSlider = view.getByLabelText(/Manuell volym/i) as HTMLInputElement;
+    fireEvent.change(volSlider, { target: { value: '62' } });
+    expect(view.container.textContent).toContain('62%');
+  });
 });

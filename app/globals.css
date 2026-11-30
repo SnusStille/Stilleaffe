@@ -5762,12 +5762,488 @@ button.ll-rhythm-day:hover:not(:disabled) {
 }
 
 @media (max-width: 720px) {
-  .mot-stage { height: clamp(340px, 56vh, 460px); }
+  .mot-stage { height: clamp(320px, 50vh, 420px); }
   .mot-hide-sm { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mot-lane { animation: none !important; }
   .mot-calm-card { animation: none !important; }
+  .ll-eq-bars i { animation: none !important; }
+}
+
+/* ---------- DEL 2: Cinematic Navigation Route Pulse & Tactile Feedback ---------- */
+.ll-route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, transparent, var(--aqua), var(--aqua-2));
+  transition: transform 0.28s var(--eio), opacity 0.2s ease;
+}
+.ll-route-progress.is-active {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.ll-route-stage {
+  will-change: transform, opacity;
+}
+.nav-item {
+  transition: background 0.16s var(--eio), color 0.16s var(--eio), border-color 0.16s var(--eio), transform 0.12s var(--eio);
+}
+.nav-item:active {
+  transform: scale(0.985);
+}
+
+/* ---------- DEL 3–6: MOTIVATION AUDIO VISUALIZER, PLAYER & THE DRIVE LIBRARY ---------- */
+.mot-viz-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.mot-viz-glow {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: min(560px, 90vw);
+  height: min(360px, 60vh);
+  transform: translate3d(-50%, -50%, 0);
+  border-radius: 999px;
+  filter: blur(36px);
+  opacity: 0.1;
+  transition: opacity 0.25s ease;
+}
+.mot-viz-canvas {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 10px;
+  width: 92%;
+  height: 112px;
+  opacity: 0.72;
+}
+.mot-stage[data-energy="peak"] {
+  border-color: rgba(85, 221, 224, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 66px -26px rgba(0, 0, 0, 0.94), 0 0 44px -26px rgba(85, 221, 224, 0.38);
+}
+
+.mot-player-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-color: rgba(85, 221, 224, 0.2);
+  background: linear-gradient(155deg, rgba(13, 19, 28, 0.96), rgba(8, 11, 16, 0.98));
+}
+.mot-player-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.mot-player-now {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.mot-player-title {
+  margin: 4px 0 2px;
+  font-size: clamp(19px, 2vw, 24px);
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  color: var(--tx);
+}
+.mot-player-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--tx-2);
+  line-height: 1.45;
+}
+.mot-player-status-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.mot-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--aqua-2);
+  background: rgba(85, 221, 224, 0.1);
+  border: 1px solid rgba(85, 221, 224, 0.26);
+}
+.mot-gain-meta {
+  font-size: 11px;
+  color: var(--mu);
+}
+
+.mot-scrubber-wrap {
+  position: relative;
+  padding-top: 22px;
+}
+.mot-curve-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 22px;
+  pointer-events: none;
+}
+.mot-scrubber-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: height 0.14s var(--eio);
+}
+.mot-scrubber-track:hover {
+  height: 10px;
+}
+.mot-scrubber-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4786AD, #55DDE0, #78F0ED);
+}
+.mot-scrubber-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #EAF2F4;
+  border: 2px solid #55DDE0;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 12px rgba(85, 221, 224, 0.65);
+  pointer-events: none;
+}
+
+.mot-player-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.mot-transport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mot-play-hero {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #061317;
+  background: linear-gradient(135deg, #78F0ED, #55DDE0);
+  box-shadow: 0 10px 26px -8px rgba(85, 221, 224, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 0.14s var(--eio), box-shadow 0.14s var(--eio);
+}
+.mot-play-hero:hover {
+  transform: scale(1.05);
+}
+.mot-play-hero:active {
+  transform: scale(0.97);
+}
+.icon-btn.on-aqua {
+  color: var(--aqua-2);
+  border-color: rgba(85, 221, 224, 0.4);
+  background: rgba(85, 221, 224, 0.12);
+}
+.mot-repeat-btn {
+  position: relative;
+}
+.mot-repeat-one {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--aqua-2);
+}
+
+.mot-sound-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mot-volume-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mot-vol-slider {
+  width: 112px;
+  accent-color: #55DDE0;
+  cursor: pointer;
+}
+.mot-vol-pct {
+  min-width: 34px;
+  font-size: 11.5px;
+  color: var(--tx-2);
+  text-align: right;
+}
+
+.mot-track-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.mot-track-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--bd);
+  background: rgba(255, 255, 255, 0.022);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s var(--eio), background 0.16s var(--eio), transform 0.14s var(--eio);
+}
+.mot-track-card:hover {
+  border-color: var(--bd-2);
+  background: rgba(255, 255, 255, 0.042);
+  transform: translateY(-1px);
+}
+.mot-track-card.is-active {
+  border-color: rgba(85, 221, 224, 0.44);
+  background: linear-gradient(135deg, rgba(85, 221, 224, 0.1), rgba(14, 22, 34, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.mot-track-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.mot-track-copy {
+  min-width: 0;
+  flex: 1;
+}
+.mot-track-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mot-track-num {
+  font-size: 11px;
+  color: var(--mu);
+}
+.mot-track-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tx);
+  letter-spacing: -0.01em;
+}
+.mot-track-genre {
+  font-size: 11px;
+  color: var(--aqua-2);
+  margin-top: 2px;
+}
+.mot-track-desc {
+  font-size: 11.5px;
+  color: var(--mu);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mot-track-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.mot-energy-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: 74px;
+}
+.mot-energy-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--tx-2);
+}
+.mot-energy-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+.mot-energy-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.mot-track-dur {
+  font-size: 12px;
+  color: var(--tx-2);
+  min-width: 36px;
+  text-align: right;
+}
+
+.drive-art.is-playing {
+  box-shadow: 0 0 22px -6px rgba(85, 221, 224, 0.55);
+}
+.ll-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+.ll-eq-bars i {
+  display: block;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--aqua);
+  animation: llEqBounce 0.72s ease-in-out infinite alternate;
+}
+.ll-eq-bars i:nth-child(2) { animation-delay: 0.2s; }
+.ll-eq-bars i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes llEqBounce {
+  from { height: 3px; opacity: 0.65; }
+  to { height: 11px; opacity: 1; }
+}
+
+/* ---------- Persistent Compact Mini-Player across all tabs ---------- */
+.ll-mini-player {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 55;
+  width: min(460px, calc(100vw - 36px));
+  border-radius: 16px;
+  border: 1px solid rgba(85, 221, 224, 0.28);
+  background: linear-gradient(160deg, rgba(14, 21, 32, 0.94), rgba(7, 10, 15, 0.97));
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 22px 54px -18px rgba(0, 0, 0, 0.92), 0 0 32px -18px rgba(85, 221, 224, 0.24);
+  overflow: hidden;
+  animation: popIn 0.2s var(--eio);
+}
+.ll-mini-progress-track {
+  height: 3.5px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.ll-mini-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4786AD, #55DDE0, #78F0ED);
+}
+.ll-mini-player-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.ll-mini-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  text-decoration: none;
+  color: inherit;
+}
+.ll-mini-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ll-mini-sub {
+  font-size: 10.5px;
+  color: var(--mu);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ll-mini-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ll-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--tx-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ll-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--tx);
+}
+.ll-mini-play {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(135deg, #78F0ED, #55DDE0);
+  color: #061317;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ll-mini-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ll-mini-vol {
+  width: 58px;
+  accent-color: #55DDE0;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .mot-track-grid { grid-template-columns: 1fr; }
+  .mot-player-status-box { align-items: flex-start; }
+  .ll-mini-player {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px);
+  }
 }
 
 

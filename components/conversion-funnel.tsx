@@ -20,7 +20,7 @@ export function ConversionFunnelCard({ funnel }: { funnel: AdaptiveFunnel }) {
     <section className="card" aria-label="Konverteringstratt">
       <div className="row-between" style={{ marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <span className="ll-kicker mint">Konverteringstratt · {modeLabel}</span>
+          <span className="ll-kicker aqua">Konverteringstratt · {modeLabel}</span>
           <h2 style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>
             Från aktivitet till affär
           </h2>
@@ -28,7 +28,7 @@ export function ConversionFunnelCard({ funnel }: { funnel: AdaptiveFunnel }) {
 
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {funnel.overallCloseRatePct != null && funnel.hasReliableSample ? (
-            <Badge tone="mint">Avslut: {f1(funnel.overallCloseRatePct)}%</Badge>
+            <Badge tone="aqua">Avslut: {f1(funnel.overallCloseRatePct)}%</Badge>
           ) : funnel.stages.length > 0 ? (
             <Badge tone="gold">Litet samtalsunderlag (&lt;5 samtal)</Badge>
           ) : null}

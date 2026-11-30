@@ -35,14 +35,14 @@ export function TeamVsMeCard({
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {summary.multiSeller && summary.salesDeltaPct != null ? (
-            <Badge tone={summary.salesDeltaPct >= 0 ? 'mint' : 'gold'}>
+            <Badge tone={summary.salesDeltaPct >= 0 ? 'aqua' : 'gold'}>
               {signedPct(summary.salesDeltaPct)} mot teamsnitt
             </Badge>
           ) : (
             <Badge tone="ice">1 aktiv säljare med data</Badge>
           )}
           {summary.myRank != null && (
-            <Badge tone="mint">Placering #{summary.myRank} av {summary.activeSellersCount}</Badge>
+            <Badge tone="aqua">Placering #{summary.myRank} av {summary.activeSellersCount}</Badge>
           )}
         </div>
       </div>
@@ -54,7 +54,7 @@ export function TeamVsMeCard({
             <span className="ll-dual-big">{fmt(summary.me.sales)}</span>
             <span style={{ fontSize: 13, color: 'var(--mu)' }}>sälj</span>
             {summary.shareOfTeamSalesPct != null && (
-              <Badge tone="mint">{summary.shareOfTeamSalesPct}% av teamet</Badge>
+              <Badge tone="aqua">{summary.shareOfTeamSalesPct}% av teamet</Badge>
             )}
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--tx-2)', marginTop: 2 }}>

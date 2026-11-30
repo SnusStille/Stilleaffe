@@ -310,7 +310,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <Badge tone={remainingToday === 0 && hasTodayActivity ? 'mint' : 'aqua'}>
+            <Badge tone="aqua">
               {hasTodayActivity
                 ? remainingToday > 0
                   ? `${fmt(remainingToday)} kvar till dagsmål`
@@ -364,7 +364,7 @@ export default function DashboardPage() {
         <div className="card ll-quick-period-card">
           <div className="row-between" style={{ marginBottom: 8 }}>
             <span className="ll-kicker ice">Denna vecka (Mån–Fre)</span>
-            <Badge tone={weekPct >= 100 ? 'mint' : 'aqua'}>{weekPct}%</Badge>
+            <Badge tone="aqua">{weekPct}%</Badge>
           </div>
           <div className="row-between" style={{ alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
             <div style={{ fontSize: 21, fontWeight: 720, letterSpacing: '-0.02em' }}>
@@ -398,7 +398,7 @@ export default function DashboardPage() {
         <div className="card ll-quick-period-card">
           <div className="row-between" style={{ marginBottom: 8 }}>
             <span className="ll-kicker aqua">SÅ GÅR MÅNADEN · {monthLabel(curMonth, 'short').toUpperCase()}</span>
-            <Badge tone={heroSalesPct >= expectedPacePct ? 'mint' : 'aqua'}>{heroSalesPct}%</Badge>
+            <Badge tone="aqua">{heroSalesPct}%</Badge>
           </div>
           <div className="row-between" style={{ alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
             <div style={{ fontSize: 21, fontWeight: 720, letterSpacing: '-0.02em' }}>
