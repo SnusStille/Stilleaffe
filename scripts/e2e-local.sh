@@ -76,6 +76,10 @@ check "POST /api/missions/cron without secret → 401" $([ "$CRON_ANON" = "401" 
 HTML=$(curl -s "$BASE/" -H "cookie: ll_session=$STILLE")
 echo "$HTML" | grep -q 'ÖVERSIKT' && echo "$HTML" | grep -q 'ARBETE' && echo "$HTML" | grep -q 'TEAM' && echo "$HTML" | grep -q 'KONTO'; check "shell renders simplified ÖVERSIKT, ARBETE, TEAM and KONTO sections" $?
 echo "$HTML" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$HTML" | grep -q 'Cookie-inställningar' && echo "$HTML" | grep -q 'https://stilledev.se/'; check "app footer renders policy, cookie settings & Stilledev attribution" $?
+echo "$HTML" | grep -q 'll-radio-dock' && echo "$HTML" | grep -q 'Label Lab Radio'; check "shell mounts persistent Label Lab Radio dock" $?
+RADAR_HTML=$(curl -s "$BASE/radar" -H "cookie: ll_session=$STILLE")
+echo "$RADAR_HTML" | grep -q '/_next/static/chunks/' && ! echo "$RADAR_HTML" | grep -q 'Application error'; check "/radar SSR renders clean app shell without runtime error" $?
+for v in ask twin replay impact ops; do C=$(code "$STILLE" "/radar?view=$v"); check "GET /radar?view=$v → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 
 echo "== Daily Focus, Team Chat, AI Coach & Password Change (Supabase Auth) =="
 R=$(api "$STILLE" POST /api/daily-focus '{"sales_target":8,"tb_target":3600,"goal_text":"Nå 8 starka avslut","focus_area":"Avslutsfrekvens"}')

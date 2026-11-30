@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
@@ -12,6 +12,12 @@ import { SmartGoalEngineCard } from '@/components/smart-goal-engine-card';
 import { SellerDnaPanel } from '@/components/seller-dna-panel';
 import { CommandCenterFeed } from '@/components/command-center-feed';
 import { ManagerLensPanel } from '@/components/manager-lens';
+import { AskLabelLabWorkspace } from '@/components/ask-label-lab';
+import { TeamDigitalTwinPanel } from '@/components/team-digital-twin';
+import { DayReplayPanel } from '@/components/day-replay';
+import { AnomalyDetectorPanel } from '@/components/anomaly-detector';
+import { RevenueImpactPanel } from '@/components/revenue-impact';
+import { OperationsHubPanel } from '@/components/ops-hub';
 import {
   buildAiSalesIntelligence,
   buildCommandCenterFeed,
@@ -20,9 +26,24 @@ import {
   buildSellerDnaProfile,
   buildSmartGoalEngine,
 } from '@/lib/evolution-engine';
-import { currentMonthKey, monthLabel, monthOptions, todayISO } from '@/lib/calc';
+import {
+  buildOperationsIntelligencePack,
+  detectSalesAnomalies,
+} from '@/lib/next-evolution';
+import { currentMonthKey, monthBounds, monthLabel, monthOptions, todayISO, workdaysInMonth } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import type { Entry, Goals } from '@/lib/types';
+
+type RadarViewTab = 'overview' | 'ask' | 'twin' | 'replay' | 'impact' | 'ops';
+
+const RADAR_TABS: { id: RadarViewTab; label: string; badge?: string }[] = [
+  { id: 'overview', label: 'Command Center' },
+  { id: 'ask', label: 'Ask Label Lab', badge: 'AI' },
+  { id: 'twin', label: 'Team Digital Twin' },
+  { id: 'replay', label: 'Day Replay' },
+  { id: 'impact', label: 'Anomalier & Impact' },
+  { id: 'ops', label: 'CRM & Ops Suite', badge: '12+' },
+];
 
 export default function SalesRadarPage() {
   const { me, data, loading, motionMode, reload, toast } = useApp();
@@ -30,8 +51,25 @@ export default function SalesRadarPage() {
   const today = data?.now?.slice(0, 10) || todayISO();
   const curMonth = currentMonthKey();
 
+  const [activeTab, setActiveTab] = useState<RadarViewTab>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(curMonth);
   const [selectedScope, setSelectedScope] = useState<string>(isManager ? 'team' : me.username);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const v = new URLSearchParams(window.location.search).get('view');
+    if (v === 'ask' || v === 'twin' || v === 'replay' || v === 'impact' || v === 'ops' || v === 'overview') {
+      setActiveTab(v);
+    }
+  }, []);
+
+  function selectTab(tab: RadarViewTab) {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const next = tab === 'overview' ? '/radar' : `/radar?view=${tab}`;
+      window.history.replaceState({}, '', next);
+    }
+  }
 
   const sellers = useMemo(() => (data?.team || []).filter((m) => m.role === 'seller'), [data?.team]);
 
@@ -185,6 +223,31 @@ export default function SalesRadarPage() {
     });
   }, [isManager, sellers, data?.monthlyGoals, selectedMonth, data?.heroBaseStatus, today]);
 
+  const anomalies = useMemo(
+    () =>
+      detectSalesAnomalies({
+        sellers,
+        monthlyGoals: data?.monthlyGoals || [],
+        monthKey: selectedMonth,
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [sellers, data?.monthlyGoals, selectedMonth, data?.heroBaseStatus, today],
+  );
+
+  const opsPack = useMemo(
+    () =>
+      buildOperationsIntelligencePack({
+        sellers,
+        monthlyGoals: data?.monthlyGoals || [],
+        monthKey: selectedMonth,
+        subjectUsername: activeScope === 'team' ? 'team' : activeScope,
+        heroBaseStatus: data?.heroBaseStatus,
+        today,
+      }),
+    [sellers, data?.monthlyGoals, selectedMonth, activeScope, data?.heroBaseStatus, today],
+  );
+
   const radarScopes = useMemo(() => {
     const base = [{ id: 'team', label: 'Hela teamet' }];
     for (const s of sellers) base.push({ id: s.username, label: s.display_name });
@@ -226,6 +289,28 @@ export default function SalesRadarPage() {
     );
   }
 
+  const totalWd = Math.max(1, workdaysInMonth(selectedMonth));
+  const impactBaselineDailySales =
+    radar.smartGoal.currentSalesPerDay != null && radar.smartGoal.currentSalesPerDay > 0
+      ? radar.smartGoal.currentSalesPerDay
+      : Math.max(1, scopeTarget.sales / totalWd);
+  const impactBaselineAvgTb =
+    radar.smartGoal.avgTbPerSale != null && radar.smartGoal.avgTbPerSale > 0
+      ? radar.smartGoal.avgTbPerSale
+      : scopeTarget.sales > 0
+        ? Math.round(scopeTarget.tb / scopeTarget.sales)
+        : 420;
+  const { start, end } = monthBounds(selectedMonth);
+  const scopedMonthRows = scopeEntries.filter((e) => e.entry_date >= start && e.entry_date <= end);
+  const impactDailyHours =
+    scopedMonthRows.length > 0 && radar.smartGoal.workedHours > 0
+      ? Math.round((radar.smartGoal.workedHours / scopedMonthRows.length) * 10) / 10
+      : 7.5;
+  const impactRatePerHour =
+    radar.smartGoal.currentSalesPerHour != null && radar.smartGoal.currentSalesPerHour > 0
+      ? radar.smartGoal.currentSalesPerHour
+      : impactBaselineDailySales / Math.max(1, impactDailyHours);
+
   return (
     <div className="ll-page">
       {/* Executive Command Header with discrete 3D Signature Orb */}
@@ -233,13 +318,13 @@ export default function SalesRadarPage() {
         <div className="radar-hero-left">
           <div className="ll-kicker aqua num">
             <span className="live-dot aqua" />
-            SALES RADAR &amp; COMMAND CENTER · {monthLabel(selectedMonth).toUpperCase()}
+            SALES RADAR &amp; EXPERIENCE ENGINE · {monthLabel(selectedMonth).toUpperCase()}
           </div>
           <h1 className="ll-title" style={{ marginTop: 8 }}>
             Label Lab Intelligence
           </h1>
-          <p className="ll-subtitle" style={{ maxWidth: 640 }}>
-            Multi-dimensionell säljradar, timnormaliserad målmotor, verifierad AI Sales Intelligence och signalfiltrerat händelseflöde.
+          <p className="ll-subtitle" style={{ maxWidth: 660 }}>
+            Multi-dimensionell säljradar, Ask Label Lab AI, Team Digital Twin, Day Replay, Anomaly Detector och Revenue Impact — allt i ett sammanhållet arbetsverktyg.
           </p>
 
           <div className="row" style={{ gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
@@ -276,50 +361,119 @@ export default function SalesRadarPage() {
         </div>
       </header>
 
-      {/* Manager Lens — strictly server/role-gated to Andreen & Fredland */}
-      {isManager && managerLensRows.length > 0 && (
-        <ManagerLensPanel
-          managerName={me.display_name}
-          teamSmartGoal={teamSmartGoal}
-          rows={managerLensRows}
+      {/* Experience Engine Suite Navigation Tabs */}
+      <nav className="ll-radar-tabs" aria-label="Intelligensmoduler">
+        {RADAR_TABS.map((tab) => {
+          const isOn = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`ll-radar-tab ${isOn ? 'on' : ''}`}
+              onClick={() => selectTab(tab.id)}
+              aria-current={isOn ? 'page' : undefined}
+            >
+              <span>{tab.label}</span>
+              {tab.badge && <span className="ll-radar-tab-badge">{tab.badge}</span>}
+              {tab.id === 'impact' && anomalies.some((a) => a.classification === 'actual_issue') && (
+                <span className="ll-radar-tab-dot" aria-label="Aktiv avvikelse" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* TAB 1: COMMAND CENTER (Original Flagship Radar + Manager Lens + DNA + Feed) */}
+      {activeTab === 'overview' && (
+        <>
+          {isManager && managerLensRows.length > 0 && (
+            <ManagerLensPanel
+              managerName={me.display_name}
+              teamSmartGoal={teamSmartGoal}
+              rows={managerLensRows}
+              monthKey={selectedMonth}
+              selectedUsername={activeScope === 'team' ? undefined : activeScope}
+              onInspectSeller={(username) => setSelectedScope(username)}
+            />
+          )}
+
+          <SalesRadarCard
+            radar={radar}
+            scopes={radarScopes}
+            selectedScope={activeScope}
+            onSelectScope={(id) => setSelectedScope(id)}
+          />
+
+          <SmartGoalEngineCard
+            snapshot={radar.smartGoal}
+            canEditPlannedHours={activeScope === me.username || isManager}
+            onSavePlannedHours={savePlannedHours}
+          />
+
+          <AiIntelligencePanel insights={insights} radar={radar} />
+
+          {sellerDna && (
+            <SellerDnaPanel
+              profile={sellerDna}
+              sellerChoices={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+              onSelectSeller={(u) => setSelectedScope(u)}
+            />
+          )}
+
+          <CommandCenterFeed
+            events={commandFeed}
+            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+          />
+        </>
+      )}
+
+      {/* TAB 2: ASK LABEL LAB (Full Analysis Mode) */}
+      {activeTab === 'ask' && (
+        <section className="card" style={{ padding: '20px 22px' }}>
+          <AskLabelLabWorkspace monthKey={selectedMonth} />
+        </section>
+      )}
+
+      {/* TAB 3: TEAM DIGITAL TWIN */}
+      {activeTab === 'twin' && (
+        <TeamDigitalTwinPanel
+          sellers={sellers}
+          monthlyGoals={data?.monthlyGoals || []}
           monthKey={selectedMonth}
-          selectedUsername={activeScope === 'team' ? undefined : activeScope}
-          onInspectSeller={(username) => setSelectedScope(username)}
+          heroBaseStatus={data?.heroBaseStatus}
+          isManager={isManager}
+          today={today}
         />
       )}
 
-      {/* Signature 6-Axis Interactive Radar */}
-      <SalesRadarCard
-        radar={radar}
-        scopes={radarScopes}
-        selectedScope={activeScope}
-        onSelectScope={(id) => setSelectedScope(id)}
-      />
-
-      {/* Smart Goal Engine (Capacity & Hours-Adjusted Pacing) */}
-      <SmartGoalEngineCard
-        snapshot={radar.smartGoal}
-        canEditPlannedHours={activeScope === me.username || isManager}
-        onSavePlannedHours={savePlannedHours}
-      />
-
-      {/* AI Sales Intelligence — 3-5 structured insights */}
-      <AiIntelligencePanel insights={insights} radar={radar} />
-
-      {/* Seller DNA Profile */}
-      {sellerDna && (
-        <SellerDnaPanel
-          profile={sellerDna}
-          sellerChoices={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-          onSelectSeller={(u) => setSelectedScope(u)}
-        />
+      {/* TAB 4: DAY REPLAY */}
+      {activeTab === 'replay' && (
+        <DayReplayPanel sellers={sellers} today={today} />
       )}
 
-      {/* Command Center Signal Feed */}
-      <CommandCenterFeed
-        events={commandFeed}
-        sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
-      />
+      {/* TAB 5: ANOMALY DETECTOR + REVENUE IMPACT */}
+      {activeTab === 'impact' && (
+        <div className="stack" style={{ gap: 18 }}>
+          <AnomalyDetectorPanel anomalies={anomalies} />
+          <RevenueImpactPanel
+            baselineDailySales={impactBaselineDailySales}
+            baselineAvgTbPerSale={impactBaselineAvgTb}
+            baselineDailyHours={impactDailyHours}
+            baselineSalesPerHour={impactRatePerHour}
+            workdaysInMonth={totalWd}
+          />
+        </div>
+      )}
+
+      {/* TAB 6: 12+ AUTOMATION & CRM INTELLIGENCE TOOLS */}
+      {activeTab === 'ops' && (
+        <OperationsHubPanel
+          pack={opsPack}
+          isManager={isManager}
+          targetTb={scopeTarget.tb}
+          onToast={toast}
+        />
+      )}
     </div>
   );
 }

@@ -50,8 +50,18 @@ function buildPlaylist(id: string, name: string, tag: string): CuratedSpotifyPla
   };
 }
 
+export const LABEL_LAB_RADIO_PLAYLIST: CuratedSpotifyPlaylist = buildPlaylist(
+  '3SvjoGoo8opOcxKzgijuyE',
+  'Label Lab',
+  'Officiell Label Lab Radio · Spotify',
+);
+
+export const LABEL_LAB_RADIO_SHARE_URL =
+  'https://open.spotify.com/playlist/3SvjoGoo8opOcxKzgijuyE?si=cbf395e5996b4d8c';
+
 export const CURATED_SPOTIFY_PLAYLISTS: readonly CuratedSpotifyPlaylist[] = [
   buildPlaylist('37i9dQZF1DXa8NOEUWPn9W', 'Housewerk', '100+ House-låtar · Spotify'),
+  LABEL_LAB_RADIO_PLAYLIST,
 ];
 
 export const HOUSE_SPOTIFY_PLAYLIST = CURATED_SPOTIFY_PLAYLISTS[0];

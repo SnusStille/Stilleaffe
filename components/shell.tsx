@@ -15,6 +15,8 @@ import { ShortcutsModal } from './shortcuts';
 import { PlatinumAurora } from './platinum-backdrop';
 import { NotificationCenter } from './notification-center';
 import { MiniMusicPlayer } from './mini-player';
+import { LabelLabRadio } from './label-lab-radio';
+import { AskLabelLabFloating } from './ask-label-lab';
 import { PageTransition } from './page-transition';
 import { useQuickPlus } from './use-quick-plus';
 import {
@@ -79,6 +81,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setMotionMode,
     sidebarCollapsed,
     setSidebarCollapsed,
+    focusMode,
+    setFocusMode,
     register,
     openRegister,
     closeRegister,
@@ -283,6 +287,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         setSidebarCollapsed(next);
         return toast(next ? 'Kompakt sidomeny aktiverad.' : 'Expanderad sidomeny aktiverad.', 'info');
       }
+      case 'toggle-focus': {
+        const next = !focusMode;
+        setFocusMode(next);
+        if (next && pathname !== '/') router.push('/');
+        return toast(next ? 'Focus Mode aktiverat.' : 'Återgick till vanlig vy.', 'info');
+      }
       case 'shortcuts': return setHelpOpen(true);
       case 'logout': return logout();
     }
@@ -321,12 +331,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
       } else if (e.key === '[') {
         e.preventDefault();
         setSidebarCollapsed(!sidebarCollapsed);
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        const next = !focusMode;
+        setFocusMode(next);
+        if (next && pathname !== '/') router.push('/');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed]);
+  }, [isSeller, openRegister, setPaletteOpen, setHelpOpen, paletteOpen, helpOpen, sidebarCollapsed, setSidebarCollapsed, focusMode, setFocusMode, pathname]);
 
   function renderNavLink(item: NavItem) {
     const isOn = active(item.href);
@@ -352,7 +367,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div
       ref={shellRef}
-      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}`}
+      className={`app-shell${sidebarCollapsed ? ' is-collapsed' : ''}${focusMode ? ' is-focus-mode' : ''}`}
       data-motion={motionMode}
       onPointerMove={onShellPointerMove}
     >
@@ -534,6 +549,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <PageTransition motionMode={motionMode}>{children}</PageTransition>
         </main>
         <MiniMusicPlayer />
+        <LabelLabRadio inFocusMode={focusMode} />
+        {!focusMode && <AskLabelLabFloating />}
         <SiteFooter />
       </div>
 

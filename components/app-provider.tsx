@@ -37,6 +37,8 @@ type Ctx = {
   setMotionMode: (v: 'studio' | 'quiet') => void;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
+  focusMode: boolean;
+  setFocusMode: (v: boolean) => void;
   /** Shared "Registrera" dialog — opened from the topbar, overview, week strip or command palette. */
   register: RegisterRequest | null;
   openRegister: (req?: { date?: string; entry?: Entry | null }) => void;
@@ -68,6 +70,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
   const [reducedMotion, setReducedMotion] = useState(false);
   const [motionMode, setMotionModeState] = useState<'studio' | 'quiet'>('studio');
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [register, setRegister] = useState<RegisterRequest | null>(null);
   const [dailyFocusOpen, setDailyFocusOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -275,6 +278,8 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setMotionMode,
       sidebarCollapsed,
       setSidebarCollapsed,
+      focusMode,
+      setFocusMode,
       register,
       openRegister,
       closeRegister,
@@ -291,7 +296,7 @@ export function AppProvider({ user, children }: { user: AuthUser; children: Reac
       setChatSnapshot,
       chatStreamState,
     }),
-    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, register, openRegister, closeRegister, dailyFocusOpen, openDailyFocus, closeDailyFocus, paletteOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
+    [user, data, loading, error, isOffline, reload, toast, toasts, sound, haptics, setSound, setHaptics, reducedMotion, motionMode, setMotionMode, sidebarCollapsed, setSidebarCollapsed, focusMode, register, openRegister, closeRegister, dailyFocusOpen, openDailyFocus, closeDailyFocus, paletteOpen, helpOpen, unreadChatCount, chatSnapshot, chatStreamState],
   );
 
   return (
