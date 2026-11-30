@@ -15,9 +15,11 @@ function probeWebGL(): boolean {
 export function CommandOrb3D({
   quiet = false,
   score = 75,
+  size = 156,
 }: {
   quiet?: boolean;
   score?: number;
+  size?: number;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [webglReady, setWebglReady] = useState(false);
@@ -46,14 +48,14 @@ export function CommandOrb3D({
         const THREE = await import('three');
         if (disposed || !hostRef.current) return;
 
-        const size = 156;
+        const orbSize = Math.max(48, size);
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
         camera.position.set(0, 0.1, 5.2);
 
         const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
         r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-        r.setSize(size, size);
+        r.setSize(orbSize, orbSize);
         r.domElement.className = 'command-orb-canvas';
         r.domElement.setAttribute('aria-hidden', 'true');
         renderer = r;
@@ -133,10 +135,10 @@ export function CommandOrb3D({
       renderer?.dispose();
       if (hostRef.current) hostRef.current.replaceChildren();
     };
-  }, [quiet, score]);
+  }, [quiet, score, size]);
 
   return (
-    <div className="command-orb-wrap" aria-hidden="true">
+    <div className="command-orb-wrap" style={{ width: size, height: size }} aria-hidden="true">
       <div className="command-orb-glow" />
       <div ref={hostRef} className="command-orb-host" />
       {!webglReady && (

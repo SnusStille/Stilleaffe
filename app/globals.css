@@ -7368,15 +7368,15 @@ button.ll-rhythm-day:hover:not(:disabled) {
 
 .command-orb-host {
   position: relative;
-  width: 156px;
-  height: 156px;
+  width: 100%;
+  height: 100%;
 }
 
 .command-orb-canvas,
 .command-orb-svg {
   position: relative;
-  width: 156px;
-  height: 156px;
+  width: 100%;
+  height: 100%;
 }
 
 .command-orb-svg {
@@ -7769,9 +7769,979 @@ button.ll-rhythm-day:hover:not(:disabled) {
   }
 }
 
+/* ================================================================== *
+ * LABEL LAB — THE NEXT EVOLUTION
+ * Experience Engine · Spotify Radio · Focus Mode · Ask AI · Digital Twin
+ * ================================================================== */
 
+.ll-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 220ms ease;
+}
 
+.ll-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--spot-op, 0);
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    var(--spot-color, rgba(85, 221, 224, 0.14)),
+    transparent 62%
+  );
+  transition: opacity 220ms ease;
+  z-index: 0;
+}
 
+.ll-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
 
+.ll-spotlight-card:hover {
+  border-color: rgba(85, 221, 224, 0.28);
+  box-shadow: 0 18px 46px rgba(4, 9, 17, 0.45), 0 0 0 1px rgba(85, 221, 224, 0.08);
+}
 
+.ll-shiny-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(110deg, #8cf5f7 15%, #55dde0 48%, #e2fbfc 54%, #55dde0 70%, #4ce0b3 95%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: llShimmer 5.5s linear infinite;
+}
 
+@keyframes llShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+
+/* --- LABEL LAB RADIO (Persistent Single Spotify Dock) --- */
+.ll-radio-dock {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 348px;
+  max-width: calc(100vw - 24px);
+  z-index: 44;
+  border-radius: 14px;
+  border: 1px solid rgba(85, 221, 224, 0.24);
+  background: rgba(9, 14, 22, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  transition: width 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.ll-radio-dock.is-expanded {
+  width: 380px;
+}
+
+.ll-radio-dock.is-playing {
+  border-color: rgba(85, 221, 224, 0.45);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.62), 0 0 26px rgba(85, 221, 224, 0.14);
+}
+
+.ll-radio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(90deg, rgba(85, 221, 224, 0.09), rgba(12, 18, 28, 0.92) 70%);
+}
+
+.ll-radio-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ll-radio-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ll-radio-title {
+  font-size: 12.5px;
+  font-weight: 720;
+  color: var(--tx);
+  white-space: nowrap;
+}
+
+.ll-radio-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--mu);
+  background: rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+}
+
+.ll-radio-status.live {
+  color: var(--aqua-2);
+  background: rgba(85, 221, 224, 0.14);
+}
+
+.ll-radio-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ll-radio-sub {
+  font-size: 10.5px;
+  color: var(--mu);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ll-radio-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.ll-radio-eq i {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.5);
+  transition: background 180ms ease;
+}
+
+.ll-radio-eq.on i {
+  background: var(--aqua-2);
+  animation: llRadioEq 0.9s ease-in-out infinite;
+}
+
+.ll-radio-eq.on i:nth-child(2) { animation-delay: 0.18s; }
+.ll-radio-eq.on i:nth-child(3) { animation-delay: 0.36s; }
+.ll-radio-eq.on i:nth-child(4) { animation-delay: 0.54s; }
+
+@keyframes llRadioEq {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+
+.ll-radio-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ll-radio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--tx-2);
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 11px;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ll-radio-btn:hover {
+  background: rgba(85, 221, 224, 0.14);
+  color: var(--aqua-2);
+  border-color: rgba(85, 221, 224, 0.35);
+}
+
+.ll-radio-embed-shell {
+  width: 100%;
+  background: #0a0f18;
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+.ll-radio-api-host iframe {
+  width: 100%;
+  height: 100% !important;
+  border: 0 !important;
+  display: block;
+}
+
+.ll-radio-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  height: 100%;
+  text-align: center;
+}
+
+.ll-radio-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 43;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 221, 224, 0.32);
+  background: rgba(9, 15, 24, 0.92);
+  color: var(--aqua-2);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.ll-radio-launcher:hover {
+  background: rgba(85, 221, 224, 0.16);
+}
+
+/* --- FOCUS MODE (Distraction-Free Personal Workstation) --- */
+.app-shell.is-focus-mode .sidebar,
+.app-shell.is-focus-mode .topbar,
+.app-shell.is-focus-mode .mobile-dock,
+.app-shell.is-focus-mode .site-footer {
+  display: none !important;
+}
+
+.app-shell.is-focus-mode .main-wrap {
+  margin-left: 0 !important;
+  width: 100% !important;
+  padding-bottom: 140px;
+}
+
+.app-shell.is-focus-mode .page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-top: 28px;
+}
+
+.ll-radio-dock.in-focus {
+  right: 24px;
+  bottom: 24px;
+}
+
+.ll-focus-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ll-focus-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ll-focus-heading {
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  margin-top: 4px;
+}
+
+.ll-focus-center-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 370px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.ll-focus-ring-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 20px;
+  background:
+    radial-gradient(360px circle at 50% 42%, rgba(85, 221, 224, 0.12), transparent 68%),
+    var(--glass-bg);
+  border-color: rgba(85, 221, 224, 0.28);
+}
+
+.ll-focus-ring-wrap {
+  position: relative;
+  width: 248px;
+  height: 248px;
+}
+
+.ll-focus-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ll-focus-ring-stroke {
+  transition: stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ll-focus-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 20px;
+}
+
+.ll-focus-big-num {
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--tx);
+}
+
+.ll-focus-big-denom {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--mu);
+}
+
+.ll-focus-ring-sub {
+  font-size: 12.5px;
+  color: var(--tx-2);
+  margin-bottom: 4px;
+}
+
+.ll-focus-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+.ll-focus-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.ll-focus-legend .dot.aqua { background: #55dde0; }
+.ll-focus-legend .dot.mint { background: #4ce0b3; }
+
+.ll-focus-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ll-focus-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 15px 16px;
+}
+
+.ll-focus-kpi strong {
+  font-size: 20px;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+
+.ll-focus-kpi span.muted {
+  font-size: 12px;
+}
+
+.ll-focus-sprint-card {
+  padding: 16px 18px;
+  border-color: rgba(85, 221, 224, 0.22);
+}
+
+.ll-focus-orb-mini {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.ll-focus-timer {
+  font-size: 28px;
+  font-weight: 780;
+  letter-spacing: 0.02em;
+  color: var(--ice);
+  line-height: 1.15;
+}
+
+/* --- ASK LABEL LAB (Floating FAB + Drawer + Full Analysis Mode) --- */
+.ll-ask-fab {
+  position: fixed;
+  left: 268px;
+  bottom: 20px;
+  z-index: 43;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 221, 224, 0.38);
+  background: linear-gradient(135deg, rgba(13, 24, 38, 0.96), rgba(10, 18, 28, 0.96));
+  color: var(--ice);
+  font-size: 13px;
+  font-weight: 680;
+  cursor: pointer;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 20px rgba(85, 221, 224, 0.14);
+  transition: transform 160ms ease, left 200ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.app-shell.is-collapsed .ll-ask-fab {
+  left: 96px;
+}
+
+.ll-ask-fab:hover {
+  transform: translateY(-2px);
+  border-color: rgba(85, 221, 224, 0.7);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(85, 221, 224, 0.22);
+}
+
+.ll-ask-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 8, 15, 0.72);
+  backdrop-filter: blur(8px);
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px;
+}
+
+.ll-ask-drawer {
+  width: min(560px, 100%);
+  height: 100%;
+  border-radius: 16px;
+  border: 1px solid rgba(85, 221, 224, 0.25);
+  background: rgba(9, 14, 22, 0.98);
+  padding: 20px;
+  overflow-y: auto;
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65);
+}
+
+.ll-ask-drawer.is-fullscreen {
+  width: min(1140px, 100%);
+  margin: 0 auto;
+}
+
+.ll-ask-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ll-ask-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ll-ask-form {
+  display: flex;
+  gap: 8px;
+}
+
+.ll-ask-form .input {
+  flex: 1;
+}
+
+.ll-ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ll-ask-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--tx-2);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.ll-ask-chip:hover {
+  border-color: rgba(85, 221, 224, 0.45);
+  background: rgba(85, 221, 224, 0.1);
+  color: var(--aqua-2);
+}
+
+.ll-ask-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ll-ask-answer-card {
+  padding: 16px;
+  border-color: rgba(85, 221, 224, 0.2);
+}
+
+.ll-ask-q {
+  font-size: 12px;
+  color: var(--mu);
+  font-style: italic;
+}
+
+.ll-ask-bullets {
+  margin: 10px 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.ll-ask-provenance {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ll-ask-period {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--mu);
+  margin-bottom: 8px;
+}
+
+.ll-ask-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.ll-ask-dp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ll-ask-dp-kind {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--aqua-2);
+}
+
+.ll-ask-dp-lbl {
+  font-size: 11px;
+  color: var(--mu);
+}
+
+.ll-ask-dp-val {
+  font-size: 13px;
+  color: var(--tx);
+}
+
+.ll-ask-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ll-ask-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(85, 221, 224, 0.22);
+  background: rgba(85, 221, 224, 0.07);
+  color: var(--aqua-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+/* --- RADAR NAVIGATION TABS & EXPERIENCE PANELS --- */
+.ll-radar-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 13px;
+  background: rgba(11, 17, 27, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ll-radar-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--tx-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.ll-radar-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--tx);
+}
+
+.ll-radar-tab.on {
+  background: rgba(85, 221, 224, 0.14);
+  color: var(--ice);
+  border-color: rgba(85, 221, 224, 0.35);
+}
+
+.ll-radar-tab-badge {
+  font-size: 10px;
+  font-weight: 750;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(85, 221, 224, 0.18);
+  color: var(--aqua-2);
+}
+
+.ll-radar-tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* --- TEAM DIGITAL TWIN, DAY REPLAY, ANOMALY DETECTOR, REVENUE IMPACT, OPS --- */
+.ll-twin-summary-grid,
+.ll-replay-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ll-twin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ll-twin-stat.highlight {
+  background: rgba(85, 221, 224, 0.08);
+  border-color: rgba(85, 221, 224, 0.28);
+}
+
+.ll-twin-stat strong {
+  font-size: 17px;
+  font-weight: 740;
+}
+
+.ll-twin-body {
+  display: grid;
+  grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.ll-twin-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ll-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+.ll-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: #55dde0;
+}
+
+.ll-twin-chart-wrap {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(6, 10, 18, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ll-twin-sellers {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ll-twin-seller-grid,
+.ll-replay-sellers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.ll-twin-seller-card {
+  padding: 13px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ll-twin-mini-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ll-twin-mini-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--mu);
+}
+
+.ll-twin-mini-inputs input {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
+.ll-replay-stage {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(6, 10, 18, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ll-anomaly-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.ll-anomaly-item {
+  padding: 15px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ll-anomaly-item.class-actual_issue {
+  border-color: rgba(255, 90, 121, 0.36);
+  background: rgba(255, 90, 121, 0.05);
+}
+
+.ll-anomaly-item.class-positive_surge {
+  border-color: rgba(76, 224, 179, 0.34);
+  background: rgba(76, 224, 179, 0.04);
+}
+
+.ll-anomaly-why p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tx-2);
+  margin-top: 2px;
+}
+
+.ll-anomaly-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.ll-anomaly-tip {
+  font-size: 12px;
+  color: var(--tx-2);
+  line-height: 1.45;
+}
+
+.ll-impact-breakdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ll-impact-pill {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ll-ops-box,
+.ll-ops-subbox {
+  padding: 13px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ll-ops-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--tx-2);
+}
+
+.ll-ops-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ll-ops-mini-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.ll-ops-mini-grid > div span {
+  font-size: 11px;
+  color: var(--mu);
+}
+
+.ll-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ll-matrix-table th,
+.ll-matrix-table td {
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: center;
+}
+
+.ll-matrix-table th {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--mu);
+  font-weight: 650;
+}
+
+.ll-matrix-table td.hit {
+  background: rgba(76, 224, 179, 0.13);
+  color: var(--mint);
+  font-weight: 700;
+}
+
+@media (max-width: 1024px) {
+  .ll-focus-center-grid,
+  .ll-twin-body {
+    grid-template-columns: 1fr;
+  }
+  .ll-twin-summary-grid,
+  .ll-replay-stats,
+  .ll-impact-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ll-focus-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ll-radio-dock {
+    right: 12px;
+    left: 12px;
+    width: auto !important;
+    bottom: 72px;
+  }
+  .ll-radio-launcher {
+    right: 12px;
+    bottom: 74px;
+  }
+  .ll-ask-fab,
+  .app-shell.is-collapsed .ll-ask-fab {
+    left: 12px;
+    bottom: 202px;
+    padding: 8px 13px;
+    font-size: 12px;
+  }
+  .ll-focus-kpi-grid,
+  .ll-twin-summary-grid,
+  .ll-replay-stats,
+  .ll-impact-breakdown {
+    grid-template-columns: 1fr;
+  }
+  .app-shell.is-focus-mode .main-wrap {
+    padding-bottom: 190px;
+  }
+}
+
+[data-motion='quiet'] .ll-shiny-kicker,
+[data-motion='quiet'] .ll-radio-eq.on i {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-shiny-kicker,
+  .ll-radio-eq.on i {
+    animation: none !important;
+  }
+}

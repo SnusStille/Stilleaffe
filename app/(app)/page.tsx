@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
+import { FocusModeView } from '@/components/focus-mode';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
@@ -34,7 +35,7 @@ import { requiredDailyRate } from '@/lib/simulator';
 import type { Entry, Goals } from '@/lib/types';
 
 export default function DashboardPage() {
-  const { me, data, loading, openRegister } = useApp();
+  const { me, data, loading, openRegister, focusMode, setFocusMode, motionMode, reducedMotion, sound } = useApp();
   const { plus, busy: plussing } = useQuickPlus();
   const isManager = me.role === 'manager';
   const today = data?.now?.slice(0, 10) || todayISO();
@@ -349,6 +350,46 @@ export default function DashboardPage() {
     );
   }
 
+  if (focusMode && !loading) {
+    const focusTodayHours =
+      todayHours > 0
+        ? Math.round(todayHours * 10) / 10
+        : Math.round(
+            (todayEntries.reduce((s, e) => s + Number(e.logged_in_minutes || 0), 0) / 60) * 10,
+          ) / 10;
+    const plannedDayHours =
+      data?.dailyMissionBridge?.workHours ??
+      (dashRadar.smartGoal.plannedHours != null ? Math.round((dashRadar.smartGoal.plannedHours / workdays) * 10) / 10 : null);
+
+    return (
+      <div className="ll-page">
+        <FocusModeView
+          displayName={me.display_name}
+          today={today}
+          isSeller={!isManager}
+          dailySalesTarget={dailyTarget}
+          dailyTbTarget={dailyTbTarget}
+          todaySales={todaySales}
+          todayTb={todayTb}
+          todayHours={focusTodayHours}
+          plannedTodayHours={plannedDayHours}
+          monthWorkedHours={dashRadar.smartGoal.workedHours}
+          monthPlannedHours={dashRadar.smartGoal.plannedHours}
+          monthRemainingPlannedHours={dashRadar.smartGoal.remainingPlannedHours}
+          hoursSourceLabel={dashRadar.smartGoal.hoursLedger.sourceLabel}
+          monthlyRemainingDays={remainingDays}
+          monthlyNeedPerDay={heroNeed.perDay}
+          quietMotion={motionMode === 'quiet' || reducedMotion}
+          soundEnabled={sound}
+          plussing={plussing}
+          onQuickPlus={!isManager ? () => void plus() : undefined}
+          onOpenRegister={!isManager ? () => openRegister({ date: today, entry: myTodayRow }) : undefined}
+          onExit={() => setFocusMode(false)}
+        />
+      </div>
+    );
+  }
+
   const paceHeadline =
     heroSales >= heroSalesTarget
       ? `Månadsmålet för ${monthLabel(curMonth, 'short')} är nått (${fmt(heroSales)} av ${fmt(heroSalesTarget)} sälj).`
@@ -372,6 +413,14 @@ export default function DashboardPage() {
         </div>
 
         <div className="ll-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setFocusMode(true)}
+            aria-label="Aktivera Focus Mode"
+          >
+            <Icon name="maximize" size={14} /> Focus Mode
+          </button>
           <Link href="/goals" className="btn btn-ghost">
             <Icon name="goals" size={15} /> Mina mål
           </Link>
@@ -676,8 +725,14 @@ export default function DashboardPage() {
             <Link href="/radar" className="btn btn-primary btn-sm">
               <Icon name="activity" size={14} /> Öppna Sales Radar
             </Link>
-            <Link href="/month?view=analys" className="btn btn-sm btn-ghost">
-              Simulator <Icon name="arrow-right" size={13} />
+            <Link href="/radar?view=twin" className="btn btn-sm btn-ghost">
+              Digital Twin
+            </Link>
+            <Link href="/radar?view=replay" className="btn btn-sm btn-ghost">
+              Day Replay
+            </Link>
+            <Link href="/radar?view=impact" className="btn btn-sm btn-ghost">
+              Impact &amp; Anomalier
             </Link>
           </div>
         </div>
