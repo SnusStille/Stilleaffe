@@ -11,9 +11,15 @@ type SpotifyEmbedController = {
   togglePlay?: () => void;
   pause?: () => void;
   resume?: () => void;
+  restart?: () => void;
+  seek?: (seconds: number) => void;
+  next?: () => void;
   loadUri?: (uri: string) => void;
   destroy?: () => void;
-  addListener?: (event: string, cb: (ev: { data?: { isPaused?: boolean; position?: number; duration?: number } }) => void) => void;
+  addListener?: (
+    event: string,
+    cb: (ev: { data?: { isPaused?: boolean; position?: number; duration?: number } }) => void,
+  ) => void;
 };
 
 type SpotifyIframeApi = {
@@ -31,8 +37,7 @@ declare global {
   }
 }
 
-const KEY_MINIMIZED = 'll_radio_minimized_v1';
-const KEY_DISMISSED = 'll_radio_dismissed_v1';
+const KEY_OPEN = 'll_radio_open_v2';
 const SPOTIFY_URI = `spotify:playlist:${LABEL_LAB_RADIO_PLAYLIST.id}`;
 
 function canPersist(): boolean {
@@ -48,8 +53,8 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   // Keep a single Spotify embed in the app: /motivation owns its dedicated Spotify studio iframe.
   const hiddenRoute = pathname === '/motivation';
 
-  const [minimized, setMinimized] = useState(true);
-  const [dismissed, setDismissed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [showSpotifyBar, setShowSpotifyBar] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [apiReady, setApiReady] = useState(false);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'fallback' | 'error'>('loading');
@@ -60,40 +65,21 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   useEffect(() => {
     if (typeof window === 'undefined' || !canPersist()) return;
     try {
-      const m = localStorage.getItem(KEY_MINIMIZED);
-      if (m === '0') setMinimized(false);
-      else if (m === '1') setMinimized(true);
-
-      const d = localStorage.getItem(KEY_DISMISSED);
-      if (d === '1') setDismissed(true);
+      const saved = localStorage.getItem(KEY_OPEN);
+      if (saved === '1') setOpen(true);
     } catch {}
   }, []);
 
-  const toggleMinimized = useCallback(() => {
-    setMinimized((prev) => {
+  const toggleOpen = useCallback(() => {
+    setOpen((prev) => {
       const next = !prev;
       if (canPersist()) {
         try {
-          localStorage.setItem(KEY_MINIMIZED, next ? '1' : '0');
+          localStorage.setItem(KEY_OPEN, next ? '1' : '0');
         } catch {}
       }
       return next;
     });
-  }, []);
-
-  const setDismissedPersisted = useCallback((next: boolean) => {
-    setDismissed(next);
-    if (next) {
-      try {
-        controllerRef.current?.pause?.();
-      } catch {}
-      setIsPlaying(false);
-    }
-    if (canPersist()) {
-      try {
-        localStorage.setItem(KEY_DISMISSED, next ? '1' : '0');
-      } catch {}
-    }
   }, []);
 
   const attachController = useCallback((api: SpotifyIframeApi, el: HTMLElement) => {
@@ -104,7 +90,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
         {
           uri: SPOTIFY_URI,
           width: '100%',
-          height: 352,
+          height: 80,
           theme: 'dark',
         },
         (ctrl) => {
@@ -127,7 +113,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   }, []);
 
   useEffect(() => {
-    if (hiddenRoute || dismissed) return;
+    if (hiddenRoute) return;
     const host = mountRef.current;
     if (!host || typeof window === 'undefined') return;
 
@@ -162,7 +148,6 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       document.head.appendChild(s);
     }
 
-    // If Spotify IFrame API doesn't initialize quickly (e.g. offline/ad-blocked), render official embed fallback gracefully
     fallbackTimer = window.setTimeout(() => {
       if (!cancelled && !controllerRef.current) {
         setLoadState((cur) => (cur === 'loading' ? 'fallback' : cur));
@@ -178,134 +163,144 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       controllerRef.current = null;
       setApiReady(false);
     };
-  }, [hiddenRoute, dismissed, attachController]);
+  }, [hiddenRoute, attachController]);
 
-  const handleTogglePlay = useCallback(() => {
-    try {
-      controllerRef.current?.togglePlay?.();
-    } catch {}
+  const handlePlayPause = useCallback(() => {
+    if (controllerRef.current?.togglePlay) {
+      try {
+        controllerRef.current.togglePlay();
+      } catch {}
+    } else {
+      setShowSpotifyBar(true);
+    }
   }, []);
 
-  const handleRetry = useCallback(() => {
-    setLoadState('loading');
-    if (window.__llSpotifyIframeApi && mountRef.current) {
-      attachController(window.__llSpotifyIframeApi, mountRef.current);
-      return;
+  const handleNext = useCallback(() => {
+    const ctrl = controllerRef.current;
+    if (ctrl && typeof ctrl.next === 'function') {
+      try {
+        ctrl.next();
+        return;
+      } catch {}
     }
-    setLoadState('fallback');
-  }, [attachController]);
+    // Spotify's public IFrame API exposes track skipping via its compact player bar when not natively exposed
+    setShowSpotifyBar((v) => !v);
+  }, []);
+
+  const handleStop = useCallback(() => {
+    try {
+      controllerRef.current?.pause?.();
+      controllerRef.current?.seek?.(0);
+    } catch {}
+    setIsPlaying(false);
+    setShowSpotifyBar(false);
+  }, []);
 
   useEffect(() => {
-    if (hiddenRoute || dismissed) return;
+    if (hiddenRoute) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
-        toggleMinimized();
+        toggleOpen();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hiddenRoute, dismissed, toggleMinimized]);
+  }, [hiddenRoute, toggleOpen]);
 
   if (hiddenRoute) return null;
 
-  if (dismissed) {
-    return (
-      <button
-        type="button"
-        className={`ll-radio-launcher ${inFocusMode ? 'in-focus' : ''}`}
-        onClick={() => setDismissedPersisted(false)}
-        aria-label="Öppna Label Lab Radio"
-        title="Öppna Label Lab Radio (Spotify)"
-      >
-        <Icon name="radio" size={14} />
-        <span>Label Lab Radio</span>
-      </button>
-    );
-  }
+  const needsCompactSpotifyVisible = open && (loadState === 'fallback' || showSpotifyBar || !apiReady);
 
   return (
     <aside
-      className={`ll-radio-dock ${minimized ? 'is-minimized' : 'is-expanded'} ${isPlaying ? 'is-playing' : ''} ${inFocusMode ? 'in-focus' : ''} ${quiet ? 'is-quiet' : ''}`}
-      aria-label="Label Lab Radio — Officiell Spotify-spellista"
+      className={`ll-radio-dock ${open ? 'is-expanded' : 'is-pill'} ${isPlaying ? 'is-playing' : ''} ${inFocusMode ? 'in-focus' : ''} ${quiet ? 'is-quiet' : ''}`}
+      aria-label="Label Lab Radio"
       data-playing={isPlaying ? 'true' : 'false'}
     >
-      {/* Studio chrome header — sits strictly ABOVE Spotify embed, zero overlay on Spotify controls */}
-      <div className="ll-radio-head">
-        <div className="ll-radio-brand">
-          <span className={`ll-radio-eq ${isPlaying ? 'on' : ''}`} aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <div className="ll-radio-title-row">
-              <strong className="ll-radio-title">{LABEL_LAB_RADIO_PLAYLIST.name}</strong>
-              <span className={`ll-radio-status ${isPlaying ? 'live' : ''}`}>
-                <span className="ll-radio-status-dot" aria-hidden="true" />
-                {isPlaying ? 'Spelar via Spotify' : 'Spotify Radio'}
+      {open && (
+        <div className="ll-radio-mini-menu" role="region" aria-label="Label Lab Radio kontroller">
+          <div className="ll-radio-mini-top">
+            <span className="ll-radio-mini-title">
+              <span className={`ll-radio-eq ${isPlaying ? 'on' : ''}`} aria-hidden="true">
+                <i />
+                <i />
+                <i />
               </span>
+              <strong>Label Lab Radio</strong>
+            </span>
+            <div className="row" style={{ gap: 4 }}>
+              <a
+                href={LABEL_LAB_RADIO_SHARE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ll-radio-icon-btn"
+                aria-label="Öppna spellistan i Spotify"
+                title="Öppna i Spotify"
+              >
+                <Icon name="external" size={12} />
+              </a>
+              <button
+                type="button"
+                className="ll-radio-icon-btn"
+                onClick={toggleOpen}
+                aria-label="Minimera Label Lab Radio"
+                title="Stäng meny"
+              >
+                <Icon name="x" size={12} />
+              </button>
             </div>
-            {!minimized && (
-              <div className="ll-radio-sub">Officiell spellista · Kontrollera uppspelning via Spotify nedan</div>
-            )}
           </div>
-        </div>
 
-        <div className="ll-radio-actions">
-          {apiReady && (
+          <div className="ll-radio-mini-controls">
             <button
               type="button"
-              className="ll-radio-btn"
-              onClick={handleTogglePlay}
-              aria-label={isPlaying ? 'Pausa Label Lab Radio' : 'Spela Label Lab Radio'}
-              title={isPlaying ? 'Pausa via Spotify' : 'Spela via Spotify'}
+              className={`ll-radio-ctrl ${isPlaying ? 'active' : 'primary'}`}
+              onClick={handlePlayPause}
+              aria-label={isPlaying ? 'Pausa' : 'Spela'}
+              title={isPlaying ? 'Pausa' : 'Spela'}
             >
               <Icon name={isPlaying ? 'pause' : 'play'} size={13} />
+              <span>{isPlaying ? 'Pausa' : 'Spela'}</span>
             </button>
-          )}
-          <a
-            href={LABEL_LAB_RADIO_SHARE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ll-radio-btn"
-            aria-label="Öppna spellistan i Spotify"
-            title="Öppna i Spotify"
-          >
-            <Icon name="external" size={13} />
-            <span className="hide-mobile" style={{ fontSize: 11 }}>Spotify</span>
-          </a>
-          <button
-            type="button"
-            className="ll-radio-btn"
-            onClick={toggleMinimized}
-            aria-label={minimized ? 'Expandera musikspelare' : 'Minimera musikspelare'}
-            title={minimized ? 'Expandera spellista' : 'Minimera spelare (fortsätter spela)'}
-          >
-            <Icon name={minimized ? 'chevron-up' : 'chevron-down'} size={14} />
-          </button>
-          <button
-            type="button"
-            className="ll-radio-btn"
-            onClick={() => setDismissedPersisted(true)}
-            aria-label="Dölj Label Lab Radio"
-            title="Stäng musikpanel"
-          >
-            <Icon name="x" size={13} />
-          </button>
-        </div>
-      </div>
 
-      {/* Unobstructed Official Spotify Embed Frame — height animates cleanly without unmounting */}
-      <div className="ll-radio-embed-shell" style={{ height: minimized ? 80 : 352 }}>
+            <button
+              type="button"
+              className="ll-radio-ctrl"
+              onClick={handleNext}
+              aria-label="Nästa låt"
+              title="Nästa låt"
+            >
+              <Icon name="skip-forward" size={13} />
+              <span>Nästa</span>
+            </button>
+
+            <button
+              type="button"
+              className="ll-radio-ctrl"
+              onClick={handleStop}
+              aria-label="Stoppa"
+              title="Stoppa"
+            >
+              <Icon name="square" size={12} />
+              <span>Stopp</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Official Spotify Embed — silently kept alive off-layout when closed, or compact 80px bar only when needed */}
+      <div
+        className={needsCompactSpotifyVisible ? 'll-radio-embed-compact' : 'll-radio-embed-hidden'}
+        aria-hidden={!needsCompactSpotifyVisible}
+      >
         <div
           ref={mountRef}
           className="ll-radio-api-host"
-          style={{ display: loadState === 'ready' || loadState === 'loading' ? 'block' : 'none', height: '100%' }}
+          style={{ display: loadState === 'ready' || loadState === 'loading' ? 'block' : 'none', height: 80 }}
         />
 
         {loadState === 'fallback' && (
@@ -313,36 +308,47 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
             title="Label Lab Radio Spotify-spelare"
             src={LABEL_LAB_RADIO_PLAYLIST.embedUrl}
             width="100%"
-            height={minimized ? 80 : 352}
+            height={80}
             frameBorder="0"
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
             loading="lazy"
             onError={() => setLoadState('error')}
-            style={{ border: 0, display: 'block', borderRadius: '0 0 12px 12px' }}
+            style={{ border: 0, display: 'block', borderRadius: 10 }}
           />
         )}
 
-        {loadState === 'error' && (
+        {loadState === 'error' && open && (
           <div className="ll-radio-error">
-            <span className="muted" style={{ fontSize: 12 }}>
-              Spotify-spelaren kunde inte laddas i webbläsaren just nu.
-            </span>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn btn-xs btn-ghost" onClick={handleRetry}>
-                Försök igen
-              </button>
-              <a
-                href={LABEL_LAB_RADIO_SHARE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-xs btn-primary"
-              >
-                Öppna i Spotify
-              </a>
-            </div>
+            <a
+              href={LABEL_LAB_RADIO_SHARE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-xs btn-primary"
+            >
+              Öppna i Spotify
+            </a>
           </div>
         )}
       </div>
+
+      {/* Default compact pill bottom-right */}
+      {!open && (
+        <button
+          type="button"
+          className={`ll-radio-launcher ${isPlaying ? 'is-playing' : ''}`}
+          onClick={toggleOpen}
+          aria-label="Expandera Label Lab Radio"
+          aria-expanded={open}
+          title="Label Lab Radio"
+        >
+          <span className={`ll-radio-eq ${isPlaying ? 'on' : ''}`} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>Label Lab Radio</span>
+        </button>
+      )}
     </aside>
   );
 }
