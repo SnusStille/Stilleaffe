@@ -50,6 +50,7 @@ describe('command palette search', () => {
       '/history',
       '/month',
       '/month?view=analys',
+      '/motivation',
       '/settings',
       '/team',
       '/team/chat',
@@ -79,6 +80,7 @@ describe('command palette search', () => {
     expect(searchCommands('rekord', all).some((x) => x.id === 'nav:/team')).toBe(true);
     expect(searchCommands('veckobrev', all).some((x) => x.action.type === 'copy-weekly')).toBe(true);
     expect(searchCommands('avstämning', all).some((x) => x.action.type === 'copy-day')).toBe(true);
+    expect(searchCommands('motivation', all).some((x) => x.id === 'nav:/motivation')).toBe(true);
   });
 
   it('organizes sidebar cleanly into ÖVERSIKT, ARBETE, TEAM, and KONTO without competing items', () => {
@@ -87,7 +89,7 @@ describe('command palette search', () => {
     expect(bySection('ÖVERSIKT')).toEqual(['/']);
     expect(bySection('ARBETE')).toEqual(['/month', '/goals', '/advent', '/history']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
-    expect(bySection('KONTO')).toEqual(['/ai-coach', '/settings']);
+    expect(bySection('KONTO')).toEqual(['/ai-coach', '/motivation', '/settings']);
   });
 
   it('buildDynamicEntryCommands searches personal entries for sellers and public team entries for managers without private notes', () => {

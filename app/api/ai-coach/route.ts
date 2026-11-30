@@ -27,7 +27,7 @@ type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
 function parseMessages(body: any): ChatTurn[] {
   if (Array.isArray(body?.messages)) {
-    const clean = body.messages
+    const raw = body.messages
       .filter(
         (m: any) =>
           (m?.role === 'user' || m?.role === 'assistant') &&
@@ -39,7 +39,20 @@ function parseMessages(body: any): ChatTurn[] {
         role: m.role as 'user' | 'assistant',
         content: m.content.trim().slice(0, 2400),
       }));
-    while (clean.length && clean[0].role !== 'user') clean.shift();
+
+    // Anthropic Messages API requires alternating user/assistant turns starting with 'user'.
+    // Merge consecutive same-role messages (e.g. if an error turn previously separated two user prompts).
+    const clean: ChatTurn[] = [];
+    for (const turn of raw) {
+      if (clean.length === 0 && turn.role !== 'user') continue;
+      const last = clean[clean.length - 1];
+      if (last && last.role === turn.role) {
+        last.content = `${last.content}\n\n${turn.content}`.slice(0, 2400);
+      } else {
+        clean.push({ ...turn });
+      }
+    }
+
     if (clean.length && clean[clean.length - 1].role === 'user') return clean;
   }
 
@@ -73,9 +86,94 @@ export async function GET(req: Request) {
   }
 
   const status = await getServerAiCoachStatus();
+  const url = new URL(req.url);
+  const wantsProbe = url.searchParams.get('probe') === '1';
+
+  if (!wantsProbe) {
+    return jsonReply({
+      ...status,
+      role: session.role,
+    });
+  }
+
+  let keys: string[] = [];
+  try {
+    keys = await getKeys();
+  } catch {
+    keys = [];
+  }
+  if (!keys.length) {
+    return jsonReply({
+      ...status,
+      role: session.role,
+      liveProbe: { ok: false, error: 'ANTHROPIC_API_KEY saknas i denna miljö.' },
+    });
+  }
+
+  const candidates = getAnthropicModelCandidates();
+  const startedAt = Date.now();
+  let lastError = '';
+  for (const model of candidates) {
+    try {
+      const probeRes = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': keys[0],
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 24,
+          temperature: 0,
+          system: 'Svara kort på svenska med ett enda ord: Klar.',
+          messages: [{ role: 'user', content: 'Svara med: Klar.' }],
+        }),
+      });
+      if (probeRes.ok) {
+        const json = await probeRes.json().catch(() => ({}));
+        const replyPreview = Array.isArray(json?.content)
+          ? String(json.content.map((c: any) => c?.text || '').join('')).trim()
+          : '';
+        return jsonReply({
+          ...status,
+          model,
+          role: session.role,
+          liveProbe: {
+            ok: true,
+            modelUsed: model,
+            latencyMs: Date.now() - startedAt,
+            replyPreview,
+          },
+        });
+      }
+      const errData = await probeRes.json().catch(() => ({}));
+      const errMsg = String(errData?.error?.message || `HTTP ${probeRes.status}`);
+      lastError = errMsg;
+      if (!isModelNotFoundResponse(probeRes.status, errMsg, String(errData?.error?.type || ''))) {
+        return jsonReply({
+          ...status,
+          role: session.role,
+          liveProbe: {
+            ok: false,
+            modelAttempted: model,
+            status: probeRes.status,
+            error: classifyAnthropicError(probeRes.status, errMsg, model).message,
+          },
+        });
+      }
+    } catch (e: any) {
+      lastError = String(e?.message || e);
+    }
+  }
+
   return jsonReply({
     ...status,
     role: session.role,
+    liveProbe: {
+      ok: false,
+      error: lastError || 'Kunde inte nå Anthropic API.',
+    },
   });
 }
 

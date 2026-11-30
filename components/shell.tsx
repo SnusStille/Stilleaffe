@@ -44,6 +44,7 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/stats': { section: 'Arbete', title: 'Månad · Analys' },
   '/history': { section: 'Arbete', title: 'Historik' },
   '/ai-coach': { section: 'Konto', title: 'AI Coach' },
+  '/motivation': { section: 'Konto', title: 'Motivation' },
   '/team': { section: 'Team', title: 'Teamöversikt' },
   '/team/stats': { section: 'Team', title: 'Teamöversikt · Analys' },
   '/team/chat': { section: 'Team', title: 'Gruppchatt' },

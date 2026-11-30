@@ -933,8 +933,9 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.textContent).toContain('TEAM');
     expect(nav?.textContent).toContain('KONTO');
     expect(nav?.textContent).not.toContain('PERSONLIGT');
-    expect(nav?.querySelectorAll('a.nav-item').length).toBe(9);
+    expect(nav?.querySelectorAll('a.nav-item').length).toBe(10);
     expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mål');
+    expect(nav?.querySelector('a[href="/motivation"]')?.textContent).toContain('Motivation');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();
     cleanup();

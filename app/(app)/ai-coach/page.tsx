@@ -369,9 +369,11 @@ export default function AiCoachPage() {
           messages: [...baseMessages, msg],
         };
         setThreads((prev) => {
-          const updated = prev
-            .map((t) => (t.id === targetThreadId ? nextThread : t))
-            .slice(0, MAX_THREADS);
+          const exists = prev.some((t) => t.id === targetThreadId);
+          const updated = (exists
+            ? prev.map((t) => (t.id === targetThreadId ? nextThread : t))
+            : [nextThread, ...prev]
+          ).slice(0, MAX_THREADS);
           try {
             window.localStorage.setItem(storageKey, JSON.stringify(updated));
           } catch {}
@@ -590,10 +592,7 @@ export default function AiCoachPage() {
               ))}
             </select>
           )}
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copyContextBrief()}>
-            <Icon name="copy" size={14} /> Kopiera underlag
-          </button>
-          <Badge tone={status.connected ? 'mint' : 'gold'}>
+          <Badge tone={status.connected ? 'aqua' : 'gold'}>
             {statusLoading
               ? 'Kontrollerar…'
               : status.connected
@@ -640,7 +639,7 @@ export default function AiCoachPage() {
               </div>
               <div className="ll-kv">
                 <span>TB i månaden ({coachContext.tbPct}%)</span>
-                <b style={{ color: 'var(--mint)' }}>{fmtMoney(coachContext.tb)}</b>
+                <b style={{ color: 'var(--aqua-2)' }}>{fmtMoney(coachContext.tb)}</b>
               </div>
               <div className="ll-kv">
                 <span>Behov / arbetsdag ({coachContext.remainingWorkdays} kvar)</span>
@@ -771,7 +770,7 @@ export default function AiCoachPage() {
                 className="btn btn-sm btn-ghost"
                 onClick={() => void copyContextBrief(draft.trim() || undefined)}
               >
-                <Icon name="copy" size={13} /> Underlag
+                <Icon name="copy" size={13} /> Kopiera underlag
               </button>
             </div>
           </div>

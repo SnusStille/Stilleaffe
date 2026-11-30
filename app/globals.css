@@ -4,45 +4,45 @@
    ============================================================ */
 
 :root {
-  --bg: #080B10;
-  --bg-2: #0D131A;
-  --surface: rgba(17, 24, 32, 0.92);
-  --surface-2: rgba(27, 41, 50, 0.95);
-  --panel: rgba(17, 24, 32, 0.9);
-  --panel-2: rgba(27, 41, 50, 0.94);
-  --panel-solid: #111820;
+  --bg: #07090D;
+  --bg-2: #0C1017;
+  --surface: rgba(15, 21, 30, 0.92);
+  --surface-2: rgba(22, 32, 44, 0.95);
+  --panel: rgba(15, 21, 30, 0.9);
+  --panel-2: rgba(22, 32, 44, 0.94);
+  --panel-solid: #0E141D;
 
-  /* Crisp Stilledev Dark-Aqua Surfaces & Subtle Glass */
+  /* Crisp Stilledev Dark Obsidian + Aqua Surfaces */
   --glass-bg: linear-gradient(
-    166deg,
-    rgba(27, 41, 50, 0.56) 0%,
-    rgba(17, 24, 32, 0.95) 54%,
-    rgba(12, 17, 24, 0.98) 100%
+    170deg,
+    rgba(19, 27, 37, 0.84) 0%,
+    rgba(12, 16, 23, 0.96) 56%,
+    rgba(9, 12, 18, 0.99) 100%
   );
   --glass-bg-hover: linear-gradient(
-    166deg,
-    rgba(27, 41, 50, 0.84) 0%,
-    rgba(17, 24, 32, 0.96) 56%,
-    rgba(12, 17, 24, 0.99) 100%
+    170deg,
+    rgba(25, 36, 49, 0.92) 0%,
+    rgba(14, 20, 29, 0.97) 56%,
+    rgba(10, 14, 21, 0.99) 100%
   );
   --glass-bg-elevated: linear-gradient(
-    162deg,
-    rgba(27, 41, 50, 0.9) 0%,
-    rgba(17, 24, 32, 0.97) 100%
+    165deg,
+    rgba(24, 34, 46, 0.92) 0%,
+    rgba(14, 20, 29, 0.98) 100%
   );
   --glass-blur: 14px;
   --glass-blur-lg: 22px;
-  --glass-sat: 140%;
+  --glass-sat: 135%;
   --glass-rim: linear-gradient(
     90deg,
-    transparent 6%,
-    rgba(145, 160, 170, 0.16) 24%,
-    rgba(120, 240, 237, 0.28) 50%,
-    rgba(85, 221, 224, 0.18) 76%,
-    transparent 94%
+    transparent 8%,
+    rgba(145, 160, 170, 0.12) 26%,
+    rgba(120, 240, 237, 0.24) 50%,
+    rgba(85, 221, 224, 0.14) 74%,
+    transparent 92%
   );
 
-  --bd: #26343D;
+  --bd: rgba(145, 160, 170, 0.15);
   --bd-2: rgba(85, 221, 224, 0.36);
 
   --tx: #F2F7F8;
@@ -51,7 +51,7 @@
   --muted: var(--mu);
   --mu-2: #687883;
 
-  /* Stilledev Accent Palette: Primary Aqua · Light Aqua · Emerald · Amber Pace */
+  /* Unified Stilledev Accent Palette: Primary Aqua · Ice Blue · Clean Emerald */
   --aqua: #55DDE0;
   --aqua-2: #78F0ED;
   --aqua-3: #20BFC7;
@@ -61,11 +61,11 @@
   --mint-2: #10b981;
   --mint-3: #059669;
   --ice: #78F0ED;
-  --cobalt: #3b82f6;
+  --cobalt: #38bdf8;
   --ai: #55DDE0;
-  --violet: #818cf8;
-  --gold: #f5c26b;
-  --amber: #fbbf24;
+  --violet: #78F0ED;
+  --gold: #78F0ED;
+  --amber: #f59e0b;
   --green: #4ade80;
   --red: #f87171;
 
@@ -398,9 +398,9 @@ code {
   box-shadow: 0 6px 16px -6px rgba(85, 221, 224, 0.55), inset 0 1px 0 rgba(242, 247, 248, 0.5);
 }
 .avatar.manager {
-  background: linear-gradient(135deg, #ddd6fe, #8b5cf6);
-  color: #160930;
-  box-shadow: 0 6px 18px -6px rgba(139, 92, 246, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: linear-gradient(135deg, #E2E8F0, #38BDF8);
+  color: #06131A;
+  box-shadow: 0 6px 16px -6px rgba(56, 189, 248, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .avatar.xs { width: 22px; height: 22px; border-radius: 7px; font-size: 9.5px; }
 .avatar.sm { width: 30px; height: 30px; border-radius: 9px; font-size: 11px; }
@@ -845,11 +845,11 @@ code {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   white-space: nowrap;
 }
-.badge.aqua { color: #78F0ED; border-color: rgba(85, 221, 224, 0.34); background: rgba(85, 221, 224, 0.12); }
-.badge.mint, .sa-pill-accent { color: #86efac; border-color: rgba(52, 211, 153, 0.34); background: rgba(16, 185, 129, 0.14); }
-.badge.ice { color: #93c5fd; border-color: rgba(56, 189, 248, 0.34); background: rgba(56, 189, 248, 0.14); }
-.badge.gold, .sa-pill-amber { color: #fde68a; border-color: rgba(245, 194, 107, 0.36); background: rgba(245, 194, 107, 0.13); }
-.badge.violet { color: #ddd6fe; border-color: rgba(167, 139, 250, 0.34); background: rgba(167, 139, 250, 0.14); }
+.badge.aqua { color: #78F0ED; border-color: rgba(85, 221, 224, 0.34); background: rgba(85, 221, 224, 0.11); }
+.badge.mint, .sa-pill-accent { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.32); background: rgba(16, 185, 129, 0.12); }
+.badge.ice { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.32); background: rgba(56, 189, 248, 0.11); }
+.badge.gold, .sa-pill-amber { color: #fde68a; border-color: rgba(245, 158, 11, 0.32); background: rgba(245, 158, 11, 0.1); }
+.badge.violet { color: #cbd5e1; border-color: rgba(148, 163, 184, 0.28); background: rgba(148, 163, 184, 0.1); }
 .badge.red { color: #fecaca; border-color: rgba(248, 113, 113, 0.34); background: rgba(248, 113, 113, 0.14); }
 .badge.green { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.34); background: rgba(74, 222, 128, 0.14); }
 .badge.solid { background: rgba(255, 255, 255, 0.15); color: var(--tx); border-color: var(--bd-2); }
@@ -1607,14 +1607,11 @@ button.ll-rhythm-day:hover:not(:disabled) {
 .ll-rhythm-day.zero b { color: var(--red); }
 .ll-rhythm-day.today { box-shadow: 0 0 0 1.5px var(--mint), inset 0 1px 0 rgba(255, 255, 255, 0.16); border-color: var(--mint); }
 
-/* ---------- Optical 3D Spatial Tilt Cards ---------- */
+/* ---------- Subtle Specular Elevation Wrapper (No dizzying 3D wobble) ---------- */
 .ll-tilt {
   position: relative;
   border-radius: var(--radius);
-  transform: perspective(1150px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transform-style: preserve-3d;
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  transition: border-color 0.18s var(--eio), transform 0.18s var(--eio);
 }
 .ll-tilt::after {
   content: '';
@@ -5479,6 +5476,236 @@ button.ll-rhythm-day:hover:not(:disabled) {
   background: rgba(85, 221, 224, 0.05);
   color: var(--tx-2);
 }
+
+/* ---------- MOTIVATION — GPU Floating Typography Experience ---------- */
+.mot-page {
+  gap: 14px;
+}
+.mot-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(145, 160, 170, 0.13);
+}
+.mot-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mot-chip {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  background: rgba(12, 17, 24, 0.8);
+  color: var(--mu);
+  font-size: 11.5px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: all 0.15s var(--eio);
+}
+.mot-chip:hover {
+  color: var(--tx);
+  border-color: var(--bd-2);
+}
+.mot-chip.on {
+  color: #061317;
+  font-weight: 700;
+  background: linear-gradient(135deg, #78F0ED, #55DDE0);
+  border-color: transparent;
+}
+
+.mot-stage {
+  position: relative;
+  height: clamp(420px, 60vh, 590px);
+  border-radius: 18px;
+  border: 1px solid rgba(85, 221, 224, 0.16);
+  background: radial-gradient(ellipse at 50% 48%, #0E1621 0%, #07090D 74%);
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -28px rgba(0, 0, 0, 0.9);
+  user-select: none;
+}
+.mot-stage.is-stream {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+.mot-ambient {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 28% 34%, rgba(85, 221, 224, 0.075), transparent 46%),
+    radial-gradient(circle at 72% 66%, rgba(56, 189, 248, 0.055), transparent 48%);
+}
+.mot-lanes {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.mot-lane {
+  position: absolute;
+  left: 0;
+  will-change: transform, opacity;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.mot-stage.is-paused .mot-lane,
+.mot-lane:hover {
+  animation-play-state: paused;
+  z-index: 6;
+}
+.mot-lane.dir-ltr { animation-name: motFloatLtr; }
+.mot-lane.dir-rtl { animation-name: motFloatRtl; }
+.mot-lane.dir-diag-ltr { animation-name: motFloatDiagLtr; }
+.mot-lane.dir-diag-rtl { animation-name: motFloatDiagRtl; }
+
+.mot-pill {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--tx);
+  transition: transform 0.2s var(--eio), opacity 0.2s var(--eio), text-shadow 0.2s var(--eio);
+}
+.mot-pill:hover {
+  transform: scale(1.04);
+  opacity: 1 !important;
+  text-shadow: 0 0 22px rgba(85, 221, 224, 0.45);
+}
+
+.mot-lane.tier-lead .mot-pill {
+  font-size: clamp(19px, 2.2vw, 27px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  opacity: 0.94;
+}
+.mot-lane.tier-lead.has-aqua .mot-pill {
+  color: #E7FDFE;
+  text-shadow: 0 0 26px rgba(85, 221, 224, 0.28);
+}
+.mot-lane.tier-mid .mot-pill {
+  font-size: clamp(15px, 1.45vw, 18px);
+  font-weight: 540;
+  letter-spacing: -0.01em;
+  color: var(--tx-2);
+  opacity: 0.68;
+}
+.mot-lane.tier-mid.has-aqua .mot-pill {
+  color: rgba(120, 240, 237, 0.85);
+}
+.mot-lane.tier-whisper .mot-pill {
+  font-size: clamp(12.5px, 1.15vw, 14.5px);
+  font-weight: 450;
+  color: var(--mu);
+  opacity: 0.34;
+}
+
+@keyframes motFloatLtr {
+  0% { transform: translate3d(-108%, 0, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(108vw, 0, 0); opacity: 0; }
+}
+@keyframes motFloatRtl {
+  0% { transform: translate3d(108vw, 0, 0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(-108%, 0, 0); opacity: 0; }
+}
+@keyframes motFloatDiagLtr {
+  0% { transform: translate3d(-108%, 18px, 0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate3d(108vw, -22px, 0); opacity: 0; }
+}
+@keyframes motFloatDiagRtl {
+  0% { transform: translate3d(108vw, -16px, 0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate3d(-108%, 20px, 0); opacity: 0; }
+}
+
+.mot-calm-center {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  text-align: center;
+}
+.mot-calm-card {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  animation: motCalmReveal 0.45s var(--eio);
+}
+.mot-calm-cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  background: rgba(85, 221, 224, 0.1);
+  border: 1px solid rgba(85, 221, 224, 0.28);
+}
+.mot-calm-quote {
+  margin: 0;
+  font-size: clamp(24px, 3.6vw, 40px);
+  font-weight: 740;
+  line-height: 1.24;
+  letter-spacing: -0.03em;
+  color: var(--tx);
+  text-shadow: 0 0 36px rgba(85, 221, 224, 0.16);
+}
+@keyframes motCalmReveal {
+  from { opacity: 0; filter: blur(6px); transform: translateY(8px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+
+.mot-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.mot-controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mot-pool-note {
+  font-size: 12px;
+  color: var(--mu);
+}
+.btn.on-aqua {
+  border-color: rgba(85, 221, 224, 0.42);
+  background: rgba(85, 221, 224, 0.14);
+  color: var(--aqua-2);
+}
+
+@media (max-width: 720px) {
+  .mot-stage { height: clamp(340px, 56vh, 460px); }
+  .mot-hide-sm { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mot-lane { animation: none !important; }
+  .mot-calm-card { animation: none !important; }
+}
+
 
 
 
