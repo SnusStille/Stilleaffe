@@ -10,6 +10,9 @@ import {
   MANUS_SCRIPT,
   STORY_SCRIPT,
   STRATEGY_TABS,
+  alternativesToMarkdown,
+  groupToPlainText,
+  markdownToAlternatives,
   markdownToSections,
   resolveScript,
   scriptToPlainText,
@@ -188,6 +191,14 @@ describe('Säljstrategier — manusdata', () => {
     expect(konkMd).toContain('- **Samma typ av tjänst**, fast mer omfattande.');
   });
 
+  it('invändningsalternativ: redigerbar round-trip per grupp', () => {
+    const alts = INVANDNINGAR_SCRIPT.groups![0].alternatives;
+    const md = alternativesToMarkdown(alts);
+    expect(md).toContain('### Alternativ 3 – Brandvarnaren');
+    expect(markdownToAlternatives(md)).toEqual(alts);
+    expect(groupToPlainText(INVANDNINGAR_SCRIPT.groups![0])).toContain('Är du med mig?');
+  });
+
   it('anpassat manus ersätter standard vid visning, original kan återställas', () => {
     const custom = '## Ny rubrik\n\nFörsta stycket med **fet fras**.';
     const resolved = resolveScript(MANUS_SCRIPT, custom);
@@ -242,9 +253,22 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).toContain('Samma typ av tjänst');
 
     fireEvent.click(view.getByRole('button', { name: 'Invändningar' }));
-    expect(view.container.textContent).toContain('01. Jag har skydd via mitt försäkringsbolag');
-    expect(view.container.textContent).toContain('04. Sidor kräver BankID');
+    // Menyn visar de fyra invändningarna som klickbara val
+    expect(view.container.textContent).toContain('Välj kundens invändning');
+    expect(view.container.textContent).toContain('Jag har skydd via mitt försäkringsbolag');
+    expect(view.container.textContent).toContain('Sidor kräver BankID');
+    // Ingen lång textsida direkt — alternativen visas först i detaljvyn
+    expect(view.container.textContent).not.toContain('Alternativ 3 – Brandvarnaren');
+
+    // Klicka in på en invändning → alla dess alternativ visas
+    fireEvent.click(view.getByRole('button', { name: /Jag har skydd via mitt försäkringsbolag/ }));
+    expect(view.container.textContent).toContain('Alternativ 1 – Förklara skillnaden');
     expect(view.container.textContent).toContain('Alternativ 3 – Brandvarnaren');
+    expect(view.container.textContent).toContain('Till alla invändningar');
+
+    // Tillbaka till menyn
+    fireEvent.click(view.getByRole('button', { name: /Till alla invändningar/ }));
+    expect(view.container.textContent).toContain('Välj kundens invändning');
   });
 
   it('redigera → spara → Anpassat-badge → återställ, utan att andra manus påverkas', async () => {

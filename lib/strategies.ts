@@ -155,6 +155,49 @@ export function paragraphsToMarkdown(paragraphs: ScriptParagraph[]): string {
   return sectionsToMarkdown([{ blocks: paragraphs.map((p) => ({ kind: 'p' as const, segments: p })) }]);
 }
 
+/* ------------------------------------------------------------------ *
+ * Invändningsgrupper — serialisering för redigering.
+ * Format per alternativ: "### Label" följt av block.
+ * ------------------------------------------------------------------ */
+export function alternativesToMarkdown(alternatives: ObjectionGroup['alternatives']): string {
+  return alternatives.map((a) => `### ${a.label}\n\n${sectionsToMarkdown([{ blocks: a.blocks }])}`).join('\n\n');
+}
+
+export function markdownToAlternatives(markdown: string): ObjectionGroup['alternatives'] {
+  const alternatives: ObjectionGroup['alternatives'] = [];
+  let label: string | null = null;
+  let buf: string[] = [];
+  const flush = () => {
+    if (label == null) return;
+    alternatives.push({ label, blocks: markdownToSections(buf.join('\n')).flatMap((s) => s.blocks) });
+    label = null;
+    buf = [];
+  };
+  for (const raw of markdown.split('\n')) {
+    const line = raw.trim();
+    if (line.startsWith('### ')) {
+      flush();
+      label = line.slice(4).trim();
+      continue;
+    }
+    buf.push(raw);
+  }
+  flush();
+  // Innehåll utan ###-etikett blir ett namnlöst alternativ
+  if (!alternatives.length && buf.join('\n').trim()) {
+    alternatives.push({ label: 'Svar', blocks: markdownToSections(buf.join('\n')).flatMap((s) => s.blocks) });
+  }
+  return alternatives;
+}
+
+/** Plaintext för en invändningsgrupp (kopiering i detaljvyn). */
+export function groupToPlainText(group: ObjectionGroup): string {
+  return [
+    group.title,
+    ...group.alternatives.map((a) => `${a.label}\n${a.blocks.map(blockToText).join('\n\n')}`),
+  ].join('\n\n');
+}
+
 function blockToText(block: ScriptBlock): string {
   return block.kind === 'list' ? block.items.map((i) => i.map((s) => s.t).join('')).join('\n') : block.segments.map((s) => s.t).join('');
 }
@@ -346,17 +389,27 @@ Precis! Jag förstår att det kan bli tjatigt. Det enda jag inte vill att man sk
 
 Fattar, det är mycket annat som kommer emellan. Jag blev själv nyligen pappa, så jag vet hur det är, hehe.
 
-Du har ett skydd idag, och det är att du låter som en förnuftig människa som inte lämnar ut BankID hur som helst eller klickar på en länk hur som helst. Då har man ett skydd när det kommer till 80 % av bedrägerier.
+Du har ett skydd idag, och det är att du låter som en förnuftig människa som inte lämnar ut BankID hur som helst eller klickar på en länk hur som helst.
 
-**Problemet med just en ID-kapning** är att vårt personnummer ju är offentligt idag. Du kanske känner till bland annat Mrkoll eller Hitta.se?
+Då har man ett skydd när det kommer till 80 % av bedrägerier.
 
-Precis, jag personligen, **(kundens namn)**, tycker det är bisarrt att allt ligger så jäkla naket om oss idag. Och vad tror du själv en kriminell kan göra med enbart ditt personnummer?
+**Problemet med just en ID-kapning** är att vårt personnummer ju är offentligt idag.
 
-Exakt, det kan vara allt från att byta adress i ditt namn. Vi hade Tareq Taylor, tv-kocken, han blev dödsförklarad i sitt namn. Helt galet!
+Du kanske känner till bland annat Mrkoll eller Hitta.se?
+
+Precis, jag personligen, **(kundens namn)**, tycker det är bisarrt att allt ligger så jäkla naket om oss idag.
+
+Och vad tror du själv en kriminell kan göra med enbart ditt personnummer?
+
+Exakt, det kan vara allt från att byta adress i ditt namn.
+
+Vi hade Tareq Taylor, tv-kocken, han blev dödsförklarad i sitt namn. Helt galet!
 
 Men det absolut vanligaste är att de väljer att handla på kredit i vårt namn, det vill säga sätter oss i stora skulder.
 
-Jag ska inte dra någon lång föreläsning om ID-kapningar, då det förmodligen är det sista du vill höra. Men jag tror vi båda kan skaka hand på att **det är ingen annan som ska kunna dra nytta av dina pengar och särskilt inte sätta dig i skulder.** Eller hur?
+Jag ska inte dra någon lång föreläsning om ID-kapningar, då det förmodligen är det sista du vill höra.
+
+Men jag tror vi båda kan skaka hand på att **det är ingen annan som ska kunna dra nytta av dina pengar och särskilt inte sätta dig i skulder.** Eller hur?
 
 ## 03. ViPos lösning
 
@@ -378,7 +431,9 @@ Och då måste jag fråga: **Vad tror du själv det kan kosta dig att vara skydd
 
 Absolut, och det är en smart gissning.
 
-Saken är så här, **(kundens namn)**, att vi blev det första företaget som gick med i SäkerhetsBranschen. Det är bland annat där Securitas och Verisure är med idag.
+Saken är så här, **(kundens namn)**, att vi blev det första företaget som gick med i SäkerhetsBranschen.
+
+Det är bland annat där Securitas och Verisure är med idag.
 
 Vad detta innebär är egentligen inte att det ska kosta dig en förmögenhet att vara skyddad.
 
@@ -420,7 +475,9 @@ Du hör helt enkelt bara av dig till oss.
 
 Varför vi har gjort det så är för att vi givetvis rättar oss efter svensk lag, och hos oss har man alltid **14 dagars ångerrätt.**
 
-Så under två veckor får du testa tjänsten gratis medan du kan plugga på om oss i din egen takt. Ångrar du dig så behöver du inte vara orolig, det kostar inget och vår kundtjänst är helt fantastisk.
+Så under två veckor får du testa tjänsten gratis medan du kan plugga på om oss i din egen takt.
+
+Ångrar du dig så behöver du inte vara orolig, det kostar inget och vår kundtjänst är helt fantastisk.
 
 ## 07. Adressbekräftelse
 
@@ -481,7 +538,9 @@ export const KONK_SCRIPT: SalesScript = fromMarkdown(
 
 Du är steget före mig!
 
-Först och främst vill jag ge dig en eloge för att du har valt att skydda dig mot Sveriges vanligaste brott. När vi har **800 kapningar dagligen** med en snittsumma på **150 000 kr**, så är det ju faktiskt en klok idé att lägga en slant för att vara skyddad idag.
+Först och främst vill jag ge dig en eloge för att du har valt att skydda dig mot Sveriges vanligaste brott.
+
+När vi har **800 kapningar dagligen** med en snittsumma på **150 000 kr**, så är det ju faktiskt en klok idé att lägga en slant för att vara skyddad idag.
 
 ## 02. Skapa behov – Skillnaden i bevakningen
 
@@ -519,7 +578,9 @@ Sen kan jag tänka mig att du bytt telefonabonnemang eller liknande och tycker d
 
 Nu ringer jag faktiskt dig och inte tvärtom, och vi har gjort det väldigt enkelt för alla nya kunder som kommer från Mysafety.
 
-Vi kommer faktiskt **säga upp det hela åt dig**. Och du kanske vet om att man har en månads uppsägningstid?
+Vi kommer faktiskt **säga upp det hela åt dig**.
+
+Och du kanske vet om att man har en månads uppsägningstid?
 
 Just därför kommer vi faktiskt bjuda dig på **hela 3 månader gratis** här i starten, för att du ska slippa dubbelfakturan.
 
