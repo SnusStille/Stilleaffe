@@ -1,6 +1,68 @@
 import { addDays, isWorkday, monthOf } from './calc';
 import type { Entry } from './types';
 
+/* ------------------------------------------------------------------ *
+ * Comeback Tracker — upptäcker återkomst efter en svag period.
+ * Ren beräkning på registrerade dagar; en dag utan registrering
+ * räknas ALDRIG som 0 sälj.
+ * ------------------------------------------------------------------ */
+
+export type ComebackSignal = {
+  /** Comeback-dagen (senaste registrerade dagen i sekvensen). */
+  date: string;
+  /** Avtal på comeback-dagen. */
+  sales: number;
+  /** Antal svaga registrerade dagar direkt före. */
+  weakDays: number;
+  /** Personligt snitt per registrerad dag (avrundat till 1 decimal). */
+  baseline: number;
+};
+
+/**
+ * Returnerar en comeback-signal när säljaren efter minst två svaga dagar
+ * (<50 % av eget snitt) levererat en dag på eller över snittet.
+ * Kräver minst 6 registrerade dagar totalt, och att comeback-dagen är
+ * aktuell (idag eller inom de tre senaste kalenderdagarna).
+ * Returnerar null när underlaget saknas — inga antaganden om dagar
+ * utan registrering.
+ */
+export function detectComeback(
+  entries: Pick<Entry, 'entry_date' | 'sales'>[],
+  today: string,
+): ComebackSignal | null {
+  const days = entries
+    .filter((e) => e.entry_date <= today)
+    .map((e) => ({ date: e.entry_date, sales: Number(e.sales || 0) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (days.length < 6) return null;
+
+  const baseline = days.reduce((s, d) => s + d.sales, 0) / days.length;
+  if (baseline < 1) return null;
+
+  const last = days[days.length - 1];
+  // Comeback-dagen måste vara aktuell: idag eller högst tre dagar gammal.
+  let age = 0;
+  for (let d = last.date; d < today && age <= 3; d = addDays(d, 1)) age += 1;
+  if (age > 3) return null;
+
+  if (last.sales < baseline || last.sales <= 0) return null;
+
+  // Räkna svaga dagar (<50 % av snittet) direkt före comeback-dagen.
+  let weakDays = 0;
+  for (let i = days.length - 2; i >= 0; i--) {
+    if (days[i].sales < baseline * 0.5) weakDays += 1;
+    else break;
+  }
+  if (weakDays < 2) return null;
+
+  return {
+    date: last.date,
+    sales: last.sales,
+    weakDays,
+    baseline: Math.round(baseline * 10) / 10,
+  };
+}
+
 export type TeamRecords = {
   bestDay: {
     entry_date: string;

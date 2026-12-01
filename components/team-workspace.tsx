@@ -25,6 +25,8 @@ import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { PredictivePerformanceCard, TeamConnectionsCard } from '@/components/ascension-panels';
 import { analyzeTeamConnections, buildPredictivePerformance } from '@/lib/ascension';
 import { computeAdaptiveFunnel, computeManagerCoverage } from '@/lib/analytics';
+import { buildManagerInsightFeed } from '@/lib/manager-insights';
+import { ManagerInsightsPanel } from '@/components/manager-insights';
 import {
   addDays,
   currentMonthKey,
@@ -36,6 +38,7 @@ import {
   isWorkday,
   monthBounds,
   monthLabel,
+  monthOf,
   monthOptions,
   pct,
   todayISO,
@@ -311,6 +314,29 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     });
   }, [isManager, sellers, selectedMonth, today]);
 
+  // Manager Intelligence — proaktiv insiktsfeed för innevarande månad.
+  // "Innevarande" accepterar både serverns datum (data.now) och klientklockan
+  // — de kan skilja sig åt vid månadsskifte eller i testmiljö.
+  const managerFeed = useMemo(() => {
+    const feedMonth = monthOf(today);
+    if (!isManager || (selectedMonth !== feedMonth && selectedMonth !== curMonth)) return [];
+    return buildManagerInsightFeed({
+      members: (data?.team || []).map((t) => ({
+        username: t.username,
+        display_name: t.display_name,
+        role: t.role,
+        goals: t.goals,
+        entries: (t.entries as Entry[]) || [],
+      })),
+      sellers: (data?.team || []).filter((t) => t.role === 'seller'),
+      monthlyGoals: data?.monthlyGoals || [],
+      monthKey: feedMonth,
+      heroBaseStatus: data?.heroBaseStatus,
+      today,
+      maxItems: 6,
+    });
+  }, [isManager, selectedMonth, curMonth, today, data?.team, data?.monthlyGoals, data?.heroBaseStatus]);
+
   const analysisEntries = useMemo(() => {
     if (analysisPeriod === 'all') return allEntries;
     return monthTeamEntries;
@@ -527,6 +553,9 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
 
       {view === 'overview' && (
         <div className="stack" style={{ gap: 16 }}>
+          {isManager && managerFeed.length > 0 && (
+            <ManagerInsightsPanel items={managerFeed} subtitle={monthLabel(monthOf(today), 'short')} />
+          )}
           {/* Ranking & Individuella resultat vs Teamets resultat */}
           <section className="team-compare-grid" aria-label="Teammedlemmar, ranking och jämförelse">
             <div className="card team-ranking-card">
