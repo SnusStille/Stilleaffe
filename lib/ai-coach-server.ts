@@ -3,7 +3,8 @@ import { getAllGoals, getUsers, normalizeGoals } from '@/lib/users';
 import { normalizeMonthlyGoalRow } from '@/lib/monthly-goals';
 import { listDailyFocus } from '@/lib/daily-focus';
 import { getHeroBaseConfig } from '@/lib/herobase';
-import { addDays, monthBounds, monthOf, todayISO, workdaysBetween } from '@/lib/calc';
+import { addDays, isWorkday, monthBounds, monthOf, todayISO, workdaysBetween, workdaysInMonth } from '@/lib/calc';
+import { computeMonthlyForecast } from '@/lib/analytics';
 import {
   buildAiCoachContext,
   buildAiCoachSystemPrompt,
@@ -286,6 +287,23 @@ export async function loadVerifiedAiCoachContext(params: {
     const bounds = monthBounds(curMonth);
     const recent30Entries = scopedRows.slice(-30);
 
+    // Månadsprognos ur samma delade, beprövade funktion som Dashboard & Månad-vyn.
+    // Coachen får ALDRIG hitta på prognoser — denna är beräknad på verklig data.
+    const scopedForecastEntries = scopedRows.map((r) => ({ entry_date: r.entry_date, sales: r.sales, tb_sek: r.tb_sek }));
+    const fcTotalWd = Math.max(1, workdaysInMonth(curMonth));
+    const fcElapsedWd = Math.max(0, td < bounds.start ? 0 : workdaysBetween(bounds.start, td > bounds.end ? bounds.end : td));
+    const fcRemainingWd = Math.max(0, fcTotalWd - fcElapsedWd + (isWorkday(td) && td <= bounds.end ? 1 : 0));
+    const monthForecast = computeMonthlyForecast({
+      entries: scopedForecastEntries,
+      currentSales: summary.sales,
+      currentTb: summary.tb,
+      targetSales: summary.salesTarget,
+      targetTb: summary.tbTarget,
+      elapsedWorkdays: fcElapsedWd,
+      totalWorkdays: fcTotalWd,
+      remainingWorkdays: fcRemainingWd,
+    });
+
     const verifiedDataJson: Record<string, unknown> = {
       idag: td,
       veckodag: new Intl.DateTimeFormat('sv-SE', { weekday: 'long', timeZone: 'Europe/Stockholm' }).format(new Date()),
@@ -319,6 +337,18 @@ export async function loadVerifiedAiCoachContext(params: {
         detalj: r.detail,
       })),
       manadshistorik: [...monthlyRollup.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(-5),
+      manadsprognos: {
+        tillforlitlig: monthForecast.reliable,
+        konfidens: monthForecast.confidence,
+        status: monthForecast.status,
+        prognos_salj: monthForecast.projectedSales,
+        prognos_tb_sek: monthForecast.projectedTb,
+        prognos_salj_pct_av_mal: monthForecast.salesForecastPct,
+        nuvarande_takt_salj_per_dag: monthForecast.paceSalesPerDay,
+        behov_salj_per_dag: monthForecast.neededSalesPerDay,
+        bas: monthForecast.note,
+        ar_uppskattning_inte_garanti: true,
+      },
       senaste_registreringar: recent30Entries,
       ...(isSeller
         ? {

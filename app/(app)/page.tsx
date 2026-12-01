@@ -12,6 +12,7 @@ import { DailyPulse } from '@/components/daily-pulse';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
   currentMonthKey,
+  dateLabelShort,
   f1,
   fmt,
   fmtMoney,
@@ -21,8 +22,12 @@ import {
   monthLabel,
   pct,
   todayISO,
+  workdaysBetween,
   workdaysInMonth,
+  addDays,
 } from '@/lib/calc';
+import { buildNextBestMove, computeWeeklyTrend } from '@/lib/next-move';
+import { computeMonthlyForecast } from '@/lib/analytics';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildTeamGoalStatus } from '@/lib/team-goal';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
@@ -225,6 +230,82 @@ export default function DashboardPage() {
     [heroEntries],
   );
 
+  // ---- NEXT BEST MOVE — datadrivet råd, aldrig generiskt (lib/next-move.ts) ----
+  const nextWorkdayLabel = useMemo(() => {
+    if (todayIsWorkday) return null;
+    for (let i = 1; i <= 10; i++) {
+      const d = addDays(today, i);
+      if (isWorkday(d)) return dateLabelShort(d);
+    }
+    return null;
+  }, [todayIsWorkday, today]);
+
+  const nextMove = useMemo(
+    () =>
+      buildNextBestMove({
+        isManager,
+        todayIsWorkday,
+        daySales,
+        daySalesTarget,
+        workHours: dayWorkHours,
+        nowHour,
+        weekSales: teamGoal.weekSales,
+        weekTarget: teamGoal.weekTarget,
+        nextWorkday: null,
+        nextWorkdayLabel,
+      }),
+    [isManager, todayIsWorkday, daySales, daySalesTarget, dayWorkHours, nowHour, teamGoal.weekSales, teamGoal.weekTarget, nextWorkdayLabel],
+  );
+
+  // ---- FUTURE PROJECTION — samma delade prognosfunktion som Månad-vyn (aldrig garanterad) ----
+  const elapsedWd = useMemo(
+    () => Math.max(0, today < bounds.start ? 0 : workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today)),
+    [bounds, today],
+  );
+  const totalWd = Math.max(1, workdaysInMonth(curMonth));
+  const remainingWd = Math.max(0, totalWd - elapsedWd + (todayIsWorkday ? 1 : 0));
+
+  const teamForecast = useMemo(
+    () =>
+      computeMonthlyForecast({
+        entries: teamMonthEntries,
+        currentSales: teamSales,
+        currentTb: teamTb,
+        targetSales: teamGoal.target,
+        targetTb: resolvedGoals.team.tb_target,
+        elapsedWorkdays: elapsedWd,
+        totalWorkdays: totalWd,
+        remainingWorkdays: remainingWd,
+      }),
+    [teamMonthEntries, teamSales, teamTb, teamGoal.target, resolvedGoals.team.tb_target, elapsedWd, totalWd, remainingWd],
+  );
+
+  const myForecast = useMemo(
+    () =>
+      computeMonthlyForecast({
+        entries: myMonthEntries,
+        currentSales: mySales,
+        currentTb: myTb,
+        targetSales: personalTarget.sales_target,
+        targetTb: personalTarget.tb_target,
+        elapsedWorkdays: elapsedWd,
+        totalWorkdays: totalWd,
+        remainingWorkdays: remainingWd,
+      }),
+    [myMonthEntries, mySales, myTb, personalTarget.sales_target, personalTarget.tb_target, elapsedWd, totalWd, remainingWd],
+  );
+
+  // ---- TEAM MOMENTUM — veckotrend per säljare + teamet (denna vecka vs förra) ----
+  const leaderTrends = useMemo(() => {
+    const map = new Map<string, number | null>();
+    for (const s of sellers) {
+      map.set(s.username, computeWeeklyTrend((s.entries as Entry[]) || [], today).deltaPct);
+    }
+    return map;
+  }, [sellers, today]);
+
+  const teamTrend = useMemo(() => computeWeeklyTrend(teamMonthEntries, today), [teamMonthEntries, today]);
+
   // Månadens trendserie för charten (egen för säljare, team för chef)
   const monthChartSeries = useMemo(() => {
     const chartSalesTarget = isManager ? teamGoal.target : personalTarget.sales_target;
@@ -352,6 +433,15 @@ export default function DashboardPage() {
             {todayIsWorkday ? 'Arbetsdag' : 'Ingen arbetsdag'}
             {dayShiftLabel ? ` · ${dayShiftLabel}` : ''}
           </span>
+        </div>
+        <div className={`dash-next-move tone-${nextMove.tone}`} role="status" aria-label="Rekommenderat nästa steg">
+          <span className="dash-next-move-ic" aria-hidden="true">
+            <Icon name={nextMove.icon} size={14} />
+          </span>
+          <div className="dash-next-move-body">
+            <strong>{nextMove.title}</strong>
+            <span>{nextMove.detail}</span>
+          </div>
         </div>
         <div className="dash-kpi-grid three">
           <article className="dash-kpi-card">
@@ -507,6 +597,15 @@ export default function DashboardPage() {
               <span>Täckningsbidrag</span>
               <strong style={{ color: 'var(--aqua-2)' }}>{fmtMoney(teamTb)}</strong>
             </div>
+            <div
+              className="team-goal-meta-item"
+              title={teamForecast.reliable ? `${teamForecast.note} Prognosen är en uppskattning, inte ett garanterat resultat.` : teamForecast.note}
+            >
+              <span>Prognos dec{teamForecast.reliable && teamForecast.confidence === 'medium' ? ' · preliminär' : ''}</span>
+              <strong className={teamForecast.reliable ? (teamForecast.status === 'ahead' || teamForecast.status === 'achieved' ? 'pos' : teamForecast.status === 'behind' ? 'neg' : '') : 'muted'}>
+                {teamForecast.reliable && teamForecast.projectedSales != null ? `~${fmt(teamForecast.projectedSales)}` : '—'}
+              </strong>
+            </div>
           </div>
         </div>
 
@@ -540,6 +639,24 @@ export default function DashboardPage() {
             <div className="dash-kpi-bar">
               <Progress value={pct(mySales, personalTarget.sales_target)} tone="ice" className="progress-ticks" />
             </div>
+            <div
+              className="dash-kpi-forecast num"
+              title={myForecast.reliable ? `${myForecast.note} Prognosen är en uppskattning, inte ett garanterat resultat.` : myForecast.note}
+            >
+              <span className="muted">Prognos</span>
+              {myForecast.reliable && myForecast.projectedSales != null ? (
+                <>
+                  <strong className={myForecast.status === 'ahead' || myForecast.status === 'achieved' ? 'pos' : myForecast.status === 'behind' ? 'neg' : ''}>
+                    ~{fmt(myForecast.projectedSales)} avtal
+                  </strong>
+                  <span className="muted">
+                    ({myForecast.salesForecastPct} %{myForecast.confidence === 'medium' ? ' · preliminär' : ''})
+                  </span>
+                </>
+              ) : (
+                <span className="muted">aktiveras efter 2 loggade dagar</span>
+              )}
+            </div>
             <div className="dash-kpi-foot">
               <span className="muted num" style={{ fontSize: 11.5 }}>
                 {fmt(Math.max(0, personalTarget.sales_target - mySales))} avtal kvar till personliga målet
@@ -556,9 +673,19 @@ export default function DashboardPage() {
       <section aria-label="Teamets läge">
         <div className="dash-section-head">
           <span className="ll-kicker ice">TEAMET</span>
-          <Link href="/team" className="ll-quick-cta">
-            Öppna Team <Icon name="arrow-right" size={12} />
-          </Link>
+          <span className="row" style={{ gap: 10, alignItems: 'center' }}>
+            {teamTrend.deltaPct != null && (
+              <span
+                className={`dash-trend-chip ${teamTrend.deltaPct > 0 ? 'up' : teamTrend.deltaPct < 0 ? 'down' : 'flat'}`}
+                title={`Teamets försäljning denna vecka (${teamTrend.current}) mot förra veckan (${teamTrend.previous})`}
+              >
+                {teamTrend.deltaPct > 0 ? '▲' : teamTrend.deltaPct < 0 ? '▼' : '→'} {Math.abs(teamTrend.deltaPct)}% vs förra veckan
+              </span>
+            )}
+            <Link href="/team" className="ll-quick-cta">
+              Öppna Team <Icon name="arrow-right" size={12} />
+            </Link>
+          </span>
         </div>
         <div className="dash-main-grid">
           <section className="card dash-leaderboard-card" aria-label="Leaderboard — Vem leder">
@@ -586,6 +713,20 @@ export default function DashboardPage() {
                             Idag {fmt(row.todaySales)} st {row.avgTb ? `· ${fmtMoney(row.avgTb)}/st` : ''}
                           </span>
                         </div>
+                        {(() => {
+                          const trend = leaderTrends.get(row.username);
+                          if (trend == null) return null;
+                          const dir = trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat';
+                          return (
+                            <span
+                              className={`dash-trend-chip ${dir}`}
+                              title={`Denna vecka vs förra veckan: ${trend > 0 ? '+' : ''}${trend}%`}
+                              aria-label={`Veckotrend ${trend > 0 ? 'upp' : trend < 0 ? 'ner' : 'oförändrad'} ${Math.abs(trend)} procent`}
+                            >
+                              {dir === 'up' ? '▲' : dir === 'down' ? '▼' : '→'} {Math.abs(trend)}%
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="dash-leader-nums num">
                         <strong>{fmt(row.sales)} / {fmt(row.target)}</strong>
