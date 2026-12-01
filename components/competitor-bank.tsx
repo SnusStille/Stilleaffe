@@ -156,16 +156,18 @@ function CompetitorRow({
  * Bolagskollen) + sökruta → kategori med kompakta rader → detaljvy med
  * tillbaka-knapp. Inget visar alla bolag öppet samtidigt.
  */
-export function CompetitorBank() {
+export function CompetitorBank({ initialCategory = null }: { initialCategory?: CompetitorCategory | null }) {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<CompetitorCategory | null>(null);
+  const [category, setCategory] = useState<CompetitorCategory | null>(initialCategory);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showMysafetyScript, setShowMysafetyScript] = useState(false);
 
   const searching = query.trim().length > 0;
+  // Sökning går ALLTID över hela banken — i ett samtal ska "verisure"
+  // hittas direkt även om man står i Konsumentkollen-vyn.
   const results = useMemo(
-    () => searchCompetitors(query, category ?? 'alla'),
-    [query, category],
+    () => searchCompetitors(query, searching ? 'alla' : category ?? 'alla'),
+    [query, category, searching],
   );
 
   const mysafetyScriptMatches = useMemo(() => {
@@ -241,7 +243,7 @@ export function CompetitorBank() {
             </button>
           )}
           {results.map((c) => (
-            <CompetitorRow key={c.id} competitor={c} showCategory={category === null} onOpen={() => setSelectedId(c.id)} />
+            <CompetitorRow key={c.id} competitor={c} showCategory onOpen={() => setSelectedId(c.id)} />
           ))}
           {results.length === 0 && (
             <div className="konk-empty">

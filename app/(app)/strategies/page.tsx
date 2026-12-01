@@ -1,18 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, Skeleton } from '@/components/ui';
 import { BlockView, Editor, ScriptView } from '@/components/script-view';
 import { CompetitorBank } from '@/components/competitor-bank';
 import {
+  CONTENT_VIEWS,
   INVANDNINGAR_SCRIPT,
   LOOP_SCRIPT,
+  SERVICE_CONTENT,
+  SERVICE_KONK_CATEGORY,
   SERVICES,
   STORY_SCRIPT,
-  STRATEGY_TABS,
   alternativesToMarkdown,
   clearScriptOverride,
   groupToPlainText,
@@ -20,28 +21,97 @@ import {
   markdownToAlternatives,
   saveScriptOverride,
   scriptToPlainText,
+  type ContentViewId,
   type ObjectionGroup,
   type SalesScript,
   type ServiceId,
-  type StrategyTabId,
 } from '@/lib/strategies';
 
+const SERVICE_ICON: Record<ServiceId, 'shield' | 'flame' | 'building'> = {
+  konsumentkollen: 'shield',
+  brandkollen: 'flame',
+  bolagskollen: 'building',
+};
+
 /* ------------------------------------------------------------------ *
- * MANUS — tjänsteväljare + manusväljare.
- * Varje manus har egen lagring via ScriptView (ll_strategy_scripts_v2:<id>)
- * så ändringar aldrig kan skriva över ett annat manus.
+ * NIVÅ 1 — tjänstekort. Exakt tre tjänster, tydlig aktiv markering.
  * ------------------------------------------------------------------ */
-function ManusHub() {
-  const [serviceId, setServiceId] = useState<ServiceId>('konsumentkollen');
+function ServiceCards({
+  active,
+  onSelect,
+}: {
+  active: ServiceId;
+  onSelect: (id: ServiceId) => void;
+}) {
+  return (
+    <nav className="svc-cards" aria-label="Välj tjänst">
+      {SERVICES.map((s) => {
+        const isOn = s.id === active;
+        const material = SERVICE_CONTENT[s.id].length;
+        return (
+          <button
+            key={s.id}
+            type="button"
+            className={`svc-card${isOn ? ' on' : ''}`}
+            onClick={() => onSelect(s.id)}
+            aria-current={isOn ? 'page' : undefined}
+            aria-label={s.label}
+          >
+            <span className="svc-card-ic" aria-hidden="true">
+              <Icon name={SERVICE_ICON[s.id]} size={17} />
+            </span>
+            <span className="svc-card-copy">
+              <strong>{s.label}</strong>
+              <span className="muted">{s.sub}</span>
+            </span>
+            <span className="svc-card-meta num">{material}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
-  // Deep link: ?service=brandkollen
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let q = new URLSearchParams(window.location.search).get('service') || '';
-    if (q === 'id-skydd') q = 'konsumentkollen'; // gamla länkar — Konsumentkollen ÄR ID-skyddet
-    if (SERVICES.some((s) => s.id === q)) setServiceId(q as ServiceId);
-  }, []);
+/* ------------------------------------------------------------------ *
+ * NIVÅ 2 — innehållsnavigering för vald tjänst. Samma pill-stil som
+ * manusväljaren (en enda nav-princip i hela sektionen).
+ * ------------------------------------------------------------------ */
+function ContentNav({
+  views,
+  active,
+  onSelect,
+}: {
+  views: ContentViewId[];
+  active: ContentViewId;
+  onSelect: (id: ContentViewId) => void;
+}) {
+  return (
+    <nav className="content-nav" aria-label="Välj innehåll">
+      {views.map((id) => {
+        const def = CONTENT_VIEWS.find((v) => v.id === id)!;
+        return (
+          <button
+            key={id}
+            type="button"
+            className={`content-pill${active === id ? ' on' : ''}`}
+            onClick={() => onSelect(id)}
+            aria-current={active === id ? 'page' : undefined}
+            title={def.sub}
+          >
+            {def.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
+/* ------------------------------------------------------------------ *
+ * MANUS — manusväljare + arbetsyta. Varje manus har egen lagring via
+ * ScriptView (ll_strategy_scripts_v2:<id>) — ändringar kan aldrig
+ * skriva över ett annat manus.
+ * ------------------------------------------------------------------ */
+function ManusView({ serviceId }: { serviceId: ServiceId }) {
   const service = SERVICES.find((s) => s.id === serviceId) ?? SERVICES[0];
 
   // Förvalt manus: första med innehåll (annars första i listan)
@@ -54,39 +124,15 @@ function ManusHub() {
   const activeScriptId = scriptIdByService[service.id] ?? defaultScriptId;
   const activeScript = service.scripts.find((sc) => sc.id === activeScriptId) ?? null;
 
-  function selectService(id: ServiceId) {
-    setServiceId(id);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('service', id);
-      window.history.replaceState(null, '', url.toString());
-    }
-  }
-
   return (
     <div className="manus-hub">
-      <nav className="service-tabs" aria-label="Välj tjänst">
-        {SERVICES.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className={`service-tab${service.id === s.id ? ' on' : ''}`}
-            onClick={() => selectService(s.id)}
-            aria-current={service.id === s.id ? 'page' : undefined}
-            title={s.sub}
-          >
-            {s.label}
-          </button>
-        ))}
-      </nav>
-
       {service.scripts.length > 1 && (
-        <nav className="script-picker" aria-label="Välj manus">
+        <nav className="content-nav script-picker" aria-label="Välj manus">
           {service.scripts.map((sc) => (
             <button
               key={sc.id}
               type="button"
-              className={`script-pick${activeScript?.id === sc.id ? ' on' : ''}`}
+              className={`content-pill${activeScript?.id === sc.id ? ' on' : ''}`}
               onClick={() => setScriptIdByService((prev) => ({ ...prev, [service.id]: sc.id }))}
               aria-current={activeScript?.id === sc.id ? 'page' : undefined}
             >
@@ -147,6 +193,7 @@ function ObjectionDetail({
   const [override, setOverride] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [initialDraft, setInitialDraft] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -159,6 +206,13 @@ function ObjectionDetail({
     return parsed.length ? parsed : group.alternatives;
   }, [override, group]);
   const isCustomized = override != null;
+  const dirty = editing && draft !== initialDraft;
+
+  function cancelEdit() {
+    if (dirty && !window.confirm('Du har osparade ändringar — kassera dem?')) return;
+    setEditing(false);
+    setDraft('');
+  }
 
   function saveEdit() {
     const parsed = markdownToAlternatives(draft);
@@ -228,9 +282,11 @@ function ObjectionDetail({
             </button>
             <button
               type="button"
-              className="btn btn-xs btn-primary"
+              className="btn btn-sm btn-primary"
               onClick={() => {
-                setDraft(alternativesToMarkdown(alternatives));
+                const md = alternativesToMarkdown(alternatives);
+                setDraft(md);
+                setInitialDraft(md);
                 setEditing(true);
               }}
             >
@@ -241,16 +297,7 @@ function ObjectionDetail({
       </div>
 
       {editing ? (
-        <Editor
-          draft={draft}
-          setDraft={setDraft}
-          onSave={saveEdit}
-          onCancel={() => {
-            setEditing(false);
-            setDraft('');
-          }}
-          ariaLabel={`Redigera ${group.title}`}
-        />
+        <Editor draft={draft} setDraft={setDraft} onSave={saveEdit} onCancel={cancelEdit} dirty={dirty} ariaLabel={`Redigera ${group.title}`} />
       ) : (
         <div className="script-groups">
           {alternatives.map((a) => (
@@ -327,26 +374,69 @@ function ObjectionsExplorer({ base }: { base: SalesScript }) {
   );
 }
 
-export default function StrategiesPage() {
-  const { loading, motionMode, reducedMotion } = useApp();
-  const quiet = motionMode === 'quiet' || reducedMotion;
-  const [tab, setTab] = useState<StrategyTabId>('manus');
+/* ------------------------------------------------------------------ *
+ * SIDAN — Välj tjänst → välj innehåll → arbeta med innehållet.
+ * Deep links: ?service=bolagskollen&view=konk (gamla ?tab= stöds).
+ * ------------------------------------------------------------------ */
+const LEGACY_TAB_VIEW: Record<string, ContentViewId> = {
+  manus: 'manus',
+  loop: 'loop',
+  storytelling: 'storytelling',
+  konk: 'konk',
+  invandningar: 'invandningar',
+};
 
-  // Deep links: /strategies?tab=loop
+export default function StrategiesPage() {
+  const { loading } = useApp();
+  const [serviceId, setServiceId] = useState<ServiceId>('konsumentkollen');
+  const [viewByService, setViewByService] = useState<Partial<Record<ServiceId, ContentViewId>>>({});
+
+  const views = SERVICE_CONTENT[serviceId];
+  const view: ContentViewId = views.includes(viewByService[serviceId] as ContentViewId)
+    ? (viewByService[serviceId] as ContentViewId)
+    : 'manus';
+
+  // Deep links: ?service= & ?view= (samt gamla ?tab= och ?service=id-skydd)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const q = (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase();
-    if (q === 'manus' || q === 'loop' || q === 'storytelling' || q === 'konk' || q === 'invandningar') setTab(q);
+    const params = new URLSearchParams(window.location.search);
+    let sid = params.get('service') || '';
+    if (sid === 'id-skydd') sid = 'konsumentkollen'; // Konsumentkollen ÄR ID-skyddet
+    const service = SERVICES.some((s) => s.id === sid) ? (sid as ServiceId) : 'konsumentkollen';
+    const legacy = LEGACY_TAB_VIEW[(params.get('tab') || '').toLowerCase()];
+    const requested = (params.get('view') || '') as ContentViewId;
+    const wanted = CONTENT_VIEWS.some((v) => v.id === requested) ? requested : legacy;
+    setServiceId(service);
+    if (wanted && SERVICE_CONTENT[service].includes(wanted)) {
+      setViewByService({ [service]: wanted });
+    } else if (legacy) {
+      // T.ex. ?tab=storytelling utan service → Konsumentkollen (där materialet bor)
+      const home: ServiceId = SERVICE_CONTENT.konsumentkollen.includes(legacy) ? 'konsumentkollen' : service;
+      setServiceId(home);
+      setViewByService({ [home]: legacy });
+    }
   }, []);
 
-  function selectTab(id: StrategyTabId) {
-    setTab(id);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('tab', id);
-      if (id !== 'manus') url.searchParams.delete('service');
-      window.history.replaceState(null, '', url.toString());
-    }
+  function syncUrl(sid: ServiceId, v: ContentViewId) {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('service', sid);
+    url.searchParams.set('view', v);
+    url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  function selectService(id: ServiceId) {
+    setServiceId(id);
+    const v = SERVICE_CONTENT[id].includes(viewByService[id] as ContentViewId)
+      ? (viewByService[id] as ContentViewId)
+      : 'manus';
+    syncUrl(id, v);
+  }
+
+  function selectView(id: ContentViewId) {
+    setViewByService((prev) => ({ ...prev, [serviceId]: id }));
+    syncUrl(serviceId, id);
   }
 
   if (loading) {
@@ -366,44 +456,19 @@ export default function StrategiesPage() {
           <span className="ll-kicker aqua">SÄLJSTRATEGIER</span>
           <h1 className="ll-title" style={{ marginTop: 4 }}>Manus &amp; samtalsstrategier</h1>
           <p className="ll-subtitle" style={{ marginTop: 3 }}>
-            Teamets fastställda manus — läsbart direkt i samtalet.
+            Välj tjänst, välj innehåll — och arbeta direkt i samtalet.
           </p>
         </div>
       </header>
 
-      <nav className="ll-radar-tabs" aria-label="Välj strategi">
-        {STRATEGY_TABS.map((t) => {
-          const isOn = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              className={`ll-radar-tab ${isOn ? 'on' : ''}`}
-              onClick={() => selectTab(t.id)}
-              aria-current={isOn ? 'page' : undefined}
-              title={t.sub}
-            >
-              {isOn && !quiet && (
-                <motion.span
-                  layoutId="strategies-tab-pill"
-                  className="ll-tab-pill"
-                  aria-hidden="true"
-                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-                />
-              )}
-              <span className="ll-tab-inner">
-                <span>{t.label}</span>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+      <ServiceCards active={serviceId} onSelect={selectService} />
+      <ContentNav views={views} active={view} onSelect={selectView} />
 
-      {tab === 'manus' && <ManusHub />}
-      {tab === 'loop' && <ScriptView base={LOOP_SCRIPT} kicker="LOOP" />}
-      {tab === 'storytelling' && <ScriptView base={STORY_SCRIPT} kicker="STORY TELLING" />}
-      {tab === 'konk' && <CompetitorBank />}
-      {tab === 'invandningar' && <ObjectionsExplorer base={INVANDNINGAR_SCRIPT} />}
+      {view === 'manus' && <ManusView key={`manus-${serviceId}`} serviceId={serviceId} />}
+      {view === 'loop' && <ScriptView base={LOOP_SCRIPT} kicker="LOOP" />}
+      {view === 'storytelling' && <ScriptView base={STORY_SCRIPT} kicker="STORY TELLING" />}
+      {view === 'konk' && <CompetitorBank key={`konk-${serviceId}`} initialCategory={SERVICE_KONK_CATEGORY[serviceId]} />}
+      {view === 'invandningar' && <ObjectionsExplorer base={INVANDNINGAR_SCRIPT} />}
     </div>
   );
 }

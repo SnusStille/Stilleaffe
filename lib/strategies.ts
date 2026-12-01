@@ -9,21 +9,25 @@
  * exakt. Ändra inte ord eller formuleringar här.
  * ------------------------------------------------------------------ */
 
-export type StrategyTabId = 'manus' | 'loop' | 'storytelling' | 'konk' | 'invandningar';
+/* Innehålls-typerna som kan finnas under en tjänst. Flödet i UI:t är
+ * alltid: välj tjänst → välj innehåll → arbeta med innehållet. */
+export type ContentViewId = 'manus' | 'loop' | 'storytelling' | 'konk' | 'invandningar';
 
-export type StrategyTab = {
-  id: StrategyTabId;
+export type ContentViewDef = {
+  id: ContentViewId;
   label: string;
   sub: string;
 };
 
-export const STRATEGY_TABS: StrategyTab[] = [
-  { id: 'manus', label: 'Manus', sub: 'Välj tjänst och manus' },
+export const CONTENT_VIEWS: ContentViewDef[] = [
+  { id: 'manus', label: 'Manus', sub: 'Säljmanus för tjänsten' },
   { id: 'loop', label: 'Loop', sub: 'Företagspresentation & nej vid avslut' },
   { id: 'storytelling', label: 'Story telling', sub: 'Berättelser och kundcase' },
   { id: 'konk', label: 'Konk', sub: 'Konkurrentbank — slå upp bolaget kunden nämner' },
   { id: 'invandningar', label: 'Invändningar', sub: 'Svar på vanliga invändningar' },
 ];
+
+/** Vilka innehålls-typer som finns per tjänst (definieras efter SERVICES). */
 
 /** Ett segment är löpande text; b=true renderas fetmarkerat. */
 export type ScriptSegment = { t: string; b?: boolean };
@@ -741,6 +745,101 @@ Detta eftersom att de i snitt håller i fem år och när batterierna har 3 måna
  * TJÄNSTER — väljaren högst upp i Manus-fliken.
  * ID-skydd är befintligt huvudspår; övriga tjänster har egna ytor.
  * ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ *
+ * BOLAGSKOLLEN — första manuset, byggt 2026-11-29.
+ *
+ * Faktagrund (verifierad mot vipo.se/bolagskollen + ViPos pressmaterial):
+ *  - Realtidsbevakning av offentliga register: Bolagsverket,
+ *    Kronofogden, Tingsrätt, SPAR och PoIT.
+ *  - SMS-/e-postlarm samma stund som något ändras (styrelse,
+ *    firmatecknare, adress, verksamhetsbeskrivning, revisor).
+ *  - Kreditbevakning: kreditvärdighet, betalningsanmärkningar och
+ *    skulder — egna engagemang + upp till 50 externa företag.
+ *  - Egen företagskredit syns i plattformen.
+ *  - Spärrservice vid förlorade ID-handlingar/kort/abonnemang.
+ *  - Juridisk assistans upp till 25 timmar vid bedrägeri.
+ *  - "Betrodda av 2000+ företag" (ViPos egen marknadsföring).
+ *  - PRIS publiceras inte öppet — sektion 07 är en platshållare.
+ * ------------------------------------------------------------------ */
+export const BOLAGSKOLLEN_SCRIPT: SalesScript = fromMarkdown(
+  'manus-bolagskollen',
+  'Bolagskollen',
+  `## 01. Inledning
+
+God dag! Mitt namn är För- och Efternamn och jag ringer från **ViPo Säkerhetstjänster**.
+
+Jag ringer gällande (företagets namn) — är det dig jag ska prata med om bolagets säkerhetsfrågor, eller är det någon annan på företaget jag bör prata med?
+
+**Alternativ öppning:** Jag tar kontakt gällande en viktig säkerhetsfråga som rör företag — bolagskapningar och förändringar i företagsuppgifter som många företagare tyvärr upptäcker alldeles för sent. Passar det att prata en kort stund?
+
+## 02. Skapa förståelse
+
+Anledningen till att jag ringer är att **bolagskapningar och bedrägerier mot företag ökar** — och det intressanta är att det nästan alltid börjar på samma ställe: i de offentliga registren.
+
+När någon ändrar en firmatecknare, byter adress eller gör en styrelseändring i ditt bolag syns det hos Bolagsverket — men **ingen meddelar dig**. Det är först när skadan är skedd som de flesta företagare märker något.
+
+Har du själv tänkt på att dina bolagsuppgifter ligger helt öppna för vem som helst att slå upp?
+
+## 03. Undersök företagets situation
+
+Snabb fråga — har ni någon bevakning på bolaget idag?
+
+**Om ja:** Är det UC Håll Koll, Creditsafe eller någon annan tjänst? Vad får du för larm — och får du dem i realtid eller i efterhand?
+
+**Om nej:** Helt förståeligt, de flesta jag pratar med har det inte. Men då är min nästa fråga: hur skulle du märka om någon i morgon ändrade firmatecknaren i ditt bolag?
+
+**Alternativ fråga:** Bevakar ni era kunder och leverantörer idag — eller skulle en konkurs hos en viktig kund komma som en överraskning på fakturan?
+
+## 04. Skapa ett konkret behov
+
+Det här är inga teoretiska risker. Tänk dig till exempel att någon registrerar en ny firmatecknare i ditt bolag. Med den kan personen teckna avtal och ta krediter i företagets namn — och du får reda på det först när kraven börjar komma.
+
+Eller tänk dig att en av era viktigaste kunder får betalningsanmärkningar och går mot konkurs. Om du får veta det **samma dag** hinner du stoppa leveransen. Om du får veta det nästa månad står du där med en obetald faktura.
+
+Poängen är enkel: den som får informationen **i tid** kan agera. Den som får den i efterhand kan bara hantera skadan.
+
+## 05. Presentera Bolagskollen
+
+Och det är precis här **Bolagskollen** kommer in. Det är vår bevakningstjänst för företag, och det den gör är i grunden väldigt enkelt att förklara:
+
+Vi bevakar de offentliga registren åt dig — **Bolagsverket, Kronofogden, Tingsrätt, SPAR och PoIT** — i realtid. I samma stund som något ändras i ditt bolag får du ett **larm direkt per sms eller mejl**. Ändras en styrelse, en firmatecknare eller en adress vet du det direkt — inte månader senare.
+
+Du kan dessutom **bevaka upp till 50 externa företag** — dina viktigaste kunder och leverantörer — och få varningar om kreditvärdighet, betalningsanmärkningar och skulder förändras hos dem.
+
+Och skulle olyckan ändå vara framme ingår **spärrservice** — ett samtal så spärrar vi förlorade ID-handlingar, kort och abonnemang — samt **juridisk assistans upp till 25 timmar** om ni drabbas av bedrägeri.
+
+Du ser även **din egen företagskredit** i plattformen — alltså samma bild som banker och hyresvärdar ser av ditt bolag.
+
+## 06. Förklara värdet
+
+Det här handlar egentligen om tre saker. **Det första är tid:** du får larmet i samma stund som förändringen sker, så du kan agera innan det blivit en skada.
+
+**Det andra är överblick:** i stället för att själv hålla koll på register, kunder och leverantörer har du allt samlat — och kan fatta bättre affärsbeslut.
+
+**Och det tredje är att du inte står ensam** om något händer — du har spärrservice och juridisk hjälp att luta dig mot.
+
+Vi är idag **över 2 000 företag** som använder tjänsten — alltifrån småföretagare till större nätverk.
+
+## 07. Pris och erbjudande
+
+**(Platshållare — lägg in aktuellt pris och erbjudande här när prislistan är verifierad av ViPo. Ange aldrig ett pris i samtalet som inte är bekräftat.)**
+
+## 08. Sammanfattning och avslut
+
+Så för att sammanfatta: du får **realtidsbevakning av ditt eget bolag**, du kan **bevaka upp till 50 kunder och leverantörer**, du ser din **egen företagskredit** — och skulle något hända har du **spärrservice och juridisk hjälp** direkt.
+
+Det naturliga nästa steget är att vi går igenom hur det skulle se ut för just ert bolag — vilka företag ni vill bevaka och vem som ska få larmen.
+
+Har du några frågor om själva tjänsten, eller ska vi sätta igång direkt?`,
+  {
+    notes: [
+      'Funktionslistan i avsnitt 05 är verifierad mot vipo.se/bolagskollen (kontrollerad 2026-11-29): register Bolagsverket/Kronofogden/Tingsrätt/SPAR/PoIT, sms-/mejl-larm i realtid, upp till 50 externa företag, egen företagskredit, spärrservice, juridisk assistans upp till 25 timmar.',
+      'Avsnitt 07 är avsiktligt en platshållare — ViPo publicerar inga öppna priser för Bolagskollen. Lägg aldrig in ett pris som inte är verifierat.',
+      '"Över 2 000 företag" kommer från ViPos egen marknadsföring — säg det som sådan om kunden frågar.',
+    ],
+  },
+);
+
 /* Konsumentkollen ÄR vårt ID-skydd — det finns ingen separat tjänst
  * "ID-skydd" i väljaren. Alla fyra ID-skyddsmanus ligger därför under
  * Konsumentkollen (beslut 2026-11-29). */
@@ -769,10 +868,24 @@ export const SERVICES: ServiceDef[] = [
   {
     id: 'bolagskollen',
     label: 'Bolagskollen',
-    sub: 'Manus tillkommer',
-    scripts: [],
+    sub: 'Företagsbevakning & bolagsskydd',
+    scripts: [BOLAGSKOLLEN_SCRIPT],
   },
 ];
+
+/** Vilka innehålls-typer varje tjänst har — styr nivå 2 i navigationen. */
+export const SERVICE_CONTENT: Record<ServiceId, ContentViewId[]> = {
+  konsumentkollen: ['manus', 'loop', 'storytelling', 'invandningar', 'konk'],
+  brandkollen: ['manus', 'konk'],
+  bolagskollen: ['manus', 'konk'],
+};
+
+/** Konkurrentbankens kategori per tjänst (Konsumentkollen = ID-skydd). */
+export const SERVICE_KONK_CATEGORY: Record<ServiceId, 'id-skydd' | 'brand' | 'bolag'> = {
+  konsumentkollen: 'id-skydd',
+  brandkollen: 'brand',
+  bolagskollen: 'bolag',
+};
 
 /* ------------------------------------------------------------------ *
  * STORY TELLING — Kundcase Katalina.
