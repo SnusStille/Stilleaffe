@@ -49,13 +49,28 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   const [autoPause, setAutoPause] = useState(false);
   const [autoResume, setAutoResume] = useState(true);
   const [ducked, setDucked] = useState(false);
+  const [resumedFlash, setResumedFlash] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
   const isPlayingRef = useRef(false);
   const duckedRef = useRef(false);
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   isPlayingRef.current = isPlaying;
   duckedRef.current = ducked;
+
+  // Kort statusblipp "Musiken återställd" efter automatisk återupptagning
+  const flashResumed = useCallback(() => {
+    setResumedFlash(true);
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = setTimeout(() => setResumedFlash(false), 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
 
   // Sync visibility strictly from whether the user has started music on /motivation
   useEffect(() => {
@@ -259,6 +274,12 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
    * och andra sajters notiser), men vi kan känna av att användaren lämnar
    * StilleAffe-fliken — t.ex. för att svara en kund. Pausa sker bara när
    * musiken faktiskt spelar; återupptagning är valbar.
+   *
+   * Händelsehantering: källan är binär (fliken synlig/dold) så överlappande
+   * händelser kan inte uppstå — duck() är idempotent via duckedRef och
+   * musiken återställs aldrig för tidigt. En äkta kundsvarkälla (HeroBase-
+   * webhook eller webbläsartillägg) skulle ersätta triggern nedan, inte
+   * denna logik.
    * ----------------------------------------------------------------------- */
   useEffect(() => {
     if (!shouldMount || !autoPause || typeof window === 'undefined') return;
@@ -276,6 +297,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       if (!autoResume) return;
       try {
         controllerRef.current?.resume?.();
+        flashResumed();
       } catch {}
     };
 
@@ -296,7 +318,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
     };
-  }, [shouldMount, autoPause, autoResume]);
+  }, [shouldMount, autoPause, autoResume, flashResumed]);
 
   useEffect(() => {
     if (!shouldMount) return;
@@ -402,6 +424,12 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
               Musiken pausad — du lämnade fliken
             </div>
           )}
+          {!ducked && resumedFlash && (
+            <div className="ll-radio-duck-status resumed" role="status">
+              <span className="live-dot aqua" aria-hidden="true" />
+              Musiken återställd
+            </div>
+          )}
 
           <div className="ll-radio-auto" aria-label="Automatisk musikhantering">
             <button
@@ -433,6 +461,13 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
                 </span>
                 <span className="ll-radio-auto-toggle" aria-hidden="true" />
               </button>
+            )}
+            {autoPause && (
+              <p className="ll-radio-auto-note">
+                Paus används som läge — Spotifys inbäddade spelare saknar volymstyrning, så
+                &quot;sänk volymen&quot; kräver Spotify Premium med Web Playback SDK eller en
+                HeroBase-integration.
+              </p>
             )}
           </div>
         </div>

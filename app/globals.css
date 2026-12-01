@@ -12968,3 +12968,20 @@ table thead th {
   background: rgba(245, 194, 107, 0.08);
   border: 1px solid rgba(245, 194, 107, 0.2);
 }
+
+.ll-radio-duck-status.resumed {
+  color: var(--aqua-2, #8cf2ed);
+  background: rgba(94, 230, 224, 0.07);
+  border-color: rgba(94, 230, 224, 0.18);
+}
+.ll-radio-auto-note {
+  margin: 2px 0 0;
+  padding: 0 8px 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--tx-3);
+}
+
+/* Säljstrategier: bredare läsyta — manus ska fylla sidan, inte en smal kolumn */
+.strategies-page { max-width: 1280px; }
+.script-body { max-width: 92ch; }

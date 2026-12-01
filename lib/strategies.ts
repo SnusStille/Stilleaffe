@@ -384,7 +384,7 @@ export const LOOP_SCRIPT: SalesScript = {
     },
   ],
   notes: [
-    'Kontrollera att siffran "0,8 % av fallen utreds" är korrekt, aktuell och avser rätt typ av bedrägerier — innan den används i samtal.',
+    'Siffran "0,8 % av fallen faktiskt blir utredda" kunde inte verifieras mot Brå/Åklagarmyndigheten (årsrapport 2019: ca 6–7 % av handlagda bedrägeriärenden redovisades till åklagare). Använd den inte som fakta i samtal förrän källan är bekräftad.',
   ],
 };
 
@@ -551,7 +551,7 @@ Och det är precis det här många missar: **ett ID-bedrägeri handlar inte bara
 
 ## 05. Fyra fördelar med tjänsten
 
-Och det är därför jag brukar berätta vad en tjänst som vår faktiskt ger dig. Det handlar om fyra saker:
+**Det är faktiskt just därför jag brukar lyfta fram fyra positiva fördelar med en sådan här tjänst:**
 
 - **Tidig upptäckt** — du får information när någon försöker använda dina personuppgifter, eller när misstänkta förändringar upptäcks.
 - **Bättre överblick** — du kan följa relevanta händelser och kreditupplysningar kopplade till dina personuppgifter.

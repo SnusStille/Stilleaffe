@@ -142,6 +142,7 @@ describe('Säljstrategier — manusdata', () => {
     expect(plain).toContain('fakturorna vidare till inkasso');
     expect(plain).toContain('ett extra skydd och någon att vända sig till');
     expect(plain).toContain('Man ska inte behöva hamna i Katalinas situation');
+    expect(plain).toContain('Det är faktiskt just därför jag brukar lyfta fram fyra positiva fördelar med en sådan här tjänst');
     const notes = STORY_SCRIPT.notes?.join(' ') ?? '';
     expect(notes).toContain('illustrativt exempel');
     expect(notes).toContain('inte som en verifierad kundberättelse');
