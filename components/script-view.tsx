@@ -242,7 +242,18 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
         <div className="script-body">
           {script.sections.map((sec, i) => (
             <section key={i} className="script-section">
-              {sec.heading && <h3 className="script-section-heading">{sec.heading}</h3>}
+              {sec.heading && (
+                <h3 className="script-section-heading">
+                  {/^\d+\.\s/.test(sec.heading) ? (
+                    <>
+                      <span className="sec-num">{sec.heading.match(/^(\d+\.)/)![1]}</span>{' '}
+                      <span>{sec.heading.replace(/^\d+\.\s*/, '')}</span>
+                    </>
+                  ) : (
+                    sec.heading
+                  )}
+                </h3>
+              )}
               {sec.blocks.map((b, j) => (
                 <BlockView key={j} block={b} />
               ))}
