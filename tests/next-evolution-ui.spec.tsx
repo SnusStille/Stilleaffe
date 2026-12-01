@@ -187,12 +187,11 @@ describe('Label Lab Next Evolution UI Suite', () => {
       </AppProvider>,
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('TEAMETS DAGSMÅL'));
+    await waitFor(() => expect(view.container.textContent).toContain('DAGENS MÅL'));
     expect(view.container.textContent).toContain('HEROBASE03 · NOT CONNECTED');
-    expect(view.container.textContent).toContain('HUR LIGGER JAG TILL');
-    expect(view.container.textContent).toContain('HUR LIGGER TEAMET TILL');
-    expect(view.container.textContent).toContain('VAD BEHÖVS PER DAG');
-    expect(view.container.textContent).toContain('ÅTERSTÅR & PROGNOS');
+    expect(view.container.textContent).toContain('DAGENS PRESTATION');
+    expect(view.container.textContent).toContain('SÄLJTAKT');
+    expect(view.container.textContent).toContain('TEAMETS UPPDRAG');
     expect(view.container.textContent).toContain('Leaderboard');
     expect(view.container.textContent).not.toContain('Totalt idag');
     expect(view.container.querySelector('.topbar .ll-topbar-focus-btn')).toBeNull();

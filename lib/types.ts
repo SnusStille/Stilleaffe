@@ -189,6 +189,24 @@ export type AiCoachStatus = {
   reason: string;
 };
 
+export type DailyMissionToday = {
+  missionDate: string;
+  revealed: boolean;
+  workHours: number | null;
+  salesTarget: number | null;
+  shiftLabel: string | null;
+  focusTitle: string | null;
+};
+
+export type SellerNextDoorState = {
+  missionDate: string; // nästa arbetsdags lucka
+  referenceDate: string; // arbetsdagen som styr upplåsningen (idag om vardag)
+  unlocked: boolean;
+  entryRegistered: boolean; // villkor 1: dagens siffror sparade
+  timeReached: boolean; // villkor 2: klockan ≥ 20:00 Europe/Stockholm
+  unlockAtIsoUtc: string; // 20:00 på referenceDate (Stockholm-tid)
+};
+
 export type DailyMissionBridge = {
   viewerRole: Role;
   missionDate: string;
@@ -203,6 +221,49 @@ export type DailyMissionBridge = {
   paceStatus: string | null;
   paceLabel: string | null;
   paceHeadline: string | null;
+  todayMission?: DailyMissionToday | null;
+  nextDoor?: SellerNextDoorState | null;
+};
+
+export type TeamGoalDayStatus = {
+  date: string;
+  target: number;
+  actual: number;
+};
+
+export type TeamGoalWeekStatus = {
+  weekStart: string;
+  weekEnd: string;
+  target: number;
+  actual: number;
+  days: TeamGoalDayStatus[];
+};
+
+export type TeamGoalStatus = {
+  monthKey: string;
+  target: number;
+  actualSales: number;
+  remaining: number;
+  percent: number;
+  totalWorkdays: number;
+  elapsedWorkdays: number;
+  remainingWorkdays: number;
+  todayTarget: number;
+  todaySales: number;
+  todayIsWorkday: boolean;
+  weekTarget: number;
+  weekSales: number;
+  weekStart: string;
+  weekEnd: string;
+  expectedByToday: number;
+  deltaDeals: number;
+  pace: 'ahead' | 'ontrack' | 'behind';
+  requiredPerDay: number | null;
+  goalReached: boolean;
+  /** Garanti: dagsmålen summerar alltid exakt till månadsmålet */
+  daySumMatches: boolean;
+  days: TeamGoalDayStatus[];
+  weeks: TeamGoalWeekStatus[];
 };
 
 export type DataPayload = {
@@ -215,6 +276,7 @@ export type DataPayload = {
   dailyFocusToday?: DailyFocus | null;
   dailyFocusHistory?: DailyFocus[];
   dailyMissionBridge?: DailyMissionBridge | null;
+  teamGoalStatus?: TeamGoalStatus | null;
   chatUnreadCount?: number;
   now: string;
 };

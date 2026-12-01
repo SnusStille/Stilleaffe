@@ -1,4 +1,4 @@
-import { addDays, monthOf, parseISO } from './calc';
+import { addDays, isWorkday, monthOf, parseISO } from './calc';
 import {
   computeMonthlyPaceAnalysis,
   isMondayToFriday,
@@ -7,11 +7,12 @@ import {
 } from './mission-pace';
 import { resolveMonthGoals } from './monthly-goals';
 import { admin } from './secrets';
-import type { Entry, MonthlyGoalRow, Role } from './types';
+import type { Entry, MonthlyGoalRow, Role, SellerNextDoorState } from './types';
 
 export const MISSION_TZ = 'Europe/Stockholm';
 export const MISSION_REVEAL_HOUR = 10;
 export const MISSION_END_HOUR = 17;
+export const SELLER_NEXT_DOOR_UNLOCK_HOUR = 20;
 export const MIN_MISSION_HOURS = 4;
 export const MAX_MISSION_HOURS = 7;
 export const MIN_MISSION_SALES = 2;
@@ -324,6 +325,52 @@ export function nextManagerUnlockInfo(now: Date = new Date()): {
   };
 }
 
+/** Testklocka för lokal utveckling & E2E. Aktiveras ENBART när miljövariabeln
+ *  LL_TEST_CLOCK === '1' (aldrig i produktion) — annars ignoreras headern helt
+ *  och serverns riktiga klocka används. Gör det omöjligt att kringgå
+ *  tidsgating genom att manipulera klientens klocka. */
+export function resolveServerNow(req?: Request | null): Date {
+  if (process.env.LL_TEST_CLOCK === '1' && req) {
+    const raw = req.headers.get('x-ll-test-now');
+    if (raw) {
+      const t = new Date(raw);
+      if (!Number.isNaN(t.getTime())) return t;
+    }
+  }
+  return new Date();
+}
+
+/**
+ * Säljarens kvällsgate för NÄSTA arbetsdags lucka. Båda villkor måste vara
+ * uppfyllda (serververifierat):
+ *   1. Referensdagens siffror är registrerade & sparade (sales_entries-rad).
+ *   2. Klockan är minst 20:00 Europe/Stockholm.
+ * Referensdagen är dagens datum om det är en arbetsdag, annars senast
+ * passerade arbetsdag (t.ex. fredag under helgen). Framtida luckor bortom
+ * nästa arbetsdag förblir alltid låsta — man kan aldrig hoppa över luckor.
+ */
+export function sellerNextDoorGate(params: {
+  now?: Date;
+  entryRegistered: boolean;
+}): SellerNextDoorState {
+  const now = params.now || new Date();
+  const parts = stockholmNowParts(now);
+  const referenceDate = isWorkday(parts.isoDate)
+    ? parts.isoDate
+    : previousMondayToFriday(parts.isoDate);
+  const nextMissionDate = nextMondayToFriday(referenceDate);
+  const unlockMs = stockholmLocalToEpochMs(referenceDate, SELLER_NEXT_DOOR_UNLOCK_HOUR, 0, 0);
+  const timeReached = now.getTime() >= unlockMs;
+  return {
+    missionDate: nextMissionDate,
+    referenceDate,
+    unlocked: params.entryRegistered && timeReached,
+    entryRegistered: params.entryRegistered,
+    timeReached,
+    unlockAtIsoUtc: new Date(unlockMs).toISOString(),
+  };
+}
+
 export function formatShiftWindow(startHour: number, endHour: number): string {
   return `${String(startHour).padStart(2, '0')}:00–${String(endHour).padStart(2, '0')}:00`;
 }
@@ -545,6 +592,7 @@ export function sanitizeMissionForViewer(
   row: StoredMissionRow,
   role: Role,
   now: Date = new Date(),
+  opts?: { sellerNextDoorLocked?: boolean },
 ): PublicMissionView | null {
   const access = evaluateMissionAccess({
     missionDate: row.mission_date,
@@ -554,7 +602,14 @@ export function sanitizeMissionForViewer(
 
   if (!access.visibleInCalendar) return null;
 
-  if (!access.revealed) {
+  // Säljarens kvällsgate: morgondagens (framtida) lucka förblir maskerad tills
+  // dagens siffror är sparade OCH klockan passerat 20:00 svensk tid.
+  const sellerFutureLocked =
+    role === 'seller' &&
+    Boolean(opts?.sellerNextDoorLocked) &&
+    row.mission_date > stockholmNowParts(now).isoDate;
+
+  if (!access.revealed || sellerFutureLocked) {
     // Strikt server-side maskering före 10:00: läck aldrig mål, timmar eller fokus
     return {
       missionDate: row.mission_date,
@@ -851,6 +906,31 @@ export async function markMissionOpenedBySeller(params: {
     throw new Error('Den här luckan är ännu inte öppen för dig.');
   }
 
+  // Kvällsgate för framtida lucka: dagens siffror måste vara sparade OCH
+  // klockan måste ha passerat 20:00 svensk tid. Verifieras alltid mot
+  // serverns klocka och databasen — aldrig mot klientens.
+  const todayIso = stockholmNowParts(now).isoDate;
+  if (params.missionDate > todayIso) {
+    const refDate = isWorkday(todayIso) ? todayIso : previousMondayToFriday(todayIso);
+    const dbGate = admin();
+    const { data: entryRows } = await dbGate
+      .from('sales_entries')
+      .select('id')
+      .eq('seller_username', params.sellerUsername)
+      .eq('entry_date', refDate)
+      .limit(1);
+    const gate = sellerNextDoorGate({ now, entryRegistered: (entryRows || []).length > 0 });
+    if (params.missionDate !== gate.missionDate) {
+      throw new Error('Du kan bara öppna nästa arbetsdags lucka — framtida luckor låses upp en i taget.');
+    }
+    if (!gate.entryRegistered) {
+      throw new Error(`Registrera och spara dagens siffror (${refDate}) först — nästa lucka låses upp efter det, tidigast kl 20:00.`);
+    }
+    if (!gate.timeReached) {
+      throw new Error('Dagens siffror är sparade — nästa lucka öppnas automatiskt kl 20:00 svensk tid.');
+    }
+  }
+
   const { row } = await ensureMissionForDate({
     missionDate: params.missionDate,
     sellerUsername: params.sellerUsername,
@@ -944,8 +1024,23 @@ export async function getMissionDashboardPayload(params: {
   ]);
 
   const storedRows = (rowsRes.data || []) as StoredMissionRow[];
+
+  // Säljarens kvällsgate (20:00 + registrerade siffror) för nästa arbetsdags lucka
+  let nextDoor: SellerNextDoorState | null = null;
+  if (params.role === 'seller') {
+    const probe = sellerNextDoorGate({ now, entryRegistered: false });
+    const { data: entryRows } = await db
+      .from('sales_entries')
+      .select('id')
+      .eq('seller_username', sellerUsername)
+      .eq('entry_date', probe.referenceDate)
+      .limit(1);
+    nextDoor = sellerNextDoorGate({ now, entryRegistered: (entryRows || []).length > 0 });
+  }
+  const sellerNextDoorLocked = params.role === 'seller' && nextDoor !== null && !nextDoor.unlocked;
+
   const visibleMissions = storedRows
-    .map((r) => sanitizeMissionForViewer(r, params.role, now))
+    .map((r) => sanitizeMissionForViewer(r, params.role, now, { sellerNextDoorLocked }))
     .filter((m): m is PublicMissionView => m !== null);
 
   // Välj primärt huvuduppdrag beroende på roll
@@ -988,6 +1083,7 @@ export async function getMissionDashboardPayload(params: {
     primaryDate,
     primaryMission,
     todayMission,
+    nextDoor,
     missions: visibleMissions,
     pace: latestPace,
     admin:

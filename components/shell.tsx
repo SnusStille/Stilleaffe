@@ -43,6 +43,7 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/stats': { section: 'Personligt', title: 'Månad · Analys' },
   '/history': { section: 'Personligt', title: 'Historik' },
   '/motivation': { section: 'Personligt', title: 'Motivation' },
+  '/ai-coach': { section: 'Personligt', title: 'Coach' },
   '/advent': { section: 'Översikt', title: 'Kalender' },
   '/mission': { section: 'Översikt', title: 'Kalender' },
   '/team': { section: 'Team', title: 'Team' },
@@ -199,8 +200,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       (sum, s) => sum + s.entries.filter((e) => e.entry_date === today).reduce((x, e) => x + Number(e.sales || 0), 0),
       0,
     );
-    const sellerDailySum = sellers.reduce((sum, s) => sum + Number(s.goals?.daily_sales || 0), 0);
-    const target = sellerDailySum > 0 ? sellerDailySum : Math.max(1, Math.round((goals.team.sales_target || 140) / workdays));
+    // Teamets dagsmål = separat gemensamt mått (100/mån) — aldrig summan av personliga dagmål
+    const target = Math.max(1, Math.round((goals.team.sales_target || 140) / workdays));
     return { todaySales: teamTodaySales, target, label: `${teamTodaySales}/${target}` };
   }, [data, isSeller, me.username]);
 

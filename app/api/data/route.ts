@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
-import { todayISO } from '@/lib/calc';
+import { monthOf, todayISO } from '@/lib/calc';
 import { getHeroBaseConfig } from '@/lib/herobase';
-import { normalizeMonthlyGoalRow } from '@/lib/monthly-goals';
+import { normalizeMonthlyGoalRow, resolveMonthGoals } from '@/lib/monthly-goals';
+import { buildTeamGoalStatus } from '@/lib/team-goal';
 import { listDailyFocus } from '@/lib/daily-focus';
 import { listTeamChatSnapshot } from '@/lib/chat-store';
-import { getMissionDashboardPayload } from '@/lib/mission';
+import { getMissionDashboardPayload, resolveServerNow } from '@/lib/mission';
 import { getAllGoals, getUsers, normalizeGoals } from '@/lib/users';
 import type { DailyMissionBridge, DataPayload, DailyFocus, Entry, HourlyMap, MonthlyGoalRow, PublicEntry, TeamMember } from '@/lib/types';
 
@@ -173,8 +174,10 @@ export async function GET(req: Request) {
       const m = await getMissionDashboardPayload({
         role: me.role,
         username: me.username,
+        now: resolveServerNow(req),
       });
       const pm = m.primaryMission;
+      const tm = m.todayMission;
       dailyMissionBridge = {
         viewerRole: me.role,
         missionDate: m.primaryDate,
@@ -189,9 +192,38 @@ export async function GET(req: Request) {
         paceStatus: m.pace.paceStatus,
         paceLabel: m.pace.paceLabel,
         paceHeadline: m.pace.paceHeadline,
+        todayMission: tm
+          ? {
+              missionDate: tm.missionDate,
+              revealed: Boolean(tm.revealed),
+              workHours: tm.revealed ? tm.workHours : null,
+              salesTarget: tm.revealed ? tm.salesTarget : null,
+              shiftLabel: tm.revealed ? tm.shiftLabel : null,
+              focusTitle: tm.revealed ? tm.focusTitle : null,
+            }
+          : null,
+        nextDoor: m.nextDoor ?? null,
       };
     } catch {
       dailyMissionBridge = null;
+    }
+
+    // Teamets gemensamma mål (standard 100 avtal/månad, explicit team-rad vinner) —
+    // beräknas server-side från samma källa för Dashboard, Team, Chatt & Coach.
+    let teamGoalStatus: DataPayload['teamGoalStatus'] = null;
+    try {
+      const monthKey = monthOf(today);
+      const resolvedForTeam = resolveMonthGoals(monthlyGoals, monthKey, users, goalsMap);
+      const sellerUsernames = new Set(users.filter((u) => u.role === 'seller').map((u) => u.username));
+      const sellerEntries = allEntries.filter((e) => sellerUsernames.has(e.seller_username));
+      teamGoalStatus = buildTeamGoalStatus({
+        monthKey,
+        target: resolvedForTeam.team.sales_target,
+        entries: sellerEntries,
+        today,
+      });
+    } catch {
+      teamGoalStatus = null;
     }
 
     const payload: DataPayload = {
@@ -218,6 +250,7 @@ export async function GET(req: Request) {
       dailyFocusToday,
       dailyFocusHistory,
       dailyMissionBridge,
+      teamGoalStatus,
       chatUnreadCount,
       now: new Date().toISOString(),
     };

@@ -194,7 +194,8 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     // Fredag -> Måndag (hoppar över lördag & söndag)
     expect(nextMondayToFriday('2026-12-04')).toBe('2026-12-07');
 
-    // Torsdag 2026-12-03 kl 08:30 Stockholm
+    // Torsdag 2026-12-03 kl 08:30 Stockholm — horisonten är öppen, men
+    // kvällsgaten (20:00 + sparade siffror) maskerar innehållet på API-nivå
     const thursday = new Date(stockholmLocalToEpochMs('2026-12-03', 8, 30, 0));
     expect(evaluateMissionAccess({ missionDate: '2026-12-04', role: 'seller', now: thursday })).toEqual({
       visibleInCalendar: true,
@@ -390,7 +391,11 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     });
     expect(sellerView.admin).toBeNull();
     expect(sellerView.primaryDate).toBe('2026-12-04'); // Fredag
-    expect(sellerView.primaryMission?.revealed).toBe(true);
+    // Kvällsgate: kl 08:00 utan sparade siffror är morgondagens lucka maskerad
+    expect(sellerView.primaryMission?.revealed).toBe(false);
+    expect(sellerView.nextDoor?.unlocked).toBe(false);
+    expect(sellerView.nextDoor?.entryRegistered).toBe(false);
+    expect(sellerView.nextDoor?.timeReached).toBe(false);
 
     // Chef får varken morgondagen eller dagens mission före 10:00
     const row: StoredMissionRow = buildRecommendedMission({
@@ -494,24 +499,33 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     const thurs = new Date(stockholmLocalToEpochMs('2026-12-03', 8, 30, 0));
     const { markMissionOpenedBySeller } = await import('@/lib/mission');
 
-    // Initial state: seller sees tomorrow (2026-12-04) ready to open, openedBySellerAt = null
+    // Kl 08:30 utan sparade siffror blockerar kvällsgaten — tydligt fel
+    await expect(
+      markMissionOpenedBySeller({ missionDate: '2026-12-04', sellerUsername: 'stille', now: thurs }),
+    ).rejects.toThrow(/20:00/);
+
+    // Registrera dagens siffror + passera 20:00 → nästa lucka öppnas
+    activeDb.sales_entries.push({ seller_username: 'stille', entry_date: '2026-12-03', sales: 5, tb_sek: 2500, hours: 6 });
+    const thursEvening = new Date(stockholmLocalToEpochMs('2026-12-03', 21, 0, 0));
+
     const beforeOpen = await getMissionDashboardPayload({
       role: 'seller',
       username: 'stille',
-      now: thurs,
+      now: thursEvening,
     });
     expect(beforeOpen.primaryDate).toBe('2026-12-04');
+    expect(beforeOpen.nextDoor?.unlocked).toBe(true);
     expect(beforeOpen.primaryMission?.openedBySellerAt).toBeNull();
 
     // Seller clicks "Öppna lucka" -> persists opened_by_seller_at
-    const opened = await markMissionOpenedBySeller({ missionDate: '2026-12-04', sellerUsername: 'stille', now: thurs });
+    const opened = await markMissionOpenedBySeller({ missionDate: '2026-12-04', sellerUsername: 'stille', now: thursEvening });
     expect(opened.openedAt).toBeTruthy();
 
     // Reloading confirms persisted opened_by_seller_at
     const afterOpen = await getMissionDashboardPayload({
       role: 'seller',
       username: 'stille',
-      now: thurs,
+      now: thursEvening,
     });
     expect(afterOpen.primaryMission?.openedBySellerAt).toBe(opened.openedAt);
 

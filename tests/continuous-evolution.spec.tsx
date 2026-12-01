@@ -142,11 +142,12 @@ describe('Label Lab Continuous Evolution Invariants', () => {
     );
 
     await waitFor(() => expect(view.container.textContent).toContain('KONTROLLCENTRAL'));
-    expect(view.container.textContent).toContain('TEAMETS DAGSMÅL');
-    expect(view.container.textContent).toContain('HUR LIGGER JAG TILL');
-    expect(view.container.textContent).toContain('HUR LIGGER TEAMET TILL');
-    expect(view.container.textContent).toContain('VAD BEHÖVS PER DAG');
-    expect(view.container.textContent).toContain('ÅTERSTÅR & PROGNOS');
+    expect(view.container.textContent).toContain('DAGENS MÅL');
+    expect(view.container.textContent).toContain('DAGENS PRESTATION');
+    expect(view.container.textContent).toContain('SÄLJTAKT');
+    expect(view.container.textContent).toContain('TEAMETS UPPDRAG');
+    expect(view.container.textContent).toContain('MIN MÅNAD');
+    expect(view.container.textContent).toContain('VEM LEDER');
     expect(view.container.textContent).toContain('Leaderboard');
     expect(view.container.textContent).not.toContain('SALES RADAR & FÖRDJUPNING');
     expect(view.container.textContent).not.toContain('Totalt idag');

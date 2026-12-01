@@ -82,7 +82,8 @@ function seed() {
   const advent_progress = [];
   const advent_overrides = [];
   const monthly_goals = [
-    { month_key: cur, scope: 'team', username: '', sales_target: 140, tb_target: 60000, goal_note: 'Fokus på kvalitet i varje avslut.', updated_by: 'affe', updated_at: now() },
+    // Teamets gemensamma månadsuppdrag — 100 avtal (exakt dagsfördelning sker i lib/team-goal.ts)
+    { month_key: cur, scope: 'team', username: '', sales_target: 100, tb_target: 60000, goal_note: 'Fokus på kvalitet i varje avslut.', updated_by: 'affe', updated_at: now() },
     { month_key: cur, scope: 'personal', username: 'stille', sales_target: 140, tb_target: 60000, goal_note: '', updated_by: 'stille', updated_at: now() },
     { month_key: prevMonth, scope: 'team', username: '', sales_target: 130, tb_target: 55000, goal_note: '', updated_by: 'affe', updated_at: now() },
     { month_key: prevMonth, scope: 'personal', username: 'stille', sales_target: 130, tb_target: 55000, goal_note: '', updated_by: 'stille', updated_at: now() },

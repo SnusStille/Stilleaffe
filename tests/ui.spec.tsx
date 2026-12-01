@@ -653,11 +653,12 @@ describe('Platinum Refinement 2.0 invariants', () => {
     const dash = render(<AppProvider user={ME}><DashboardPage /></AppProvider>);
     await waitFor(() => expect(dash.container.textContent).toContain('KONTROLLCENTRAL'));
     expect(dash.container.textContent).toContain(`KONTROLLCENTRAL · ${today}`);
-    expect(dash.container.textContent).toContain('TEAMETS DAGSMÅL');
-    expect(dash.container.textContent).toContain('HUR LIGGER JAG TILL');
-    expect(dash.container.textContent).toContain('HUR LIGGER TEAMET TILL');
-    expect(dash.container.textContent).toContain('VAD BEHÖVS PER DAG');
-    expect(dash.container.textContent).toContain('ÅTERSTÅR & PROGNOS');
+    expect(dash.container.textContent).toContain('DAGENS MÅL');
+    expect(dash.container.textContent).toContain('DAGENS PRESTATION');
+    expect(dash.container.textContent).toContain('SÄLJTAKT');
+    expect(dash.container.textContent).toContain('TEAMETS UPPDRAG');
+    expect(dash.container.textContent).toContain('MIN MÅNAD');
+    expect(dash.container.textContent).toContain('VEM LEDER');
     expect(dash.container.textContent).toContain('Leaderboard');
     expect(dash.container.textContent).toContain('Chatt (2)');
     expect(dash.container.textContent).not.toContain('Totalt idag');
@@ -686,9 +687,9 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(teamView.container.textContent).toContain('TEAMETS ARBETSVECKA');
     cleanup();
 
-    // /ai-coach redirects cleanly to /tools
-    const { default: RemovedAiCoachRedirect } = await import('@/app/(app)/ai-coach/page');
-    expect(() => RemovedAiCoachRedirect()).toThrow('NEXT_REDIRECT:/tools');
+    // /ai-coach renders the restored Coach page (client component)
+    const { default: RestoredCoachPage } = await import('@/app/(app)/ai-coach/page');
+    expect(typeof RestoredCoachPage).toBe('function');
 
     // Team Chat: clean popover Status/Alternativ, Dela status & Takt composer, read receipts, zero emojis
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({
@@ -823,9 +824,18 @@ describe('Platinum Refinement 2.0 invariants', () => {
         workHours: 7,
         salesTarget: 5,
         focusTitle: 'Tempo och aktivitet',
-        paceStatus: null,
-        paceLabel: null,
-        paceHeadline: null,
+        paceStatus: 'NEEDS_MORE_PACE',
+        paceLabel: 'Under takt',
+        paceHeadline: 'Flera sälj kvar till dagens mål',
+        todayMission: {
+          missionDate: today,
+          revealed: true,
+          workHours: 7,
+          salesTarget: 8,
+          shiftLabel: '10:00–17:00',
+          focusTitle: 'Tempo och aktivitet',
+        },
+        nextDoor: null,
       },
       heroBaseStatus: { configured: true, verifiedSyncedDays: 3, hasHourlyData: false, lastSyncedAt: `${today}T10:00:00Z` },
       chatUnreadCount: 2,
@@ -915,7 +925,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.textContent).toContain('VERKTYG');
     expect(nav?.textContent).toContain('KONTO');
     expect(nav?.textContent).not.toContain('ARBETE');
-    expect(nav?.querySelectorAll('a.nav-item').length).toBe(11);
+    expect(nav?.querySelectorAll('a.nav-item').length).toBe(12);
     expect(nav?.querySelector('a[href="/radar"]')?.textContent).toContain('Radar');
     expect(nav?.querySelector('a[href="/advent"]')?.textContent).toContain('Kalender');
     expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mål');
@@ -923,7 +933,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.querySelector('a[href="/team"]')?.textContent).toContain('Team');
     expect(nav?.querySelector('a[href="/team/chat"]')?.textContent).toContain('Chatt');
     expect(nav?.querySelector('a[href="/tools"]')?.textContent).toContain('Verktyg');
-    expect(nav?.querySelector('a[href="/ai-coach"]')).toBeNull();
+    expect(nav?.querySelector('a[href="/ai-coach"]')?.textContent).toContain('Coach');
     expect(nav?.querySelector('a[href="/settings"]')?.textContent).toContain('Inställningar');
     expect(nav?.querySelector('a[href="/stats"]')).toBeNull();
     expect(nav?.querySelector('a[href="/team/stats"]')).toBeNull();

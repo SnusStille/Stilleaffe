@@ -215,6 +215,26 @@ export function NotificationCenter() {
           });
         }
 
+        // Kalenderstyrt dag 1-förslag: dagens lucka har ett högre avtalsmål än standard
+        const bridgeTodayTarget = data.dailyMissionBridge?.todayMission?.salesTarget;
+        if (
+          !todayEntry &&
+          data.dailyMissionBridge?.todayMission?.revealed &&
+          typeof bridgeTodayTarget === 'number' &&
+          bridgeTodayTarget > dailyGoal
+        ) {
+          list.push({
+            id: `mission-pace-${today}`,
+            category: 'Takt & förslag',
+            priority: 2,
+            title: `Dagens lucka kräver ${fmt(bridgeTodayTarget)} avtal — högre än standard`,
+            detail: `Kalenderns mål är ${fmt(bridgeTodayTarget)} avtal idag (standard ${fmt(dailyGoal)}). Planera ett extra ringpass för att hålla takt.`,
+            icon: 'trend',
+            href: '/tools?tool=planner',
+            actionLabel: 'Planera pass',
+          });
+        }
+
         const missingWorkdays = openWorkdays(data.myEntries as Entry[], today, 5).filter((d) => d !== today);
         if (missingWorkdays.length > 0) {
           list.push({

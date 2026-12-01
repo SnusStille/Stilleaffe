@@ -37,13 +37,14 @@ describe('monthly_goals persistence and resolution', () => {
     expect(dec.team.tb_target).toBe(100000);
   });
 
-  it('derives team target from personal targets if no explicit team row exists', () => {
+  it('team avtalsmål är ett separat gemensamt mått (100/mån) som aldrig härleds från personliga mål', () => {
     const rows: MonthlyGoalRow[] = [
       { month_key: '2026-09', scope: 'personal', username: 'stille', sales_target: 115, tb_target: 45000, goal_note: '' },
     ];
     const sep = resolveMonthGoals(rows, '2026-09', USERS);
     expect(sep.team.isExplicit).toBe(false);
-    expect(sep.team.sales_target).toBe(115);
+    // Separat gemensamt mått — aldrig summan av personliga mål
+    expect(sep.team.sales_target).toBe(100);
     expect(sep.team.tb_target).toBe(45000);
   });
 

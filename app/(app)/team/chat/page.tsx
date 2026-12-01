@@ -400,7 +400,6 @@ export default function TeamChatPage() {
 
     const sellers = (data.team || []).filter((m) => m.role === 'seller');
     let teamTodayTotal = 0;
-    let teamDailyTargetSum = 0;
 
     for (const s of sellers) {
       const sourceEntries =
@@ -419,7 +418,6 @@ export default function TeamChatPage() {
             : Math.max(1, Math.round(personalMonth / workdays));
 
       teamTodayTotal += todaySales;
-      teamDailyTargetSum += dailyTarget;
       out[s.username] = {
         todaySales,
         dailyTarget,
@@ -427,9 +425,9 @@ export default function TeamChatPage() {
       };
     }
 
-    const fallbackTeamTarget = teamDailyTargetSum > 0
-      ? teamDailyTargetSum
-      : Math.max(1, Math.round((resolved.team.sales_target || 140) / workdays));
+    // Teamets gemensamma dagsmål härleds från det separata 100-avtalsmålet —
+    // aldrig summan av personliga dagmål (de hålls strikt isär).
+    const fallbackTeamTarget = Math.max(1, Math.round((resolved.team.sales_target || 140) / workdays));
     for (const m of data.team || []) {
       if (m.role === 'manager') {
         out[m.username] = {
@@ -463,8 +461,11 @@ export default function TeamChatPage() {
     const elapsed = Math.max(1, workdaysBetween(bounds.start, today > bounds.end ? bounds.end : today));
     const expectedPacePct = pct(elapsed, workdays);
     const projectedMonthSales = elapsed > 0 ? Math.round((teamMonthSales / elapsed) * workdays) : teamMonthSales;
-    const sellerDailySum = sellers.reduce((sum, s) => sum + Number(s.goals?.daily_sales || 0), 0);
-    const teamDailyTarget = sellerDailySum > 0 ? sellerDailySum : Math.max(1, Math.round(resolved.team.sales_target / workdays));
+    const teamDailyTarget = Math.max(1, Math.round(resolved.team.sales_target / workdays));
+    // Säljtakt: skillnad mot idealtakt just nu (före / i takt / öka tempot)
+    const paceDiffPct = pct(teamMonthSales, resolved.team.sales_target) - expectedPacePct;
+    const paceLabel =
+      paceDiffPct >= 2 ? 'Före plan' : paceDiffPct <= -2 ? 'Öka tempot' : 'I takt';
 
     const myEntries = (me.role === 'seller' ? data.myEntries || [] : allSellerEntries) as Entry[];
     const myToday = myEntries.filter((e) => e.entry_date === today);
@@ -484,6 +485,7 @@ export default function TeamChatPage() {
       teamMonthPct: pct(teamMonthSales, resolved.team.sales_target),
       expectedPacePct,
       projectedMonthSales,
+      paceLabel,
       myTodaySales,
       myTodayTb,
       myTodayCalls,
@@ -808,13 +810,14 @@ export default function TeamChatPage() {
     const sales = isTeamView ? p.teamTodaySales : p.myTodaySales;
     const tb = isTeamView ? p.teamTodayTb : p.myTodayTb;
     const target = isTeamView ? p.teamDailyTarget : p.myDailyTarget;
+    const paceTag = isTeamView ? ` · Takt: ${p.paceLabel}` : '';
     const rateLine =
       !isTeamView && p.myTodayHours > 0
         ? ` · ${f1(p.myTodaySales / p.myTodayHours)} sälj/h`
         : !isTeamView && p.myTodayCalls > 0
           ? ` · ${fmt(p.myTodayCalls)} samtal`
           : '';
-    const msg = `STATUS · ${label}: ${fmt(sales)}/${fmt(target)} sälj (${pct(sales, target)}%) · ${fmtMoney(tb)} TB idag${rateLine}`;
+    const msg = `STATUS · ${label}: ${fmt(sales)}/${fmt(target)} sälj (${pct(sales, target)}%) · ${fmtMoney(tb)} TB idag${rateLine}${paceTag}`;
     void postQuickMessage(msg, activeChannel);
   }
 
@@ -822,7 +825,7 @@ export default function TeamChatPage() {
     if (!teamPulseSummary) return;
     const p = teamPulseSummary;
     const todayPct = pct(p.teamTodaySales, p.teamDailyTarget);
-    const msg = `TEAMTAKT · Idag: ${fmt(p.teamTodaySales)}/${fmt(p.teamDailyTarget)} sälj (${todayPct}%) · Månad: ${fmt(p.teamMonthSales)}/${fmt(p.teamMonthTarget)} sälj (${p.teamMonthPct}%, idealtakt ${p.expectedPacePct}%) · ${fmtMoney(p.teamMonthTb)} TB · Prognos ~${fmt(p.projectedMonthSales)} sälj`;
+    const msg = `TEAMTAKT · Idag: ${fmt(p.teamTodaySales)}/${fmt(p.teamDailyTarget)} sälj (${todayPct}%) · Månad: ${fmt(p.teamMonthSales)}/${fmt(p.teamMonthTarget)} sälj (${p.teamMonthPct}%, idealtakt ${p.expectedPacePct}%) · ${fmtMoney(p.teamMonthTb)} TB · Prognos ~${fmt(p.projectedMonthSales)} sälj · Takt: ${p.paceLabel}`;
     void postQuickMessage(msg, activeChannel);
   }
 
@@ -1485,6 +1488,7 @@ export default function TeamChatPage() {
             )}
 
             <div className="chat-composer-input-wrap">
+              <Icon name="comments" size={15} className="chat-composer-lead-icon" aria-hidden="true" />
               <textarea
                 ref={composerRef}
                 className="chat-slack-textarea"
@@ -1525,7 +1529,7 @@ export default function TeamChatPage() {
             </div>
 
             <div className="chat-composer-bar">
-              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <div className="chat-composer-tools" role="group" aria-label="Dela snabbstatus">
                 <button
                   type="button"
                   className="chat-tool-btn"
@@ -1533,7 +1537,7 @@ export default function TeamChatPage() {
                   disabled={!teamPulseSummary || sending}
                   title="Dela din aktuella dagsstatus direkt i chatten"
                 >
-                  <Icon name="user" size={12} /> Dela status
+                  <Icon name="user" size={13} aria-hidden="true" /> Dela status
                 </button>
                 <button
                   type="button"
@@ -1542,16 +1546,16 @@ export default function TeamChatPage() {
                   disabled={!teamPulseSummary || sending}
                   title="Dela teamets aktuella månadstakt och prognos i chatten"
                 >
-                  <Icon name="trend" size={12} /> Takt
+                  <Icon name="trend" size={13} aria-hidden="true" /> Takt
                 </button>
               </div>
 
               <button
                 type="submit"
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm btn-primary chat-send-btn"
                 disabled={sending || !text.trim()}
               >
-                <Icon name="send" size={13} /> {sending ? 'Skickar…' : 'Skicka'}
+                <Icon name="send" size={13} aria-hidden="true" /> {sending ? 'Skickar…' : 'Skicka'}
               </button>
             </div>
           </form>

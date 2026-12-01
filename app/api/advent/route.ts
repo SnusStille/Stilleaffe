@@ -4,6 +4,7 @@ import { sessionFromRequest } from '@/lib/auth';
 import {
   getMissionDashboardPayload,
   markMissionOpenedBySeller,
+  resolveServerNow,
   updateMissionWithAudit,
   type FocusKey,
 } from '@/lib/mission';
@@ -30,6 +31,7 @@ export async function GET(req: Request) {
     const missionData = await getMissionDashboardPayload({
       role: session.role,
       username: session.username,
+      now: resolveServerNow(req),
     });
     return NextResponse.json(
       { ok: true, missionData },
@@ -68,6 +70,7 @@ export async function POST(req: Request) {
       const res = await markMissionOpenedBySeller({
         missionDate,
         sellerUsername: session.username,
+        now: resolveServerNow(req),
       });
       return NextResponse.json({ ok: true, missionDate, openedAt: res.openedAt }, { headers: privateHeaders });
     } catch (e: any) {

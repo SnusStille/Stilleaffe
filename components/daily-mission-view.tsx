@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Badge, Modal } from '@/components/ui';
-import { dateLabel, monthBounds, monthLabel, parseISO } from '@/lib/calc';
+import { dateLabel, isWorkday, monthBounds, monthLabel, parseISO } from '@/lib/calc';
 import type { MonthlyPaceAnalysis, PaceStatus } from '@/lib/mission-pace';
 
 export type ClientMission = {
@@ -38,6 +38,15 @@ export type ClientMission = {
   hasCustomOverride: boolean;
 };
 
+export type SellerNextDoorGate = {
+  missionDate: string;
+  referenceDate: string;
+  unlocked: boolean;
+  entryRegistered: boolean;
+  timeReached: boolean;
+  unlockAtIsoUtc: string;
+};
+
 export type MissionDashboardData = {
   viewerRole: 'seller' | 'manager';
   viewerUsername: string;
@@ -63,6 +72,7 @@ export type MissionDashboardData = {
   primaryDate: string;
   primaryMission: ClientMission | null;
   todayMission: ClientMission | null;
+  nextDoor?: SellerNextDoorGate | null;
   missions: ClientMission[];
   pace: MonthlyPaceAnalysis;
   admin: {
@@ -116,8 +126,8 @@ function formatCountdown(totalSec: number): string {
 }
 
 function isMonToFri(iso: string): boolean {
-  const wd = parseISO(iso).getUTCDay();
-  return wd >= 1 && wd <= 5;
+  // Arbetsdagar i kalendern = mån–fre minus svenska helgdagar (delad logik)
+  return isWorkday(iso);
 }
 
 function dayNumberOf(iso: string): number {
@@ -139,10 +149,12 @@ export function DailyMissionView({
   data,
   onReload,
   toast,
+  onRegisterToday,
 }: {
   data: MissionDashboardData;
   onReload: () => Promise<void> | void;
   toast: (msg: string, tone?: 'ok' | 'err' | 'info') => void;
+  onRegisterToday?: () => void;
 }) {
   const isSeller = data.viewerRole === 'seller';
   const isManager = data.viewerRole === 'manager';
@@ -153,10 +165,15 @@ export function DailyMissionView({
   const [openingDoor, setOpeningDoor] = useState(false);
   const [openedDates, setOpenedDates] = useState<Record<string, boolean>>({});
 
-  // Live 1-sekunds nedräkning till 10:00 Europe/Stockholm utan omladdning
+  // Live 1-sekunds nedräkning (chef: 10:00-regel, säljare: 20:00-gate) utan omladdning
+  const gate = data.nextDoor ?? null;
+  const sellerGateLocked = isSeller && Boolean(gate && !gate.unlocked);
   const unlockTargetMs = useMemo(
-    () => new Date(data.unlockInfo.unlockIsoUtc).getTime(),
-    [data.unlockInfo.unlockIsoUtc],
+    () =>
+      new Date(
+        sellerGateLocked && gate ? gate.unlockAtIsoUtc : data.unlockInfo.unlockIsoUtc,
+      ).getTime(),
+    [sellerGateLocked, gate, data.unlockInfo.unlockIsoUtc],
   );
   const [secondsLeft, setSecondsLeft] = useState<number>(() =>
     Math.max(0, Math.ceil((unlockTargetMs - Date.now()) / 1000)),
@@ -169,12 +186,16 @@ export function DailyMissionView({
     const id = window.setInterval(() => {
       const rem = Math.max(0, Math.ceil((unlockTargetMs - Date.now()) / 1000));
       setSecondsLeft(rem);
-      if (rem === 0 && isManager && !data.unlockInfo.isTodayUnlocked) {
+      if (
+        rem === 0 &&
+        ((isManager && !data.unlockInfo.isTodayUnlocked) ||
+          (sellerGateLocked && gate?.entryRegistered))
+      ) {
         void onReload();
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [unlockTargetMs, isManager, data.unlockInfo.isTodayUnlocked, onReload]);
+  }, [unlockTargetMs, isManager, data.unlockInfo.isTodayUnlocked, sellerGateLocked, gate?.entryRegistered, onReload]);
 
   useEffect(() => {
     const nowRevealed = Boolean(data.primaryMission?.revealed);
@@ -363,9 +384,11 @@ export function DailyMissionView({
       {/* Diskret toppinfo & eventuell manager-hantering */}
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <Badge tone={isSeller || primaryRevealed ? 'aqua' : 'gold'}>
+          <Badge tone={isSeller ? (sellerGateLocked ? 'gold' : 'aqua') : primaryRevealed ? 'aqua' : 'gold'}>
             {isSeller
-              ? `1 arbetsdag i förväg · ${dateLabel(data.primaryDate)}`
+              ? sellerGateLocked
+                ? `Nästa lucka låst · ${dateLabel(data.primaryDate)}`
+                : `Nästa lucka redo · ${dateLabel(data.primaryDate)}`
               : primaryRevealed
                 ? `Upplåst · ${dateLabel(data.primaryDate)}`
                 : 'Låst till 10:00 svensk tid'}
@@ -423,6 +446,65 @@ export function DailyMissionView({
             <span className="ll-cal-countdown-lbl">Öppnas om</span>
             <span className="ll-cal-countdown-clock num">{formatCountdown(secondsLeft)}</span>
           </div>
+        </section>
+      ) : isSeller && primary && !primaryRevealed ? (
+        <section
+          className="card ll-cal-gate"
+          aria-label="Nästa lucka är låst tills villkoren är uppfyllda"
+        >
+          <div className="ll-cal-lock-badge" aria-hidden="true">
+            <Icon name="lock" size={22} />
+          </div>
+          <span className="ll-kicker gold">
+            NÄSTA LUCKA · {dateLabel(primary.missionDate).toUpperCase()}
+          </span>
+          <h2 className="ll-cal-locked-title">
+            Lucka {dayNumberOf(primary.missionDate)} låses upp ikväll
+          </h2>
+          <p className="ll-cal-locked-sub">
+            Nästa arbetsdags lucka öppnas automatiskt när båda villkoren är uppfyllda:
+          </p>
+
+          <div className="ll-cal-gate-conds">
+            <div className={`ll-cal-gate-cond${gate?.entryRegistered ? ' done' : ''}`}>
+              <span className="ll-cal-gate-ic" aria-hidden="true">
+                <Icon name={gate?.entryRegistered ? 'check' : 'edit'} size={14} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <strong>Dagens siffror sparade</strong>
+                <span className="muted">
+                  {gate?.entryRegistered
+                    ? `Registrerade för ${dateLabel(gate.referenceDate)}`
+                    : `Registrera resultatet för ${gate ? dateLabel(gate.referenceDate) : 'idag'} först`}
+                </span>
+              </div>
+            </div>
+            <div className={`ll-cal-gate-cond${gate?.timeReached ? ' done' : ''}`}>
+              <span className="ll-cal-gate-ic" aria-hidden="true">
+                <Icon name={gate?.timeReached ? 'check' : 'clock'} size={14} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <strong>Klockan 20:00 svensk tid</strong>
+                <span className="muted">
+                  {gate?.timeReached ? 'Tiden är passerad' : 'Luckan öppnas automatiskt vid 20:00'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {gate && !gate.entryRegistered && onRegisterToday && (
+            <div style={{ marginTop: 14 }}>
+              <button type="button" className="btn btn-sm btn-primary" onClick={onRegisterToday}>
+                <Icon name="edit" size={14} /> Registrera dagens siffror
+              </button>
+            </div>
+          )}
+          {gate?.entryRegistered && !gate.timeReached && (
+            <div className="ll-cal-countdown" aria-live="polite">
+              <span className="ll-cal-countdown-lbl">Öppnas om</span>
+              <span className="ll-cal-countdown-clock num">{formatCountdown(secondsLeft)}</span>
+            </div>
+          )}
         </section>
       ) : isSeller && primary && !sellerDoorOpened ? (
         <section
@@ -500,8 +582,8 @@ export function DailyMissionView({
           </div>
           <span className="muted" style={{ fontSize: 12 }}>
             {isSeller
-              ? 'Helger utelämnas · Morgondagens lucka öppen 1 dag i förväg'
-              : 'Helger utelämnas · Varje arbetsdag öppnas kl 10:00'}
+              ? 'Helger & helgdagar utelämnas · Nästa lucka öppnas kl 20:00 när dagens siffror är sparade'
+              : 'Helger & helgdagar utelämnas · Varje arbetsdag öppnas kl 10:00'}
           </span>
         </div>
 
@@ -527,6 +609,9 @@ export function DailyMissionView({
             const isFuture = iso > data.stockholmNow.isoDate;
 
             const isLockedBefore10 = m && !m.revealed;
+            const isSellerGated = Boolean(
+              isSeller && m && !m.revealed && gate && iso === gate.missionDate,
+            );
             const isAccessible = Boolean(
               m?.revealed && (!isSeller || !isPrimary || sellerDoorOpened),
             );
@@ -545,6 +630,7 @@ export function DailyMissionView({
                   isPrimary ? 'primary' : '',
                   isAccessible ? 'open' : '',
                   isUnopenedSellerPrimary ? 'ready' : '',
+                  isSellerGated ? 'gated' : '',
                   isLockedBefore10 || isFutureSealed ? 'locked' : '',
                 ]
                   .filter(Boolean)
@@ -556,12 +642,19 @@ export function DailyMissionView({
                   }
                   if (isAccessible && m) {
                     setInspectMission(m);
+                  } else if (isSellerGated && gate) {
+                    toast(
+                      gate.entryRegistered
+                        ? 'Dagens siffror är sparade — luckan öppnas automatiskt kl 20:00 svensk tid.'
+                        : `Registrera dagens siffror (${dateLabel(gate.referenceDate)}) först — luckan öppnas tidigast kl 20:00.`,
+                      'info',
+                    );
                   } else if (isLockedBefore10) {
                     toast(`Luckan för ${dateLabel(iso)} öppnas kl 10:00 svensk tid.`, 'info');
                   } else if (isFutureSealed) {
                     toast(
                       isSeller
-                        ? 'Du kan öppna nästa arbetsdags lucka tidigast 1 dag i förväg.'
+                        ? 'Framtida luckor låses upp en i taget — nästa lucka öppnas kl 20:00 när dagens siffror är sparade.'
                         : 'Luckan låses upp kl 10:00 på aktuell arbetsdag.',
                       'info',
                     );
@@ -585,6 +678,10 @@ export function DailyMissionView({
                 ) : isUnopenedSellerPrimary ? (
                   <div className="ll-cal-cell-body">
                     <span className="ll-cal-cell-ready">Öppna lucka</span>
+                  </div>
+                ) : isSellerGated ? (
+                  <div className="ll-cal-cell-body">
+                    <span className="ll-cal-cell-muted">Låst · 20:00</span>
                   </div>
                 ) : isLockedBefore10 ? (
                   <div className="ll-cal-cell-body">

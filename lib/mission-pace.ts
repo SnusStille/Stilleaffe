@@ -3,7 +3,6 @@ import {
   isWorkday,
   monthBounds,
   monthOf,
-  parseISO,
   todayISO,
 } from './calc';
 import type { Entry } from './types';
@@ -52,8 +51,10 @@ export type MonthlyPaceAnalysis = {
 };
 
 export function isMondayToFriday(iso: string): boolean {
-  const wd = parseISO(iso).getUTCDay();
-  return wd >= 1 && wd <= 5;
+  // Arbetsdagar = måndag–fredag minus svenska helgdagar (julafton, juldagen,
+  // nyårsafton m.fl.) så att kalender, pace och teammål alltid räknar på
+  // samma verkliga arbetsdagar.
+  return isWorkday(iso);
 }
 
 export function listMondayToFridayInMonth(monthKey: string): string[] {
