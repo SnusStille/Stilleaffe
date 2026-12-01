@@ -12263,10 +12263,57 @@ table thead th {
 
 .strategies-head { margin-bottom: 2px; }
 
+/* --- Manus-arbetsyta: dokument + statuspanel, utnyttjar hela bredden --- */
+.manus-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  gap: 14px;
+  align-items: start;
+}
+.manus-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 76px;
+}
+.manus-side-card { padding: 14px 16px; }
+.manus-side-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+.manus-side-status strong { display: block; font-size: 13.5px; font-weight: 720; }
+.manus-side-status .muted { display: block; font-size: 12px; line-height: 1.5; margin-top: 1px; }
+.manus-status-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 4px;
+  background: var(--ice);
+  box-shadow: 0 0 10px rgba(120, 176, 244, 0.5);
+}
+.manus-status-dot.is-custom {
+  background: var(--gold-2, #f5c26b);
+  box-shadow: 0 0 10px rgba(245, 194, 107, 0.5);
+}
+.manus-side-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(226, 236, 242, 0.06);
+}
+.manus-side-meta dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx-3); }
+.manus-side-meta dd { margin: 2px 0 0; font-size: 15px; font-weight: 740; }
+
 /* --- Manuskort --- */
 .script-card {
-  max-width: 760px;
-  padding: 22px 26px;
+  max-width: none;
+  padding: 22px 28px;
 }
 .script-card-head {
   display: flex;
@@ -12274,7 +12321,7 @@ table thead th {
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 14px;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
   border-bottom: 1px solid rgba(226, 236, 242, 0.06);
 }
 .script-title {
@@ -12291,6 +12338,7 @@ table thead th {
   line-height: 1.78;
   color: var(--tx-2);
   letter-spacing: -0.004em;
+  max-width: 88ch;
 }
 .script-body p { margin: 0 0 14px; }
 .script-body p:last-child { margin-bottom: 0; }
@@ -12299,9 +12347,38 @@ table thead th {
   font-weight: 740;
 }
 
+/* --- Editor --- */
+.manus-textarea {
+  width: 100%;
+  min-height: 420px;
+  resize: vertical;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.72;
+  color: var(--tx);
+  background: rgba(8, 12, 18, 0.45);
+  border: 1px solid rgba(94, 230, 224, 0.22);
+  border-radius: 12px;
+  padding: 16px 18px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.manus-textarea:focus {
+  border-color: rgba(94, 230, 224, 0.45);
+  box-shadow: 0 0 0 3px rgba(94, 230, 224, 0.08);
+}
+.manus-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
 /* --- Tomma lägen (Story telling / Konk) --- */
 .strategies-empty {
-  max-width: 760px;
+  max-width: 720px;
   padding: 40px 28px;
   text-align: center;
   display: flex;
@@ -12332,10 +12409,343 @@ table thead th {
   margin: 0;
 }
 
+@media (max-width: 1080px) {
+  .manus-grid { grid-template-columns: 1fr; }
+  .manus-side { position: static; flex-direction: row; }
+  .manus-side > * { flex: 1; }
+}
 @media (max-width: 640px) {
   .script-card { padding: 16px 16px; }
   .script-card-head { flex-direction: column; gap: 10px; }
   .script-copy-btn { align-self: flex-start; }
   .script-body { font-size: 15px; line-height: 1.72; }
+  .manus-side { flex-direction: column; }
+  .manus-textarea { min-height: 320px; }
   .strategies-empty { padding: 32px 18px; }
 }
+
+/* ============================================================================
+   DASHBOARD 2.1 — Sales Command Center-restrukturering
+   Morgonbriefing integrerad i hero-kortet, månadssektionen som kompakt
+   3-kolumns zon (uppdrag · utveckling · min månad). Färre block ovanför
+   första skärmvyn, tydligare hierarki: DAGEN → MÅNADEN → TEAMET.
+   ============================================================================ */
+
+/* --- Hero: briefingen blir statistripp inne i kortet --- */
+.dash-hero-bar .dash-brief {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(226, 236, 242, 0.07);
+}
+.dash-hero-bar .dash-brief-seg {
+  padding: 0 16px;
+}
+.dash-hero-bar .dash-brief-seg:first-child { padding-left: 0; }
+
+/* --- Månadszonen: uppdrag | utveckling | min månad --- */
+.dash-month-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.dash-month-grid .team-goal-card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  height: 100%;
+  padding: 16px 18px;
+}
+.dash-month-grid .team-goal-main {
+  flex: none;
+  min-width: 0;
+}
+.dash-month-grid .team-goal-count { font-size: 30px; }
+.dash-month-grid .team-goal-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(226, 236, 242, 0.07);
+}
+.dash-month-grid .team-goal-meta-item { min-width: 0; }
+.dash-month-grid > .card,
+.dash-month-grid > .dash-kpi-card { height: 100%; }
+
+@media (max-width: 1280px) {
+  .dash-month-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .dash-month-grid > .dash-kpi-card { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .dash-month-grid { grid-template-columns: 1fr; }
+  .dash-month-grid > .dash-kpi-card { grid-column: auto; }
+}
+
+/* ============================================================================
+   COACH 2.1 — exklusiv AI-studio
+   Djupare scen, glas-paneler, levande orb-scen, skimrande startkort,
+   svävande kompositör. Allt CSS-only — noll extra JS, noll GPU-last.
+   ============================================================================ */
+
+/* --- Sidscen: studio-rummet får djup --- */
+.ai-clean-page .ai-studio-header {
+  position: relative;
+  overflow: hidden;
+}
+.ai-clean-page .ai-studio-header::before {
+  content: '';
+  position: absolute;
+  inset: -40% 55% -40% -10%;
+  background: radial-gradient(closest-side, rgba(85, 221, 224, 0.13), transparent 72%);
+  pointer-events: none;
+}
+
+.ai-focus-shell {
+  border-radius: 22px;
+  padding: 26px;
+  background:
+    radial-gradient(900px 340px at 50% -8%, rgba(85, 221, 224, 0.11), transparent 66%),
+    radial-gradient(560px 260px at 88% 108%, rgba(56, 189, 248, 0.07), transparent 70%),
+    radial-gradient(480px 220px at 6% 104%, rgba(52, 211, 153, 0.05), transparent 72%),
+    linear-gradient(180deg, rgba(13, 20, 32, 0.92), rgba(7, 11, 18, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 34px 70px -30px rgba(0, 0, 0, 0.9),
+    0 0 52px -30px rgba(85, 221, 224, 0.3);
+}
+
+/* --- Orb-scenen: ringar lutade i perspektiv + roterande halo --- */
+.ai-reactor-stage {
+  perspective: 700px;
+}
+.ai-reactor-ring {
+  transform: rotateX(64deg);
+  animation: aiSpinSlow 24s linear infinite;
+  box-shadow: 0 0 24px -8px rgba(85, 221, 224, 0.35);
+}
+.ai-reactor-ring.is-outer {
+  transform: rotateX(64deg);
+  animation: aiSpinSlowTilt 18s linear infinite reverse;
+}
+@keyframes aiSpinSlowTilt {
+  from { transform: rotateX(64deg) rotateZ(360deg); }
+  to { transform: rotateX(64deg) rotateZ(0deg); }
+}
+.ai-reactor-stage::before {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent, rgba(120, 240, 237, 0.22), transparent 32%, transparent 60%, rgba(52, 211, 153, 0.16), transparent 86%);
+  filter: blur(14px);
+  animation: aiSpinSlow 14s linear infinite;
+  pointer-events: none;
+}
+.ai-orb {
+  box-shadow:
+    0 0 34px -6px rgba(85, 221, 224, 0.5),
+    0 18px 30px -18px rgba(0, 0, 0, 0.85);
+}
+
+/* --- Telemetri-chips: tydligare glaspiller --- */
+.ai-telemetry-chip {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 16px -10px rgba(0, 0, 0, 0.7);
+}
+
+/* --- Startkort: glas + sheen-svep vid hover --- */
+.ai-starter-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    linear-gradient(155deg, rgba(24, 35, 53, 0.66), rgba(11, 17, 27, 0.88));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.ai-starter-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -70%;
+  width: 46%;
+  background: linear-gradient(100deg, transparent, rgba(190, 245, 240, 0.09), transparent);
+  transform: skewX(-14deg);
+  transition: left 480ms var(--eio, ease);
+  pointer-events: none;
+}
+.ai-starter-btn:hover:not(:disabled)::after { left: 125%; }
+.ai-starter-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(85, 221, 224, 0.6);
+  box-shadow: 0 18px 34px -16px rgba(85, 221, 224, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.ai-starter-btn:focus-visible {
+  outline: none;
+  border-color: rgba(85, 221, 224, 0.7);
+  box-shadow: 0 0 0 3px rgba(85, 221, 224, 0.18);
+}
+.ai-starter-arrow {
+  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+.ai-starter-btn:hover:not(:disabled) .ai-starter-arrow {
+  box-shadow: 0 0 14px -4px rgba(85, 221, 224, 0.6);
+}
+
+/* --- Meddelanden: tydlig separation du ↔ coach --- */
+.ai-messages-scroll { gap: 16px; }
+.ai-user-bubble {
+  border-radius: 18px 18px 5px 18px;
+  background:
+    linear-gradient(155deg, rgba(85, 221, 224, 0.26), rgba(56, 189, 248, 0.13)),
+    rgba(10, 16, 26, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 10px 24px -14px rgba(85, 221, 224, 0.4);
+}
+.ai-assistant-card {
+  border-radius: 18px;
+  border: 1px solid rgba(85, 221, 224, 0.14);
+  border-left: none;
+  background:
+    linear-gradient(90deg, rgba(85, 221, 224, 0.09), transparent 34%),
+    linear-gradient(165deg, rgba(18, 27, 42, 0.88), rgba(10, 15, 24, 0.95));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 16px 34px -22px rgba(0, 0, 0, 0.85);
+}
+.ai-assistant-card.is-live {
+  box-shadow:
+    inset 0 1px 0 rgba(120, 240, 237, 0.1),
+    0 0 34px -14px rgba(85, 221, 224, 0.42),
+    0 16px 34px -22px rgba(0, 0, 0, 0.85);
+}
+.ai-coach-badge-dot {
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 12px rgba(85, 221, 224, 0.85), 0 0 3px rgba(255, 255, 255, 0.6) inset;
+}
+.ai-model-tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 221, 224, 0.2);
+  background: rgba(85, 221, 224, 0.06);
+  font-size: 10.5px;
+  font-weight: 640;
+  letter-spacing: 0.04em;
+}
+
+/* --- AI-svarets typografi --- */
+.ai-md { font-size: 14px; line-height: 1.68; }
+.ai-md h1, .ai-md h2, .ai-md h3 {
+  letter-spacing: -0.015em;
+  margin: 16px 0 6px;
+}
+.ai-md h1:first-child, .ai-md h2:first-child, .ai-md h3:first-child { margin-top: 2px; }
+.ai-md ul, .ai-md ol { padding-left: 20px; }
+.ai-md li { margin: 3px 0; }
+.ai-md strong { color: var(--tx); }
+.ai-md table { font-size: 13px; }
+
+/* --- Kompositör: svävande glasbar --- */
+.ai-clean-composer {
+  border-radius: 18px;
+  padding: 13px 16px 10px;
+  background: linear-gradient(165deg, rgba(18, 27, 43, 0.9), rgba(8, 12, 20, 0.97));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 22px 44px -20px rgba(0, 0, 0, 0.85);
+}
+.ai-clean-composer .btn-primary {
+  box-shadow: 0 10px 22px -12px rgba(85, 221, 224, 0.6);
+}
+
+@media (max-width: 720px) {
+  .ai-focus-shell { padding: 16px 14px; }
+  .ai-reactor-stage { width: 148px; height: 148px; }
+  .ai-user-bubble { max-width: 92%; }
+}
+
+/* ============================================================================
+   3D-IDENTITET 2.1 — levande ambient-scener (CSS-only, noll WebGL)
+   De tidigare ostylade mesh-lagren får djup: långsamt drivande
+   ljusfält med scen-specifik accent per yta. Pausas vid dold flik
+   och reduced motion via befintliga .is-paused/.is-static.
+   ============================================================================ */
+
+.studio-mesh-base {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.022) 1px, transparent 1px);
+  background-size: 58px 58px;
+  mask-image: radial-gradient(ellipse at 50% 18%, #000 8%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 18%, #000 8%, transparent 72%);
+}
+
+.studio-mesh-layer {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+.studio-mesh-layer.layer-a {
+  width: 62vmax;
+  height: 62vmax;
+  top: -34vmax;
+  left: -12vmax;
+  background: radial-gradient(circle, var(--scene-a, rgba(85, 221, 224, 0.09)) 0%, transparent 62%);
+  animation: auroraFloatA 34s ease-in-out infinite alternate;
+}
+.studio-mesh-layer.layer-b {
+  width: 54vmax;
+  height: 54vmax;
+  bottom: -30vmax;
+  right: -10vmax;
+  background: radial-gradient(circle, var(--scene-b, rgba(56, 189, 248, 0.07)) 0%, transparent 64%);
+  animation: auroraFloatB 42s ease-in-out infinite alternate;
+}
+
+/* Scen-accenter — varje yta får sin egen stämning */
+.studio-css-aurora[data-scene-mode='coach'] {
+  --scene-a: rgba(85, 221, 224, 0.13);
+  --scene-b: rgba(52, 211, 153, 0.08);
+}
+.studio-css-aurora[data-scene-mode='tools'] {
+  --scene-a: rgba(120, 176, 244, 0.1);
+  --scene-b: rgba(85, 221, 224, 0.06);
+}
+.studio-css-aurora[data-scene-mode='advent'] {
+  --scene-a: rgba(245, 194, 107, 0.075);
+  --scene-b: rgba(85, 221, 224, 0.06);
+}
+.studio-css-aurora[data-scene-mode='team'] {
+  --scene-a: rgba(52, 211, 153, 0.09);
+  --scene-b: rgba(56, 189, 248, 0.07);
+}
+.studio-css-aurora[data-scene-mode='personal'] {
+  --scene-a: rgba(56, 189, 248, 0.1);
+  --scene-b: rgba(120, 176, 244, 0.06);
+}
+.studio-css-aurora[data-scene-mode='radar'] {
+  --scene-a: rgba(85, 221, 224, 0.11);
+  --scene-b: rgba(245, 194, 107, 0.05);
+}
+
+.studio-css-aurora.is-paused .studio-mesh-layer,
+.studio-css-aurora.is-static .studio-mesh-layer {
+  animation: none;
+}
+
+/* --- Tilt-ytor (CSS 3D-perspektiv på utvalda kort) --- */
+.tilt-surface {
+  transform-style: preserve-3d;
+  transition: transform 260ms var(--eio, ease);
+  will-change: transform;
+}
+[data-motion='quiet'] .tilt-surface { transform: none !important; }

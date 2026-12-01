@@ -9,7 +9,7 @@
  * exakt. Ändra inte ord eller formuleringar här.
  * ------------------------------------------------------------------ */
 
-export type StrategyTabId = 'loop' | 'storytelling' | 'konk';
+export type StrategyTabId = 'manus' | 'loop' | 'storytelling' | 'konk';
 
 export type StrategyTab = {
   id: StrategyTabId;
@@ -18,6 +18,7 @@ export type StrategyTab = {
 };
 
 export const STRATEGY_TABS: StrategyTab[] = [
+  { id: 'manus', label: 'Manus', sub: 'Arbetsdokument & redigering' },
   { id: 'loop', label: 'Loop', sub: 'Företagspresentation & nej vid avslut' },
   { id: 'storytelling', label: 'Story telling', sub: 'Berättelser och kundcase' },
   { id: 'konk', label: 'Konk', sub: 'Konkurrenthantering och invändningar' },
@@ -130,4 +131,71 @@ export function scriptToPlainText(script: SalesScript): string {
     .map((p) => p.map((s) => s.t).join(''))
     .join('\n\n');
   return `${script.title}\n\n${body}`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Redigering — manuset serialiseras till markdown-liknande text där
+ * **dubbel asterisk** markerar fetstil och blankrad skiljer stycken.
+ * Samma format används både i editorn och i den lokala lagringen,
+ * så fetmarkeringar och styckeindelning alltid överlever en sparning.
+ * ------------------------------------------------------------------ */
+
+/** Stycken (med fetmarkerade segment) → redigerbar markdown-text. */
+export function paragraphsToMarkdown(paragraphs: ScriptParagraph[]): string {
+  return paragraphs
+    .map((p) => p.map((s) => (s.b ? `**${s.t}**` : s.t)).join(''))
+    .join('\n\n');
+}
+
+/** Redigerbar markdown-text → stycken. Tomma stycken filtreras bort. */
+export function markdownToParagraphs(markdown: string): ScriptParagraph[] {
+  return markdown
+    .split(/\n\s*\n/)
+    .map((block) => block.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean)
+    .map((block) => {
+      const segments: ScriptSegment[] = [];
+      const parts = block.split('**');
+      parts.forEach((part, i) => {
+        if (!part) return;
+        segments.push(i % 2 === 1 ? { t: part, b: true } : { t: part });
+      });
+      return segments;
+    })
+    .filter((p) => p.length > 0);
+}
+
+/* ------------------------------------------------------------------ *
+ * Lokal lagring av anpassade manus — ett lager ovanpå standardmanuset.
+ * Originaltexten i koden är alltid orörd och kan återställas.
+ * ------------------------------------------------------------------ */
+const OVERRIDE_PREFIX = 'll_strategy_scripts_v1';
+
+export function loadScriptOverride(scriptId: string): string | null {
+  try {
+    const raw = localStorage.getItem(`${OVERRIDE_PREFIX}:${scriptId}`);
+    return raw && raw.trim() ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveScriptOverride(scriptId: string, markdown: string): void {
+  try {
+    localStorage.setItem(`${OVERRIDE_PREFIX}:${scriptId}`, markdown);
+  } catch {}
+}
+
+export function clearScriptOverride(scriptId: string): void {
+  try {
+    localStorage.removeItem(`${OVERRIDE_PREFIX}:${scriptId}`);
+  } catch {}
+}
+
+/** Det manus som faktiskt ska visas — anpassat om det finns, annars standard. */
+export function resolveScript(base: SalesScript, overrideMarkdown: string | null): SalesScript {
+  if (!overrideMarkdown) return base;
+  const paragraphs = markdownToParagraphs(overrideMarkdown);
+  if (!paragraphs.length) return base;
+  return { ...base, paragraphs };
 }
