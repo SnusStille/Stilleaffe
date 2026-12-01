@@ -18,6 +18,8 @@ import {
 } from '@/lib/spotify-embed';
 
 const KEY_OPEN = 'll_radio_open_v2';
+const KEY_AUTOPAUSE = 'll_radio_autopause_v1';
+const KEY_AUTORESUME = 'll_radio_autoresume_v1';
 const DEFAULT_SPOTIFY_URI = `spotify:playlist:${LABEL_LAB_RADIO_PLAYLIST.id}`;
 
 function canPersist(): boolean {
@@ -42,8 +44,18 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   const [apiReady, setApiReady] = useState(false);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'fallback' | 'error'>('loading');
 
+  // Auto-paus vid flikbyte — StilleAffe kan inte se HeroBase, men kan känna av
+  // när användaren lämnar StilleAffe-fliken (t.ex. för att ta ett kundsvar).
+  const [autoPause, setAutoPause] = useState(false);
+  const [autoResume, setAutoResume] = useState(true);
+  const [ducked, setDucked] = useState(false);
+
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
+  const isPlayingRef = useRef(false);
+  const duckedRef = useRef(false);
+  isPlayingRef.current = isPlaying;
+  duckedRef.current = ducked;
 
   // Sync visibility strictly from whether the user has started music on /motivation
   useEffect(() => {
@@ -75,7 +87,34 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     try {
       const saved = localStorage.getItem(KEY_OPEN);
       if (saved === '1') setOpen(true);
+      if (localStorage.getItem(KEY_AUTOPAUSE) === '1') setAutoPause(true);
+      if (localStorage.getItem(KEY_AUTORESUME) === '0') setAutoResume(false);
     } catch {}
+  }, []);
+
+  const toggleAutoPause = useCallback(() => {
+    setAutoPause((prev) => {
+      const next = !prev;
+      if (canPersist()) {
+        try {
+          localStorage.setItem(KEY_AUTOPAUSE, next ? '1' : '0');
+        } catch {}
+      }
+      if (!next) setDucked(false);
+      return next;
+    });
+  }, []);
+
+  const toggleAutoResume = useCallback(() => {
+    setAutoResume((prev) => {
+      const next = !prev;
+      if (canPersist()) {
+        try {
+          localStorage.setItem(KEY_AUTORESUME, next ? '1' : '0');
+        } catch {}
+      }
+      return next;
+    });
   }, []);
 
   const toggleOpen = useCallback(() => {
@@ -208,10 +247,56 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       controllerRef.current?.seek?.(0);
     } catch {}
     setIsPlaying(false);
+    setDucked(false);
     setShowSpotifyBar(false);
     setOpen(false);
     setRadioSession({ active: false });
   }, []);
+
+  /* ---- Auto-paus vid flikbyte/fokusförlust --------------------------------
+   * Detta är den enda integrationsfria signalen som finns: StilleAffe kan
+   * aldrig se VAD som händer i HeroBase (webbläsaren isolerar andra flikar
+   * och andra sajters notiser), men vi kan känna av att användaren lämnar
+   * StilleAffe-fliken — t.ex. för att svara en kund. Pausa sker bara när
+   * musiken faktiskt spelar; återupptagning är valbar.
+   * ----------------------------------------------------------------------- */
+  useEffect(() => {
+    if (!shouldMount || !autoPause || typeof window === 'undefined') return;
+
+    const duck = () => {
+      if (!isPlayingRef.current || duckedRef.current) return;
+      try {
+        controllerRef.current?.pause?.();
+        setDucked(true);
+      } catch {}
+    };
+    const unduck = () => {
+      if (!duckedRef.current) return;
+      setDucked(false);
+      if (!autoResume) return;
+      try {
+        controllerRef.current?.resume?.();
+      } catch {}
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') duck();
+      else unduck();
+    };
+    const onBlur = () => duck();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') unduck();
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [shouldMount, autoPause, autoResume]);
 
   useEffect(() => {
     if (!shouldMount) return;
@@ -309,6 +394,46 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
               <Icon name="square" size={12} />
               <span>Stopp</span>
             </button>
+          </div>
+
+          {ducked && (
+            <div className="ll-radio-duck-status" role="status">
+              <span className="live-dot gold" aria-hidden="true" />
+              Musiken pausad — du lämnade fliken
+            </div>
+          )}
+
+          <div className="ll-radio-auto" aria-label="Automatisk musikhantering">
+            <button
+              type="button"
+              className={`ll-radio-auto-row${autoPause ? ' on' : ''}`}
+              onClick={toggleAutoPause}
+              role="switch"
+              aria-checked={autoPause}
+              title="Pausa musiken automatiskt när du lämnar StilleAffe-fliken (t.ex. vid kundsvar i HeroBase)"
+            >
+              <span className="ll-radio-auto-label">
+                <Icon name="zap" size={11} />
+                Auto-paus vid flikbyte
+              </span>
+              <span className="ll-radio-auto-toggle" aria-hidden="true" />
+            </button>
+            {autoPause && (
+              <button
+                type="button"
+                className={`ll-radio-auto-row${autoResume ? ' on' : ''}`}
+                onClick={toggleAutoResume}
+                role="switch"
+                aria-checked={autoResume}
+                title="Återuppta musiken automatiskt när du är tillbaka i fliken"
+              >
+                <span className="ll-radio-auto-label">
+                  <Icon name="play" size={11} />
+                  Återuppta när jag är tillbaka
+                </span>
+                <span className="ll-radio-auto-toggle" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       )}

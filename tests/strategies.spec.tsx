@@ -125,14 +125,27 @@ describe('Säljstrategier — manusdata', () => {
     expect(plain).not.toContain('**');
   });
 
-  it('Story telling — Kristina: exakt text + viktiga påminnelser', () => {
+  it('Story telling — Katalina: sex numrerade avsnitt + viktiga påminnelser', () => {
     const plain = scriptToPlainText(STORY_SCRIPT);
-    expect(STORY_SCRIPT.title).toBe('Kundcase – Kristina');
-    expect(plain).toContain('Jag hade tidigare en kund som hette Kristina.');
-    expect(plain).toContain('"Det där händer säkert andra, men inte mig."');
-    expect(plain).toContain('Man installerar brandvarnare utan att förvänta sig en brand.');
-    expect(plain).toContain('Man hoppas att man aldrig behöver skyddet, men det känns bättre att ha tänkt på det innan.');
-    expect(STORY_SCRIPT.notes?.join(' ')).toContain('inte ett verifierat kundvittnesmål');
+    expect(STORY_SCRIPT.title).toBe('Kundcase – Katalina');
+    for (const h of [
+      '01. Skapa igenkänning',
+      '02. Händelsen – chocken',
+      '03. När hjälpen inte räckte',
+      '04. Konsekvenserna',
+      '05. Fyra fördelar med tjänsten',
+      '06. Avslutande övergång',
+    ]) {
+      expect(plain).toContain(h);
+    }
+    expect(plain).toContain('en kund som hette Katalina.');
+    expect(plain).toContain('fakturorna vidare till inkasso');
+    expect(plain).toContain('ett extra skydd och någon att vända sig till');
+    expect(plain).toContain('Man ska inte behöva hamna i Katalinas situation');
+    const notes = STORY_SCRIPT.notes?.join(' ') ?? '';
+    expect(notes).toContain('illustrativt exempel');
+    expect(notes).toContain('inte som en verifierad kundberättelse');
+    expect(plain).not.toContain('Kristina');
   });
 
   it('Konk — Mysafety-manus med sex sektioner, värdelista och checklista', () => {
@@ -228,7 +241,7 @@ describe('Säljstrategier — rendering', () => {
     expect(view.getByRole('button', { name: /Redigera/ })).toBeDefined();
   });
 
-  it('alla flikar renderar sitt innehåll — Loop orört, Kristina, Konk-lista, Invändningar', async () => {
+  it('alla flikar renderar sitt innehåll — Loop orört, Katalina, Konk-lista, Invändningar', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -244,8 +257,8 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).toContain('Oliver Stille');
 
     fireEvent.click(view.getByRole('button', { name: 'Story telling' }));
-    expect(view.container.textContent).toContain('Jag hade tidigare en kund som hette Kristina.');
-    expect(view.container.textContent).toContain('ATT TÄNKA PÅ');
+    expect(view.container.textContent).toContain('en kund som hette Katalina.');
+    expect(view.container.textContent).toContain('01. Skapa igenkänning');
 
     fireEvent.click(view.getByRole('button', { name: 'Konk' }));
     expect(view.container.textContent).toContain('Jämförelse & byte från Mysafety');
