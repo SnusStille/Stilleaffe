@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Icon } from './icons';
 import { useApp } from './app-provider';
 import { readStoredCookieConsent } from '@/lib/cookie-consent';
+import { isCompanionActive, listenCompanionEvents } from '@/lib/companion';
 import {
   LABEL_LAB_RADIO_PLAYLIST,
   LABEL_LAB_RADIO_SHARE_URL,
@@ -49,15 +50,16 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   const [autoPause, setAutoPause] = useState(false);
   const [autoResume, setAutoResume] = useState(true);
   const [ducked, setDucked] = useState(false);
+  const [duckSource, setDuckSource] = useState<'tab' | 'companion' | null>(null);
+  const [companionActive, setCompanionActive] = useState(false);
   const [resumedFlash, setResumedFlash] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
   const isPlayingRef = useRef(false);
-  const duckedRef = useRef(false);
+  const duckSourcesRef = useRef(new Set<'tab' | 'companion'>());
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   isPlayingRef.current = isPlaying;
-  duckedRef.current = ducked;
 
   // Kort statusblipp "Musiken återställd" efter automatisk återupptagning
   const flashResumed = useCallback(() => {
@@ -115,7 +117,11 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
           localStorage.setItem(KEY_AUTOPAUSE, next ? '1' : '0');
         } catch {}
       }
-      if (!next) setDucked(false);
+      if (!next) {
+        setDucked(false);
+        setDuckSource(null);
+        duckSourcesRef.current.clear();
+      }
       return next;
     });
   }, []);
@@ -263,51 +269,73 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
     } catch {}
     setIsPlaying(false);
     setDucked(false);
+    setDuckSource(null);
+    duckSourcesRef.current.clear();
     setShowSpotifyBar(false);
     setOpen(false);
     setRadioSession({ active: false });
   }, []);
 
-  /* ---- Auto-paus vid flikbyte/fokusförlust --------------------------------
-   * Detta är den enda integrationsfria signalen som finns: StilleAffe kan
-   * aldrig se VAD som händer i HeroBase (webbläsaren isolerar andra flikar
-   * och andra sajters notiser), men vi kan känna av att användaren lämnar
-   * StilleAffe-fliken — t.ex. för att svara en kund. Pausa sker bara när
-   * musiken faktiskt spelar; återupptagning är valbar.
+  /* ---- Automatisk musikhantering -------------------------------------------
+   * Två signaler kan pausa musiken, båda går via samma kö av duck-källor:
    *
-   * Händelsehantering: källan är binär (fliken synlig/dold) så överlappande
-   * händelser kan inte uppstå — duck() är idempotent via duckedRef och
-   * musiken återställs aldrig för tidigt. En äkta kundsvarkälla (HeroBase-
-   * webhook eller webbläsartillägg) skulle ersätta triggern nedan, inte
-   * denna logik.
+   * 1. 'companion' — RIKTIG kundsvarsdetektering via Chrome-tillägget i
+   *    /extension: HeroBase-flikens oläst-räknare skickas hit. Räknare > 0
+   *    pausar, räknare = 0 återställer. Flera samtidiga kundsvar kan därför
+   *    aldrig återställa musiken för tidigt — det är nivån, inte enstaka
+   *    händelser, som styr.
+   *
+   * 2. 'tab' — reservläge utan tillägg: vi kan aldrig se VAD som händer i
+   *    HeroBase (webbläsaren isolerar andra flikar), men vi kan känna av att
+   *    användaren lämnar StilleAffe-fliken.
+   *
+   * Musiken återställs först när ALLA källor är rensade.
    * ----------------------------------------------------------------------- */
-  useEffect(() => {
-    if (!shouldMount || !autoPause || typeof window === 'undefined') return;
-
-    const duck = () => {
-      if (!isPlayingRef.current || duckedRef.current) return;
+  const duckWith = useCallback((source: 'tab' | 'companion') => {
+    const sources = duckSourcesRef.current;
+    if (!isPlayingRef.current) return;
+    if (sources.size === 0) {
       try {
         controllerRef.current?.pause?.();
-        setDucked(true);
       } catch {}
-    };
-    const unduck = () => {
-      if (!duckedRef.current) return;
+    }
+    sources.add(source);
+    setDucked(true);
+    // Tilläggets signal (riktigt kundsvar) visas främst i statusen
+    setDuckSource(sources.has('companion') ? 'companion' : 'tab');
+  }, []);
+
+  const unduckWith = useCallback(
+    (source: 'tab' | 'companion') => {
+      const sources = duckSourcesRef.current;
+      if (!sources.has(source)) return;
+      sources.delete(source);
+      if (sources.size > 0) {
+        setDuckSource(sources.has('companion') ? 'companion' : 'tab');
+        return; // annan källa aktiv — återställ inte ännu
+      }
       setDucked(false);
+      setDuckSource(null);
       if (!autoResume) return;
       try {
         controllerRef.current?.resume?.();
         flashResumed();
       } catch {}
-    };
+    },
+    [autoResume, flashResumed],
+  );
+
+  // Reservläge: flikbyte/fokusförlust
+  useEffect(() => {
+    if (!shouldMount || !autoPause || typeof window === 'undefined') return;
 
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') duck();
-      else unduck();
+      if (document.visibilityState === 'hidden') duckWith('tab');
+      else unduckWith('tab');
     };
-    const onBlur = () => duck();
+    const onBlur = () => duckWith('tab');
     const onFocus = () => {
-      if (document.visibilityState === 'visible') unduck();
+      if (document.visibilityState === 'visible') unduckWith('tab');
     };
 
     document.addEventListener('visibilitychange', onVisibility);
@@ -318,7 +346,22 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
     };
-  }, [shouldMount, autoPause, autoResume, flashResumed]);
+  }, [shouldMount, autoPause, duckWith, unduckWith]);
+
+  // Riktig kundsvarsdetektering: Chrome-tillägget (/extension)
+  useEffect(() => {
+    if (!shouldMount || typeof window === 'undefined') return;
+    if (isCompanionActive()) setCompanionActive(true);
+    return listenCompanionEvents((ev) => {
+      if (ev.type === 'ping') {
+        setCompanionActive(true);
+        return;
+      }
+      if (!autoPause) return;
+      if (ev.count > 0) duckWith('companion');
+      else unduckWith('companion');
+    });
+  }, [shouldMount, autoPause, duckWith, unduckWith]);
 
   useEffect(() => {
     if (!shouldMount) return;
@@ -421,7 +464,9 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
           {ducked && (
             <div className="ll-radio-duck-status" role="status">
               <span className="live-dot gold" aria-hidden="true" />
-              Musiken pausad — du lämnade fliken
+              {duckSource === 'companion'
+                ? 'Kundsvar upptäckt — musiken pausad'
+                : 'Musiken pausad — du lämnade fliken'}
             </div>
           )}
           {!ducked && resumedFlash && (
@@ -462,6 +507,12 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
                 <span className="ll-radio-auto-toggle" aria-hidden="true" />
               </button>
             )}
+            <p className={`ll-radio-companion${companionActive ? ' on' : ''}`}>
+              <Icon name={companionActive ? 'check-circle' : 'info'} size={11} />
+              {companionActive
+                ? 'HeroBase-tillägg: aktivt — riktig kundsvarsdetektering'
+                : 'Reservläge: flikbyte. Installera Chrome-tillägget (extension/) för riktig kundsvarsdetektering.'}
+            </p>
             {autoPause && (
               <p className="ll-radio-auto-note">
                 Paus används som läge — Spotifys inbäddade spelare saknar volymstyrning, så

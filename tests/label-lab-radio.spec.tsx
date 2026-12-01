@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LabelLabRadio } from '@/components/label-lab-radio';
 import { setRadioSession } from '@/lib/spotify-embed';
@@ -90,5 +90,87 @@ describe('Label Lab Radio — automatisk musikhantering (auto-paus vid flikbyte)
     setVisibility('visible');
     expect(view.container.textContent).not.toContain('Musiken pausad');
     expect(view.container.textContent).not.toContain('Musiken återställd');
+  });
+});
+
+describe('Label Lab Radio — riktig kundsvarsdetektering via Chrome-tillägget', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    setRadioSession({ active: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    setRadioSession({ active: false });
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    delete document.documentElement.dataset.llCompanion;
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+
+  function postUnread(count: number) {
+    act(() => {
+      window.postMessage({ source: 'stilleaffe-companion', type: 'unread', count }, window.location.origin);
+    });
+  }
+
+  it('tillägget upptäcks och riktigt kundsvar pausar — återställs först vid noll olästa', async () => {
+    document.documentElement.dataset.llCompanion = '1';
+    const view = render(<LabelLabRadio />);
+    fireEvent.click(view.getByRole('button', { name: 'Expandera Label Lab Radio' }));
+    fireEvent.click(view.getByRole('switch', { name: /Auto-paus vid flikbyte/ }));
+
+    expect(view.container.textContent).toContain('HeroBase-tillägg: aktivt');
+
+    // Första kundsvaret → paus med kundsvartext
+    postUnread(1);
+    await waitFor(() => expect(view.container.textContent).toContain('Kundsvar upptäckt — musiken pausad'));
+
+    // Flera svar i rad → fortsatt paus, ingen återställning
+    postUnread(3);
+    expect(view.container.textContent).toContain('Kundsvar upptäckt — musiken pausad');
+    expect(view.container.textContent).not.toContain('Musiken återställd');
+
+    // Kvarvarande olästa → fortfarande pausad
+    postUnread(1);
+    expect(view.container.textContent).toContain('Kundsvar pausad'.slice(0, 8));
+    expect(view.container.textContent).toContain('Kundsvar upptäckt — musiken pausad');
+
+    // Först vid noll återställs musiken
+    postUnread(0);
+    await waitFor(() => expect(view.container.textContent).toContain('Musiken återställd'));
+    expect(view.container.textContent).not.toContain('Kundsvar upptäckt');
+  });
+
+  it('flikbyte + kundsvar samtidigt: musiken återställs först när båda är klara', async () => {
+    const view = render(<LabelLabRadio />);
+    fireEvent.click(view.getByRole('button', { name: 'Expandera Label Lab Radio' }));
+    fireEvent.click(view.getByRole('switch', { name: /Auto-paus vid flikbyte/ }));
+
+    // Kundsvar kommer in, sedan lämnar jag fliken
+    postUnread(1);
+    await waitFor(() => expect(view.container.textContent).toContain('Kundsvar upptäckt — musiken pausad'));
+    setVisibility('hidden');
+
+    // Tillbaka i fliken men kundsvaret kvar → fortfarande pausad med kundsvartext
+    setVisibility('visible');
+    expect(view.container.textContent).toContain('Kundsvar upptäckt — musiken pausad');
+    expect(view.container.textContent).not.toContain('Musiken återställd');
+
+    // Kundsvaret klart → återställ
+    postUnread(0);
+    await waitFor(() => expect(view.container.textContent).toContain('Musiken återställd'));
+  });
+
+  it('utan auto-paus: tillägget syns men pausar aldrig', async () => {
+    document.documentElement.dataset.llCompanion = '1';
+    const view = render(<LabelLabRadio />);
+    fireEvent.click(view.getByRole('button', { name: 'Expandera Label Lab Radio' }));
+    expect(view.container.textContent).toContain('HeroBase-tillägg: aktivt');
+    postUnread(5);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(view.container.textContent).not.toContain('Kundsvar upptäckt');
+    expect(view.container.textContent).not.toContain('Musiken pausad');
   });
 });
