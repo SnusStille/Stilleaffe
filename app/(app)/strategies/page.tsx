@@ -6,6 +6,7 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, Skeleton } from '@/components/ui';
 import {
+  INVANDNINGAR_SCRIPT,
   KONK_SCRIPT,
   LOOP_SCRIPT,
   MANUS_SCRIPT,
@@ -13,24 +14,32 @@ import {
   STRATEGY_TABS,
   clearScriptOverride,
   loadScriptOverride,
-  markdownToParagraphs,
-  paragraphsToMarkdown,
+  markdownToSections,
   resolveScript,
   saveScriptOverride,
   scriptToPlainText,
+  sectionsToMarkdown,
   type SalesScript,
+  type ScriptBlock,
   type StrategyTabId,
 } from '@/lib/strategies';
 
-function ScriptParagraphs({ script }: { script: SalesScript }) {
+function BlockView({ block }: { block: ScriptBlock }) {
+  if (block.kind === 'list') {
+    return (
+      <ul className="script-list">
+        {block.items.map((item, i) => (
+          <li key={i}>
+            {item.map((s, j) => (s.b ? <strong key={j}>{s.t}</strong> : <span key={j}>{s.t}</span>))}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
-    <div className="script-body">
-      {script.paragraphs.map((p, i) => (
-        <p key={i}>
-          {p.map((s, j) => (s.b ? <strong key={j}>{s.t}</strong> : <span key={j}>{s.t}</span>))}
-        </p>
-      ))}
-    </div>
+    <p>
+      {block.segments.map((s, j) => (s.b ? <strong key={j}>{s.t}</strong> : <span key={j}>{s.t}</span>))}
+    </p>
   );
 }
 
@@ -49,9 +58,10 @@ function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
   const script = useMemo(() => resolveScript(base, override), [base, override]);
   const plainText = useMemo(() => scriptToPlainText(script), [script]);
   const isCustomized = override != null;
+  const hasEditableBody = script.sections.length > 0;
 
   function startEdit() {
-    setDraft(paragraphsToMarkdown(script.paragraphs));
+    setDraft(sectionsToMarkdown(script.sections));
     setEditing(true);
   }
 
@@ -61,13 +71,13 @@ function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
   }
 
   function saveEdit() {
-    const paragraphs = markdownToParagraphs(draft);
-    if (!paragraphs.length) {
+    const sections = markdownToSections(draft);
+    if (!sections.some((s) => s.blocks.length > 0)) {
       toast('Manuset kan inte vara tomt.', 'err');
       return;
     }
-    const markdown = paragraphsToMarkdown(paragraphs);
-    if (markdown === paragraphsToMarkdown(base.paragraphs)) {
+    const markdown = sectionsToMarkdown(sections);
+    if (markdown === sectionsToMarkdown(base.sections)) {
       clearScriptOverride(base.id);
       setOverride(null);
     } else {
@@ -133,9 +143,11 @@ function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
               <Icon name={copied ? 'check' : 'copy'} size={13} />
               {copied ? 'Kopierat' : 'Kopiera manus'}
             </button>
-            <button type="button" className="btn btn-xs btn-primary" onClick={startEdit}>
-              <Icon name="edit" size={13} /> Redigera
-            </button>
+            {hasEditableBody && (
+              <button type="button" className="btn btn-xs btn-primary" onClick={startEdit}>
+                <Icon name="edit" size={13} /> Redigera
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -152,7 +164,7 @@ function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
           />
           <div className="manus-editor-foot">
             <span className="muted" style={{ fontSize: 11.5 }}>
-              **dubbel asterisk** = fetmarkering · blankrad = nytt stycke
+              ## rubrik = ny sektion · **dubbel asterisk** = fetmarkering · blankrad = nytt stycke · - punkt = lista
             </span>
             <div className="row" style={{ gap: 8 }}>
               <button type="button" className="btn btn-sm btn-ghost" onClick={cancelEdit}>
@@ -165,23 +177,34 @@ function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
           </div>
         </div>
       ) : (
-        <ScriptParagraphs script={script} />
+        <div className="script-body">
+          {script.sections.map((sec, i) => (
+            <section key={i} className="script-section">
+              {sec.heading && <h3 className="script-section-heading">{sec.heading}</h3>}
+              {sec.blocks.map((b, j) => (
+                <BlockView key={j} block={b} />
+              ))}
+            </section>
+          ))}
+        </div>
       )}
 
-      {!editing && script.objections && script.objections.length > 0 && (
-        <div className="script-objections">
-          <span className="ll-kicker ice">VANLIGA INVÄNDNINGAR</span>
-          {script.objections.map((o) => (
-            <div key={o.q} className="script-objection">
-              <p className="script-objection-q">Kunden: ”{o.q}”</p>
-              <div className="script-body script-objection-a">
-                {o.a.map((p, i) => (
-                  <p key={i}>
-                    {p.map((s, j) => (s.b ? <strong key={j}>{s.t}</strong> : <span key={j}>{s.t}</span>))}
-                  </p>
-                ))}
-              </div>
-            </div>
+      {!editing && script.groups && script.groups.length > 0 && (
+        <div className="script-groups">
+          {script.groups.map((g) => (
+            <section key={g.title} className="script-group">
+              <h3 className="script-group-title">{g.title}</h3>
+              {g.alternatives.map((a) => (
+                <div key={a.label} className="script-alt">
+                  <p className="script-alt-label">{a.label}</p>
+                  <div className="script-body script-alt-body">
+                    {a.blocks.map((b, j) => (
+                      <BlockView key={j} block={b} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </section>
           ))}
         </div>
       )}
@@ -209,7 +232,7 @@ export default function StrategiesPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const q = (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase();
-    if (q === 'manus' || q === 'loop' || q === 'storytelling' || q === 'konk') setTab(q);
+    if (q === 'manus' || q === 'loop' || q === 'storytelling' || q === 'konk' || q === 'invandningar') setTab(q);
   }, []);
 
   function selectTab(id: StrategyTabId) {
@@ -275,6 +298,7 @@ export default function StrategiesPage() {
       {tab === 'loop' && <ScriptView base={LOOP_SCRIPT} kicker="LOOP" />}
       {tab === 'storytelling' && <ScriptView base={STORY_SCRIPT} kicker="STORY TELLING" />}
       {tab === 'konk' && <ScriptView base={KONK_SCRIPT} kicker="KONK" />}
+      {tab === 'invandningar' && <ScriptView base={INVANDNINGAR_SCRIPT} kicker="INVÄNDNINGAR" />}
     </div>
   );
 }

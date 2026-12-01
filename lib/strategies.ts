@@ -1,15 +1,15 @@
 /* ------------------------------------------------------------------ *
  * Säljstrategier — manus och samtalsstrategier.
  *
- * Manusen lagras som strukturerade segment så att rendering (med
- * fetmarkeringar) och kopiering (ren plaintext) alltid genereras från
- * SAMMA källa — de kan aldrig glida isär.
+ * Manusen lagras som strukturerade sektioner/block så att rendering
+ * (rubriker, fetmarkeringar, punktlistor) och kopiering (ren plaintext)
+ * alltid genereras från SAMMA källa — de kan aldrig glida isär.
  *
  * VIKTIGT: Manustexterna är fastställda av teamet och ska återges
  * exakt. Ändra inte ord eller formuleringar här.
  * ------------------------------------------------------------------ */
 
-export type StrategyTabId = 'manus' | 'loop' | 'storytelling' | 'konk';
+export type StrategyTabId = 'manus' | 'loop' | 'storytelling' | 'konk' | 'invandningar';
 
 export type StrategyTab = {
   id: StrategyTabId;
@@ -18,10 +18,11 @@ export type StrategyTab = {
 };
 
 export const STRATEGY_TABS: StrategyTab[] = [
-  { id: 'manus', label: 'Manus', sub: 'Arbetsdokument & redigering' },
+  { id: 'manus', label: 'Manus', sub: 'Huvudmanuset — ID-skydd' },
   { id: 'loop', label: 'Loop', sub: 'Företagspresentation & nej vid avslut' },
   { id: 'storytelling', label: 'Story telling', sub: 'Berättelser och kundcase' },
-  { id: 'konk', label: 'Konk', sub: 'Konkurrenthantering och invändningar' },
+  { id: 'konk', label: 'Konk', sub: 'Konkurrenthantering och byte' },
+  { id: 'invandningar', label: 'Invändningar', sub: 'Svar på vanliga invändningar' },
 ];
 
 /** Ett segment är löpande text; b=true renderas fetmarkerat. */
@@ -29,162 +30,669 @@ export type ScriptSegment = { t: string; b?: boolean };
 /** Ett stycke är en rad segment som hör ihop. */
 export type ScriptParagraph = ScriptSegment[];
 
-/** En vanlig invändning med svar (Konk). */
-export type ScriptObjection = {
-  /** Kundens invändning, t.ex. "Jag har redan en tjänst och är nöjd." */
-  q: string;
-  /** Svar som stycken (renderas med fetmarkeringar). */
-  a: ScriptParagraph[];
+/** Ett block är antingen ett stycke eller en punktlista. */
+export type ScriptBlock =
+  | { kind: 'p'; segments: ScriptSegment[] }
+  | { kind: 'list'; items: ScriptSegment[][] };
+
+/** En sektion har valfri rubrik (t.ex. "01. Inledning") och en rad block. */
+export type ScriptSection = { heading?: string; blocks: ScriptBlock[] };
+
+/** En invändningskategori med alternativa svar (fliken Invändningar). */
+export type ObjectionGroup = {
+  title: string;
+  alternatives: { label: string; blocks: ScriptBlock[] }[];
 };
 
 export type SalesScript = {
   id: string;
   title: string;
-  paragraphs: ScriptParagraph[];
-  /** Vanliga invändningar & svar (valfritt — t.ex. Konk). */
-  objections?: ScriptObjection[];
+  sections: ScriptSection[];
+  /** Invändningskategorier med alternativa svar (valfritt). */
+  groups?: ObjectionGroup[];
   /** Operativa påminnelser som hör till manuset (valfritt). */
   notes?: string[];
 };
 
 /* ------------------------------------------------------------------ *
+ * Markdown-formatet för redigering:
+ *   ## Rubrik        → ny sektion
+ *   blankrad         → nytt stycke
+ *   **text**         → fetmarkering
+ *   - punkt          → punktlista
+ * ------------------------------------------------------------------ */
+
+function parseInline(text: string): ScriptSegment[] {
+  const segments: ScriptSegment[] = [];
+  text.split('**').forEach((part, i) => {
+    if (!part) return;
+    segments.push(i % 2 === 1 ? { t: part, b: true } : { t: part });
+  });
+  return segments;
+}
+
+function serializeInline(segments: ScriptSegment[]): string {
+  return segments.map((s) => (s.b ? `**${s.t}**` : s.t)).join('');
+}
+
+/** Redigerbar markdown-text → sektioner med block. */
+export function markdownToSections(markdown: string): ScriptSection[] {
+  const sections: ScriptSection[] = [];
+  let current: ScriptSection = { blocks: [] };
+  let para: string[] = [];
+  let list: ScriptSegment[][] | null = null;
+
+  const flushPara = () => {
+    if (!para.length) return;
+    const text = para.join(' ').trim();
+    para = [];
+    if (!text) return;
+    const segments = parseInline(text);
+    if (segments.length) current.blocks.push({ kind: 'p', segments });
+  };
+  const flushList = () => {
+    if (list && list.length) current.blocks.push({ kind: 'list', items: list });
+    list = null;
+  };
+  const flushSection = () => {
+    flushPara();
+    flushList();
+    if (current.heading || current.blocks.length) sections.push(current);
+    current = { blocks: [] };
+  };
+
+  for (const rawLine of markdown.split('\n')) {
+    const line = rawLine.trim();
+    if (line.startsWith('## ')) {
+      flushSection();
+      current.heading = line.slice(3).trim();
+      continue;
+    }
+    if (line === '') {
+      flushPara();
+      flushList();
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      flushPara();
+      if (!list) list = [];
+      const item = parseInline(line.slice(2).trim());
+      if (item.length) list.push(item);
+      continue;
+    }
+    flushList();
+    para.push(line);
+  }
+  flushSection();
+  return sections;
+}
+
+/** Sektioner → redigerbar markdown-text. */
+export function sectionsToMarkdown(sections: ScriptSection[]): string {
+  return sections
+    .map((sec) => {
+      const body = sec.blocks
+        .map((b) =>
+          b.kind === 'list'
+            ? b.items.map((item) => `- ${serializeInline(item)}`).join('\n')
+            : serializeInline(b.segments),
+        )
+        .join('\n\n');
+      return sec.heading ? `## ${sec.heading}\n\n${body}` : body;
+    })
+    .join('\n\n');
+}
+
+/** Bakåtkompatibla hjälpare för platta stycken. */
+export function markdownToParagraphs(markdown: string): ScriptParagraph[] {
+  return markdownToSections(markdown)
+    .flatMap((s) => s.blocks)
+    .filter((b): b is Extract<ScriptBlock, { kind: 'p' }> => b.kind === 'p')
+    .map((b) => b.segments);
+}
+
+export function paragraphsToMarkdown(paragraphs: ScriptParagraph[]): string {
+  return sectionsToMarkdown([{ blocks: paragraphs.map((p) => ({ kind: 'p' as const, segments: p })) }]);
+}
+
+function blockToText(block: ScriptBlock): string {
+  return block.kind === 'list' ? block.items.map((i) => i.map((s) => s.t).join('')).join('\n') : block.segments.map((s) => s.t).join('');
+}
+
+/** Ren plaintext-version av ett manus — rubrik, sektioner, block, grupper. */
+export function scriptToPlainText(script: SalesScript): string {
+  const body = script.sections
+    .map((sec) => [sec.heading, sec.blocks.map(blockToText).join('\n\n')].filter(Boolean).join('\n\n'))
+    .join('\n\n');
+  const groups = (script.groups || [])
+    .map(
+      (g) =>
+        `${g.title}\n\n${g.alternatives
+          .map((a) => `${a.label}\n${a.blocks.map(blockToText).join('\n\n')}`)
+          .join('\n\n')}`,
+    )
+    .join('\n\n');
+  return [script.title, body, groups].filter(Boolean).join('\n\n');
+}
+
+/* ------------------------------------------------------------------ *
  * LOOP — ViPo – Företagspresentation & Nej vid avslut
- * Exakt formulering enligt fastställt manus.
+ * Exakt formulering enligt fastställt manus. Inleds med den fastställda
+ * övergångsfrågan — övrigt innehåll är orört.
  * ------------------------------------------------------------------ */
 export const LOOP_SCRIPT: SalesScript = {
   id: 'loop-vipo-foretagspresentation',
   title: 'ViPo – Företagspresentation & Nej vid avslut',
-  paragraphs: [
-    [{ t: 'Jag fattar, så långt som mitt företag går..' }],
-    [
-      { t: 'ViPo Säkerhetstjänster grundades ' },
-      { t: '2016 här nere i Helsingborg', b: true },
-      { t: '. Har du själv varit här nere i Helsingborg någon gång?' },
-    ],
-    [
-      { t: 'Vi har växt till över ' },
-      { t: '100 000 personnummer', b: true },
-      { t: ' som vi bevakar i dagsläget.' },
-    ],
-    [
-      { t: 'Företag som exempelvis ' },
-      { t: 'ICA Maxi och MIO', b: true },
-      { t: ', som du säkert känner till, är företagskunder hos oss.' },
-    ],
-    [
-      { t: 'Vi är ett företag med ' },
-      { t: '25–30 anställda', b: true },
-      {
-        t: '. Om du ringer till kundtjänst är det Max eller Julia du pratar med, om det är ägaren är det Emil, och om det är mig du söker är det Oliver Stille.',
-      },
-    ],
-    [
-      { t: 'Ett ' },
-      { t: 'alla-känner-alla-företag', b: true },
-      { t: ', vilket är charmigt, eller hur?' },
-    ],
-    [
-      { t: 'Och sedan några år tillbaka gick vi med i ' },
-      { t: 'SäkerhetsBranschen', b: true },
-      { t: '. Det är en branschorganisation där bland annat Verisure och Securitas är med idag.' },
-    ],
-    [
-      { t: 'Och faktum är att vi är ' },
-      { t: 'det enda företaget som sysslar med den här typen av tjänst som är godkänt hos dem', b: true },
-      { t: ', och det talar lite sitt eget språk, eller hur?' },
-    ],
-    [{ t: 'Men detta satte även lite krav på oss som företag.' }],
-    [
-      { t: 'Först och främst att det ' },
-      { t: 'inte ska vara en kostnadsfråga att vara skyddad', b: true },
-      { t: ', men också att de kontinuerligt stämmer av hur vattentät tjänsten faktiskt är.' },
-    ],
-    [
-      { t: 'Och sanningen är att vi har ' },
-      { t: 'ALDRIG haft en enda kund som blivit återbetalningsskyldig', b: true },
-      { t: '.' },
-    ],
-    [
-      {
-        t: 'Vi har haft två fall där det gått till rätten, men där vi stått för hela kostnaden och lagt ansvaret på oss.',
-      },
-    ],
-    [
-      {
-        t: 'Med detta sagt kan jag lova dig att du kommer bli utsatt för en kapning om ett eller två år. Nej, det kan jag inte.',
-      },
-    ],
-    [
-      { t: 'Vad jag däremot kan lova är att vi har ' },
-      { t: '800 kapningar dagligen', b: true },
-      { t: ', där ' },
-      { t: '0,8 % av fallen faktiskt blir utredda', b: true },
-      { t: ' och om samma statistik fortsätter har gemene svensk blivit utsatt för en kapning inom ' },
-      { t: '6–7 år på 150.000kr', b: true },
-    ],
-    [
-      { t: 'Därför är det jag vill här idag att du ska ge ' },
-      { t: 'mig chansen, företaget men framför allt dig själv chansen', b: true },
-      { t: ' att kolla igenom det här där hemma efter alla samtalen.' },
-    ],
-    [{ t: 'Och vill du veta vad det bästa med detta är?' }],
-    [{ t: 'Du får mig som handläggare!', b: true }],
-    [
-      { t: 'Så jag hoppas att ' },
-      { t: '(kundens adress)', b: true },
-      { t: ' låter bekant?' },
-    ],
+  sections: [
+    {
+      blocks: [
+        {
+          kind: 'p',
+          segments: [
+            {
+              t: 'Jag hör vad du säger, och jag förstår det, men om jag får ställa en fråga, tycker du idén om att skydda sig låter vettig?',
+              b: true,
+            },
+          ],
+        },
+        { kind: 'p', segments: [{ t: 'Jag fattar, så långt som mitt företag går..' }] },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'ViPo Säkerhetstjänster grundades ' },
+            { t: '2016 här nere i Helsingborg', b: true },
+            { t: '. Har du själv varit här nere i Helsingborg någon gång?' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Vi har växt till över ' },
+            { t: '100 000 personnummer', b: true },
+            { t: ' som vi bevakar i dagsläget.' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Företag som exempelvis ' },
+            { t: 'ICA Maxi och MIO', b: true },
+            { t: ', som du säkert känner till, är företagskunder hos oss.' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Vi är ett företag med ' },
+            { t: '25–30 anställda', b: true },
+            {
+              t: '. Om du ringer till kundtjänst är det Max eller Julia du pratar med, om det är ägaren är det Emil, och om det är mig du söker är det Oliver Stille.',
+            },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Ett ' },
+            { t: 'alla-känner-alla-företag', b: true },
+            { t: ', vilket är charmigt, eller hur?' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Och sedan några år tillbaka gick vi med i ' },
+            { t: 'SäkerhetsBranschen', b: true },
+            { t: '. Det är en branschorganisation där bland annat Verisure och Securitas är med idag.' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Och faktum är att vi är ' },
+            { t: 'det enda företaget som sysslar med den här typen av tjänst som är godkänt hos dem', b: true },
+            { t: ', och det talar lite sitt eget språk, eller hur?' },
+          ],
+        },
+        { kind: 'p', segments: [{ t: 'Men detta satte även lite krav på oss som företag.' }] },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Först och främst att det ' },
+            { t: 'inte ska vara en kostnadsfråga att vara skyddad', b: true },
+            { t: ', men också att de kontinuerligt stämmer av hur vattentät tjänsten faktiskt är.' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Och sanningen är att vi har ' },
+            { t: 'ALDRIG haft en enda kund som blivit återbetalningsskyldig', b: true },
+            { t: '.' },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            {
+              t: 'Vi har haft två fall där det gått till rätten, men där vi stått för hela kostnaden och lagt ansvaret på oss.',
+            },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            {
+              t: 'Med detta sagt kan jag lova dig att du kommer bli utsatt för en kapning om ett eller två år. Nej, det kan jag inte.',
+            },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Vad jag däremot kan lova är att vi har ' },
+            { t: '800 kapningar dagligen', b: true },
+            { t: ', där ' },
+            { t: '0,8 % av fallen faktiskt blir utredda', b: true },
+            { t: ' och om samma statistik fortsätter har gemene svensk blivit utsatt för en kapning inom ' },
+            { t: '6–7 år på 150.000kr', b: true },
+          ],
+        },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Därför är det jag vill här idag att du ska ge ' },
+            { t: 'mig chansen, företaget men framför allt dig själv chansen', b: true },
+            { t: ' att kolla igenom det här där hemma efter alla samtalen.' },
+          ],
+        },
+        { kind: 'p', segments: [{ t: 'Och vill du veta vad det bästa med detta är?' }] },
+        { kind: 'p', segments: [{ t: 'Du får mig som handläggare!', b: true }] },
+        {
+          kind: 'p',
+          segments: [
+            { t: 'Så jag hoppas att ' },
+            { t: '(kundens adress)', b: true },
+            { t: ' låter bekant?' },
+          ],
+        },
+      ],
+    },
   ],
 };
 
-/** Ren plaintext-version av ett manus — rubrik, blankrad, stycken, invändningar. */
-export function scriptToPlainText(script: SalesScript): string {
-  const body = script.paragraphs
-    .map((p) => p.map((s) => s.t).join(''))
-    .join('\n\n');
-  const objections = (script.objections || [])
-    .map((o) => `Kunden: "${o.q}"\n${o.a.map((p) => p.map((s) => s.t).join('')).join('\n')}`)
-    .join('\n\n');
-  return [script.title, body, objections].filter(Boolean).join('\n\n');
+/* ------------------------------------------------------------------ *
+ * MANUS — ID-skydd (huvudmanus vid presentation för ny kund).
+ * Färdigbearbetad version — återges exakt.
+ * ------------------------------------------------------------------ */
+function fromMarkdown(id: string, title: string, markdown: string, extra?: Partial<SalesScript>): SalesScript {
+  return { id, title, sections: markdownToSections(markdown), ...extra };
 }
+
+export const MANUS_SCRIPT: SalesScript = fromMarkdown(
+  'manus-id-skydd',
+  'ID-skydd',
+  `## 01. Inledning
+
+Amen!
+
+Tjena **(kundens namn)**, det var Oliver Stille här från ViPo. Hallå ja!
+
+Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, som jag kan tänka mig att du läst eller fått för tok mycket samtal om sedan tidigare?
+
+Precis! Jag förstår att det kan bli tjatigt. Det enda jag inte vill att man ska bortse från är att det faktiskt blivit Sveriges vanligaste brott idag. Så jag ringer främst ut för att se om det är så att du valt att skydda dig?
+
+## 02. Skapa förståelse
+
+Fattar, det är mycket annat som kommer emellan. Jag blev själv nyligen pappa, så jag vet hur det är, hehe.
+
+Du har ett skydd idag, och det är att du låter som en förnuftig människa som inte lämnar ut BankID hur som helst eller klickar på en länk hur som helst. Då har man ett skydd när det kommer till 80 % av bedrägerier.
+
+**Problemet med just en ID-kapning** är att vårt personnummer ju är offentligt idag. Du kanske känner till bland annat Mrkoll eller Hitta.se?
+
+Precis, jag personligen, **(kundens namn)**, tycker det är bisarrt att allt ligger så jäkla naket om oss idag. Och vad tror du själv en kriminell kan göra med enbart ditt personnummer?
+
+Exakt, det kan vara allt från att byta adress i ditt namn. Vi hade Tareq Taylor, tv-kocken, han blev dödsförklarad i sitt namn. Helt galet!
+
+Men det absolut vanligaste är att de väljer att handla på kredit i vårt namn, det vill säga sätter oss i stora skulder.
+
+Jag ska inte dra någon lång föreläsning om ID-kapningar, då det förmodligen är det sista du vill höra. Men jag tror vi båda kan skaka hand på att **det är ingen annan som ska kunna dra nytta av dina pengar och särskilt inte sätta dig i skulder.** Eller hur?
+
+## 03. ViPos lösning
+
+Så vad jag och mina kollegor har valt att göra åt det här problemet är ett **ID-skydd**.
+
+Det är något som över 3 miljoner svenskar använder idag, men även något som Polisen och Skatteverket rekommenderar.
+
+Så fort det tas en **kreditupplysning i ditt namn** får du ett larm av oss.
+
+Är det inte du själv som har gjort det här köpet så spärrar vi köpet så bedragarna inte hinner genomföra det.
+
+Men låt oss säga att du missar ett SMS från oss och bedragarna lyckas med gärningen, då kommer vi **axla betalningsansvaret utan någon självrisk.**
+
+## 04. Priset
+
+Och då undrar du säkert: Ja, vafan är haken på det här? Och det är ju som allt annat, att det kostar pengar?
+
+Och då måste jag fråga: **Vad tror du själv det kan kosta dig att vara skyddad mot Sveriges vanligaste brott?**
+
+Absolut, och det är en smart gissning.
+
+Saken är så här, **(kundens namn)**, att vi blev det första företaget som gick med i SäkerhetsBranschen. Det är bland annat där Securitas och Verisure är med idag.
+
+Vad detta innebär är egentligen inte att det ska kosta dig en förmögenhet att vara skyddad.
+
+Så allt det handlar om är **149 kr i månaden.**
+
+Det är knappt två Bregottpaket på ICA Maxi idag.
+
+## 05. Vad ingår?
+
+Och vad som då ingår i detta är faktiskt **3 delar.**
+
+**1. ID-SKYDDET**
+
+Först och främst är det ID-skyddet, vilket är det viktigaste.
+
+**2. KREDITKOLL**
+
+Den andra saken är en kreditkoll, så du själv kan se din egen kreditvärdighet.
+
+**3. BEDRÄGERIASSISTANS**
+
+Och sen är det även en bedrägeriassistans, vilket innebär att du kommer ha full juridisk support av oss när det kommer till alla bedrägerier i hela Sverige.
+
+Så vad du än blir utsatt för idag har du tryggheten att veta att du har oss från start till slut, vilket kan vara skönt då det händer mycket skit idag liksom.
+
+## 06. Avslut och sammanfattning
+
+Så efter att ha lyssnat på min skånska här några minuter, och du är medveten om att snittet på en kapning ligger på 75k och statistiken talar på att inom 5–6 år kommer varenda svensk ha blivit drabbad, att då lägga **149 kr för att vara skyddad**, det ska någonstans vara en ganska klok idé, eller hur?
+
+Och det vi kommer göra för att allt ska gå tryggt och säkert till är att du ska få läsa om detta i lugn och ro.
+
+Vi skickar all information till dig digitalt direkt efter samtalet, så du kan få gå igenom vad jag har sagt och lovat samt se att det stämmer.
+
+Under tiden du funderar kommer vi ha en preliminär bevakning liggande på ditt personnummer, så att du går trygg och säker.
+
+Och skulle du känna efter dessa **14 dagar** att du inte vill skyddas, så måste du inte heller vara skyddad.
+
+Du hör helt enkelt bara av dig till oss.
+
+Varför vi har gjort det så är för att vi givetvis rättar oss efter svensk lag, och hos oss har man alltid **14 dagars ångerrätt.**
+
+Så under två veckor får du testa tjänsten gratis medan du kan plugga på om oss i din egen takt. Ångrar du dig så behöver du inte vara orolig, det kostar inget och vår kundtjänst är helt fantastisk.
+
+## 07. Adressbekräftelse
+
+Men då ska vi se, då var det på **(kundens adress)** då?`,
+);
 
 /* ------------------------------------------------------------------ *
- * Redigering — manuset serialiseras till markdown-liknande text där
- * **dubbel asterisk** markerar fetstil och blankrad skiljer stycken.
- * Samma format används både i editorn och i den lokala lagringen,
- * så fetmarkeringar och styckeindelning alltid överlever en sparning.
+ * STORY TELLING — Kundcase Kristina (utkast, ej verifierat vittnesmål).
  * ------------------------------------------------------------------ */
+export const STORY_SCRIPT: SalesScript = fromMarkdown(
+  'storytelling-kristina',
+  'Kundcase – Kristina',
+  `Jag hade tidigare en kund som hette Kristina.
 
-/** Stycken (med fetmarkerade segment) → redigerbar markdown-text. */
-export function paragraphsToMarkdown(paragraphs: ScriptParagraph[]): string {
-  return paragraphs
-    .map((p) => p.map((s) => (s.b ? `**${s.t}**` : s.t)).join(''))
-    .join('\n\n');
+Hon var faktiskt ganska lik många andra jag pratar med. Hon hade hört talas om ID-kapningar, visste ungefär vad det innebar, men tänkte nog precis som de flesta:
+
+"Det där händer säkert andra, men inte mig."
+
+Och jag förstår henne. Man går ju inte runt och förväntar sig att någon plötsligt ska börja använda ens personuppgifter.
+
+Men det som gjorde att hon började tänka annorlunda var när hon insåg hur lite kontroll man faktiskt kan ha över var ens uppgifter hamnar och hur de kan användas.
+
+Det behöver inte vara en stor dramatisk händelse för att skapa problem.
+
+Det kan räcka med att någon försöker använda dina uppgifter för något du själv aldrig har godkänt.
+
+Och då är det ganska skönt att inte behöva upptäcka allt på egen hand.
+
+Det var egentligen det jag ville att Kristina skulle förstå.
+
+Det handlar inte om att gå runt och vara orolig.
+
+Det handlar om att vara lite förberedd innan något händer.
+
+För jag brukar tänka så här:
+
+Man installerar brandvarnare utan att förvänta sig en brand. Man låser dörren utan att tro att någon ska bryta sig in.
+
+Det är samma grundtanke här.
+
+**Man hoppas att man aldrig behöver skyddet, men det känns bättre att ha tänkt på det innan.**`,
+  {
+    notes: [
+      'Detta är ett utkast till storytelling — inte ett verifierat kundvittnesmål.',
+      'Använd inte påhittade händelser, förluster eller resultat som om de faktiskt inträffat.',
+      'Vid ett verkligt kundcase: anpassa detaljerna till vad som faktiskt hände och anonymisera kunden — eller få godkännande att berättelsen används.',
+    ],
+  },
+);
+
+/* ------------------------------------------------------------------ *
+ * KONK — Jämförelse & byte från Mysafety.
+ * ------------------------------------------------------------------ */
+export const KONK_SCRIPT: SalesScript = fromMarkdown(
+  'konk-mysafety-byte',
+  'Jämförelse & byte från Mysafety',
+  `## 01. Inledning – Bekräfta kundens val
+
+Du är steget före mig!
+
+Först och främst vill jag ge dig en eloge för att du har valt att skydda dig mot Sveriges vanligaste brott. När vi har **800 kapningar dagligen** med en snittsumma på **150 000 kr**, så är det ju faktiskt en klok idé att lägga en slant för att vara skyddad idag.
+
+## 02. Skapa behov – Skillnaden i bevakningen
+
+Men om vi leker lite med tanken att en bedragare skulle välja ut ditt personnummer och försöka kapa dig hos Elgiganten och köpa datorer via Klarna, vilket är ganska vanligt då man lätt kan sälja datorerna via Blocket och liknande sidor.
+
+Tror du att Mysafety kommer skicka ut ett SMS då?
+
+Tyvärr gör de inte detta.
+
+Saken är att Mysafety är ett jättebra företag och skyddet de har är i grund och botten bra och fungerande, då man är bevakad hos en hel del relevanta register samt kreditupplysningsföretaget Bisnode.
+
+**Vi har OCKSÅ bevakning där**, men den stora och framför allt viktiga skillnaden är just att vi även bevakar via **Creditsafe**, vilket är det upplysningsbolag där Klarna, Qliro samt 60 % av alla företag som arbetar med högkostnadskrediter vänder sig.
+
+## 03. Förklara skillnaden
+
+Betyder detta att Mysafety är ett dåligt företag?
+
+Nej, verkligen inte!
+
+Men ID-skydd är en av deras tjänster. De heter ju numera Mysafety Försäkringar, det kanske du har sett där hemma på fakturan?
+
+Därför har de viktiga delarna i just skyddet fallit mellan stolarna.
+
+Sedan antar jag att du, som alla andra kunder, betalar runt **299 kr i månaden**?
+
+## 04. ViPos erbjudande
+
+För hos oss får du alla saker som Mysafety ger dig, **PLUS ett skydd även gällande Creditsafe**, som täcker Klarna och Qliro som sagt.
+
+Men dessutom blir det billigare, då vi enbart kostar **129 kronor i månaden**.
+
+## 05. Gör bytet enkelt
+
+Sen kan jag tänka mig att du bytt telefonabonnemang eller liknande och tycker det är riktigt krångligt att göra själva flytten, eller hur?
+
+Nu ringer jag faktiskt dig och inte tvärtom, och vi har gjort det väldigt enkelt för alla nya kunder som kommer från Mysafety.
+
+Vi kommer faktiskt **säga upp det hela åt dig**. Och du kanske vet om att man har en månads uppsägningstid?
+
+Just därför kommer vi faktiskt bjuda dig på **hela 3 månader gratis** här i starten, för att du ska slippa dubbelfakturan.
+
+Och gratis är väl gott, eller hur?
+
+## 06. Avslut – Sammanfatta värdet
+
+Så det du får är:
+
+- **Samma typ av tjänst**, fast mer omfattande.
+- **Bättre pris** – 129 kr istället för cirka 299 kr.
+- **Utökad bevakning** via Creditsafe.
+- **Uppsägning via oss**, så du slipper krångla.
+- **3 månader gratis** för att slippa dubbelfakturan.
+
+Är det inte en självklarhet att jag ska få hjälpa dig med detta?`,
+  {
+    notes: [
+      'Verifiera mot aktuellt erbjudande: pris (129 kr/mån), bevakningsomfattning (Bisnode + Creditsafe) och villkoren för de 3 kostnadsfria månaderna.',
+      'Att vi faktiskt har mandat och möjlighet att hjälpa till med uppsägningen av nuvarande aktör.',
+      'Lova aldrig att en annan aktör är uppsagd innan det är bekräftat.',
+    ],
+  },
+);
+
+/* ------------------------------------------------------------------ *
+ * INVÄNDNINGAR — fyra huvudkategorier med alternativa svar.
+ * ------------------------------------------------------------------ */
+function blocksFromMarkdown(markdown: string): ScriptBlock[] {
+  return markdownToSections(markdown).flatMap((s) => s.blocks);
 }
 
-/** Redigerbar markdown-text → stycken. Tomma stycken filtreras bort. */
-export function markdownToParagraphs(markdown: string): ScriptParagraph[] {
-  return markdown
-    .split(/\n\s*\n/)
-    .map((block) => block.replace(/\s*\n\s*/g, ' ').trim())
-    .filter(Boolean)
-    .map((block) => {
-      const segments: ScriptSegment[] = [];
-      const parts = block.split('**');
-      parts.forEach((part, i) => {
-        if (!part) return;
-        segments.push(i % 2 === 1 ? { t: part, b: true } : { t: part });
-      });
-      return segments;
-    })
-    .filter((p) => p.length > 0);
-}
+export const INVANDNINGAR_SCRIPT: SalesScript = {
+  id: 'invandningar-svar',
+  title: 'Invändningar',
+  sections: [],
+  groups: [
+    {
+      title: '01. Jag har skydd via mitt försäkringsbolag',
+      alternatives: [
+        {
+          label: 'Alternativ 1 – Förklara skillnaden',
+          blocks: blocksFromMarkdown(
+            `Vad härligt att höra!
+
+Jag kan tänka mig att det är via hemförsäkringen då, va?
+
+I en försäkring så är man försäkrad mot alla brott, men av någon anledning porträtteras det som att det är någon typ av proaktivt skydd som ingår, när det enbart är hjälp i efterhand.
+
+Precis som en bilförsäkring hjälper dig när du krockat, så vill man aldrig krocka från första början, eller hur?`,
+          ),
+        },
+        {
+          label: 'Alternativ 2 – Utmana resonemanget',
+          blocks: blocksFromMarkdown(
+            `Jag är inte emot försäkringsbolagen, förstå mig rätt här.
+
+Vi kan hårdra det hela lite till. Även fast du har försäkringar som hjälper dig vid alla möjliga händelser så är deras affärsidé just att man inte ska bli utsatt.
+
+Och om du blir det, med allt från en bilkrock eller brand, så finns det alltid kryphål som gör att man aldrig får den hjälpen man trodde man betalade för.
+
+För jag menar, om försäkringen nu hade varit så fantastisk, hade väl inte medborgare blivit försatta i personlig konkurs idag på grund av ID-kapningar, blivit hemlösa och fått liv förstörda?
+
+Polisen hade nog inte rekommenderat att man ska ha en bevakning på sitt personnummer, utan snarare rekommenderat att du lutar dig tillbaka och ringer försäkringsbolagen när fakturor börjar trilla ner i brevlådan.
+
+**Är du med mig?**
+
+Återgå till huvudmanuset.`,
+          ),
+        },
+        {
+          label: 'Alternativ 3 – Brandvarnaren',
+          blocks: blocksFromMarkdown(
+            `Jag hör absolut vad du säger, och du kan vara lugn i att de flesta tänker som dig när det kommer till hemförsäkring. Även jag en gång i tiden.
+
+Alltså, man har en brandvarnare av en anledning trots sin hemförsäkring.
+
+Och för att luta oss på fakta här så sker det drygt **30 000 bränder per år**, men runt **300 000 ID-kapningar**.
+
+Varför brandvarnaren är mer självklar är för att livet är på spel i en brand. Men i en ID-kapning riskerar man ett stort ekonomiskt lidande där man får betala av skulder man inte ens dragit på sig.
+
+Det finns inga garantier på att du kommer ha en brand hemma, men enligt SIFO kommer alla svenskar utsättas för en ID-kapning inom 10 år.
+
+Så hade det varit som så att man bara kan förlita sig på den retroaktiva hjälpen man kanske kan få från försäkringen, så hade vi inte behövt varken brandvarnare, bilbälten, hemlarm och grannsamverkan idag.
+
+Försäkringssystemet är farligt då det är plåster på öppna sår. Och det är lätt att glömma att affärsidén för försäkringsbolag är att hoppas att du inte behöver dem, medan säkerhetsbolags syfte är att skydda.
+
+**Skillnaden är i teorin hårfin, men i praktiken blir den markant. Är du med mig?**`,
+          ),
+        },
+      ],
+    },
+    {
+      title: '02. Jag vill fundera på detta innan jag tackar ja',
+      alternatives: [
+        {
+          label: 'Alternativ 1 – Trygghet och enkelhet',
+          blocks: blocksFromMarkdown(
+            `Ja, absolut ska du få göra det!
+
+Det är precis därför jag skickar ut allting till dig. Vi är ett svenskt säkerhetsföretag som förhåller oss till alla rådande lagar.
+
+Du får all information rakt ner i din brevlåda och vi bevakar bara dig preliminärt under **14 dagar**.
+
+Skulle du under dessa dagar känna att du inte vill vara skyddad mot Sveriges vanligaste brott, så slår du bara en signal.
+
+Det är inte Telias kundtjänst du kommer ringa, utan vi svarar på max 2 minuter. Bra va?
+
+Men bor du kvar på ...?`,
+          ),
+        },
+        {
+          label: 'Alternativ 2 – Förklara ångerrätten',
+          blocks: blocksFromMarkdown(
+            `Ja, alltså lagen om distansavtal och den 14 dagars ångerrätten man har är till för just detta.
+
+Man tecknar absolut ett avtal idag, men du säljer inte din själ.
+
+**85 % av våra kunder väljer att fortsätta**, vilket betyder att om vi gjorde detta omvänt, att man ringer ifall man vill ha det, så blir det ett supertryck på kundtjänst och i förlängningen behöver man bemanna upp, vilket ger dyrare priser.
+
+Du får absolut läsa om oss, vår tjänst och brottet. Men det enda kravet är att du ger ett livstecken ifall du vill spela high chaparral med personnumret, och det är väl inte så tokigt va?`,
+          ),
+        },
+      ],
+    },
+    {
+      title: '03. Jag har skydd via banken',
+      alternatives: [
+        {
+          label: 'Alternativ 1 – Förklara skillnaden',
+          blocks: blocksFromMarkdown(
+            `Jag pratar helt ärligt dagligen med många som tänker som dig och kan vara helt ärlig och säga att jag delade din uppfattning innan jag själv började arbeta med detta.
+
+Sanningen är att banken skyddar din bankdosa, BankID, kort och pengarna på kontot enligt det avtalet du har med dem, även kallat den statliga insättningsgarantin.
+
+Skulle något konstigt hända hos banken så kommer de direkt ringa dig samt låsa kontot temporärt.
+
+Banken är inte överhuvudtaget ansvariga för ditt personnummer och din kreditvärdighet, för det kan de inte se.
+
+Fakturaköp är inte fysiska skulder, och det är precis det som är skillnaden mellan debit och kredit.
+
+**Jag ringer inte om bankbedrägerier utan identitetsbedrägerier. Vet du vad det egentligen är?**`,
+          ),
+        },
+      ],
+    },
+    {
+      title: '04. Sidor kräver BankID',
+      alternatives: [
+        {
+          label: 'Alternativ 1 – Förklara hur det fungerar',
+          blocks: blocksFromMarkdown(
+            `Det är extremt lätt att tro detta då det generellt sett är så.
+
+Men en bedragare som försörjer sig på kapningar har faktiskt tagit sig tiden att hitta de sidorna som inte gör det.
+
+För 2 år sedan krävde Klarna inte alls BankID. Det ledde till en medial storm utan dess like.
+
+Och eftersom inte alla svenskar har BankID så kommer inte alla sidor kräva det heller.
+
+**Är du med på hur det funkar?**`,
+          ),
+        },
+      ],
+    },
+  ],
+};
 
 /* ------------------------------------------------------------------ *
  * Lokal lagring av anpassade manus — ett lager ovanpå standardmanuset.
  * Originaltexten i koden är alltid orörd och kan återställas.
  * ------------------------------------------------------------------ */
-const OVERRIDE_PREFIX = 'll_strategy_scripts_v1';
+const OVERRIDE_PREFIX = 'll_strategy_scripts_v2';
 
 export function loadScriptOverride(scriptId: string): string | null {
   try {
@@ -210,164 +718,8 @@ export function clearScriptOverride(scriptId: string): void {
 /** Det manus som faktiskt ska visas — anpassat om det finns, annars standard. */
 export function resolveScript(base: SalesScript, overrideMarkdown: string | null): SalesScript {
   if (!overrideMarkdown) return base;
-  const paragraphs = markdownToParagraphs(overrideMarkdown);
-  if (!paragraphs.length) return base;
-  return { ...base, paragraphs };
+  const sections = markdownToSections(overrideMarkdown);
+  const hasContent = sections.some((s) => s.blocks.length > 0);
+  if (!hasContent) return base;
+  return { ...base, sections };
 }
-
-/* ------------------------------------------------------------------ *
- * MANUS — Första presentationen (huvudmanus vid ny kundkontakt).
- * Fastställd text; fetmarkeringar markerar nyckelfraserna.
- * ------------------------------------------------------------------ */
-function fromMarkdown(id: string, title: string, markdown: string, extra?: Partial<SalesScript>): SalesScript {
-  return { id, title, paragraphs: markdownToParagraphs(markdown), ...extra };
-}
-
-export const MANUS_SCRIPT: SalesScript = fromMarkdown(
-  'manus-forsta-presentationen',
-  'Första presentationen',
-  `Jag ska vara lite rak med dig. **Jag tänkte faktiskt inte hålla någon lång föreläsning om ID-kapningar**, för det är nog det sista du vill ha just nu, haha.
-
-Men jag vill ändå ställa en enkel fråga.
-
-**Har du någon gång funderat på vad som faktiskt skulle hända om någon började använda dina personuppgifter utan din vetskap?**
-
-Det är lite det som är problemet med ID-kapningar. Det behöver inte börja med att någon stjäl din plånbok eller tar över ditt BankID.
-
-Det kan handla om att någon försöker **handla, ta krediter eller ingå avtal i ditt namn**.
-
-Och det jobbiga är att **man inte alltid märker det direkt**.
-
-Det är där ViPo kommer in.
-
-Vi arbetar med att **bevaka dina personuppgifter** och uppmärksamma dig när något avvikande upptäcks inom tjänstens bevakningsområden.
-
-Tanken är egentligen ganska enkel: du ska inte behöva gå runt och själv kontrollera allt hela tiden.
-
-Jag brukar säga att det är lite som att ha **en extra uppsättning ögon på sin identitet**.
-
-Och jag tycker faktiskt att det är en ganska skön trygghet att ha.
-
-Men jag vill inte bara sitta här och berätta hur bra det är.
-
-**Jag vill hellre visa dig vad det innebär**, vad som ingår och vad det skulle kosta för just dig.
-
-Då kan du själv avgöra om det känns vettigt.
-
-**Låter det som en rimlig plan?**`,
-);
-
-/* ------------------------------------------------------------------ *
- * STORY TELLING — Kristina (utkast, inte ett verifierat kundvittnesmål).
- * ------------------------------------------------------------------ */
-export const STORY_SCRIPT: SalesScript = fromMarkdown(
-  'storytelling-kristina',
-  'Kristina',
-  `Jag hade tidigare en kund som hette Kristina.
-
-Hon var faktiskt ganska lik många andra jag pratar med. Hon hade hört talas om ID-kapningar, visste ungefär vad det innebar, men tänkte nog precis som de flesta:
-
-**"Det där händer säkert andra, men inte mig."**
-
-Och jag förstår henne. Man går ju inte runt och förväntar sig att någon plötsligt ska börja använda ens personuppgifter.
-
-Men det som gjorde att hon började tänka annorlunda var när hon insåg **hur lite kontroll man faktiskt kan ha över var ens uppgifter hamnar** och hur de kan användas.
-
-Det behöver inte vara en stor dramatisk händelse för att skapa problem.
-
-Det kan räcka med att någon försöker använda dina uppgifter för något du själv aldrig har godkänt.
-
-Och då är det ganska skönt att **inte behöva upptäcka allt på egen hand**.
-
-Det var egentligen det jag ville att Kristina skulle förstå.
-
-Det handlar inte om att gå runt och vara orolig.
-
-Det handlar om **att vara lite förberedd innan något händer**.
-
-För jag brukar tänka så här:
-
-**Man installerar brandvarnare utan att förvänta sig en brand.** Man låser dörren utan att tro att någon ska bryta sig in.
-
-Det är samma grundtanke här.
-
-Man hoppas att man aldrig behöver skyddet, men **det känns bättre att ha tänkt på det innan**.`,
-  {
-    notes: [
-      'Detta är ett utkast till storytelling — inte ett verifierat kundvittnesmål.',
-      'Använd inte påhittade händelser, förluster eller resultat som om de faktiskt inträffat.',
-      'Vid ett verkligt kundcase: anpassa detaljerna till vad som faktiskt hände och anonymisera kunden — eller få godkännande att berättelsen används.',
-    ],
-  },
-);
-
-/* ------------------------------------------------------------------ *
- * KONK — Konkurrenthantering (kunden har redan en liknande tjänst).
- * ------------------------------------------------------------------ */
-export const KONK_SCRIPT: SalesScript = fromMarkdown(
-  'konk-konkurrenthantering',
-  'Konkurrenthantering',
-  `Jaha, **men då är du ju redan lite före mig här!**
-
-Då vet du ju faktiskt vad den här typen av tjänst handlar om.
-
-Men får jag fråga en sak?
-
-**Är du helt nöjd med det du har idag**, både när det gäller priset och vad som faktiskt bevakas?
-
-För det jag vill visa dig är egentligen ganska enkelt.
-
-Vi erbjuder samma typ av grundläggande tjänst, men med **en bredare bevakning** inom de områden som ingår i vårt skydd.
-
-Och det intressanta är att vi dessutom kan erbjuda dig **en lägre månadskostnad**.
-
-Vi bjuder även på **de tre första månaderna**, så att du får möjlighet att komma igång och se över tjänsten utan månadskostnad under den perioden.
-
-Och det bästa är att du inte behöver göra hela bytet själv.
-
-Om du väljer att gå vidare **hjälper vi dig med uppsägningen** av din nuvarande aktör, efter att vi har gått igenom avtalet och fått ditt godkännande.
-
-Så jag tänker egentligen inte att du ska betala för två liknande tjänster.
-
-Jag vill snarare ge dig möjligheten att få **en bredare bevakning, till en lägre kostnad**.
-
-**Ska vi jämföra vad du har idag med vad vi kan erbjuda**, så ser vi om det faktiskt är en bättre lösning för dig?`,
-  {
-    objections: [
-      {
-        q: 'Jag har redan en tjänst och är nöjd.',
-        a: markdownToParagraphs(
-          `Det förstår jag, och det är ju jättebra om du känner dig trygg med den.
-
-Men bara för att man har en tjänst behöver det inte betyda att man har **den bästa lösningen för pengarna**.
-
-Det är egentligen därför jag tycker att det är värt att jämföra. Om du redan har ett skydd vill jag ju helst att du får **så mycket som möjligt för pengarna**.`,
-        ),
-      },
-      {
-        q: 'Jag vill inte byta.',
-        a: markdownToParagraphs(
-          `Nej, och **det behöver du inte bestämma dig för nu heller**.
-
-Jag vill bara visa dig skillnaden. Om du efter det känner att det du har idag är bättre, då har vi åtminstone gjort **en ordentlig jämförelse**.`,
-        ),
-      },
-      {
-        q: 'Jag vill inte krångla med uppsägningen.',
-        a: markdownToParagraphs(
-          `Det förstår jag verkligen. Det är ju det sista man vill lägga tid på.
-
-Om du väljer att byta kan **vi hjälpa dig med uppsägningsprocessen** efter ditt godkännande. Då behöver du inte själv hålla reda på alla steg.`,
-        ),
-      },
-    ],
-    notes: [
-      'Verifiera mot aktuellt erbjudande: vilka bevakningsområden som faktiskt ingår.',
-      'Att priset verkligen är lägre än kundens nuvarande kostnad.',
-      'Villkoren för de tre kostnadsfria månaderna — och vad som händer när perioden löper ut.',
-      'Vilka uppsägningsvillkor den tidigare aktören har.',
-      'Att vi faktiskt har mandat och möjlighet att hjälpa till med uppsägningen.',
-      'Lova aldrig att en annan aktör är uppsagd innan det är bekräftat.',
-    ],
-  },
-);

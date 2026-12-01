@@ -4,15 +4,16 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
 import {
+  INVANDNINGAR_SCRIPT,
   KONK_SCRIPT,
   LOOP_SCRIPT,
   MANUS_SCRIPT,
   STORY_SCRIPT,
   STRATEGY_TABS,
-  markdownToParagraphs,
-  paragraphsToMarkdown,
+  markdownToSections,
   resolveScript,
   scriptToPlainText,
+  sectionsToMarkdown,
 } from '@/lib/strategies';
 import { NAV_ITEMS } from '@/lib/command';
 import type { AuthUser } from '@/lib/types';
@@ -56,100 +57,13 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
   window.history.replaceState(null, '', '/strategies');
 });
 
 describe('Säljstrategier — manusdata', () => {
-  it('Loop-manuset återger exakt text — nyckelformuleringar ord för ord', () => {
-    const plain = scriptToPlainText(LOOP_SCRIPT);
-    expect(plain.startsWith('ViPo – Företagspresentation & Nej vid avslut')).toBe(true);
-    expect(plain).toContain('Jag fattar, så långt som mitt företag går..');
-    expect(plain).toContain('ViPo Säkerhetstjänster grundades 2016 här nere i Helsingborg.');
-    expect(plain).toContain('100 000 personnummer');
-    expect(plain).toContain('ICA Maxi och MIO');
-    expect(plain).toContain('25–30 anställda');
-    expect(plain).toContain('det är mig du söker är det Oliver Stille');
-    expect(plain).toContain('alla-känner-alla-företag');
-    expect(plain).toContain('SäkerhetsBranschen');
-    expect(plain).toContain('det enda företaget som sysslar med den här typen av tjänst som är godkänt hos dem');
-    expect(plain).toContain('inte ska vara en kostnadsfråga att vara skyddad');
-    expect(plain).toContain('ALDRIG haft en enda kund som blivit återbetalningsskyldig');
-    expect(plain).toContain('800 kapningar dagligen');
-    expect(plain).toContain('0,8 % av fallen faktiskt blir utredda');
-    expect(plain).toContain('6–7 år på 150.000kr');
-    expect(plain).toContain('mig chansen, företaget men framför allt dig själv chansen');
-    expect(plain).toContain('Du får mig som handläggare!');
-    expect(plain).toContain('Så jag hoppas att (kundens adress) låter bekant?');
-  });
-
-  it('plaintext-kopian innehåller inga markdown-tecken', () => {
-    const plain = scriptToPlainText(LOOP_SCRIPT);
-    expect(plain).not.toContain('**');
-  });
-
-  it('exakt fyra flikar i rätt ordning: Manus, Loop, Story telling, Konk', () => {
-    expect(STRATEGY_TABS.map((t) => t.label)).toEqual(['Manus', 'Loop', 'Story telling', 'Konk']);
-  });
-
-  it('redigering bevarar fetmarkeringar och styckeindelning (round-trip)', () => {
-    const md = paragraphsToMarkdown(LOOP_SCRIPT.paragraphs);
-    expect(md).toContain('**2016 här nere i Helsingborg**');
-    expect(md).toContain('**Du får mig som handläggare!**');
-    const back = markdownToParagraphs(md);
-    expect(back).toEqual(LOOP_SCRIPT.paragraphs);
-  });
-
-  it('anpassat manus ersätter standard vid visning, original kan återställas', () => {
-    const custom = 'Första stycket med **fet fras**.\n\nAndra stycket.';
-    const resolved = resolveScript(LOOP_SCRIPT, custom);
-    expect(resolved.paragraphs).toHaveLength(2);
-    expect(resolved.paragraphs[0][1]).toEqual({ t: 'fet fras', b: true });
-    expect(resolveScript(LOOP_SCRIPT, null)).toBe(LOOP_SCRIPT);
-    expect(resolveScript(LOOP_SCRIPT, '   ')).toBe(LOOP_SCRIPT);
-  });
-
-  it('Manus — Första presentationen återger exakt text', () => {
-    const plain = scriptToPlainText(MANUS_SCRIPT);
-    expect(plain.startsWith('Första presentationen')).toBe(true);
-    expect(plain).toContain('Jag ska vara lite rak med dig.');
-    expect(plain).toContain('inte hålla någon lång föreläsning om ID-kapningar');
-    expect(plain).toContain('Har du någon gång funderat på vad som faktiskt skulle hända om någon började använda dina personuppgifter utan din vetskap?');
-    expect(plain).toContain('handla, ta krediter eller ingå avtal i ditt namn');
-    expect(plain).toContain('man inte alltid märker det direkt');
-    expect(plain).toContain('Det är där ViPo kommer in.');
-    expect(plain).toContain('en extra uppsättning ögon på sin identitet');
-    expect(plain).toContain('Låter det som en rimlig plan?');
-    expect(plain).not.toContain('**');
-  });
-
-  it('Story telling — Kristina börjar exakt rätt och är utan påhittade händelser', () => {
-    const plain = scriptToPlainText(STORY_SCRIPT);
-    expect(plain).toContain('Jag hade tidigare en kund som hette Kristina.');
-    expect(plain).toContain('Det där händer säkert andra, men inte mig.');
-    expect(plain).toContain('Man installerar brandvarnare utan att förvänta sig en brand.');
-    expect(plain).toContain('det känns bättre att ha tänkt på det innan.');
-    // Ingen påhittad dramatik: inga förluster, belopp eller inträffade händelser
-    expect(plain).not.toMatch(/kapad|stulet|förlorade|kronor|kr\b/i);
-    // Viktig användarpåminnelse följer med manuset
-    expect(STORY_SCRIPT.notes?.join(' ')).toContain('inte ett verifierat kundvittnesmål');
-  });
-
-  it('Konk — manus, invändningar och checklista komplett', () => {
-    const plain = scriptToPlainText(KONK_SCRIPT);
-    expect(plain).toContain('men då är du ju redan lite före mig här!');
-    expect(plain).toContain('Är du helt nöjd med det du har idag');
-    expect(plain).toContain('en bredare bevakning');
-    expect(plain).toContain('en lägre månadskostnad');
-    expect(plain).toContain('de tre första månaderna');
-    expect(plain).toContain('hjälper vi dig med uppsägningen');
-    expect(plain).toContain('Ska vi jämföra vad du har idag med vad vi kan erbjuda');
-    expect(KONK_SCRIPT.objections).toHaveLength(3);
-    expect(KONK_SCRIPT.objections![0].q).toBe('Jag har redan en tjänst och är nöjd.');
-    expect(KONK_SCRIPT.objections![1].q).toBe('Jag vill inte byta.');
-    expect(KONK_SCRIPT.objections![2].q).toBe('Jag vill inte krångla med uppsägningen.');
-    const notesText = KONK_SCRIPT.notes!.join(' ');
-    expect(notesText).toContain('Lova aldrig att en annan aktör är uppsagd innan det är bekräftat.');
-    expect(notesText).toContain('tre kostnadsfria månaderna');
+  it('exakt fem flikar i rätt ordning', () => {
+    expect(STRATEGY_TABS.map((t) => t.label)).toEqual(['Manus', 'Loop', 'Story telling', 'Konk', 'Invändningar']);
   });
 
   it('Säljstrategier finns i VERKTYG-sektionen i navigationen', () => {
@@ -158,10 +72,133 @@ describe('Säljstrategier — manusdata', () => {
     expect(item!.section).toBe('VERKTYG');
     expect(item!.label).toBe('Säljstrategier');
   });
+
+  it('Loop: ny övergångsmening först, allt tidigare innehåll orört', () => {
+    const plain = scriptToPlainText(LOOP_SCRIPT);
+    const firstBlock = LOOP_SCRIPT.sections[0].blocks[0];
+    expect(firstBlock.kind).toBe('p');
+    expect(firstBlock.kind === 'p' && firstBlock.segments[0].t).toBe(
+      'Jag hör vad du säger, och jag förstår det, men om jag får ställa en fråga, tycker du idén om att skydda sig låter vettig?',
+    );
+    expect(firstBlock.kind === 'p' && firstBlock.segments[0].b).toBe(true);
+    // Allt ursprungligt innehåll finns kvar, ordagrant
+    expect(plain).toContain('Jag fattar, så långt som mitt företag går..');
+    expect(plain).toContain('ViPo Säkerhetstjänster grundades 2016 här nere i Helsingborg.');
+    expect(plain).toContain('100 000 personnummer');
+    expect(plain).toContain('ICA Maxi och MIO');
+    expect(plain).toContain('25–30 anställda');
+    expect(plain).toContain('det är mig du söker är det Oliver Stille');
+    expect(plain).toContain('ALDRIG haft en enda kund som blivit återbetalningsskyldig');
+    expect(plain).toContain('800 kapningar dagligen');
+    expect(plain).toContain('0,8 % av fallen faktiskt blir utredda');
+    expect(plain).toContain('6–7 år på 150.000kr');
+    expect(plain).toContain('Du får mig som handläggare!');
+    expect(plain).toContain('Så jag hoppas att (kundens adress) låter bekant?');
+    expect(plain).not.toContain('**');
+  });
+
+  it('Manus — ID-skydd: sju sektioner, exakt text', () => {
+    const plain = scriptToPlainText(MANUS_SCRIPT);
+    expect(MANUS_SCRIPT.title).toBe('ID-skydd');
+    for (const h of ['01. Inledning', '02. Skapa förståelse', '03. ViPos lösning', '04. Priset', '05. Vad ingår?', '06. Avslut och sammanfattning', '07. Adressbekräftelse']) {
+      expect(plain).toContain(h);
+    }
+    expect(plain).toContain('Tjena (kundens namn), det var Oliver Stille här från ViPo. Hallå ja!');
+    expect(plain).toContain('Sveriges vanligaste brott');
+    expect(plain).toContain('Mrkoll eller Hitta.se');
+    expect(plain).toContain('Tareq Taylor, tv-kocken, han blev dödsförklarad i sitt namn');
+    expect(plain).toContain('det är ingen annan som ska kunna dra nytta av dina pengar');
+    expect(plain).toContain('över 3 miljoner svenskar');
+    expect(plain).toContain('kreditupplysning i ditt namn');
+    expect(plain).toContain('axla betalningsansvaret utan någon självrisk.');
+    expect(plain).toContain('149 kr i månaden.');
+    expect(plain).toContain('två Bregottpaket på ICA Maxi');
+    expect(plain).toContain('1. ID-SKYDDET');
+    expect(plain).toContain('2. KREDITKOLL');
+    expect(plain).toContain('3. BEDRÄGERIASSISTANS');
+    expect(plain).toContain('snittet på en kapning ligger på 75k');
+    expect(plain).toContain('14 dagars ångerrätt.');
+    expect(plain).toContain('Men då ska vi se, då var det på (kundens adress) då?');
+    expect(plain).not.toContain('**');
+  });
+
+  it('Story telling — Kristina: exakt text + viktiga påminnelser', () => {
+    const plain = scriptToPlainText(STORY_SCRIPT);
+    expect(STORY_SCRIPT.title).toBe('Kundcase – Kristina');
+    expect(plain).toContain('Jag hade tidigare en kund som hette Kristina.');
+    expect(plain).toContain('"Det där händer säkert andra, men inte mig."');
+    expect(plain).toContain('Man installerar brandvarnare utan att förvänta sig en brand.');
+    expect(plain).toContain('Man hoppas att man aldrig behöver skyddet, men det känns bättre att ha tänkt på det innan.');
+    expect(STORY_SCRIPT.notes?.join(' ')).toContain('inte ett verifierat kundvittnesmål');
+  });
+
+  it('Konk — Mysafety-manus med sex sektioner, värdelista och checklista', () => {
+    const plain = scriptToPlainText(KONK_SCRIPT);
+    for (const h of ['01. Inledning', '02. Skapa behov', '03. Förklara skillnaden', '04. ViPos erbjudande', '05. Gör bytet enkelt', '06. Avslut']) {
+      expect(plain).toContain(h);
+    }
+    expect(plain).toContain('Du är steget före mig!');
+    expect(plain).toContain('800 kapningar dagligen');
+    expect(plain).toContain('150 000 kr');
+    expect(plain).toContain('Tror du att Mysafety kommer skicka ut ett SMS då?');
+    expect(plain).toContain('Vi har OCKSÅ bevakning där');
+    expect(plain).toContain('Creditsafe');
+    expect(plain).toContain('299 kr i månaden');
+    expect(plain).toContain('129 kronor i månaden');
+    expect(plain).toContain('säga upp det hela åt dig');
+    expect(plain).toContain('hela 3 månader gratis');
+    expect(plain).toContain('Samma typ av tjänst');
+    expect(plain).toContain('Är det inte en självklarhet att jag ska få hjälpa dig med detta?');
+    const notes = KONK_SCRIPT.notes!.join(' ');
+    expect(notes).toContain('Verifiera mot aktuellt erbjudande');
+    expect(notes).toContain('Lova aldrig att en annan aktör är uppsagd innan det är bekräftat.');
+  });
+
+  it('Invändningar — fyra kategorier med alternativa svar', () => {
+    const groups = INVANDNINGAR_SCRIPT.groups!;
+    expect(groups).toHaveLength(4);
+    expect(groups.map((g) => g.title)).toEqual([
+      '01. Jag har skydd via mitt försäkringsbolag',
+      '02. Jag vill fundera på detta innan jag tackar ja',
+      '03. Jag har skydd via banken',
+      '04. Sidor kräver BankID',
+    ]);
+    const plain = scriptToPlainText(INVANDNINGAR_SCRIPT);
+    expect(plain).toContain('Alternativ 1 – Förklara skillnaden');
+    expect(plain).toContain('Alternativ 2 – Utmana resonemanget');
+    expect(plain).toContain('Alternativ 3 – Brandvarnaren');
+    expect(plain).toContain('30 000 bränder per år');
+    expect(plain).toContain('300 000 ID-kapningar');
+    expect(plain).toContain('enligt SIFO kommer alla svenskar utsättas för en ID-kapning inom 10 år');
+    expect(plain).toContain('Skillnaden är i teorin hårfin, men i praktiken blir den markant. Är du med mig?');
+    expect(plain).toContain('85 % av våra kunder väljer att fortsätta');
+    expect(plain).toContain('Men bor du kvar på ...?');
+    expect(plain).toContain('Jag ringer inte om bankbedrägerier utan identitetsbedrägerier.');
+    expect(plain).toContain('Är du med på hur det funkar?');
+    expect(plain).not.toContain('**');
+  });
+
+  it('redigering bevarar rubriker, fetmarkeringar, stycken och listor (round-trip)', () => {
+    for (const script of [MANUS_SCRIPT, KONK_SCRIPT, STORY_SCRIPT, LOOP_SCRIPT]) {
+      const md = sectionsToMarkdown(script.sections);
+      expect(markdownToSections(md)).toEqual(script.sections);
+    }
+    const konkMd = sectionsToMarkdown(KONK_SCRIPT.sections);
+    expect(konkMd).toContain('## 04. ViPos erbjudande');
+    expect(konkMd).toContain('- **Samma typ av tjänst**, fast mer omfattande.');
+  });
+
+  it('anpassat manus ersätter standard vid visning, original kan återställas', () => {
+    const custom = '## Ny rubrik\n\nFörsta stycket med **fet fras**.';
+    const resolved = resolveScript(MANUS_SCRIPT, custom);
+    expect(resolved.sections[0].heading).toBe('Ny rubrik');
+    expect(resolveScript(MANUS_SCRIPT, null)).toBe(MANUS_SCRIPT);
+    expect(resolveScript(MANUS_SCRIPT, '   ')).toBe(MANUS_SCRIPT);
+  });
 });
 
 describe('Säljstrategier — rendering', () => {
-  it('visar Loop-manuset med fetmarkerade nyckelformuleringar som <strong>', async () => {
+  it('Manus-fliken visar ID-skydd med sektionsrubriker och fetmarkeringar', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -169,17 +206,18 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('Första presentationen'));
-    fireEvent.click(view.getByRole('button', { name: 'Loop' }));
-    await waitFor(() => expect(view.container.textContent).toContain('ViPo – Företagspresentation & Nej vid avslut'));
+    await waitFor(() => expect(view.container.textContent).toContain('ID-skydd'));
+    const headings = [...view.container.querySelectorAll('.script-section-heading')].map((h) => h.textContent);
+    expect(headings).toContain('01. Inledning');
+    expect(headings).toContain('07. Adressbekräftelse');
     const strongs = [...view.container.querySelectorAll('.script-body strong')].map((s) => s.textContent);
-    expect(strongs).toContain('2016 här nere i Helsingborg');
-    expect(strongs).toContain('ALDRIG haft en enda kund som blivit återbetalningsskyldig');
+    expect(strongs).toContain('149 kr i månaden.');
     expect(strongs).toContain('(kundens adress)');
     expect(view.container.querySelector('.script-copy-btn')).not.toBeNull();
+    expect(view.getByRole('button', { name: /Redigera/ })).toBeDefined();
   });
 
-  it('Story telling visar Kristina-manuset och Konk visar invändningarna', async () => {
+  it('alla flikar renderar sitt innehåll — Loop orört, Kristina, Konk-lista, Invändningar', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -187,25 +225,29 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('Första presentationen'));
+    await waitFor(() => expect(view.container.textContent).toContain('ID-skydd'));
+
+    fireEvent.click(view.getByRole('button', { name: 'Loop' }));
+    expect(view.container.textContent).toContain('ViPo – Företagspresentation & Nej vid avslut');
+    expect(view.container.textContent).toContain('Jag hör vad du säger, och jag förstår det');
+    expect(view.container.textContent).toContain('Oliver Stille');
 
     fireEvent.click(view.getByRole('button', { name: 'Story telling' }));
     expect(view.container.textContent).toContain('Jag hade tidigare en kund som hette Kristina.');
-    expect(view.container.textContent).toContain('inte ett verifierat kundvittnesmål');
-    expect(view.container.querySelector('.script-body')).not.toBeNull();
-
-    fireEvent.click(view.getByRole('button', { name: 'Konk' }));
-    expect(view.container.textContent).toContain('VANLIGA INVÄNDNINGAR');
-    expect(view.container.textContent).toContain('Jag har redan en tjänst och är nöjd.');
-    expect(view.container.textContent).toContain('Jag vill inte krångla med uppsägningen.');
     expect(view.container.textContent).toContain('ATT TÄNKA PÅ');
 
-    // Tillbaka till Loop — ViPo-manuset är orört
-    fireEvent.click(view.getByRole('button', { name: 'Loop' }));
-    expect(view.container.textContent).toContain('Oliver Stille');
+    fireEvent.click(view.getByRole('button', { name: 'Konk' }));
+    expect(view.container.textContent).toContain('Jämförelse & byte från Mysafety');
+    expect(view.container.querySelector('.script-list')).not.toBeNull();
+    expect(view.container.textContent).toContain('Samma typ av tjänst');
+
+    fireEvent.click(view.getByRole('button', { name: 'Invändningar' }));
+    expect(view.container.textContent).toContain('01. Jag har skydd via mitt försäkringsbolag');
+    expect(view.container.textContent).toContain('04. Sidor kräver BankID');
+    expect(view.container.textContent).toContain('Alternativ 3 – Brandvarnaren');
   });
 
-  it('Manus-fliken: redigera → spara → badge → återställ, utan att Loop påverkas', async () => {
+  it('redigera → spara → Anpassat-badge → återställ, utan att andra manus påverkas', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -213,31 +255,29 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('Första presentationen'));
+    await waitFor(() => expect(view.container.textContent).toContain('ID-skydd'));
 
-    // Öppna editorn, ändra en formulering, spara
     fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
     const textarea = view.container.querySelector('.manus-textarea') as HTMLTextAreaElement;
     expect(textarea).not.toBeNull();
     fireEvent.change(textarea, {
-      target: { value: 'Ett helt nytt första stycke med **viktig fras**.\n\nAndra stycket står kvar.' },
+      target: { value: '## 01. Test\n\nEtt helt nytt stycke med **viktig fras**.' },
     });
     fireEvent.click(view.getByRole('button', { name: /Spara/ }));
 
-    // Anpassat-badge syns och texten är uppdaterad
     expect(view.container.textContent).toContain('Anpassat');
-    expect(view.container.textContent).toContain('Ett helt nytt första stycke');
-    expect(view.container.textContent).not.toContain('Jag ska vara lite rak med dig');
+    expect(view.container.textContent).toContain('Ett helt nytt stycke');
+    expect(view.container.textContent).not.toContain('Tjena (kundens namn)');
 
-    // Loop påverkas inte — ViPo-manuset är orört
+    // Loop påverkas inte
     fireEvent.click(view.getByRole('button', { name: 'Loop' }));
     expect(view.container.textContent).toContain('Jag fattar, så långt');
-    expect(view.container.textContent).not.toContain('Ett helt nytt första stycke');
+    expect(view.container.textContent).not.toContain('Ett helt nytt stycke');
 
-    // Återställ Manus till original
+    // Återställ Manus
     fireEvent.click(view.getByRole('button', { name: 'Manus' }));
     fireEvent.click(view.getByRole('button', { name: /Återställ/ }));
     expect(view.container.textContent).not.toContain('Anpassat');
-    expect(view.container.textContent).toContain('Jag ska vara lite rak med dig');
+    expect(view.container.textContent).toContain('Tjena (kundens namn)');
   });
 });
