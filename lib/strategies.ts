@@ -29,10 +29,22 @@ export type ScriptSegment = { t: string; b?: boolean };
 /** Ett stycke är en rad segment som hör ihop. */
 export type ScriptParagraph = ScriptSegment[];
 
+/** En vanlig invändning med svar (Konk). */
+export type ScriptObjection = {
+  /** Kundens invändning, t.ex. "Jag har redan en tjänst och är nöjd." */
+  q: string;
+  /** Svar som stycken (renderas med fetmarkeringar). */
+  a: ScriptParagraph[];
+};
+
 export type SalesScript = {
   id: string;
   title: string;
   paragraphs: ScriptParagraph[];
+  /** Vanliga invändningar & svar (valfritt — t.ex. Konk). */
+  objections?: ScriptObjection[];
+  /** Operativa påminnelser som hör till manuset (valfritt). */
+  notes?: string[];
 };
 
 /* ------------------------------------------------------------------ *
@@ -125,12 +137,15 @@ export const LOOP_SCRIPT: SalesScript = {
   ],
 };
 
-/** Ren plaintext-version av ett manus — rubrik, blankrad, stycken med blankrad mellan. */
+/** Ren plaintext-version av ett manus — rubrik, blankrad, stycken, invändningar. */
 export function scriptToPlainText(script: SalesScript): string {
   const body = script.paragraphs
     .map((p) => p.map((s) => s.t).join(''))
     .join('\n\n');
-  return `${script.title}\n\n${body}`;
+  const objections = (script.objections || [])
+    .map((o) => `Kunden: "${o.q}"\n${o.a.map((p) => p.map((s) => s.t).join('')).join('\n')}`)
+    .join('\n\n');
+  return [script.title, body, objections].filter(Boolean).join('\n\n');
 }
 
 /* ------------------------------------------------------------------ *
@@ -199,3 +214,160 @@ export function resolveScript(base: SalesScript, overrideMarkdown: string | null
   if (!paragraphs.length) return base;
   return { ...base, paragraphs };
 }
+
+/* ------------------------------------------------------------------ *
+ * MANUS — Första presentationen (huvudmanus vid ny kundkontakt).
+ * Fastställd text; fetmarkeringar markerar nyckelfraserna.
+ * ------------------------------------------------------------------ */
+function fromMarkdown(id: string, title: string, markdown: string, extra?: Partial<SalesScript>): SalesScript {
+  return { id, title, paragraphs: markdownToParagraphs(markdown), ...extra };
+}
+
+export const MANUS_SCRIPT: SalesScript = fromMarkdown(
+  'manus-forsta-presentationen',
+  'Första presentationen',
+  `Jag ska vara lite rak med dig. **Jag tänkte faktiskt inte hålla någon lång föreläsning om ID-kapningar**, för det är nog det sista du vill ha just nu, haha.
+
+Men jag vill ändå ställa en enkel fråga.
+
+**Har du någon gång funderat på vad som faktiskt skulle hända om någon började använda dina personuppgifter utan din vetskap?**
+
+Det är lite det som är problemet med ID-kapningar. Det behöver inte börja med att någon stjäl din plånbok eller tar över ditt BankID.
+
+Det kan handla om att någon försöker **handla, ta krediter eller ingå avtal i ditt namn**.
+
+Och det jobbiga är att **man inte alltid märker det direkt**.
+
+Det är där ViPo kommer in.
+
+Vi arbetar med att **bevaka dina personuppgifter** och uppmärksamma dig när något avvikande upptäcks inom tjänstens bevakningsområden.
+
+Tanken är egentligen ganska enkel: du ska inte behöva gå runt och själv kontrollera allt hela tiden.
+
+Jag brukar säga att det är lite som att ha **en extra uppsättning ögon på sin identitet**.
+
+Och jag tycker faktiskt att det är en ganska skön trygghet att ha.
+
+Men jag vill inte bara sitta här och berätta hur bra det är.
+
+**Jag vill hellre visa dig vad det innebär**, vad som ingår och vad det skulle kosta för just dig.
+
+Då kan du själv avgöra om det känns vettigt.
+
+**Låter det som en rimlig plan?**`,
+);
+
+/* ------------------------------------------------------------------ *
+ * STORY TELLING — Kristina (utkast, inte ett verifierat kundvittnesmål).
+ * ------------------------------------------------------------------ */
+export const STORY_SCRIPT: SalesScript = fromMarkdown(
+  'storytelling-kristina',
+  'Kristina',
+  `Jag hade tidigare en kund som hette Kristina.
+
+Hon var faktiskt ganska lik många andra jag pratar med. Hon hade hört talas om ID-kapningar, visste ungefär vad det innebar, men tänkte nog precis som de flesta:
+
+**"Det där händer säkert andra, men inte mig."**
+
+Och jag förstår henne. Man går ju inte runt och förväntar sig att någon plötsligt ska börja använda ens personuppgifter.
+
+Men det som gjorde att hon började tänka annorlunda var när hon insåg **hur lite kontroll man faktiskt kan ha över var ens uppgifter hamnar** och hur de kan användas.
+
+Det behöver inte vara en stor dramatisk händelse för att skapa problem.
+
+Det kan räcka med att någon försöker använda dina uppgifter för något du själv aldrig har godkänt.
+
+Och då är det ganska skönt att **inte behöva upptäcka allt på egen hand**.
+
+Det var egentligen det jag ville att Kristina skulle förstå.
+
+Det handlar inte om att gå runt och vara orolig.
+
+Det handlar om **att vara lite förberedd innan något händer**.
+
+För jag brukar tänka så här:
+
+**Man installerar brandvarnare utan att förvänta sig en brand.** Man låser dörren utan att tro att någon ska bryta sig in.
+
+Det är samma grundtanke här.
+
+Man hoppas att man aldrig behöver skyddet, men **det känns bättre att ha tänkt på det innan**.`,
+  {
+    notes: [
+      'Detta är ett utkast till storytelling — inte ett verifierat kundvittnesmål.',
+      'Använd inte påhittade händelser, förluster eller resultat som om de faktiskt inträffat.',
+      'Vid ett verkligt kundcase: anpassa detaljerna till vad som faktiskt hände och anonymisera kunden — eller få godkännande att berättelsen används.',
+    ],
+  },
+);
+
+/* ------------------------------------------------------------------ *
+ * KONK — Konkurrenthantering (kunden har redan en liknande tjänst).
+ * ------------------------------------------------------------------ */
+export const KONK_SCRIPT: SalesScript = fromMarkdown(
+  'konk-konkurrenthantering',
+  'Konkurrenthantering',
+  `Jaha, **men då är du ju redan lite före mig här!**
+
+Då vet du ju faktiskt vad den här typen av tjänst handlar om.
+
+Men får jag fråga en sak?
+
+**Är du helt nöjd med det du har idag**, både när det gäller priset och vad som faktiskt bevakas?
+
+För det jag vill visa dig är egentligen ganska enkelt.
+
+Vi erbjuder samma typ av grundläggande tjänst, men med **en bredare bevakning** inom de områden som ingår i vårt skydd.
+
+Och det intressanta är att vi dessutom kan erbjuda dig **en lägre månadskostnad**.
+
+Vi bjuder även på **de tre första månaderna**, så att du får möjlighet att komma igång och se över tjänsten utan månadskostnad under den perioden.
+
+Och det bästa är att du inte behöver göra hela bytet själv.
+
+Om du väljer att gå vidare **hjälper vi dig med uppsägningen** av din nuvarande aktör, efter att vi har gått igenom avtalet och fått ditt godkännande.
+
+Så jag tänker egentligen inte att du ska betala för två liknande tjänster.
+
+Jag vill snarare ge dig möjligheten att få **en bredare bevakning, till en lägre kostnad**.
+
+**Ska vi jämföra vad du har idag med vad vi kan erbjuda**, så ser vi om det faktiskt är en bättre lösning för dig?`,
+  {
+    objections: [
+      {
+        q: 'Jag har redan en tjänst och är nöjd.',
+        a: markdownToParagraphs(
+          `Det förstår jag, och det är ju jättebra om du känner dig trygg med den.
+
+Men bara för att man har en tjänst behöver det inte betyda att man har **den bästa lösningen för pengarna**.
+
+Det är egentligen därför jag tycker att det är värt att jämföra. Om du redan har ett skydd vill jag ju helst att du får **så mycket som möjligt för pengarna**.`,
+        ),
+      },
+      {
+        q: 'Jag vill inte byta.',
+        a: markdownToParagraphs(
+          `Nej, och **det behöver du inte bestämma dig för nu heller**.
+
+Jag vill bara visa dig skillnaden. Om du efter det känner att det du har idag är bättre, då har vi åtminstone gjort **en ordentlig jämförelse**.`,
+        ),
+      },
+      {
+        q: 'Jag vill inte krångla med uppsägningen.',
+        a: markdownToParagraphs(
+          `Det förstår jag verkligen. Det är ju det sista man vill lägga tid på.
+
+Om du väljer att byta kan **vi hjälpa dig med uppsägningsprocessen** efter ditt godkännande. Då behöver du inte själv hålla reda på alla steg.`,
+        ),
+      },
+    ],
+    notes: [
+      'Verifiera mot aktuellt erbjudande: vilka bevakningsområden som faktiskt ingår.',
+      'Att priset verkligen är lägre än kundens nuvarande kostnad.',
+      'Villkoren för de tre kostnadsfria månaderna — och vad som händer när perioden löper ut.',
+      'Vilka uppsägningsvillkor den tidigare aktören har.',
+      'Att vi faktiskt har mandat och möjlighet att hjälpa till med uppsägningen.',
+      'Lova aldrig att en annan aktör är uppsagd innan det är bekräftat.',
+    ],
+  },
+);
