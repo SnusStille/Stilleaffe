@@ -45,6 +45,26 @@ mock (`scripts/mock-supabase.mjs`) med testdata och testlösenord (se `scripts/e
 | `SUPABASE_SECRET_KEY` | `sb_secret_…` (eller legacy `SUPABASE_SERVICE_ROLE_KEY` med role=service_role) |
 | `ANTHROPIC_API_KEY` | valfri – AI-coachen är av utan nyckel |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` |
+| `LL_TEST_CLOCK` | **endast lokal utveckling/E2E** — sätt till `1` för att låta servern läsa `x-ll-test-now`-headern (simulerad tid). Ska **aldrig** sättas i produktion; utan den ignoreras headern helt och serverns riktiga klocka gäller. |
+
+## Final Polish 2.0 — nya regler & datakällor
+
+**Julkalendern = Stilles individuella dagskälla.** Dashboards "Dagens mål/prestation/säljtakt" hämtas
+alltid från dagens lucka i `daily_missions` (arbetstid, avtalsmål, fokus) — inga hårdkodade dagsmål.
+
+**Kvällsgate för nästa lucka (server-side, ej kringgårbar).** För att låsa upp nästa arbetsdags lucka krävs BÅDA:
+1. Dagens siffror är registrerade & sparade (verifieras mot `sales_entries`-raden för dagen), OCH
+2. Klockan är ≥ 20:00 Europe/Stockholm.
+Klientens klocka används aldrig. Reload återställer inget. Framtida luckor bortom nästa arbetsdag är alltid låsta (man kan inte hoppa över luckor). Saknas registrering visas en tydlig förklaring i UI:t.
+
+**Teamets gemensamma mål = 100 avtal/månad (separat mått).** `lib/team-goal.ts` fördelar målet exakt på
+månadens arbetsdagar (mån–fre minus svenska helgdagar som julafton/juldagen/nyårsafton) med kumulativ
+avrundning så att dags- och veckomål alltid summerar till exakt 100 (aldrig 99/101). Explicit `monthly_goals`-rad
+med `scope='team'` vinner över standardmålet. Teamets mål blandas aldrig ihop med Stilles personliga mål.
+Samma `buildTeamGoalStatus` används av Dashboard, Team, Chatt & `/api/data.teamGoalStatus` — en enda datakälla.
+
+**Coach (AI).** Sidan `/ai-coach` är återställd (nav: **Coach**) med återanvänd design-CSS, SSE-streaming,
+trådade chattar och befintlig datainhämtning (`loadVerifiedAiCoachContext`). Ingen WebGL — orben är ren CSS.
 
 Service-nyckeln används bara på servern. RLS är aktiverat, `anon`/`authenticated` har inga rättigheter,
 och varje API-route kontrollerar session + roll + identitet på servern.
@@ -54,7 +74,9 @@ och varje API-route kontrollerar session + roll + identitet på servern.
 `app_users` · `user_goals` · `sales_entries` (unik per `seller_username + entry_date`, valfria fält
 `calls`, `contacts`, `avg_call_minutes`, `hours`, samt produktfält `brandkollen_*` / `konsumentkollen_*`) ·
 `comments` · `activity_log` · `sales_audit` · `achievements` · `guide_overrides` · `app_settings` ·
-`missions` · `playbook_entries` · `december_config` · `advent_progress` · `advent_overrides`.
+`missions` · `playbook_entries` · `december_config` · `advent_progress` · `advent_overrides` ·
+`daily_missions` (Julkalendern) · `mission_audit_log` · `mission_email_logs` ·
+`ai_coach_threads` · `ai_coach_messages` · `team_chat_messages` · `team_chat_reads`.
 
 Regler som koden och testerna garanterar:
 

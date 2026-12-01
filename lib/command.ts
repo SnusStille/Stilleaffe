@@ -51,7 +51,7 @@ export type NavItem = {
 /**
  * Clean 5-group navigation with strict one-word labels:
  * - ÖVERSIKT: Dashboard, Radar, Kalender
- * - PERSONLIGT: Månad, Mål, Historik, Motivation
+ * - PERSONLIGT: Månad, Mål, Historik, Motivation, Coach
  * - TEAM: Team, Chatt
  * - VERKTYG: Verktyg
  * - KONTO: Inställningar
@@ -105,6 +105,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'flame',
     section: 'PERSONLIGT',
     keywords: 'motivation energi citat fokus driv disciplin försäljning mentalitet inspiration radio musik',
+  },
+  {
+    href: '/ai-coach',
+    label: 'Coach',
+    icon: 'sparkles',
+    section: 'PERSONLIGT',
+    keywords: 'coach ai coach säljcoach ai-coach coaching fråga analys råd claude assistent',
   },
   {
     href: '/team',

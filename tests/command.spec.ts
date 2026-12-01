@@ -45,6 +45,7 @@ describe('command palette search', () => {
     expect(hrefs.sort()).toEqual([
       '/',
       '/advent',
+      '/ai-coach',
       '/goals',
       '/history',
       '/month',
@@ -97,7 +98,7 @@ describe('command palette search', () => {
     const bySection = (sec: 'ÖVERSIKT' | 'PERSONLIGT' | 'TEAM' | 'VERKTYG' | 'KONTO') =>
       NAV_ITEMS.filter((n) => n.section === sec).map((n) => n.href);
     expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar', '/advent']);
-    expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/history', '/motivation']);
+    expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/history', '/motivation', '/ai-coach']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
     expect(bySection('VERKTYG')).toEqual(['/tools']);
     expect(bySection('KONTO')).toEqual(['/settings']);

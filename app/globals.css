@@ -7390,24 +7390,39 @@ button.ll-rhythm-day:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid rgba(120, 240, 237, 0.16);
+  position: relative;
+  border: 1px solid rgba(120, 240, 237, 0.2);
   border-radius: 20px;
-  background: linear-gradient(165deg, rgba(16, 24, 38, 0.88), rgba(8, 12, 20, 0.96));
+  background:
+    linear-gradient(168deg, rgba(18, 26, 41, 0.92), rgba(8, 12, 20, 0.97));
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   padding: 13px 16px 11px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 32px -18px rgba(0, 0, 0, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 32px -18px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(85, 221, 224, 0.04);
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 .chat-slack-composer:focus-within {
-  border-color: rgba(85, 221, 224, 0.58);
+  border-color: rgba(85, 221, 224, 0.6);
   box-shadow:
-    0 0 0 4px rgba(85, 221, 224, 0.12),
+    0 0 0 4px rgba(85, 221, 224, 0.13),
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 18px 36px -16px rgba(0, 0, 0, 0.85),
-    0 0 28px -14px rgba(85, 221, 224, 0.25);
+    0 0 30px -14px rgba(85, 221, 224, 0.32);
 }
-.chat-slack-composer .chat-textarea {
+.chat-composer-input-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.chat-composer-lead-icon {
+  flex-shrink: 0;
+  margin-top: 8px;
+  color: rgba(120, 240, 237, 0.5);
+}
+.chat-slack-composer .chat-slack-textarea {
   width: 100%;
   min-height: 44px;
   max-height: 140px;
@@ -7418,20 +7433,91 @@ button.ll-rhythm-day:hover:not(:disabled) {
   font-family: var(--font);
   font-size: 14.5px;
   line-height: 1.52;
-  padding: 4px 2px 6px !important;
+  padding: 6px 2px 6px !important;
   outline: none;
   resize: none;
 }
-.chat-slack-composer .chat-textarea::placeholder {
-  color: rgba(203, 213, 225, 0.42);
+.chat-slack-composer .chat-slack-textarea::placeholder {
+  color: rgba(203, 213, 225, 0.44);
 }
 .chat-composer-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 8px;
+  padding-top: 9px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.chat-composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chat-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(120, 240, 237, 0.24);
+  background:
+    linear-gradient(160deg, rgba(120, 240, 237, 0.09), rgba(20, 30, 46, 0.72));
+  color: var(--aqua-2);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.chat-tool-btn svg {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+.chat-tool-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(120, 240, 237, 0.55);
+  background:
+    linear-gradient(160deg, rgba(120, 240, 237, 0.17), rgba(22, 34, 52, 0.86));
+  color: var(--aqua);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 16px -8px rgba(85, 221, 224, 0.45);
+}
+.chat-tool-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+.chat-tool-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px rgba(85, 221, 224, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.chat-tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.chat-send-btn {
+  border-radius: 999px;
+  padding-inline: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 20px -10px rgba(85, 221, 224, 0.5);
+}
+.chat-send-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px -10px rgba(85, 221, 224, 0.62);
 }
 .chat-edit-box {
   margin-top: 4px;
@@ -10935,3 +11021,433 @@ html[data-motion='quiet'] .ll-spotlight-aura {
 }
 
 
+
+/* ══════════════════════════════════════════════════════════════════
+   FINAL POLISH 2.0 — kontrollcentral, kalendergate, teammål 100,
+   Coach-orb & diskreta WOW-mikroeffekter (allt CSS-only, noll WebGL)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ---- Dash section heads ---- */
+.dash-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 2px 0 8px;
+}
+.dash-kpi-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1020px) {
+  .dash-kpi-grid.three {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Julkalendern: kvällsgate (20:00 + sparade siffror) ---- */
+.ll-cal-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 30px 18px 26px;
+  gap: 2px;
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(120, 240, 237, 0.18);
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(85, 221, 224, 0.09), transparent 60%),
+    var(--panel);
+}
+.ll-cal-gate .ll-cal-lock-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--aqua-2);
+  border: 1px solid rgba(120, 240, 237, 0.26);
+  background: linear-gradient(160deg, rgba(120, 240, 237, 0.12), rgba(16, 24, 38, 0.7));
+  box-shadow: 0 10px 26px -12px rgba(85, 221, 224, 0.4);
+  margin-bottom: 10px;
+}
+.ll-cal-gate-conds {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 14px;
+  width: 100%;
+  max-width: 520px;
+}
+.ll-cal-gate-cond {
+  flex: 1 1 210px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--bd);
+  background: rgba(10, 15, 24, 0.55);
+  transition: border-color 180ms ease, background 180ms ease;
+}
+.ll-cal-gate-cond .ll-cal-gate-ic {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--bd-2);
+  background: rgba(16, 24, 38, 0.8);
+  color: var(--muted);
+}
+.ll-cal-gate-cond.done {
+  border-color: rgba(52, 211, 153, 0.38);
+  background: linear-gradient(160deg, rgba(52, 211, 153, 0.1), rgba(10, 15, 24, 0.6));
+}
+.ll-cal-gate-cond.done .ll-cal-gate-ic {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(52, 211, 153, 0.16);
+  color: var(--mint);
+}
+.ll-cal-gate-cond strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 680;
+  color: var(--tx);
+}
+.ll-cal-gate-cond .muted {
+  font-size: 11.8px;
+  line-height: 1.45;
+  display: block;
+  margin-top: 2px;
+}
+.ll-cal-countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 14px;
+}
+.ll-cal-countdown-lbl {
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ll-cal-countdown-clock {
+  font-size: 22px;
+  font-weight: 760;
+  letter-spacing: -0.01em;
+  color: var(--aqua-2);
+  font-variant-numeric: tabular-nums;
+}
+.ll-cal-cell.gated {
+  cursor: pointer;
+}
+.ll-cal-cell.gated .ll-cal-cell-muted {
+  color: var(--gold);
+}
+
+/* ---- Dashboard: rena KPI-kort ---- */
+.dash-kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 16px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--bd);
+  background: var(--panel);
+  box-shadow: var(--sh-card);
+  overflow: hidden;
+  transition: transform 190ms ease, border-color 190ms ease, box-shadow 190ms ease;
+}
+.dash-kpi-card::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 8%, rgba(120, 240, 237, 0.22) 50%, transparent 92%);
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.dash-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--bd-2);
+  box-shadow: 0 18px 38px -22px rgba(0, 0, 0, 0.8), 0 0 30px -20px rgba(85, 221, 224, 0.35);
+}
+.dash-kpi-card:hover::after {
+  opacity: 1;
+}
+.dash-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dash-kpi-label {
+  font-size: 10.6px;
+  font-weight: 740;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dash-kpi-value {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.dash-kpi-value strong {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  color: var(--tx);
+  line-height: 1;
+}
+.dash-kpi-value span {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+}
+.dash-kpi-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--tx-2);
+  line-height: 1.45;
+}
+.dash-kpi-bar {
+  margin-top: 2px;
+}
+.dash-kpi-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.ll-quick-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+  color: var(--aqua-2);
+  text-decoration: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  transition: color 160ms ease, gap 160ms ease;
+}
+.ll-quick-cta:hover {
+  color: var(--aqua);
+  gap: 8px;
+}
+.ll-quick-cta.as-btn {
+  font-family: var(--font);
+}
+
+/* ---- Teamets gemensamma 100-avtalsspår ---- */
+.team-goal-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  border: 1px solid rgba(120, 240, 237, 0.16);
+  background:
+    radial-gradient(130% 90% at 8% -20%, rgba(85, 221, 224, 0.08), transparent 55%),
+    var(--panel);
+  box-shadow: var(--sh-card);
+  overflow: hidden;
+}
+.team-goal-card.goal-hit {
+  border-color: rgba(52, 211, 153, 0.4);
+  background:
+    radial-gradient(130% 90% at 8% -20%, rgba(52, 211, 153, 0.12), transparent 55%),
+    var(--panel);
+}
+.team-goal-main {
+  min-width: 240px;
+  flex: 1 1 320px;
+}
+.team-goal-count {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 34px;
+  font-weight: 820;
+  letter-spacing: -0.03em;
+  color: var(--tx);
+  margin-top: 4px;
+  line-height: 1.05;
+}
+.team-goal-target {
+  font-size: 15px;
+  font-weight: 640;
+  color: var(--muted);
+}
+.team-goal-track {
+  margin-top: 10px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+.team-goal-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.75), rgba(120, 240, 237, 0.95) 60%, rgba(52, 211, 153, 0.9));
+  box-shadow: 0 0 14px -2px rgba(85, 221, 224, 0.5);
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.team-goal-card.goal-hit .team-goal-track > span {
+  background: linear-gradient(90deg, rgba(52, 211, 153, 0.85), rgba(110, 231, 183, 0.95));
+  box-shadow: 0 0 16px -2px rgba(52, 211, 153, 0.6);
+}
+.team-goal-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--tx-2);
+}
+.team-goal-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.team-goal-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 92px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: rgba(10, 15, 24, 0.5);
+}
+.team-goal-meta-item span {
+  font-size: 10.4px;
+  font-weight: 680;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.team-goal-meta-item strong {
+  font-size: 14.5px;
+  font-weight: 740;
+  color: var(--tx);
+}
+
+/* ---- Coach: ren CSS-orb (ersätter WebGL-prism) ---- */
+.ai-orb {
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.9) 0%, rgba(120, 240, 237, 0.55) 22%, rgba(34, 211, 238, 0.32) 44%, rgba(16, 24, 38, 0.2) 68%, rgba(8, 12, 20, 0.6) 100%);
+  box-shadow:
+    0 0 0 1px rgba(120, 240, 237, 0.24),
+    0 14px 40px -14px rgba(85, 221, 224, 0.55),
+    inset 0 -14px 28px -14px rgba(8, 12, 20, 0.9),
+    inset 0 8px 18px -8px rgba(255, 255, 255, 0.25);
+  animation: aiOrbFloat 7s ease-in-out infinite;
+}
+.ai-orb-core {
+  position: absolute;
+  inset: 26%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, rgba(255, 255, 255, 0.95), rgba(120, 240, 237, 0.4) 58%, transparent 78%);
+  filter: blur(0.4px);
+  animation: aiOrbPulse 4.5s ease-in-out infinite;
+}
+.ai-orb.is-thinking {
+  animation: aiOrbFloat 2.4s ease-in-out infinite;
+  box-shadow:
+    0 0 0 1px rgba(120, 240, 237, 0.4),
+    0 16px 44px -12px rgba(85, 221, 224, 0.7),
+    inset 0 -14px 28px -14px rgba(8, 12, 20, 0.9),
+    inset 0 8px 18px -8px rgba(255, 255, 255, 0.3);
+}
+.ai-orb.is-thinking .ai-orb-core {
+  animation: aiOrbPulse 1.2s ease-in-out infinite;
+}
+@keyframes aiOrbFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.015); }
+}
+@keyframes aiOrbPulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+.ai-coach-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--aqua);
+  box-shadow: 0 0 10px rgba(85, 221, 224, 0.8);
+  animation: aiOrbPulse 2.8s ease-in-out infinite;
+}
+.ai-model-tag {
+  font-size: 10.4px;
+  font-weight: 640;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+/* ---- WOW-mikroeffekt: glänsande teammålstext ---- */
+.shiny-text {
+  background: linear-gradient(100deg, var(--aqua-2) 15%, #ffffff 34%, var(--aqua) 52%, var(--aqua-2) 70%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shinySweep 4.6s linear infinite;
+}
+@keyframes shinySweep {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb,
+  .ai-orb-core,
+  .ai-coach-badge-dot,
+  .shiny-text {
+    animation: none !important;
+  }
+  .dash-kpi-card,
+  .chat-tool-btn,
+  .chat-send-btn,
+  .ll-quick-cta {
+    transition: none !important;
+  }
+  .dash-kpi-card:hover,
+  .chat-tool-btn:hover:not(:disabled),
+  .chat-send-btn:not(:disabled):hover {
+    transform: none;
+  }
+}

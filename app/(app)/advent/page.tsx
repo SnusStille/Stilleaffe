@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui';
 import { DailyMissionView, type MissionDashboardData } from '@/components/daily-mission-view';
 
 export default function JulkalendernPage() {
-  const { me, toast } = useApp();
+  const { me, data, toast, openRegister } = useApp();
   const [missionData, setMissionData] = useState<MissionDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -38,7 +38,7 @@ export default function JulkalendernPage() {
           </h1>
           <p className="ll-subtitle">
             {me.role === 'seller'
-              ? 'Öppna nästa arbetsdags lucka 1 dag i förväg för att se arbetstid, säljmål och fokusområde.'
+              ? 'Dagens lucka styr ditt dagsmål och dina dialtimmar. Nästa lucka låses upp kl 20:00 när dagens siffror är sparade.'
               : 'Varje vardagslucka låses upp automatiskt kl 10:00 svensk tid för både Fredland och Andreen.'}
           </p>
         </div>
@@ -50,7 +50,25 @@ export default function JulkalendernPage() {
           <Skeleton height={240} />
         </div>
       ) : missionData ? (
-        <DailyMissionView data={missionData} onReload={load} toast={toast} />
+        <DailyMissionView
+          data={missionData}
+          onReload={load}
+          toast={toast}
+          onRegisterToday={
+            me.role === 'seller'
+              ? () =>
+                  openRegister({
+                    date: data?.now?.slice(0, 10) || missionData.stockholmNow.isoDate,
+                    entry:
+                      (data?.myEntries || []).find(
+                        (e) =>
+                          e.entry_date ===
+                          (data?.now?.slice(0, 10) || missionData.stockholmNow.isoDate),
+                      ) || null,
+                  })
+              : undefined
+          }
+        />
       ) : (
         <div className="card">
           <h2 style={{ fontSize: 17, fontWeight: 650 }}>Kunde inte läsa Julkalendern</h2>

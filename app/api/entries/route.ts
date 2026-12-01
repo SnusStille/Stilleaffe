@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { admin } from '@/lib/secrets';
 import { sessionFromRequest } from '@/lib/auth';
-import { todayISO } from '@/lib/calc';
+import { resolveServerNow, stockholmNowParts } from '@/lib/mission';
 import { notifySaleRegisteredInChat } from '@/lib/chat-ai';
 import { mergeHourlyBucket, stockholmHourFromIso } from '@/lib/herobase';
 
@@ -57,6 +57,9 @@ async function handle(req: Request) {
   const session = sessionFromRequest(req);
   if (!session) return err('Inte inloggad', 401);
   if (session.username === 'kvist') return err('Ditt konto är inaktiverat.', 403);
+  // Serverns datum (Europe/Stockholm). I testläge (LL_TEST_CLOCK=1) respekteras
+  // x-ll-test-now så E2E kan simulera dagar — aldrig aktivt i produktion.
+  const serverToday = stockholmNowParts(resolveServerNow(req)).isoDate;
   if (session.role !== 'seller') return err('Bara säljaren kan ändra sina registreringar.', 403);
 
   let b: any;
@@ -87,7 +90,7 @@ async function handle(req: Request) {
     const avgCallMinutes = optionalMoney(b.avg_call_minutes);
 
     if (!validDate(entry_date)) return err('Ogiltigt datum.');
-    if (entry_date > todayISO()) return err('Du kan inte registrera försäljning för ett framtidsdatum.');
+    if (entry_date > serverToday) return err('Du kan inte registrera försäljning för ett framtidsdatum.');
     if (!Number.isInteger(sales) || sales < 0) return err('Antal sälj måste vara ett heltal ≥ 0.');
     if (!Number.isFinite(tb) || tb < 0) return err('TB måste vara ett tal ≥ 0.');
     if (hours != null && !(hours >= 0 && hours <= 24)) return err('Timmar måste vara mellan 0 och 24.');
@@ -143,7 +146,7 @@ async function handle(req: Request) {
     else if (existed.data && 'avg_call_minutes' in existed.data) values.avg_call_minutes = existed.data.avg_call_minutes;
 
     // Record real-time Stockholm hour bucket when seller uses "+1 sälj" for today
-    if (b.record_hour === true && entry_date === todayISO()) {
+    if (b.record_hour === true && entry_date === serverToday) {
       const deltaSales = Math.max(0, sales - Number(existed.data?.sales || 0));
       if (deltaSales > 0) {
         const hour = stockholmHourFromIso(new Date().toISOString());

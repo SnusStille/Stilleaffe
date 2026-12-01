@@ -1,5 +1,6 @@
 import type { AuthUser, Goals, MonthlyGoalRow, ResolvedMonthGoals, ResolvedMonthlyTarget } from './types';
 import { DEFAULT_GOALS } from './calc';
+import { TEAM_MONTH_SALES_TARGET } from './team-goal';
 
 export function isValidMonthKey(monthKey: unknown): monthKey is string {
   return typeof monthKey === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey);
@@ -89,14 +90,16 @@ export function resolveMonthGoals(
     };
   }
 
-  const sumSales = sellers.reduce((acc, s) => acc + (personal[s.username]?.sales_target ?? 0), 0);
   const sumTb = sellers.reduce((acc, s) => acc + (personal[s.username]?.tb_target ?? 0), 0);
   const hasAnyPlanned = sellers.some((s) => personal[s.username]?.planned_hours != null);
   const sumPlanned = sellers.reduce((acc, s) => acc + (personal[s.username]?.planned_hours ?? 0), 0);
+  // Teamets avtalsmål är ett separat gemensamt mått (standard 100 avtal/månad) —
+  // det härleds aldrig från personliga mål. Chefer kan alltid sätta en explicit
+  // team-rad via Team → Teammål, och den vinner då över standardmålet.
   return {
     month_key: monthKey,
     team: {
-      sales_target: sumSales || DEFAULT_GOALS.monthly_sales,
+      sales_target: TEAM_MONTH_SALES_TARGET,
       tb_target: sumTb || DEFAULT_GOALS.monthly_tb,
       planned_hours: hasAnyPlanned ? Math.round(sumPlanned * 10) / 10 : null,
       goal_note: '',

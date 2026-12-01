@@ -51,18 +51,28 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if a
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not any(t['username']=='kvist' for t in d['team']) else 1)"; check "kvist not in active team list" $?
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
-echo "== Platinum 13 pages render for stille (plus /mission & /ai-coach redirects) =="
+echo "== Platinum 13 pages render for stille (plus /mission redirect & /ai-coach Coach page) =="
 for p in / /radar /month /goals /stats /history /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
-C=$(code "$STILLE" /ai-coach); check "GET /ai-coach → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+C=$(code "$STILLE" /ai-coach); check "GET /ai-coach (Coach) → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"
 
-echo "== Julkalendern RBAC, Click-to-Open & Cron Security =="
+echo "== Julkalendern RBAC, Kvällsgate (20:00 + sparade siffror), Click-to-Open & Cron Security =="
+# 1) Utan registrerade siffror är nästa lucka maskerad — tydlig gate-data exponeras
 DM_S=$(api "$STILLE" GET /api/advent)
-echo "$DM_S" | python3 -c "import json,sys; d=json.load(sys.stdin); m=d.get('missionData',{}); sys.exit(0 if m.get('viewerRole')=='seller' and m.get('admin') is None and m.get('primaryMission',{}).get('revealed') is True else 1)"; check "Seller /api/advent returns revealed next-workday mission and null admin" $?
+echo "$DM_S" | python3 -c "import json,sys; d=json.load(sys.stdin); m=d.get('missionData',{}); nd=m.get('nextDoor') or {}; sys.exit(0 if m.get('viewerRole')=='seller' and m.get('admin') is None and nd.get('unlocked') is False and nd.get('entryRegistered') is False else 1)"; check "Seller /api/advent: next door locked without saved entry" $?
+# 2) Öppningsförsök utan registrering nekas med tydlig förklaring
 PDATE=$(echo "$DM_S" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('missionData',{}).get('primaryDate',''))")
-DM_OPEN=$(api "$STILLE" POST /api/advent "{\"action\":\"open_mission\",\"missionDate\":\"$PDATE\"}")
-echo "$DM_OPEN" | grep -q '"ok":true'; check "Seller can open tomorrow Julkalender door (open_mission)" $?
-DM_S2=$(api "$STILLE" GET /api/advent)
+DM_BLOCKED=$(api "$STILLE" POST /api/advent "{\"action\":\"open_mission\",\"missionDate\":\"$PDATE\"}")
+echo "$DM_BLOCKED" | grep -q 'Registrera'; check "Open blocked without registration (clear reason)" $? "$DM_BLOCKED"
+# 3) Registrera dagens siffror → sedan simulerad tid 21:00 (LL_TEST_CLOCK) → lucka öppnas direkt
+TODAY=$(date +%F)
+ENT=$(api "$STILLE" POST /api/entries "{\"action\":\"upsert\",\"entry_date\":\"$TODAY\",\"sales\":4,\"tb_sek\":2000,\"calls\":40,\"hours\":6}")
+echo "$ENT" | grep -q '"ok":true'; check "Register today's sales ok" $? "$ENT"
+DM_EVENING=$(curl -s "$BASE/api/advent" -H "cookie: ll_session=$STILLE" -H "x-ll-test-now: ${TODAY}T21:00:00+01:00")
+echo "$DM_EVENING" | python3 -c "import json,sys; d=json.load(sys.stdin); m=d.get('missionData',{}); nd=m.get('nextDoor') or {}; sys.exit(0 if nd.get('unlocked') is True and nd.get('entryRegistered') is True and nd.get('timeReached') is True and m.get('primaryMission',{}).get('revealed') is True else 1)"; check "At 21:00 with saved entry next door is revealed & unlocked" $?
+DM_OPEN=$(curl -s -X POST "$BASE/api/advent" -H "cookie: ll_session=$STILLE" -H 'content-type: application/json' -H "x-ll-test-now: ${TODAY}T21:00:00+01:00" --data "{\"action\":\"open_mission\",\"missionDate\":\"$PDATE\"}")
+echo "$DM_OPEN" | grep -q '"ok":true'; check "Seller can open tomorrow Julkalender door (open_mission)" $? "$DM_OPEN"
+DM_S2=$(curl -s "$BASE/api/advent" -H "cookie: ll_session=$STILLE" -H "x-ll-test-now: ${TODAY}T21:00:00+01:00")
 echo "$DM_S2" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('missionData',{}).get('primaryMission',{}).get('openedBySellerAt') else 1)"; check "Julkalendern openedBySellerAt persists on reload" $?
 DM_S_EDIT=$(api "$STILLE" POST /api/advent '{"action":"update_mission","missionDate":"2026-12-03","workHours":5,"salesTarget":3,"focusKey":"avslut"}')
 echo "$DM_S_EDIT" | grep -q 'Endast chefer'; check "Seller cannot modify Julkalendern (403)" $?
@@ -141,7 +151,7 @@ F=$(cookie_of fredland 'FredlandTest2026!')
 [ -n "$F" ]; check "fredland login ok" $?
 R=$(api "$F" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "fredland cannot write entries (403)" $?
 for p in / /radar /month /stats /history /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
-C=$(code "$F" /ai-coach); check "manager GET /ai-coach → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
+C=$(code "$F" /ai-coach); check "manager GET /ai-coach (Coach) → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"
 
 echo "== logout =="
 LO=$(curl -s -i -X POST "$BASE/api/logout" -H "cookie: ll_session=$STILLE"); echo "$LO" | grep -qi 'll_session=;'; check "logout clears cookie" $?

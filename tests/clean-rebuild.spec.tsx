@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AppProvider } from '@/components/app-provider';
 import { parseSpotifyEmbedUrl } from '@/lib/spotify-embed';
-import { todayISO } from '@/lib/calc';
+import { currentMonthKey, todayISO } from '@/lib/calc';
 
 const ME = { username: 'stille', display_name: 'Stille', role: 'seller' as const };
 const GOALS = {
@@ -53,9 +53,10 @@ describe('Spotify Official Embed parser', () => {
 });
 
 describe('Clean Rebuild UI & Workflow Invariants', () => {
-  it('/ai-coach route redirects cleanly to /tools after AI Coach removal', async () => {
-    const { default: RemovedAiCoachRedirect } = await import('@/app/(app)/ai-coach/page');
-    expect(() => RemovedAiCoachRedirect()).toThrow(/NEXT_REDIRECT/);
+  it('/ai-coach renders the restored Coach page (client component)', async () => {
+    const { default: AiCoachPage } = await import('@/app/(app)/ai-coach/page');
+    expect(typeof AiCoachPage).toBe('function');
+    expect(AiCoachPage.name).toBe('AiCoachPage');
   });
 
   it('TeamChat supports inline edit, older message pagination, Dela status & Takt', async () => {
@@ -178,7 +179,11 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
   });
 
   it('GoalsPage isolates non-current month edits so current month baseline is never overwritten', async () => {
-    const today = '2026-11-20';
+    const today = todayISO();
+    const curMonth = currentMonthKey();
+    // Nästa månad (aldrig den aktuella) — beräknas från sidans riktiga klocka
+    const [y, m] = curMonth.split('-').map(Number);
+    const futureMonth = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
     const { default: GoalsPage } = await import('@/app/(app)/goals/page');
     const calls: { url: string; body: any }[] = [];
 
@@ -195,7 +200,7 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
             me: ME,
             team: [{ username: 'stille', display_name: 'Stille', role: 'seller', goals: GOALS, entries: [] }],
             myEntries: [],
-            monthlyGoals: [{ month_key: '2026-11', scope: 'personal', username: 'stille', sales_target: 140, tb_target: 60000 }],
+            monthlyGoals: [{ month_key: curMonth, scope: 'personal', username: 'stille', sales_target: 140, tb_target: 60000 }],
             activity: [],
             dailyFocusToday: null,
             now: today,
@@ -207,9 +212,9 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
     const view = render(<AppProvider user={ME}><GoalsPage /></AppProvider>);
     await waitFor(() => expect(view.container.querySelector('select[aria-label="Välj månad för mål"]')).toBeTruthy());
 
-    // Switch to December 2026
+    // Switch to the next (non-current) month
     const monthSelect = view.container.querySelector('select[aria-label="Välj månad för mål"]') as HTMLSelectElement;
-    fireEvent.change(monthSelect, { target: { value: '2026-12' } });
+    fireEvent.change(monthSelect, { target: { value: futureMonth } });
 
     const monthSalesInput = view.container.querySelector('#goal-month-sales') as HTMLInputElement;
     fireEvent.change(monthSalesInput, { target: { value: '185' } });
@@ -220,8 +225,10 @@ describe('Clean Rebuild UI & Workflow Invariants', () => {
 
     const monthlyPost = calls.find((c) => c.url === '/api/monthly-goals')?.body;
     const baselinePost = calls.find((c) => c.url === '/api/goals')?.body;
-    expect(monthlyPost?.month_key).toBe('2026-12');
+    expect(monthlyPost?.month_key).toBe(futureMonth);
     expect(monthlyPost?.sales_target).toBe(185);
+    // Baseline (user_goals) ska aldrig skrivas över av icke-aktuella månader —
+    // den speglar aktuella månadens personliga mål (140), aldrig det redigerade värdet
     expect(baselinePost?.monthly_sales).toBe(140);
   });
 });
