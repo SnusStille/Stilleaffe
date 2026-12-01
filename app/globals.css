@@ -13269,3 +13269,72 @@ table thead th {
 }
 .ll-radio-companion svg { flex: none; margin-top: 2px; }
 .ll-radio-companion.on { color: var(--aqua-2, #8cf2ed); }
+
+/* ============================================================================
+   SÄLJSTRATEGIER 4.0 — premium-polish: sektionsnummer, rytm, övergångar
+   ============================================================================ */
+
+/* Numrerade sektionsrubriker — siffran som accent-element */
+.script-section-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.script-section-heading .sec-num {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--aqua-2, #8cf2ed);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tydlig sektionsrytm — diskret skiljelinje + generös luft */
+.script-body .script-section + .script-section {
+  border-top: 1px solid rgba(226, 236, 242, 0.055);
+  padding-top: 20px;
+}
+
+/* Mjuk vyövergång när innehåll byts — aldrig i reduced motion */
+@keyframes llViewIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .manus-hub > .card,
+  .manus-hub > .content-nav + .card,
+  .konk-bank,
+  .konk-detail,
+  .objections-home,
+  .strategies-page > .card {
+    animation: llViewIn 0.22s ease both;
+  }
+}
+
+/* Tjänstekort — lätt lyft vid hover, markerad aktiv kant */
+.svc-card { transition: border-color 140ms ease, background 140ms ease, transform 140ms ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .svc-card:hover { transform: translateY(-1px); }
+}
+.svc-card.on { box-shadow: inset 0 0 0 1px rgba(94, 230, 224, 0.18); }
+
+/* Manuskortets header följer med vid scroll på stora skärmar —
+   Redigera/Kopiera är alltid nära till hands under ett samtal */
+@media (min-width: 761px) {
+  .script-card-head {
+    position: sticky;
+    top: 10px;
+    z-index: 6;
+    background: rgba(9, 13, 19, 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 8px 10px 12px;
+    margin: -8px -10px 10px;
+  }
+}
+
+/* Tomma lägen — centrerade och lugna */
+.script-empty {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 26px 6px 10px;
+}

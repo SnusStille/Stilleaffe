@@ -319,6 +319,10 @@ describe('Säljstrategier — rendering', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Grunden'));
     const headings = [...view.container.querySelectorAll('.script-section-heading')].map((h) => h.textContent);
     expect(headings).toContain('01. Inledning');
+    // Premiumrubriker: siffran renderas som accent-element men texten är intakt
+    const first = view.container.querySelector('.script-section-heading')!;
+    expect(first.querySelector('.sec-num')!.textContent).toBe('01.');
+    expect(first.textContent).toBe('01. Inledning');
     expect(headings).toContain('07. Paket och pris');
     expect(headings).toContain('10. Inspelning');
     const strongs = [...view.container.querySelectorAll('.script-body strong')].map((s) => s.textContent);
