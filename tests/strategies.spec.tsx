@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
 import {
+  BOLAGSKOLLEN_SCRIPT,
+  CONTENT_VIEWS,
   GRUNDEN_SCRIPT,
   INVANDNINGAR_SCRIPT,
   KONK_SCRIPT,
   LOOP_SCRIPT,
   MANUS_SCRIPT,
   SERVICES,
+  SERVICE_CONTENT,
   STORY_SCRIPT,
-  STRATEGY_TABS,
   alternativesToMarkdown,
   groupToPlainText,
   markdownToAlternatives,
@@ -67,8 +69,35 @@ afterEach(() => {
 });
 
 describe('Säljstrategier — manusdata', () => {
-  it('exakt fem flikar i rätt ordning', () => {
-    expect(STRATEGY_TABS.map((t) => t.label)).toEqual(['Manus', 'Loop', 'Story telling', 'Konk', 'Invändningar']);
+  it('nav-modellen: tjänst → innehåll, med rätt material per tjänst', () => {
+    expect(CONTENT_VIEWS.map((t) => t.label)).toEqual(['Manus', 'Loop', 'Story telling', 'Konk', 'Invändningar']);
+    // Konsumentkollen har allt material; Brand/Bolag har Manus + Konk
+    expect(SERVICE_CONTENT.konsumentkollen).toEqual(['manus', 'loop', 'storytelling', 'invandningar', 'konk']);
+    expect(SERVICE_CONTENT.brandkollen).toEqual(['manus', 'konk']);
+    expect(SERVICE_CONTENT.bolagskollen).toEqual(['manus', 'konk']);
+  });
+
+  it('Bolagskollen-manuset: åtta avsnitt, verifierade funktioner, ärlig prisplatshållare', () => {
+    const plain = scriptToPlainText(BOLAGSKOLLEN_SCRIPT);
+    expect(BOLAGSKOLLEN_SCRIPT.sections.length).toBe(8);
+    for (const h of [
+      '01. Inledning', '02. Skapa förståelse', '03. Undersök företagets situation',
+      '04. Skapa ett konkret behov', '05. Presentera Bolagskollen', '06. Förklara värdet',
+      '07. Pris och erbjudande', '08. Sammanfattning och avslut',
+    ]) {
+      expect(plain).toContain(h);
+    }
+    // Verifierade funktioner från vipo.se/bolagskollen
+    expect(plain).toContain('Bolagsverket, Kronofogden, Tingsrätt, SPAR och PoIT');
+    expect(plain).toContain('upp till 50 externa företag');
+    expect(plain).toContain('juridisk assistans upp till 25 timmar');
+    expect(plain).toContain('spärrservice');
+    // Inget påhittat pris — uttrycklig platshållare
+    expect(plain).toContain('Platshållare');
+    expect(plain).not.toMatch(/\d+ kr/);
+    const notes = BOLAGSKOLLEN_SCRIPT.notes?.join(' ') ?? '';
+    expect(notes).toContain('vipo.se/bolagskollen');
+    expect(plain).not.toContain('**');
   });
 
   it('Säljstrategier finns i VERKTYG-sektionen i navigationen', () => {
@@ -142,7 +171,7 @@ describe('Säljstrategier — manusdata', () => {
     // Stille – Lugn är samma script-objekt som alltid (id oförändrat → historik bevarad)
     expect(kons.scripts[1].id).toBe('manus-id-skydd');
     expect(SERVICES.find((s) => s.id === 'brandkollen')!.scripts[0].title).toBe('Brandkollen');
-    expect(SERVICES.find((s) => s.id === 'bolagskollen')!.scripts).toEqual([]);
+    expect(SERVICES.find((s) => s.id === 'bolagskollen')!.scripts[0].title).toBe('Bolagskollen');
   });
 
   it('Manus — ID-skydd: sju sektioner, exakt text', () => {
@@ -319,21 +348,17 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).toContain('01. Skapa igenkänning');
 
     fireEvent.click(view.getByRole('button', { name: 'Konk' }));
-    expect(view.container.textContent).toContain('Slå upp bolaget kunden nämner');
-    // Startsidan visar tre kategorikort — inga bolagsnamn öppet
-    expect(view.getByRole('button', { name: /Konsumentkollen/ })).toBeDefined();
-    expect(view.getByRole('button', { name: /Brandkollen/ })).toBeDefined();
-    expect(view.getByRole('button', { name: /Bolagskollen/ })).toBeDefined();
-    expect(view.container.textContent).not.toContain('mySafety Försäkringar');
-    // Kategori → listan; bytarmanuset ligger kvar som egen post
-    fireEvent.click(view.getByRole('button', { name: /Konsumentkollen/ }));
+    // Konk öppnar direkt i tjänstens kategori (Konsumentkollen → ID-skydd)
     expect(view.container.textContent).toContain('mySafety Försäkringar');
+    // Bytarmanuset ligger kvar som egen post och öppnas i manusvyn
     fireEvent.click(view.getByRole('button', { name: /Manus: Byte från Mysafety/ }));
     expect(view.container.textContent).toContain('Samma typ av tjänst');
     fireEvent.click(view.getByRole('button', { name: /Till konkurrentbanken/ }));
     expect(view.container.textContent).toContain('mySafety Försäkringar');
+    // "Alla kategorier" → startsidan med tre kategorikort
     fireEvent.click(view.getByRole('button', { name: /Alla kategorier/ }));
     expect(view.container.textContent).toContain('Slå upp bolaget kunden nämner');
+    expect(view.container.textContent).not.toContain('mySafety Försäkringar');
 
     fireEvent.click(view.getByRole('button', { name: 'Invändningar' }));
     // Menyn visar de fyra invändningarna som klickbara val
@@ -398,11 +423,10 @@ describe('Säljstrategier — rendering', () => {
     );
     await waitFor(() => expect(view.container.textContent).toContain('Grunden'));
 
-    // Exakt tre tjänster i väljaren — "ID-skydd" finns inte längre som egen rubrik
-    const tabs = view.container.querySelectorAll('.service-tab');
+    // Exakt tre tjänstekort — "ID-skydd" finns inte längre som egen rubrik
+    const tabs = view.container.querySelectorAll('.svc-card');
     expect(tabs.length).toBe(3);
-    expect([...tabs].map((t) => t.textContent)).toEqual(['Konsumentkollen', 'Brandkollen', 'Bolagskollen']);
-    expect(view.container.querySelectorAll('.service-tab').length).toBe(3);
+    expect([...tabs].map((t) => t.querySelector('strong')!.textContent)).toEqual(['Konsumentkollen', 'Brandkollen', 'Bolagskollen']);
 
     // Konsumentkollen (förvald) visar de fyra ID-skyddsmanusen + Grunden som aktivt
     for (const t of ['Grunden', 'Stille – Lugn', 'Stille – Damp', 'Stille – Pappa']) {
@@ -421,9 +445,12 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).not.toContain('Tjena (kundens namn)');
     expect(view.container.textContent).not.toContain('ELLEHUR?');
 
-    // Bolagskollen visar diskret tom vy
+    // Bolagskollen har nu sitt eget manus (verifierad faktagrund, prisplatshållare)
     fireEvent.click(view.getByRole('button', { name: 'Bolagskollen' }));
-    expect(view.container.textContent).toContain('Inga manus tillagda ännu.');
+    expect(view.container.textContent).toContain('01. Inledning');
+    expect(view.container.textContent).toContain('Bolagsverket, Kronofogden, Tingsrätt, SPAR och PoIT');
+    expect(view.container.textContent).toContain('Platshållare');
+    expect(view.container.textContent).not.toContain('ELLEHUR?');
   });
 
   it('manusväljaren: fyra Konsumentkollen-manus, separata och isolerade ändringar', async () => {
@@ -479,15 +506,16 @@ describe('Säljstrategier — rendering', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Grunden'));
     fireEvent.click(view.getByRole('button', { name: 'Konk' }));
 
-    // Startsidan: tre kategorier, inga bolagsnamn öppet
-    expect(view.container.textContent).toContain('Slå upp bolaget kunden nämner');
+    // Konk öppnar tjänstens kategori (Konsumentkollen → ID-skydd-bolag)
+    expect(view.container.textContent).toContain('mySafety Försäkringar');
     expect(view.container.textContent).not.toContain('Verisure');
 
-    // Sök "verisure" → bara relevant träff
+    // Sök "verisure" → sökningen går över alla kategorier, bara relevant träff
     const search = view.getByRole('searchbox', { name: /Sök i konkurrentbanken/ });
     fireEvent.change(search, { target: { value: 'verisure' } });
     expect(view.container.textContent).toContain('Verisure');
     expect(view.container.textContent).not.toContain('UC Håll Koll');
+    expect(view.container.textContent).not.toContain('mySafety Försäkringar');
 
     // Detaljvy: styrkor, begränsningar, att känna till, källor
     fireEvent.click(view.getByRole('button', { name: /Verisure/ }));
@@ -509,9 +537,13 @@ describe('Säljstrategier — rendering', () => {
     fireEvent.change(view.getByRole('searchbox', { name: /Sök i konkurrentbanken/ }), { target: { value: 'keycode' } });
     expect(view.container.textContent).toContain('Key Code Security');
 
-    // Rensa → kategorikorten tillbaka; välj Bolagskollen
+    // Rensa → tillbaka i tjänstens kategori; "Alla kategorier" → startsidan
     fireEvent.change(view.getByRole('searchbox', { name: /Sök i konkurrentbanken/ }), { target: { value: '' } });
-    fireEvent.click(view.getByRole('button', { name: /Bolagskollen/ }));
+    expect(view.container.textContent).toContain('mySafety Försäkringar');
+    fireEvent.click(view.getByRole('button', { name: /Alla kategorier/ }));
+    // Kategorikortet (inte tjänstekortet) — scopa till konkurrentbankens grid
+    const catGrid = view.container.querySelector('.konk-cat-grid')!;
+    fireEvent.click(within(catGrid as HTMLElement).getByRole('button', { name: /Bolagskollen/ }));
     expect(view.container.textContent).toContain('UC Håll Koll');
     expect(view.container.textContent).not.toContain('Verisure');
 

@@ -59,12 +59,15 @@ export function Editor({
   setDraft,
   onSave,
   onCancel,
+  dirty = false,
   ariaLabel,
 }: {
   draft: string;
   setDraft: (v: string) => void;
   onSave: () => void;
   onCancel: () => void;
+  /** true = utkastet skiljer sig från originalet (visas + skyddar mot mistag) */
+  dirty?: boolean;
   ariaLabel: string;
 }) {
   return (
@@ -81,7 +84,12 @@ export function Editor({
         <span className="muted" style={{ fontSize: 11.5 }}>
           ## rubrik = ny sektion · ### underrubrik = alternativ · **dubbel asterisk** = fet · blankrad = nytt stycke
         </span>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+          {dirty && (
+            <span className="manus-dirty" role="status">
+              <span className="live-dot gold" aria-hidden="true" /> Osparade ändringar
+            </span>
+          )}
           <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
             Avbryt
           </button>
@@ -100,6 +108,7 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
   const [override, setOverride] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [initialDraft, setInitialDraft] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -110,10 +119,29 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
   const plainText = useMemo(() => scriptToPlainText(script), [script]);
   const isCustomized = override != null;
   const isEmpty = !script.sections.some((s) => s.blocks.length > 0);
+  const dirty = editing && draft !== initialDraft;
+
+  // Skydda osparade ändringar om sidan laddas om/stängs mitt i redigering
+  useEffect(() => {
+    if (!dirty || typeof window === 'undefined') return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
 
   function startEdit() {
-    setDraft(sectionsToMarkdown(script.sections));
+    const md = sectionsToMarkdown(script.sections);
+    setDraft(md);
+    setInitialDraft(md);
     setEditing(true);
+  }
+
+  function cancelEdit() {
+    if (dirty && !window.confirm('Du har osparade ändringar — kassera dem?')) return;
+    setEditing(false);
+    setDraft('');
   }
 
   function saveEdit() {
@@ -192,7 +220,7 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
                 {copied ? 'Kopierat' : 'Kopiera manus'}
               </button>
             )}
-            <button type="button" className="btn btn-xs btn-primary" onClick={startEdit}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={startEdit}>
               <Icon name="edit" size={13} /> Redigera
             </button>
           </div>
@@ -200,7 +228,7 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
       </div>
 
       {editing ? (
-        <Editor draft={draft} setDraft={setDraft} onSave={saveEdit} onCancel={() => { setEditing(false); setDraft(''); }} ariaLabel={`Redigera ${script.title}`} />
+        <Editor draft={draft} setDraft={setDraft} onSave={saveEdit} onCancel={cancelEdit} dirty={dirty} ariaLabel={`Redigera ${script.title}`} />
       ) : isEmpty ? (
         <div className="script-empty">
           <Icon name="edit" size={18} />
