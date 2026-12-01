@@ -32,13 +32,14 @@ import {
  * så ändringar aldrig kan skriva över ett annat manus.
  * ------------------------------------------------------------------ */
 function ManusHub() {
-  const [serviceId, setServiceId] = useState<ServiceId>('id-skydd');
+  const [serviceId, setServiceId] = useState<ServiceId>('konsumentkollen');
 
   // Deep link: ?service=brandkollen
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const q = (new URLSearchParams(window.location.search).get('service') || '') as ServiceId;
-    if (SERVICES.some((s) => s.id === q)) setServiceId(q);
+    let q = new URLSearchParams(window.location.search).get('service') || '';
+    if (q === 'id-skydd') q = 'konsumentkollen'; // gamla länkar — Konsumentkollen ÄR ID-skyddet
+    if (SERVICES.some((s) => s.id === q)) setServiceId(q as ServiceId);
   }, []);
 
   const service = SERVICES.find((s) => s.id === serviceId) ?? SERVICES[0];
@@ -110,7 +111,7 @@ function ManusHub() {
             <p>
               <strong>Inga manus tillagda ännu.</strong> Strukturen är klar — när manuset är
               fastställt läggs det till här med samma redigering, sparning och kopiering som för
-              ID-skydd.
+              Konsumentkollen.
             </p>
           </div>
         </article>

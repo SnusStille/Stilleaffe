@@ -8,6 +8,8 @@ import {
 describe('Konkurrentbank — dataintegritet', () => {
   it('alla tre kategorier finns och har profiler', () => {
     expect(COMPETITOR_CATEGORIES.map((c) => c.id)).toEqual(['id-skydd', 'brand', 'bolag']);
+    // Kategorierna speglar våra tjänster — Konsumentkollen ÄR vårt ID-skydd
+    expect(COMPETITOR_CATEGORIES.map((c) => c.label)).toEqual(['Konsumentkollen', 'Brandkollen', 'Bolagskollen']);
     for (const cat of COMPETITOR_CATEGORIES) {
       expect(COMPETITORS.filter((c) => c.category === cat.id).length).toBeGreaterThanOrEqual(5);
     }
@@ -48,6 +50,18 @@ describe('Konkurrentbank — dataintegritet', () => {
     expect(searchCompetitors('bolagskapning', 'alla').map((c) => c.id)).toContain('uc-hall-koll');
     expect(searchCompetitors('finnsintexyz', 'alla')).toEqual([]);
     expect(searchCompetitors('', 'bolag').every((c) => c.category === 'bolag')).toBe(true);
+  });
+
+  it('grundmanusets motfråge-bolag finns: Riksskydd, Sinfrid, Keycode, Svensk Säkerhetstjänst', () => {
+    // Grunden-manuset nämner dessa — de MÅSTE gå att slå upp under samtalet
+    expect(searchCompetitors('riksskydd', 'alla').map((c) => c.id)).toContain('riksskydd');
+    expect(searchCompetitors('sinfrid', 'alla').map((c) => c.id)).toContain('sinfrid');
+    expect(searchCompetitors('keycode', 'alla').map((c) => c.id)).toContain('keycode');
+    expect(searchCompetitors('svensk säkerhetstjänst', 'alla').map((c) => c.id)).toContain('sst');
+    // Alla fyra hör hemma under Konsumentkollen (id-skydd-kategorin)
+    for (const id of ['riksskydd', 'sinfrid', 'keycode', 'sst']) {
+      expect(COMPETITORS.find((c) => c.id === id)!.category).toBe('id-skydd');
+    }
   });
 
   it('Bevakia är ärligt markerad som overifierad — inget påhittat innehåll', () => {

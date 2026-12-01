@@ -12,12 +12,14 @@
  * Gissa aldrig ett pris — saknas pris: "Inte offentligt publicerat".
  * ------------------------------------------------------------------ */
 
+/* Kategorierna speglar våra tre tjänster — Konsumentkollen ÄR vårt
+ * ID-skydd, därför heter kategorin Konsumentkollen (inte ID-skydd). */
 export type CompetitorCategory = 'id-skydd' | 'brand' | 'bolag';
 
-export const COMPETITOR_CATEGORIES: { id: CompetitorCategory; label: string }[] = [
-  { id: 'id-skydd', label: 'ID-skydd & bedrägeriskydd' },
-  { id: 'brand', label: 'Brandlarm & brandsäkerhet' },
-  { id: 'bolag', label: 'Bolagsbevakning & företagsskydd' },
+export const COMPETITOR_CATEGORIES: { id: CompetitorCategory; label: string; sub: string }[] = [
+  { id: 'id-skydd', label: 'Konsumentkollen', sub: 'ID-skydd & bedrägeriskydd' },
+  { id: 'brand', label: 'Brandkollen', sub: 'Brandlarm & brandsäkerhet' },
+  { id: 'bolag', label: 'Bolagskollen', sub: 'Bolagsbevakning & företagsskydd' },
 ];
 
 export type CompetitorSource = {
@@ -1099,6 +1101,266 @@ export const COMPETITORS: Competitor[] = [
     ],
     sources: [
       { label: 'allabolag.se — Bevakia AB (extern)', url: 'https://www.allabolag.se/befattningshavare/bevakia-ab/kista/bevakningsf%C3%B6retag/2KGWNAXI5YCZJ', kind: 'external' },
+    ],
+    checked: CHECKED,
+  },
+  {
+    id: 'riksskydd',
+    name: 'Riksskydd',
+    category: 'id-skydd',
+    keywords: ['riksskydd', 'id-skydd', 'hemligadress', 'kreditbevakning'],
+    summary:
+      'ID-skydd med kreditbevakning i tre nivåer (Bas, Plus, Premium) samt sidotjänsten HemligAdress som tar bort uppgifter från personsöksajter.',
+    target: 'Privatpersoner; HemligAdress riktar sig till den som vill minska sin exponering på personsöksajter.',
+    includes: [
+      'Realtidsbevakning med sms-larm vid kreditupplysning eller ändrade uppgifter (Plus/Premium)',
+      'Spärrservice 24/7 och personlig handläggare vid bedrägeri',
+      'Adressövervakning och kreditkoll (Plus)',
+      'HemligAdress: radering från Hitta.se, Eniro, Ratsit, Mrkoll m.fl. (69 kr/mån, separat tjänst)',
+    ],
+    price: 'Bas fr. 99 kr/mån · Plus fr. 139 kr/mån · Premium fr. 239 kr/mån · HemligAdress 69 kr/mån (riksskydd.se)',
+    priceVerified: true,
+    binding:
+      '12 månaders avtalsperiod på Bas/Plus/Premium enligt företagets sida; larmpoolen anger 3 mån uppsägning på Bas. HemligAdress utan bindningstid.',
+    strengths: [
+      'Tre tydliga prisnivåer plus separat adressskydd',
+      'Spärrservice dygnet runt och sms-larm i realtid',
+      'Ingen självrisk på Plus-nivån enligt företagets sida',
+    ],
+    limitations: [
+      '12 månaders avtalsperiod på huvudtjänsterna (företagets egen prissida: "Period 12 månader")',
+      'HemligAdress är en separat tjänst — ingår inte i ID-skyddsnivåerna Bas/Plus',
+    ],
+    unverified: [
+      'Exakt vilka kreditupplysningsbolag som bevakas framgår inte av den publika sidan',
+      'I Riksskydds egen jämförelse mot SkimSafe anges att kortbedrägerier inte bestrids — egen marknadsföring, ej oberoende verifierat',
+    ],
+    questions: [
+      'Vilken nivå har du — Bas, Plus eller Premium?',
+      'Får du sms-larm samma sekund som en kreditupplysning tas?',
+      'Har du HemligAdress också, eller bara bevakningen?',
+      'Hur lång avtalsperiod återstår på ditt avtal?',
+    ],
+    compare: [
+      'Jämför nivå mot nivå: Plus (139 kr/mån) mot Konsumentkollen (149 kr/mån) — vad ingår i respektive?',
+      'Kolla om kundens avtal är bundet 12 månader — påverkar när ett byte är möjligt',
+      'Undersök om spärrtjänsten även omfattar betal-/kreditkort och mobilabonnemang',
+    ],
+    knowBefore: [
+      'Nämns ofta i telefonförsäljning — finns med i Grunden-manusets motfråga',
+      'Tre nivåer + separat HemligAdress gör att "Riksskydd" kan betyda mycket olika skydd',
+      'Fråga alltid vilken nivå kunden har innan du jämför innehåll',
+    ],
+    sources: [
+      { label: 'Riksskydd — ID-skydd (priser & villkor)', url: 'https://riksskydd.se/id-skydd/', kind: 'official' },
+      { label: 'Larmpoolen — ID-skydd: behövs det, och vad kostar kreditbevakning?', url: 'https://larmpoolen.se/guider/id-skydd', kind: 'external' },
+      { label: 'BudgetDoktorn — Riksskydd omdöme 2026', url: 'https://budgetdoktorn.com/recensioner/riksskydd-omdome/', kind: 'external' },
+    ],
+    checked: CHECKED,
+  },
+  {
+    id: 'sinfrid',
+    name: 'Sinfrid',
+    category: 'id-skydd',
+    keywords: ['sinfrid', 'id-bevakning', 'bedrägeriskydd', 'sgbab'],
+    summary:
+      'Bedrägeriskydd med ID-Bevakning, kreditskydd och ID-stöldförsäkring — även Bolagsskydd för företag. Varumärke under Scandinavian Good Business AB (SGBAB).',
+    target: 'Privatpersoner (singel/duo/familj) och företag; säljer bl.a. via dörrförsäljning och offentliga platser.',
+    includes: [
+      'ID-Bevakning med kreditskydd och kreditanalys',
+      'ID-stöldförsäkring upp till 200 000 kr samt dark web-bevekning (Bedrägeriskydd-paketet)',
+      'Juridisk experthjälp och spärrservice 24/7 (Premium Familj)',
+      'Antiskimming-kort vid vissa erbjudanden',
+    ],
+    price:
+      'ID-Bevakning: Singel 179 · Duo 239 · Familj 308 kr/mån ord. pris (kampanj 109/159/209 kr/mån) — sinfrid.se. Bedrägeriskydd: Singel 179 (ord. 229) · Duo 239 (ord. 319) kr/mån',
+    priceVerified: true,
+    binding:
+      '12 månader på ID-Bevakning-paketen; 30 dagars ångerrätt på vissa erbjudanden (smartsenior23), 14 dagar på andra (stepler-kop2) — villkoren varierar mellan kampanjer.',
+    strengths: [
+      'ID-stöldförsäkring som ersätter förluster (upp till 200 000 kr)',
+      'Familjepaket för 3–5 användare',
+      'Erbjuder även Bolagsskydd för företag (från 199–699 kr/mån)',
+    ],
+    limitations: [
+      '12 månaders avtalsperiod på huvudpaketen (företagets egna sidor)',
+      'Priser och ångerrätt skiljer mellan kampanjer — kundens avtal måste verifieras individuellt',
+      'UNT rapporterade 2026-10 om många anmälningar och kunder som upplevt sig bundna efter "gratis provperiod" (extern källa)',
+    ],
+    unverified: [
+      'Kampanjprisernas giltighet och exakt kampanjperiod',
+      'Vilka kreditupplysningsbolag som bevakas i praktiken',
+    ],
+    questions: [
+      'Tecknades ditt avtal via dörrförsäljning eller telefon?',
+      'Betalar du kampanj- eller ordinariepris — och vet du när kampanjen tar slut?',
+      'Har du 14 eller 30 dagars ångerrätt i ditt avtal?',
+      'Ingår juridisk hjälp i just ditt paket, eller bara på Familj-nivån?',
+    ],
+    compare: [
+      'Sinfrid Singel 179 kr/mån mot Konsumentkollen 149 kr/mån — jämför vad som ingår',
+      'Sinfrid har ID-stöldförsäkring som ersättningsmoment — jämför mot ViPos löfte om assistans utan självrisk',
+      'Kolla bindningstiden: Sinfrid 12 månader — när löper kundens avtal ut?',
+    ],
+    knowBefore: [
+      'Finns med i Grunden-manusets motfråga — kunder kan nämna namnet',
+      'Varumärke under Scandinavian Good Business AB; säljs bl.a. via dörrförsäljning',
+      'Medierapportering om anmälningar finns — använd aldrig som påstående i samtal, men var förberedd om kunden själv lyfter det',
+    ],
+    sources: [
+      { label: 'Sinfrid — ID-Bevakning Premium (priser)', url: 'https://sinfrid.se/home/', kind: 'official' },
+      { label: 'Sinfrid — Bedrägeriskydd med ID-stöldförsäkring', url: 'https://sinfrid.se/stepler-kop2/', kind: 'official' },
+      { label: 'UNT — "Klara-Linn sa ja till gratis provperiod – blev bunden i två år"', url: 'https://www.unt.se/nyheter/uppsala/artikel/sa-ja-till-bedrageriskydd-kanner-sig-lurad/lzdpyo2r', kind: 'external' },
+    ],
+    checked: CHECKED,
+  },
+  {
+    id: 'keycode',
+    name: 'Key Code Security',
+    category: 'id-skydd',
+    keywords: ['keycode', 'key code', 'spärrtjänst', 'kortskydd', 'nyckelbrickan'],
+    summary:
+      'Göteborgsbaserat säkerhetsföretag (grundat 1983) med spärrtjänst för kort/ID-handlingar, ID-bevakning av personuppgifter i offentliga register och kortskydd — för både privatpersoner och företag.',
+    target: 'Privatpersoner och företag; starkt fokus på företagsbevakning på den publika sajten.',
+    includes: [
+      'Spärrtjänst: spärra kort och ID-handlingar med ett samtal, dygnet runt (020-900 900)',
+      'ID-bevakning: sms/e-post när personuppgifter ändras i offentliga register',
+      'Enligt äldre företagsinformation (2015): bevakning av stora mobiloperatörer mot abonnemangskapning',
+      'Företag: bevakning av bolagsuppgifter + juridisk hjälp upp till 100 000 kr',
+    ],
+    price: 'Inte offentligt publicerat — offert krävs',
+    priceVerified: false,
+    binding: 'Ej offentligt publicerat.',
+    strengths: [
+      'Lång historik — verksamma sedan 1983, eget spärrnummer dygnet runt',
+      'Ett-samtals-spärr av samtliga kort och ID-handlingar',
+      'Bevakar enligt egen uppgift även mobiloperatörer (vanlig kapningsväg)',
+    ],
+    limitations: [
+      'Priser för privatpersoner publiceras inte öppet — svårt att jämföra kostnad utan att kontakta dem',
+      'Företagsfokus på sajten; privatpersonserbjudandet är mindre tydligt dokumenterat',
+    ],
+    unverified: [
+      'Aktuella privatpriser och bindningstider',
+      'Exakt vilka register som bevakas idag (den detaljerade beskrivningen är från 2015)',
+    ],
+    questions: [
+      'Har du Keycodes spärrtjänst, ID-bevakning eller båda?',
+      'Får du ett sms samma dag som någon tar en kreditupplysning på dig?',
+      'Vet du vad tjänsten kostar per månad och när avtalet löper ut?',
+    ],
+    compare: [
+      'Kostnaden är sällan känd hos kunden — be dem kolla fakturan innan prisjämförelse',
+      'Jämför bevakningsbredden: bevakar avtalet även mobilabonnemang och betalkort, som Konsumentkollen?',
+    ],
+    knowBefore: [
+      'Nämns i Grunden-manusets motfråga ("keycode")',
+      'Om kunden har Keycode: fråga vilket av paketen — spärrtjänst och bevakning är olika produkter',
+      'Erbjuder företagspaket — relevant även i Bolagskollen-samtal',
+    ],
+    sources: [
+      { label: 'Key Code Security — Företag/hem', url: 'https://keycode.se/', kind: 'official' },
+      { label: 'Key Code — Säkerhetsguide (bedrägerispärr)', url: 'https://keycode.se/sakerhetsguide/', kind: 'official' },
+      { label: 'Cision News — "Id-skydd, så fungerar det" (2015)', url: 'https://news.cision.com/se/key-code/r/id-skydd--sa-fungerar-det,c9958286', kind: 'external' },
+    ],
+    checked: CHECKED,
+  },
+  {
+    id: 'sst',
+    name: 'Svensk Säkerhetstjänst (SST)',
+    category: 'id-skydd',
+    keywords: ['svensk säkerhetstjänst', 'sst', 'id-bevakning', 'nyckelbricka'],
+    summary:
+      'ID-Bevakning i tre nivåer (BAS, PLUS, KOMPLETT) med kreditbevakning, sms-larm i realtid och spärrtjänst 24/7 — samt nyckelbricka och skyddskort. Verksamma sedan 1956.',
+    target: 'Privatpersoner; kampanjavtal riktas bl.a. till HSB-medlemmar och seniorer.',
+    includes: [
+      'Kreditbevakning med rapportering i realtid (sms & e-post)',
+      'Rådgivning dygnet runt vid brott',
+      'Spärrtjänst 24/7 (från PLUS-nivån)',
+      'RFID-skyddskort och ID-brickor (KOMPLETT)',
+    ],
+    price: 'BAS 99 kr/mån · PLUS 129 kr/mån · KOMPLETT 199 kr/mån (sst.se); HSB-kampanj: 99/169/229 kr/mån för 1/2/3–5 pers',
+    priceVerified: true,
+    binding:
+      'Varierar per erbjudande: HSB-avtalet har 12 mån bindning (ingen uppsägningstid därefter, ingen automatisk prishöjning); seniorerbjudandet anger "ingen bindningstid". Aviavgift 29 kr vid månadsfaktura.',
+    strengths: [
+      'Mycket lång historik — sedan 1956, startade i samarbete med polisen',
+      'Tre tydliga nivåer med publicerade priser',
+      'Spärrtjänst 24/7 ingår redan från PLUS',
+    ],
+    limitations: [
+      'Kampanjavtal (t.ex. HSB) har 12 månaders bindningstid enligt företagets egen villkorstext',
+      'Aviavgift 29 kr tillkommer vid månadsfaktura (autogiro undviker den)',
+    ],
+    unverified: [
+      'Vilka kreditupplysningsbolag som bevakas — sajten anger bara "de största aktörerna i Sverige"',
+    ],
+    questions: [
+      'Vilken nivå har du — BAS, PLUS eller KOMPLETT?',
+      'Är ditt avtal ett kampanjavtal (t.ex. via HSB) med 12 månaders bindning?',
+      'Får du larm per sms i samma stund som en kreditupplysning tas?',
+    ],
+    compare: [
+      'PLUS 129 kr/mån mot Konsumentkollen 149 kr/mån — jämför spärrtjänstens omfattning (kort, mobil)',
+      'Fråga om bindningstiden på kundens kampanjavtal — påverkar när byte kan ske',
+    ],
+    knowBefore: [
+      'Nämns i Grunden-manusets motfråga ("svensk säkerhetstjänst")',
+      'Olika erbjudanden har olika villkor — fråga alltid vilket avtal kunden faktiskt har',
+      'Säljer även nyckelbricka och skyddskort separat — kunden kan ha produkt utan bevakning',
+    ],
+    sources: [
+      { label: 'SST — ID-Bevakning (nivåer & priser)', url: 'https://sst.se/vara-tjanster/id-bevakning-info', kind: 'official' },
+      { label: 'SST — HSB-erbjudande (villkor)', url: 'https://sst.se/hsb', kind: 'official' },
+      { label: 'SST — Frågor & svar', url: 'https://sst.se/kundservice/fragor-och-svar', kind: 'official' },
+    ],
+    checked: CHECKED,
+  },
+  {
+    id: 'forebygg',
+    name: 'Förebygg',
+    category: 'bolag',
+    keywords: ['förebygg', 'bolagsbevakning', 'id-skydd företag', 'kreditupplysning företag'],
+    summary:
+      'Bolagsbevakning som larmar i realtid vid förändringar (betalningsanmärkningar, styrelseförändringar, bokslut m.m.) — med personligt ID-skydd för användarna via tre kreditupplysningsbolag.',
+    target: 'Företagare som vill bevaka eget bolag, kunder och leverantörer — plus skydda sig själva och medarbetare.',
+    includes: [
+      'Bevakning av samtliga egna bolagsengagemang + 10–50 externa företag',
+      'Obegränsat antal kreditupplysningar, larm i realtid',
+      'Personlig ID-bevakning via Dun & Bradstreet, Creditsafe och Valitive',
+      'Spärrservice 24/7 och assistans vid kapning',
+    ],
+    price: 'Bolagsbevakning Enkel 595 kr/mån · Plus fr. 995 kr/mån (forebygg.se); ID-Skydd separat 159–299 kr/mån',
+    priceVerified: true,
+    binding: '"Testa kostnadsfritt" och öppet köp marknadsförs; detaljerade uppsägningstider framgår inte öppet.',
+    strengths: [
+      'Tre kreditupplysningskällor (D&B, Creditsafe, Valitive) — ovanligt brett',
+      'Kombinerar bolagsbevakning med personligt ID-skydd för användarna',
+      'Publicerade månadspriser — ovanligt transparent i företagssegmentet',
+    ],
+    limitations: [
+      'Priset styrs av antal användare (595–995 kr/mån för 3–5 användare)',
+      'Enkel-nivån bevakar max 10 externa företag',
+    ],
+    unverified: [
+      'Exakta uppsägnings- och bindningsvillkor publiceras inte öppet',
+    ],
+    questions: [
+      'Hur många externa bolag bevakar du idag — kunder och leverantörer?',
+      'Får du larm vid styrelseförändringar och betalningsanmärkningar i realtid?',
+      'Ingår personligt ID-skydd för dig själv, eller bara bolagsbevakning?',
+    ],
+    compare: [
+      'Paketerar bolagsbevakning + personligt ID-skydd — relevant om kunden jämför med Bolagskollen',
+      'Jämför antal bevakade externa bolag och vilka kreditkällor som ingår',
+    ],
+    knowBefore: [
+      'Kan nämnas som "bolagsbevakning" utan att kunden minns namnet — fråga efter Förebygg',
+      'Stark på kombinationen bolag + person — ha koll på vad Bolagskollen faktiskt omfattar innan jämförelse',
+    ],
+    sources: [
+      { label: 'Förebygg — Bolagsbevakning (priser & innehåll)', url: 'https://forebygg.se/bolagsbevakning/', kind: 'official' },
+      { label: 'VKB Retail — Bolagsbevakning Plus (återförsäljare)', url: 'https://retail.vkb.se/bolagsbevakning/', kind: 'external' },
     ],
     checked: CHECKED,
   },
