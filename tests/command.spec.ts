@@ -53,6 +53,7 @@ describe('command palette search', () => {
       '/motivation',
       '/radar',
       '/settings',
+      '/strategies',
       '/team',
       '/team/chat',
       '/team?view=analys',
@@ -100,7 +101,7 @@ describe('command palette search', () => {
     expect(bySection('ÖVERSIKT')).toEqual(['/', '/radar', '/advent']);
     expect(bySection('PERSONLIGT')).toEqual(['/month', '/goals', '/history', '/motivation', '/ai-coach']);
     expect(bySection('TEAM')).toEqual(['/team', '/team/chat']);
-    expect(bySection('VERKTYG')).toEqual(['/tools']);
+    expect(bySection('VERKTYG')).toEqual(['/tools', '/strategies']);
     expect(bySection('KONTO')).toEqual(['/settings']);
     for (const item of NAV_ITEMS) {
       expect(item.label.trim().includes(' ')).toBe(false);
