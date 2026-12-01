@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
+import { COMPETITORS } from '@/lib/competitors';
 import {
   BOLAGSKOLLEN_SCRIPT,
   CONTENT_VIEWS,
@@ -14,6 +15,7 @@ import {
   SERVICES,
   SERVICE_CONTENT,
   STORY_SCRIPT,
+  searchStrategies,
   alternativesToMarkdown,
   groupToPlainText,
   markdownToAlternatives,
@@ -307,6 +309,136 @@ describe('Säljstrategier — manusdata', () => {
   });
 });
 
+describe('Säljstrategier — global sökning', () => {
+  it('hittar manusavsnitt, invändningar och konkurrenter med kontext', () => {
+    // "försäkring" → invändning + manusdelar
+    const fHits = searchStrategies('försäkring', COMPETITORS);
+    expect(fHits.some((h) => h.kind === 'invandning')).toBe(true);
+    expect(fHits.some((h) => h.kind === 'manus')).toBe(true);
+    expect(fHits.every((h) => h.context.length > 0)).toBe(true);
+
+    // "Mysafety" → konkurrentprofil med navigationsmål
+    const mHits = searchStrategies('mysafety', COMPETITORS);
+    const konk = mHits.find((h) => h.kind === 'konkurrent');
+    expect(konk).toBeDefined();
+    expect(konk!.competitorId).toBe('mysafety');
+    expect(konk!.viewId).toBe('konk');
+    expect(konk!.serviceId).toBe('konsumentkollen');
+
+    // Sektionsträff pekar på rätt manus + avsnitt
+    const gHits = searchStrategies('ELLEHUR', COMPETITORS);
+    const g = gHits.find((h) => h.scriptId === 'manus-grunden');
+    expect(g).toBeDefined();
+    expect(g!.sectionIndex).toBe(4); // 05. Skapa ekonomisk förståelse
+
+    // Kort/meningslös sökning ger inget
+    expect(searchStrategies('x', COMPETITORS)).toEqual([]);
+    expect(searchStrategies('finnsintexyz', COMPETITORS)).toEqual([]);
+  });
+
+  it('sökfältet i sidhuvudet navigerar direkt till träffen', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
+
+    // Sök "mysafety" → välj konkurrentträffen → Konk öppnas med profilen
+    fireEvent.change(view.getByRole('searchbox', { name: /Sök i Säljstrategier/ }), { target: { value: 'mysafety' } });
+    const hit = view.getAllByRole('option').find((o) => o.textContent?.includes('Konkurrent: mySafety'))!;
+    fireEvent.mouseDown(hit);
+    await waitFor(() => expect(view.container.textContent).toContain('ATT KÄNNA TILL INFÖR SAMTALET'));
+    expect(view.container.textContent).toContain('mySafety Försäkringar');
+  });
+});
+
+describe('Säljstrategier — arbetsyta (TOC, favoriter, jämförelse)', () => {
+  it('manusets innehållsnavigation listar avsnitten och hoppar rätt', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
+
+    const toc = view.container.querySelector('.script-toc');
+    expect(toc).not.toBeNull();
+    // Tio avsnitt i Grunden
+    expect(toc!.querySelectorAll('.script-toc-item').length).toBe(10);
+    expect(toc!.textContent).toContain('01. Inledning');
+    expect(toc!.textContent).toContain('10. Inspelning');
+
+    // Klick markerar avsnittet aktivt (scrollIntoView mockas av jsdom)
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    fireEvent.click(within(toc as HTMLElement).getByRole('button', { name: '07. Paket och pris' }));
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(within(toc as HTMLElement).getByRole('button', { name: '07. Paket och pris' }).className).toContain('on');
+  });
+
+  it('favoriter: stjärnmarkera manus och konkurrent — pinnas och sparas per användare', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
+
+    // Stjärnmarkera Stille – Lugn
+    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    fireEvent.click(view.getByRole('button', { name: /Favoritmarkera manuset/ }));
+    expect(window.localStorage.getItem('ll_favs_v1:stille')).toContain('script:manus-id-skydd');
+
+    // Pinnen syns i manusväljaren och favoriten ligger först
+    const picker = view.container.querySelector('.script-picker')!;
+    expect(picker.querySelectorAll('.content-pill')[0].textContent).toContain('Stille – Lugn');
+
+    // Konkurrent: favoritmarkera Riksskydd i listan utan att öppna profilen
+    fireEvent.click(view.getByRole('button', { name: 'Konk' }));
+    const favBtn = view.getByRole('button', { name: /Favoritmarkera Riksskydd/ });
+    fireEvent.click(favBtn);
+    expect(window.localStorage.getItem('ll_favs_v1:stille')).toContain('konk:riksskydd');
+    // Riksskydd pinnas överst i listan
+    const rows = view.container.querySelectorAll('.konk-row');
+    expect(rows[0].textContent).toContain('Riksskydd');
+  });
+
+  it('konkurrentjämförelse: välj motståndare och jämför sida vid sida', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
+
+    fireEvent.click(view.getByRole('button', { name: 'Konk' }));
+    // Klicka raden direkt (fav-knappens aria-label matchar också /mySafety/)
+    const myRow = [...view.container.querySelectorAll('.konk-row')].find((r) =>
+      r.textContent?.includes('mySafety Försäkringar'),
+    )!;
+    fireEvent.click(myRow);
+    expect(view.container.textContent).toContain('ATT KÄNNA TILL INFÖR SAMTALET');
+
+    // Välj jämförelse mot UC
+    fireEvent.change(view.getByRole('combobox', { name: /Jämför med annan konkurrent/ }), { target: { value: 'uc' } });
+    const cmp = view.container.querySelector('.konk-compare')!;
+    expect(cmp).not.toBeNull();
+    expect(cmp.textContent).toContain('mySafety Försäkringar');
+    expect(cmp.textContent).toContain('UC');
+    expect(cmp.textContent).toContain('Pris');
+    expect(cmp.textContent).toContain('Bindning & uppsägning');
+  });
+});
+
 describe('Säljstrategier — rendering', () => {
   it('Manus-fliken: Konsumentkollen är förvald med Grunden (nya huvudmanuset)', async () => {
     stubData();
@@ -417,6 +549,35 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).toContain('ELLEHUR?');
   });
 
+  it('samtalsläge: större text, tydlig toggle och sparat val mellan manus', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
+
+    const card = () => view.container.querySelector('.script-card')!;
+    expect(card().className).not.toContain('call-mode');
+
+    // Slå på samtalsläget
+    fireEvent.click(view.getByRole('button', { name: /Samtalsläge/ }));
+    expect(card().className).toContain('call-mode');
+    expect(window.localStorage.getItem('ll_callmode_v1')).toBe('1');
+
+    // Läget följer med när man byter manus (samma samtal, annan text)
+    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    expect(card().className).toContain('call-mode');
+    expect(view.container.textContent).toContain('Tjena (kundens namn)');
+
+    // Slå av
+    fireEvent.click(view.getByRole('button', { name: /Samtalsläge/ }));
+    expect(card().className).not.toContain('call-mode');
+    expect(window.localStorage.getItem('ll_callmode_v1')).toBe('0');
+  });
+
   it('tjänsteväljaren: tre tjänster, ingen separat ID-skydd-rubrik, rätt manus per tjänst', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
@@ -512,7 +673,8 @@ describe('Säljstrategier — rendering', () => {
 
     // Konk öppnar tjänstens kategori (Konsumentkollen → ID-skydd-bolag)
     expect(view.container.textContent).toContain('mySafety Försäkringar');
-    expect(view.container.textContent).not.toContain('Verisure');
+    expect(view.container.textContent).toContain('Riksskydd');
+    expect(view.container.textContent).not.toContain('Sector Alarm'); // brand-bolag visas inte här
 
     // Sök "verisure" → sökningen går över alla kategorier, bara relevant träff
     const search = view.getByRole('searchbox', { name: /Sök i konkurrentbanken/ });
@@ -522,7 +684,11 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).not.toContain('mySafety Försäkringar');
 
     // Detaljvy: styrkor, begränsningar, att känna till, källor
-    fireEvent.click(view.getByRole('button', { name: /Verisure/ }));
+    // (sökningen träffar både Verisure-larm och Verisure ID-skydd — välj larmprofilen)
+    const verisureRow = view
+      .getAllByRole('button', { name: /Verisure/ })
+      .find((b) => b.textContent?.includes('Verisure') && !b.textContent?.includes('Verisure ID-skydd'))!;
+    fireEvent.click(verisureRow);
     expect(view.container.textContent).toContain('ATT KÄNNA TILL INFÖR SAMTALET');
     expect(view.container.textContent).toContain('Begränsningar & svagheter');
     expect(view.container.textContent).toContain('Bra frågor att ställa kunden');

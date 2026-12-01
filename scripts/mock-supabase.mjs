@@ -12,7 +12,9 @@ import crypto from 'node:crypto';
 
 const now = () => new Date().toISOString();
 const monthKey = (d) => d.slice(0, 7);
-const today = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10); // ~Stockholm
+// Riktig Europe/Stockholm-dag (Intl hanterar sommar/vintertid) — en grov
+// "+2h"-approximation gav fel datum 22:00–23:00 UTC och sprängde e2e-gates.
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
 
 function seed() {
   const users = [

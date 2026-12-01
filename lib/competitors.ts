@@ -1364,6 +1364,100 @@ export const COMPETITORS: Competitor[] = [
     ],
     checked: CHECKED,
   },
+  {
+    id: 'kreddy',
+    name: 'Kreddy (Lendo)',
+    category: 'id-skydd',
+    keywords: ['kreddy', 'lendo', 'kreditbetyg', 'uc id-skydd', 'app'],
+    summary:
+      'Gratis app från Lendo för kreditbetyg och låneöversikt — med UC:s ID-skydd som betald tilläggstjänst (ersättning upp till 200 000 kr + rättsskydd upp till 500 000 kr).',
+    target: 'Privatpersoner som vill se sitt kreditbetyg gratis och kan lägga till ID-skydd.',
+    includes: [
+      'Gratis: UC-kreditbetyg, översikt över lån och krediter i appen',
+      'Tillägg: UC ID-skydd — bevakning av kreditupplysningar och identitetshändelser',
+      'Ersättning upp till 200 000 kr vid ID-kapning + rättsskydd upp till 500 000 kr (enligt Kreddys egen sida)',
+      'Telefonassistans dygnet runt vid misstänkt identitetsintrång',
+    ],
+    price: 'Appen gratis · UC ID-skydd som tillägg 79 kr/mån (App Store) — extern guide anger 49–79 kr/mån',
+    priceVerified: true,
+    binding: 'Prenumeration via Apple/Google-konto; första månaden gratis enligt Kreddys sida.',
+    strengths: [
+      'Gratis kreditbetyg och låneöversikt sänker tröskeln — kunden kanske redan har appen',
+      'Ersättningsnivåer dokumenterade (200 000 kr + 500 000 kr rättsskydd)',
+    ],
+    limitations: [
+      'ID-skyddet är UCs tjänst via appen — inte en fristående bevakningstjänst',
+      'Bevakningen sker i appen — inget nämnt om sms-larm i realtid på de publika sidorna',
+    ],
+    unverified: [
+      'Exakt pris varierar mellan källor (49–79 kr/mån) — be kunden kolla sin prenumeration',
+      'Hur snabbt larm når användaren jämfört med sms i realtid',
+    ],
+    questions: [
+      'Har du bara gratisfunktionerna i Kreddy, eller betalar du för ID-skyddet?',
+      'Får du ett larm samma sekund som någon tar en kreditupplysning — eller ser du det först i appen?',
+      'Vet du vilken ersättning som gäller om du faktiskt blir kapad?',
+    ],
+    compare: [
+      'Kreddys styrka är gratis kreditbetyg — men fråga om larmvägen (app-notis vs sms i realtid)',
+      'Jämför ersättningsnivåerna 200 000/500 000 kr mot vad Konsumentkollen erbjuder i praktiken',
+    ],
+    knowBefore: [
+      'Kunder kan säga "jag har Kreddy" och mena gratisappen — då har de inget ID-skydd alls',
+      'ID-skyddet är UCs tjänst — samma bevakningskälla som UC ID-Skydd direkt',
+    ],
+    sources: [
+      { label: 'Kreddy — Så skyddar du dig mot id-kapning', url: 'https://www.kreddy.se/artiklar/sa-skyddar-du-dig-mot-id-kapning', kind: 'official' },
+      { label: 'App Store — Kreddy (Lendo AB, pris 79 kr)', url: 'https://apps.apple.com/se/app/kreddy/id1194955165', kind: 'external' },
+    ],
+    checked: CHECKED,
+  },
+  {
+    id: 'verisure-idskydd',
+    name: 'Verisure ID-skydd',
+    category: 'id-skydd',
+    keywords: ['verisure', 'id-skydd', 'larm', 'ingår'],
+    summary:
+      'ID-skydd som ingår utan extra kostnad i Verisures larmpaket — kreditövervakning och identitetslarm för befintliga larmkunder.',
+    target: 'Befintliga Verisure-larmkunder; kan inte tecknas separat.',
+    includes: [
+      'Kreditövervakning och identitetslarm (enligt oberoende recensioner)',
+      'Ingår i larmpaketet utan extra kostnad',
+    ],
+    price: 'Ingår i larmpaketet enligt externa recensioner — säljs inte separat; ej verifierat mot Verisures egen sida',
+    priceVerified: false,
+    binding: 'Följer larmabonnemangets villkor (3 mån uppsägning enligt externa källor).',
+    strengths: [
+      'Ingen extra kostnad för den som redan har Verisure-larm',
+      'Ett företag att förhålla sig till för både larm och ID-skydd',
+    ],
+    limitations: [
+      'Kan inte tecknas utan larmabonnemang — ID-skyddet är en bifogad tjänst',
+      'Saknar dark web-scanning enligt oberoende jämförelse (idskydd.ai) — ej verifierat mot Verisures egen sida',
+    ],
+    unverified: [
+      'Exakt omfattning av bevakningen — Verisure publicerar ingen separat produktsida för ID-skyddet',
+      'Larmväg och svarstider för ID-larmen',
+    ],
+    questions: [
+      'Har du aktiverat ID-skyddet i ditt Verisure-abonnemang — eller bara larmet?',
+      'Får du något larm om någon tar en kreditupplysning på dig?',
+      'Vad händer om du blir ID-kapad — finns det hjälp att få, eller bara en varning?',
+    ],
+    compare: [
+      'ID-skyddet är ett gratis tillägg i larmet — jämför vad en dedikerad bevakning ger utöver grundlarmet',
+      'Fråga om hjälpen EFTER ett bedrägeri — det är där skillnaderna brukar synas',
+    ],
+    knowBefore: [
+      'Kunden kan tro att de har "full ID-skydd" via Verisure — det är ett grundläggande tillägg, inte en dedikerad tjänst',
+      'Säg aldrig att det saknar funktioner utan att fråga vad kunden faktiskt har aktiverat',
+    ],
+    sources: [
+      { label: 'idskydd.ai — Verisure ID-skydd recension 2026', url: 'https://idskydd.ai/tjanster/verisure-idskydd', kind: 'external' },
+      { label: 'idskydd.ai — Jämför ID-skydd 2026', url: 'https://idskydd.ai/jamfor', kind: 'external' },
+    ],
+    checked: CHECKED,
+  },
 ];
 
 export function searchCompetitors(query: string, category: CompetitorCategory | 'alla'): Competitor[] {
