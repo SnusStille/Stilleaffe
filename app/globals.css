@@ -12985,3 +12985,198 @@ table thead th {
 /* Säljstrategier: bredare läsyta — manus ska fylla sidan, inte en smal kolumn */
 .strategies-page { max-width: 1280px; }
 .script-body { max-width: 92ch; }
+
+/* ============================================================================
+   SÄLJSTRATEGIER 3.0 — tjänste-/manusväljare + konkurrentbank
+   ============================================================================ */
+
+/* Tjänsteväljare — kompakt pill-rad högst upp i Manus */
+.service-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.service-tab {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 236, 242, 0.1);
+  background: rgba(10, 15, 22, 0.5);
+  color: var(--tx-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.service-tab:hover { color: var(--tx); border-color: rgba(94, 230, 224, 0.3); }
+.service-tab.on {
+  color: #06232a;
+  background: linear-gradient(120deg, var(--aqua-2, #8cf2ed), #5ee6e0);
+  border-color: transparent;
+}
+
+/* Manusväljare — mindre sekundära piller */
+.script-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -6px;
+}
+.script-pick {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 236, 242, 0.08);
+  background: transparent;
+  color: var(--tx-3);
+  font-size: 12.5px;
+  font-weight: 640;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.script-pick:hover { color: var(--tx-2); border-color: rgba(226, 236, 242, 0.2); }
+.script-pick.on {
+  color: var(--aqua-2, #8cf2ed);
+  border-color: rgba(94, 230, 224, 0.4);
+  background: rgba(94, 230, 224, 0.07);
+}
+
+/* Tom manusvy */
+.script-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 4px 8px;
+  color: var(--tx-3);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.script-empty svg { flex: none; margin-top: 2px; color: var(--tx-3); }
+.script-empty p { margin: 0; max-width: 62ch; }
+.script-empty strong { color: var(--tx-2); }
+.script-empty code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(226, 236, 242, 0.08);
+  color: var(--tx-2);
+}
+
+/* Konkurrentbank */
+.konk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.konk-search {
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(226, 236, 242, 0.1);
+  background: rgba(8, 12, 18, 0.45);
+  color: var(--tx-3);
+}
+.konk-search:focus-within { border-color: rgba(94, 230, 224, 0.35); }
+.konk-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+.konk-search input::placeholder { color: var(--tx-3); }
+.konk-search-clear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(226, 236, 242, 0.1);
+  color: var(--tx-2);
+  cursor: pointer;
+}
+.konk-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.konk-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 236, 242, 0.09);
+  background: transparent;
+  color: var(--tx-3);
+  font-size: 12px;
+  font-weight: 640;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.konk-cat:hover { color: var(--tx-2); }
+.konk-cat.on {
+  color: var(--aqua-2, #8cf2ed);
+  border-color: rgba(94, 230, 224, 0.4);
+  background: rgba(94, 230, 224, 0.07);
+}
+
+.konk-list { display: flex; flex-direction: column; gap: 8px; }
+.konk-script-entry .objection-item-ic { color: var(--gold-2, #f5c26b); }
+.konk-empty {
+  padding: 26px 20px;
+  border: 1px dashed rgba(226, 236, 242, 0.14);
+  border-radius: 14px;
+  color: var(--tx-3);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.konk-empty p { margin: 0; }
+.konk-note { font-size: 12px; margin-top: 4px; max-width: 80ch; }
+
+/* Konkurrent-detaljvy */
+.konk-detail .objection-back { margin-bottom: 10px; }
+.konk-knowbefore {
+  margin: 4px 0 18px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 194, 107, 0.22);
+  background: rgba(245, 194, 107, 0.06);
+}
+.konk-knowbefore ul { margin: 8px 0 0; padding-left: 18px; }
+.konk-knowbefore li { font-size: 13.5px; line-height: 1.6; color: var(--tx-2); margin-bottom: 4px; }
+.konk-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 26px;
+}
+.konk-field h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tx-3);
+}
+.konk-field p { margin: 0; font-size: 13.5px; line-height: 1.62; color: var(--tx-2); }
+.konk-field .script-list { font-size: 13.5px; line-height: 1.62; }
+.konk-field .script-list li { margin-bottom: 3px; }
+.konk-price-flag { color: var(--gold-2, #f5c26b); font-size: 12px; }
+.konk-sources {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(226, 236, 242, 0.07);
+}
+.konk-sources ul { margin: 8px 0; padding-left: 18px; }
+.konk-sources li { font-size: 12.5px; margin-bottom: 3px; }
+.konk-sources a { color: var(--aqua-2, #8cf2ed); text-decoration: none; }
+.konk-sources a:hover { text-decoration: underline; }
+.konk-sources .muted { font-size: 12px; }
+
+@media (max-width: 760px) {
+  .konk-grid { grid-template-columns: 1fr; }
+  .service-tab { padding: 7px 13px; font-size: 12.5px; }
+}

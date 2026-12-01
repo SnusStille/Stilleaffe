@@ -5,11 +5,12 @@ import { motion } from 'motion/react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge, Skeleton } from '@/components/ui';
+import { BlockView, Editor, ScriptView } from '@/components/script-view';
+import { CompetitorBank } from '@/components/competitor-bank';
 import {
   INVANDNINGAR_SCRIPT,
-  KONK_SCRIPT,
   LOOP_SCRIPT,
-  MANUS_SCRIPT,
+  SERVICES,
   STORY_SCRIPT,
   STRATEGY_TABS,
   alternativesToMarkdown,
@@ -17,222 +18,104 @@ import {
   groupToPlainText,
   loadScriptOverride,
   markdownToAlternatives,
-  markdownToSections,
-  resolveScript,
   saveScriptOverride,
   scriptToPlainText,
-  sectionsToMarkdown,
   type ObjectionGroup,
   type SalesScript,
-  type ScriptBlock,
-  type ScriptSegment,
+  type ServiceId,
   type StrategyTabId,
 } from '@/lib/strategies';
 
-/** Fetmarkerade segment som slutar med frågetecken = nyckelfrågor kunden ska reagera på. */
-function Segments({ segments }: { segments: ScriptSegment[] }) {
-  return (
-    <>
-      {segments.map((s, j) =>
-        s.b ? (
-          <strong key={j} className={/\?\s*$/.test(s.t) ? 'q' : undefined}>
-            {s.t}
-          </strong>
-        ) : (
-          <span key={j}>{s.t}</span>
-        ),
-      )}
-    </>
-  );
-}
+/* ------------------------------------------------------------------ *
+ * MANUS — tjänsteväljare + manusväljare.
+ * Varje manus har egen lagring via ScriptView (ll_strategy_scripts_v2:<id>)
+ * så ändringar aldrig kan skriva över ett annat manus.
+ * ------------------------------------------------------------------ */
+function ManusHub() {
+  const [serviceId, setServiceId] = useState<ServiceId>('id-skydd');
 
-function BlockView({ block }: { block: ScriptBlock }) {
-  if (block.kind === 'list') {
-    return (
-      <ul className="script-list">
-        {block.items.map((item, i) => (
-          <li key={i}>
-            <Segments segments={item} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <p>
-      <Segments segments={block.segments} />
-    </p>
-  );
-}
-
-/** Redigeringsytan — delad av manus och invändningar. */
-function Editor({
-  draft,
-  setDraft,
-  onSave,
-  onCancel,
-  ariaLabel,
-}: {
-  draft: string;
-  setDraft: (v: string) => void;
-  onSave: () => void;
-  onCancel: () => void;
-  ariaLabel: string;
-}) {
-  return (
-    <div className="manus-editor">
-      <textarea
-        className="manus-textarea"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        aria-label={ariaLabel}
-        spellCheck={false}
-        autoFocus
-      />
-      <div className="manus-editor-foot">
-        <span className="muted" style={{ fontSize: 11.5 }}>
-          ## rubrik = ny sektion · ### underrubrik = alternativ · **dubbel asterisk** = fet · blankrad = nytt stycke
-        </span>
-        <div className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
-            Avbryt
-          </button>
-          <button type="button" className="btn btn-sm btn-primary" onClick={onSave}>
-            <Icon name="save" size={13} /> Spara
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** En komplett manuspanel: läsläge, redigeringsläge, kopiera, återställ. */
-function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
-  const { toast } = useApp();
-  const [override, setOverride] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [copied, setCopied] = useState(false);
-
+  // Deep link: ?service=brandkollen
   useEffect(() => {
-    setOverride(loadScriptOverride(base.id));
-  }, [base.id]);
+    if (typeof window === 'undefined') return;
+    const q = (new URLSearchParams(window.location.search).get('service') || '') as ServiceId;
+    if (SERVICES.some((s) => s.id === q)) setServiceId(q);
+  }, []);
 
-  const script = useMemo(() => resolveScript(base, override), [base, override]);
-  const plainText = useMemo(() => scriptToPlainText(script), [script]);
-  const isCustomized = override != null;
+  const service = SERVICES.find((s) => s.id === serviceId) ?? SERVICES[0];
 
-  function startEdit() {
-    setDraft(sectionsToMarkdown(script.sections));
-    setEditing(true);
-  }
+  // Förvalt manus: första med innehåll (annars första i listan)
+  const defaultScriptId = useMemo(() => {
+    const withContent = service.scripts.find((sc) => sc.sections.some((x) => x.blocks.length > 0));
+    return (withContent ?? service.scripts[0])?.id ?? null;
+  }, [service]);
 
-  function saveEdit() {
-    const sections = markdownToSections(draft);
-    if (!sections.some((s) => s.blocks.length > 0)) {
-      toast('Manuset kan inte vara tomt.', 'err');
-      return;
-    }
-    const markdown = sectionsToMarkdown(sections);
-    if (markdown === sectionsToMarkdown(base.sections)) {
-      clearScriptOverride(base.id);
-      setOverride(null);
-    } else {
-      saveScriptOverride(base.id, markdown);
-      setOverride(markdown);
-    }
-    setEditing(false);
-    setDraft('');
-    toast('Manuset sparat.');
-  }
+  const [scriptIdByService, setScriptIdByService] = useState<Partial<Record<ServiceId, string>>>({});
+  const activeScriptId = scriptIdByService[service.id] ?? defaultScriptId;
+  const activeScript = service.scripts.find((sc) => sc.id === activeScriptId) ?? null;
 
-  function resetToOriginal() {
-    clearScriptOverride(base.id);
-    setOverride(null);
-    setEditing(false);
-    setDraft('');
-    toast('Manuset återställt till original.');
-  }
-
-  async function copyScript() {
-    try {
-      await navigator.clipboard.writeText(plainText);
-      setCopied(true);
-      toast('Manuset är kopierat till urklipp.');
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      toast('Kunde inte kopiera automatiskt.', 'err');
+  function selectService(id: ServiceId) {
+    setServiceId(id);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('service', id);
+      window.history.replaceState(null, '', url.toString());
     }
   }
 
   return (
-    <article className="card script-card" aria-label={script.title}>
-      <div className="script-card-head">
-        <div style={{ minWidth: 0 }}>
-          <span className="ll-kicker ice">{kicker}</span>
-          <h2 className="script-title">
-            {script.title}
-            {isCustomized && (
-              <Badge tone="gold" className="script-custom-badge">
-                Anpassat
-              </Badge>
-            )}
-          </h2>
-        </div>
-        {!editing && (
-          <div className="row" style={{ gap: 8, flex: 'none' }}>
-            {isCustomized && (
-              <button
-                type="button"
-                className="btn btn-xs btn-ghost"
-                onClick={resetToOriginal}
-                title="Återställ till teamets originaltext"
-              >
-                <Icon name="reset" size={12} /> Återställ
-              </button>
-            )}
+    <div className="manus-hub">
+      <nav className="service-tabs" aria-label="Välj tjänst">
+        {SERVICES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`service-tab${service.id === s.id ? ' on' : ''}`}
+            onClick={() => selectService(s.id)}
+            aria-current={service.id === s.id ? 'page' : undefined}
+            title={s.sub}
+          >
+            {s.label}
+          </button>
+        ))}
+      </nav>
+
+      {service.scripts.length > 1 && (
+        <nav className="script-picker" aria-label="Välj manus">
+          {service.scripts.map((sc) => (
             <button
+              key={sc.id}
               type="button"
-              className="btn btn-xs btn-ghost script-copy-btn"
-              onClick={() => void copyScript()}
-              title="Kopiera hela manuset som text"
+              className={`script-pick${activeScript?.id === sc.id ? ' on' : ''}`}
+              onClick={() => setScriptIdByService((prev) => ({ ...prev, [service.id]: sc.id }))}
+              aria-current={activeScript?.id === sc.id ? 'page' : undefined}
             >
-              <Icon name={copied ? 'check' : 'copy'} size={13} />
-              {copied ? 'Kopierat' : 'Kopiera manus'}
+              {sc.title}
             </button>
-            <button type="button" className="btn btn-xs btn-primary" onClick={startEdit}>
-              <Icon name="edit" size={13} /> Redigera
-            </button>
-          </div>
-        )}
-      </div>
-
-      {editing ? (
-        <Editor draft={draft} setDraft={setDraft} onSave={saveEdit} onCancel={() => { setEditing(false); setDraft(''); }} ariaLabel={`Redigera ${script.title}`} />
-      ) : (
-        <div className="script-body">
-          {script.sections.map((sec, i) => (
-            <section key={i} className="script-section">
-              {sec.heading && <h3 className="script-section-heading">{sec.heading}</h3>}
-              {sec.blocks.map((b, j) => (
-                <BlockView key={j} block={b} />
-              ))}
-            </section>
           ))}
-        </div>
+        </nav>
       )}
 
-      {!editing && script.notes && script.notes.length > 0 && (
-        <div className="script-notes" aria-label="Att tänka på">
-          <span className="ll-kicker">ATT TÄNKA PÅ</span>
-          <ul>
-            {script.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </div>
+      {activeScript ? (
+        <ScriptView key={activeScript.id} base={activeScript} kicker={`MANUS · ${service.label.toUpperCase()}`} />
+      ) : (
+        <article className="card script-card">
+          <div className="script-card-head">
+            <div style={{ minWidth: 0 }}>
+              <span className="ll-kicker ice">MANUS · {service.label.toUpperCase()}</span>
+              <h2 className="script-title">{service.label}</h2>
+            </div>
+          </div>
+          <div className="script-empty">
+            <Icon name="plus" size={18} />
+            <p>
+              <strong>Inga manus tillagda ännu.</strong> Strukturen är klar — när manuset är
+              fastställt läggs det till här med samma redigering, sparning och kopiering som för
+              ID-skydd.
+            </p>
+          </div>
+        </article>
       )}
-    </article>
+    </div>
   );
 }
 
@@ -460,6 +343,7 @@ export default function StrategiesPage() {
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', id);
+      if (id !== 'manus') url.searchParams.delete('service');
       window.history.replaceState(null, '', url.toString());
     }
   }
@@ -514,10 +398,10 @@ export default function StrategiesPage() {
         })}
       </nav>
 
-      {tab === 'manus' && <ScriptView base={MANUS_SCRIPT} kicker="MANUS" />}
+      {tab === 'manus' && <ManusHub />}
       {tab === 'loop' && <ScriptView base={LOOP_SCRIPT} kicker="LOOP" />}
       {tab === 'storytelling' && <ScriptView base={STORY_SCRIPT} kicker="STORY TELLING" />}
-      {tab === 'konk' && <ScriptView base={KONK_SCRIPT} kicker="KONK" />}
+      {tab === 'konk' && <CompetitorBank />}
       {tab === 'invandningar' && <ObjectionsExplorer base={INVANDNINGAR_SCRIPT} />}
     </div>
   );
