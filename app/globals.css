@@ -12771,3 +12771,124 @@ table thead th {
   will-change: transform;
 }
 [data-motion='quiet'] .tilt-surface { transform: none !important; }
+
+/* ============================================================================
+   SÄLJSTRATEGIER 2.2 — talspråksläsning + invändningsuppslagsverk
+   ============================================================================ */
+
+/* Mer luft mellan pratstycken — ögat ska hitta nästa mening direkt */
+.script-body p { margin: 0 0 16px; }
+.script-section { margin-bottom: 26px; }
+.script-section-heading { margin-bottom: 12px; }
+
+/* Nyckelfrågor: fetmarkerade frågor som kunden ska reagera på */
+.script-body strong.q {
+  color: var(--aqua-2);
+  text-shadow: 0 0 18px rgba(94, 230, 224, 0.25);
+}
+
+/* --- Invändningar: kompakt premium-meny --- */
+.objections-home-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.objection-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 860px;
+}
+.objection-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(155deg, rgba(20, 30, 46, 0.6), rgba(11, 17, 27, 0.82));
+  color: var(--tx);
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+.objection-item:hover {
+  border-color: rgba(85, 221, 224, 0.45);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -16px rgba(85, 221, 224, 0.35);
+}
+.objection-item:focus-visible {
+  outline: none;
+  border-color: rgba(85, 221, 224, 0.65);
+  box-shadow: 0 0 0 3px rgba(85, 221, 224, 0.16);
+}
+.objection-item > svg:last-child { color: var(--tx-3); flex: none; }
+.objection-item-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--aqua-2);
+  background: rgba(94, 230, 224, 0.07);
+  border: 1px solid rgba(94, 230, 224, 0.16);
+}
+.objection-item-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.objection-item-copy strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.objection-item-copy .muted {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.objection-item-meta {
+  flex: none;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--tx-3);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 236, 242, 0.09);
+  background: rgba(226, 236, 242, 0.04);
+}
+
+/* --- Tillbaka-knapp i detaljvyn --- */
+.objection-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 14px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 236, 242, 0.1);
+  background: rgba(226, 236, 242, 0.04);
+  color: var(--tx-2);
+  font-size: 12.5px;
+  font-weight: 620;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+}
+.objection-back:hover {
+  color: var(--tx);
+  border-color: rgba(94, 230, 224, 0.4);
+  background: rgba(94, 230, 224, 0.07);
+}
+
+@media (max-width: 640px) {
+  .objection-item { padding: 12px 13px; gap: 11px; }
+  .objection-item-copy .muted { display: none; }
+  .objection-item-meta { display: none; }
+  .objections-home-head { flex-direction: column; }
+}
