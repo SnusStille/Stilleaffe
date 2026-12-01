@@ -102,7 +102,7 @@ describe('Säljstrategier — manusdata', () => {
 
   it('Manus — ID-skydd: sju sektioner, exakt text', () => {
     const plain = scriptToPlainText(MANUS_SCRIPT);
-    expect(MANUS_SCRIPT.title).toBe('ID-skydd');
+    expect(MANUS_SCRIPT.title).toBe('Stille – Lugn');
     for (const h of ['01. Inledning', '02. Skapa förståelse', '03. ViPos lösning', '04. Priset', '05. Vad ingår?', '06. Avslut och sammanfattning', '07. Adressbekräftelse']) {
       expect(plain).toContain(h);
     }
@@ -231,7 +231,7 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('ID-skydd'));
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
     const headings = [...view.container.querySelectorAll('.script-section-heading')].map((h) => h.textContent);
     expect(headings).toContain('01. Inledning');
     expect(headings).toContain('07. Adressbekräftelse');
@@ -250,7 +250,7 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('ID-skydd'));
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
 
     fireEvent.click(view.getByRole('button', { name: 'Loop' }));
     expect(view.container.textContent).toContain('ViPo – Företagspresentation & Nej vid avslut');
@@ -262,9 +262,13 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).toContain('01. Skapa igenkänning');
 
     fireEvent.click(view.getByRole('button', { name: 'Konk' }));
-    expect(view.container.textContent).toContain('Jämförelse & byte från Mysafety');
-    expect(view.container.querySelector('.script-list')).not.toBeNull();
+    expect(view.container.textContent).toContain('Slå upp bolaget kunden nämner');
+    expect(view.container.textContent).toContain('mySafety Försäkringar');
+    // Bytarmanuset ligger kvar som egen post och öppnas i manusvyn
+    fireEvent.click(view.getByRole('button', { name: /Manus: Byte från Mysafety/ }));
     expect(view.container.textContent).toContain('Samma typ av tjänst');
+    fireEvent.click(view.getByRole('button', { name: /Till konkurrentbanken/ }));
+    expect(view.container.textContent).toContain('Slå upp bolaget kunden nämner');
 
     fireEvent.click(view.getByRole('button', { name: 'Invändningar' }));
     // Menyn visar de fyra invändningarna som klickbara val
@@ -293,7 +297,7 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('ID-skydd'));
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
 
     fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
     const textarea = view.container.querySelector('.manus-textarea') as HTMLTextAreaElement;
@@ -317,5 +321,113 @@ describe('Säljstrategier — rendering', () => {
     fireEvent.click(view.getByRole('button', { name: /Återställ/ }));
     expect(view.container.textContent).not.toContain('Anpassat');
     expect(view.container.textContent).toContain('Tjena (kundens namn)');
+  });
+
+  it('tjänsteväljaren: Brandkollen visar sitt manus, Konsumentkollen/Bolagskollen tomma vyer', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
+
+    // Fyra tjänster i väljaren
+    for (const label of ['ID-skydd', 'Brandkollen', 'Konsumentkollen', 'Bolagskollen']) {
+      expect(view.getByRole('button', { name: label })).toBeDefined();
+    }
+
+    // Brandkollen → verbatim-manus med sju numrerade avsnitt
+    fireEvent.click(view.getByRole('button', { name: 'Brandkollen' }));
+    expect(view.container.textContent).toContain('01. Öppning');
+    expect(view.container.textContent).toContain('07. Avslut');
+    expect(view.container.textContent).toContain('julen äör runt hörnet'); // stavfel bevarat — verbatim
+    expect(view.container.textContent).toContain('23 000 bränder årligen');
+    expect(view.container.textContent).toContain('upptagar så kännsligt som huvudvärksnivåer av kolmonoxid');
+    expect(view.container.textContent).toContain('sänks från 350 kr / mån till endast 199.');
+    expect(view.container.textContent).not.toContain('Tjena (kundens namn)');
+
+    // Tomma tjänster visar diskret tom vy
+    fireEvent.click(view.getByRole('button', { name: 'Konsumentkollen' }));
+    expect(view.container.textContent).toContain('Inga manus tillagda ännu.');
+    fireEvent.click(view.getByRole('button', { name: 'Bolagskollen' }));
+    expect(view.container.textContent).toContain('Inga manus tillagda ännu.');
+  });
+
+  it('manusväljaren: fyra ID-skyddsmanus, separata och isolerade ändringar', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
+
+    // Alla fyra val finns; Stille – Lugn är förvalt (första med innehåll)
+    for (const t of ['Grunden', 'Stille – Lugn', 'Stille – Damp', 'Stille – Pappa']) {
+      expect(view.getByRole('button', { name: t })).toBeDefined();
+    }
+    expect(view.container.textContent).toContain('Tjena (kundens namn)');
+
+    // Tomma manus visar tom-vy med Redigera
+    fireEvent.click(view.getByRole('button', { name: 'Stille – Damp' }));
+    expect(view.container.textContent).toContain('Inget innehåll ännu.');
+    expect(view.container.textContent).not.toContain('Tjena (kundens namn)');
+
+    // Redigera Damp — sparas på egen nyckel
+    fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
+    const textarea = view.container.querySelector('.manus-textarea') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '## 01. Test\n\nDamps egen text här.' } });
+    fireEvent.click(view.getByRole('button', { name: /Spara/ }));
+    expect(view.container.textContent).toContain('Damps egen text här.');
+    expect(window.localStorage.getItem('ll_strategy_scripts_v2:manus-stille-damp')).toContain('Damps egen text');
+
+    // Lugn påverkas inte
+    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    expect(view.container.textContent).toContain('Tjena (kundens namn)');
+    expect(view.container.textContent).not.toContain('Damps egen text');
+    expect(window.localStorage.getItem('ll_strategy_scripts_v2:manus-id-skydd')).toBeNull();
+  });
+
+  it('konkurrentbanken: sök, kategorifilter och detaljvy med källor', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
+    fireEvent.click(view.getByRole('button', { name: 'Konk' }));
+
+    // Sök "verisure" → bara relevant träff
+    const search = view.getByRole('searchbox', { name: /Sök i konkurrentbanken/ });
+    fireEvent.change(search, { target: { value: 'verisure' } });
+    expect(view.container.textContent).toContain('Verisure');
+    expect(view.container.textContent).not.toContain('UC Håll Koll');
+
+    // Detaljvy: styrkor, begränsningar, att känna till, källor
+    fireEvent.click(view.getByRole('button', { name: /Verisure/ }));
+    expect(view.container.textContent).toContain('ATT KÄNNA TILL INFÖR SAMTALET');
+    expect(view.container.textContent).toContain('Begränsningar & svagheter');
+    expect(view.container.textContent).toContain('Frågor att ställa till kunden');
+    expect(view.container.textContent).toContain('KÄLLOR');
+    expect(view.container.textContent).toContain('Kontrollerad: 2026-12-01');
+
+    // Tillbaka + kategorifilter (sökfältet renderas om — hämta det på nytt)
+    fireEvent.click(view.getByRole('button', { name: /Till konkurrentbanken/ }));
+    const search2 = view.getByRole('searchbox', { name: /Sök i konkurrentbanken/ });
+    fireEvent.change(search2, { target: { value: '' } });
+    fireEvent.click(view.getByRole('button', { name: 'Bolagsbevakning & företagsskydd' }));
+    expect(view.container.textContent).toContain('UC Håll Koll');
+    expect(view.container.textContent).not.toContain('Verisure');
+
+    // "bolagskapning" som sökterm hittar bolagsbevakning
+    fireEvent.click(view.getByRole('button', { name: 'Alla' }));
+    fireEvent.change(search2, { target: { value: 'bolagskapning' } });
+    expect(view.container.textContent).toContain('UC Håll Koll');
+    expect(view.container.textContent).not.toContain('Verisure');
   });
 });

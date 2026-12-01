@@ -18,10 +18,10 @@ export type StrategyTab = {
 };
 
 export const STRATEGY_TABS: StrategyTab[] = [
-  { id: 'manus', label: 'Manus', sub: 'Huvudmanuset — ID-skydd' },
+  { id: 'manus', label: 'Manus', sub: 'Välj tjänst och manus' },
   { id: 'loop', label: 'Loop', sub: 'Företagspresentation & nej vid avslut' },
   { id: 'storytelling', label: 'Story telling', sub: 'Berättelser och kundcase' },
-  { id: 'konk', label: 'Konk', sub: 'Konkurrenthantering och byte' },
+  { id: 'konk', label: 'Konk', sub: 'Konkurrentbank — slå upp bolaget kunden nämner' },
   { id: 'invandningar', label: 'Invändningar', sub: 'Svar på vanliga invändningar' },
 ];
 
@@ -398,7 +398,7 @@ function fromMarkdown(id: string, title: string, markdown: string, extra?: Parti
 
 export const MANUS_SCRIPT: SalesScript = fromMarkdown(
   'manus-id-skydd',
-  'ID-skydd',
+  'Stille – Lugn',
   `## 01. Inledning
 
 Amen!
@@ -507,6 +507,171 @@ Så under två veckor får du testa tjänsten gratis medan du kan plugga på om 
 
 Men då ska vi se, då var det på **(kundens adress)** då?`,
 );
+
+/* ------------------------------------------------------------------ *
+ * MANUS-BIBLIOTEK PER TJÄNST.
+ *
+ * Varje manus sparas separat (ll_strategy_scripts_v2:<id>) — ändringar
+ * i ett manus kan aldrig skriva över ett annat. Tomma manus är avsiktliga:
+ * de fylls i via Redigera när innehållet är fastställt. Hitta ALDRIG på
+ * manusinnehåll här.
+ * ------------------------------------------------------------------ */
+
+/** Grunden — grundläggande ID-skyddsmanus. Innehåll ej inskickat ännu. */
+export const GRUNDEN_SCRIPT: SalesScript = {
+  id: 'manus-grunden',
+  title: 'Grunden',
+  sections: [],
+  notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
+};
+
+/** Stille – Damp — eget manus, innehåll tillkommer. */
+export const DAMP_SCRIPT: SalesScript = {
+  id: 'manus-stille-damp',
+  title: 'Stille – Damp',
+  sections: [],
+  notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
+};
+
+/** Stille – Pappa — eget manus, innehåll tillkommer. */
+export const PAPPA_SCRIPT: SalesScript = {
+  id: 'manus-stille-pappa',
+  title: 'Stille – Pappa',
+  sections: [],
+  notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
+};
+
+/* ------------------------------------------------------------------ *
+ * BRANDKOLLEN — verbatim inskickat manus. Ändra inte ett ord i
+ * brödtexten. Endast rubriker, styckeindelning och fetmarkering av
+ * befintliga ord är tillåtna.
+ * ------------------------------------------------------------------ */
+export const BRANDKOLLEN_SCRIPT: SalesScript = fromMarkdown(
+  'manus-brandkollen',
+  'Brandkollen',
+  `## 01. Öppning
+
+Tja, bla.bla.bla….
+
+Jag ringer ut gällande en otroligt viktig säkerhetsfråga, julen äör runt hörnet och antal bränder har aldreig varit större.
+
+Och för inte allt för längesedan läste jag om branden i (Området). Kanske något du hört talas om?
+
+Precis, därför tänkte jag kolla med dig så att du har fullt fungerande brandvarnare?
+
+**Lysande, är det en klassisk sådan eller är den uppkopplad till larmcentralen?**
+
+(90% svarar klassik)
+
+## 02. Statistik & problemet
+
+Jajamensan, varför frågan ställs grundar sig främst i att brandkåren följer väldigt kontinuerligt upp statistik kring våra bostadsbränder i landet där vi kan se att vi snitt har runt **23 000 bränder årligen**, men siffran som chockerar dem flesta är att **över 45% av dessa bränder sker när människan inte är hemma** i hushållet. **Varför är detta ett problem tror du?**
+
+Exakt, **jag skulle säga att det till stor del handlar om elektronik. Vi har ju mängder av apparater som står inkopplade dygnet runt, och ett elfel eller överhettning kan uppstå även när vi inte är hemma. Det är egentligen ingenting man själv kan kontrollera i stunden.**
+
+**Detta är ett jättestort problem givet att det resulterar i att brandvarnaren tjuter för döva öron där hemma, inte sant?**
+
+Precis, just därför har rekommendationen från brandkårens sida aldrig varit så stark som idag i att man borde använda sig av en uppkopplad brandvarnare.
+
+## 03. Introduktion av Brandkollen
+
+Precis, men det stora problemet har ju varit att det historiskt sett varit väldigt dyrt att ta på sig då man tvingats installera ett hemlarm för 600-700 kr/mån, vilket är oerhört mycket pengar, eller hur?
+
+Exakt, just därför har vi nu tagit fram marknadens mobila uppkopplade brandvarnare, vilket är en extern brand puck man helt trådlöst fäster i taket precis som den klassiska du har idag.
+
+Den kommer färdiginstallerad och synkroniserad till din mobiltelefon och larmcentral vilket just gör att **du blir uppringd sekunden brandvarnaren är aktiv.** På så vis bibehåller du en lika hög brandkoll, oavsett vart du än i världen befinner dig när brandvarnaren är aktiv.
+
+## 04. Kolmonoxid – den livsviktiga funktionen
+
+Inte nog med detta har brandvarnaren två reaktorer. Brandvarnaren reagerar inte endast på rök som den brandvarnaren du har idag utan även kolmonoxid.
+
+**Varför är det viktigt tror du?**
+
+Helt riktigt, kolmonoxid är den gas som idag anses vara det största hotet mot människan i en brand. Du har säkerligen hört talas om de tragiska fallen där människan ligger och sover och sedan inte vaknar igen?
+
+Ja precis, detta eftersom att människan förlorar medvetandet pga av den giftiga gasen innan branden ens startat.
+
+Problematiken är enkel, förutom faktumet att kolmonoxiden har en kvävande samt avsvimmande effekt på människan, är den även osynlig och luktfri.
+
+**"Och ifall varken människan eller sin brandvarnare märker gasen, vem märker den då?"**
+
+Omöjligt ellerhur. Men med hjälp av våran tjänst Brandkollen kommer livet inte riskera att stå på spel i den utsträckningen som det gör idag eftersom att brandvarnaren upptagar så kännsligt som huvudvärksnivåer av kolmonoxid.
+
+Detta resulterar i sin tur i att brandkåren kommer kunna påbörja en förebyggande utryckningsprocess givet att kolmonoxiden släpps ut innan branden startat.
+
+## 05. Pris & erbjudande
+
+Så summeringsvis är det en avsevärd förbättring var det gäller din brandsäkerhet men frågan är kanske till vilken hake?
+
+Jo det kostar pengar precis som allt annat här i världen hahaha…
+
+Däremot kan jag glatt berätta att jag ringer ut den här veckan med en väldigt rabatterad kostnad för tjänsten.
+
+**Detta till innebörd av att istället för att betala 2000 kr för brandvarnaren, kommer du få den gratis. Medan uppkopplingsavgiften till larmcentralen sänks från 350 kr / mån till endast 199.**
+
+Och att investera en knapp 200 hundring för att skydda sitt liv och sin bostad mot bränder är ju inte en jättestor summa, eller vad säger du själv.
+
+## 06. Enkel installation & batterier
+
+Precis. det smidiga här är att du behöver inte ladda ner någon app eller dra massa sladdar i taket utan du får hem en färdiginstallerad brandvarnare som redan är kopplad till din telefon och larmcentralen.
+
+Din enda uppgift är att sätta på knappen och ploppa upp den på en strategisk plats i taket.
+
+Slutligen så kan det vara skönt att veta att problematiken kring ifall batterierna i brandvarnaren är aktiv eller inte kommer aldrig vara ett problem.
+
+Detta eftersom att de i snitt håller i fem år och när batterierna har 3 månaders livslängd kvar kommer vi att skicka ut nya batterier kostnadsfritt till dig så att du alltid har det i omlopp.
+
+## 07. Avslut
+
+**Och detta låter väl som en säkerhetstjänst värd att investera i eller vad säger du själv?**`,
+  {
+    notes: [
+      'Verifiera statistiken innan den används som fakta: "23 000 bränder årligen" och "över 45 % sker när ingen är hemma" — kontrollera mot MSB/SBFF:s aktuella siffror.',
+      'Verifiera kampanjpriserna (brandvarnare 2 000 kr → gratis, uppkoppling 350 → 199 kr/mån) mot aktuellt erbjudande innan samtal.',
+      'Tekniska påståenden att kontrollera: "två reaktorer", kolmonoxidkänslighet på "huvudvärksnivåer" och att larmcentralen ringer upp direkt.',
+    ],
+  },
+);
+
+/* ------------------------------------------------------------------ *
+ * TJÄNSTER — väljaren högst upp i Manus-fliken.
+ * ID-skydd är befintligt huvudspår; övriga tjänster har egna ytor.
+ * ------------------------------------------------------------------ */
+export type ServiceId = 'id-skydd' | 'brandkollen' | 'konsumentkollen' | 'bolagskollen';
+
+export type ServiceDef = {
+  id: ServiceId;
+  label: string;
+  sub: string;
+  scripts: SalesScript[];
+};
+
+export const SERVICES: ServiceDef[] = [
+  {
+    id: 'id-skydd',
+    label: 'ID-skydd',
+    sub: 'Personnummer- & kreditbevakning',
+    scripts: [GRUNDEN_SCRIPT, MANUS_SCRIPT, DAMP_SCRIPT, PAPPA_SCRIPT],
+  },
+  {
+    id: 'brandkollen',
+    label: 'Brandkollen',
+    sub: 'Uppkopplad brandvarnare',
+    scripts: [BRANDKOLLEN_SCRIPT],
+  },
+  {
+    id: 'konsumentkollen',
+    label: 'Konsumentkollen',
+    sub: 'Manus tillkommer',
+    scripts: [],
+  },
+  {
+    id: 'bolagskollen',
+    label: 'Bolagskollen',
+    sub: 'Manus tillkommer',
+    scripts: [],
+  },
+];
 
 /* ------------------------------------------------------------------ *
  * STORY TELLING — Kundcase Katalina.
