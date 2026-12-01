@@ -12169,3 +12169,89 @@ table tbody tr {
   .dash-kpi-card:hover { transform: none; }
   .login-account-btn:hover { transform: none; }
 }
+
+/* ============================================================================
+   DESIGN 2.0 · PASS 3 — omisskännliga lyft: skala, signaturdetaljer, avatarer
+   ============================================================================ */
+
+/* --- Signaturdetalj: accent-streck före varje sektions-kicker --- */
+.ll-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ll-kicker::before {
+  content: '';
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.75;
+  flex: none;
+}
+
+/* --- Större, självsäkrare KPI-siffror --- */
+.dash-kpi-value strong {
+  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -0.038em;
+}
+
+/* --- Hero-rubrik: tydligare storskalighet --- */
+.dash-hero-bar .ll-title {
+  font-size: 27px;
+}
+
+/* --- Avatarer: nya paletten + subtil ring --- */
+.avatar {
+  background: linear-gradient(135deg, #8CF2ED, #2DD4BF);
+  color: #05201D;
+  box-shadow:
+    0 6px 16px -6px rgba(45, 212, 191, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(94, 230, 224, 0.25);
+}
+.avatar.manager {
+  background: linear-gradient(135deg, #E8EEF4, #4CC3F7);
+  box-shadow:
+    0 6px 16px -6px rgba(76, 195, 247, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 0 0 1px rgba(76, 195, 247, 0.25);
+}
+
+/* --- Badges: rundare, tydligare --- */
+.badge {
+  border-radius: 999px;
+  font-weight: 680;
+}
+
+/* --- Rankingsiffror: större kontrast mellan plats 1 och övriga --- */
+.dash-rank-num.first, .team-rank-badge.first {
+  background: linear-gradient(135deg, #E4B363, #C99645);
+  color: #241804;
+  box-shadow: 0 4px 14px -4px rgba(228, 179, 99, 0.5);
+}
+
+/* --- Sekventsiell luft: grids andas mer --- */
+.dash-kpi-grid { gap: 12px; }
+.dash-main-grid { gap: 14px; }
+
+/* --- Next Best Move & insiktsytor: tydligare ram i nya paletten --- */
+.dash-next-move { border-radius: var(--radius); }
+
+/* --- Chat-yta: mjukare inmatningsfält --- */
+.team-chat-input, .chat-input, .chat-composer input {
+  border-radius: 12px;
+}
+
+/* --- Tabellhuvuden: tydligare etiketter --- */
+table thead th {
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--mu);
+  font-weight: 700;
+}
+
+/* Kicker med live-dot behåller pricken — inget dubbelstreck */
+.ll-kicker:has(.live-dot)::before { display: none; }
