@@ -10834,6 +10834,7 @@ html[data-motion='quiet'] .ll-spotlight-aura {
 .dash-rank-num.first {
   color: #041317;
   background: linear-gradient(145deg, #78f0ed, #55dde0);
+  box-shadow: 0 0 14px -3px rgba(85, 221, 224, 0.6);
 }
 .dash-leader-name {
   display: block;
@@ -11381,5 +11382,158 @@ html[data-motion='quiet'] .ll-spotlight-aura {
   .chat-tool-btn:hover:not(:disabled),
   .chat-send-btn:not(:disabled):hover {
     transform: none;
+  }
+}
+
+/* ============================================================
+   FINAL TOUCH — Creative Polish (Daily Pulse · Leaderboard · Milestones)
+   Ren SVG + CSS, noll runtime-beroenden, GPU-vänliga animationer.
+   ============================================================ */
+
+/* ---- Daily Pulse (Dashboard · SÄLJTAKT) ---- */
+.dash-kpi-pulse {
+  margin: 2px -2px 0;
+  padding: 6px 2px 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.08);
+}
+.daily-pulse-wrap {
+  position: relative;
+  height: 62px;
+}
+.daily-pulse {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.daily-pulse-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px rgba(85, 221, 224, 0.75);
+  pointer-events: none;
+}
+.daily-pulse-ring {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  border: 1.2px solid;
+  transform: translate(-50%, -50%);
+  animation: dailyPulseRing 2.4s var(--eio) infinite;
+  pointer-events: none;
+}
+@keyframes dailyPulseRing {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 0.85; }
+  70% { transform: translate(-50%, -50%) scale(3.1); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(3.1); opacity: 0; }
+}
+.daily-pulse-ticks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 500;
+  color: var(--mu-2);
+  letter-spacing: 0.04em;
+}
+.daily-pulse-now {
+  position: absolute;
+  top: -2px;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 640;
+  color: var(--tx-2);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+/* ---- Leaderboard Live (Dashboard · TEAMET) ---- */
+.dash-leader-row {
+  animation: leaderRowIn 0.45s var(--eio) backwards;
+}
+.dash-leader-row:nth-child(2) { animation-delay: 60ms; }
+.dash-leader-row:nth-child(3) { animation-delay: 120ms; }
+.dash-leader-row:nth-child(4) { animation-delay: 180ms; }
+.dash-leader-row:nth-child(5) { animation-delay: 240ms; }
+@keyframes leaderRowIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dash-leader-hit {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  color: var(--mint);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  box-shadow: 0 0 10px -3px rgba(52, 211, 153, 0.5);
+}
+
+/* ---- Milestones: diskret belöning när mål nås (spelas en gång) ---- */
+.dash-kpi-card.goal-hit {
+  border-color: rgba(52, 211, 153, 0.34);
+  animation: goalGlowOnce 1.7s var(--eio) 1;
+}
+@keyframes goalGlowOnce {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.42), var(--shadow-sm); }
+  100% { box-shadow: 0 0 0 22px rgba(52, 211, 153, 0), var(--shadow-sm); }
+}
+.dash-kpi-card.goal-hit .badge {
+  animation: goalBadgePop 0.5s var(--eio) 1;
+}
+@keyframes goalBadgePop {
+  0% { transform: scale(0.72); opacity: 0; }
+  62% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.team-goal-card.goal-hit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 42%, rgba(120, 240, 237, 0.13) 50%, transparent 58%);
+  transform: translateX(-110%);
+  animation: goalSheenOnce 1.5s var(--eio) 0.25s 1 forwards;
+  pointer-events: none;
+}
+@keyframes goalSheenOnce {
+  to { transform: translateX(110%); }
+}
+
+/* ---- Milestone-ticks på personlig månadsprogress (25/50/75 %) ---- */
+.progress-ticks {
+  position: relative;
+}
+.progress-ticks::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg,
+      transparent calc(25% - 0.5px), rgba(243, 247, 249, 0.30) 25%, transparent calc(25% + 0.5px),
+      transparent calc(50% - 0.5px), rgba(243, 247, 249, 0.30) 50%, transparent calc(50% + 0.5px),
+      transparent calc(75% - 0.5px), rgba(243, 247, 249, 0.30) 75%, transparent calc(75% + 0.5px));
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* ---- Reduced motion: stäng av allt nytt ---- */
+@media (prefers-reduced-motion: reduce) {
+  .daily-pulse-ring,
+  .dash-leader-row,
+  .dash-kpi-card.goal-hit,
+  .dash-kpi-card.goal-hit .badge,
+  .team-goal-card.goal-hit::after {
+    animation: none !important;
   }
 }

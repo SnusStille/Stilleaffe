@@ -8,6 +8,7 @@ import { SpotlightSurface } from '@/components/experience-primitives';
 import { AnimatedNumber } from '@/components/animated-number';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { Avatar, Badge, Progress, Skeleton, Sparkline } from '@/components/ui';
+import { DailyPulse } from '@/components/daily-pulse';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
   currentMonthKey,
@@ -152,6 +153,21 @@ export default function DashboardPage() {
   // Säljtakt idag: förväntat vid nuvarande tidpunkt i planerat pass (17:00-slut) vs faktiskt
   const nowHour = useMemo(() => stockholmDecimalHour(data?.now || new Date().toISOString()), [data?.now]);
   const todayIsWorkday = isWorkday(today) && today >= bounds.start && today <= bounds.end;
+
+  // Daily Pulse: timstämplad försäljning idag (egen, eller teamaggregerad för chef)
+  const todayHourlySales = useMemo(() => {
+    const src = isManager ? teamTodayEntries : myTodayRow ? [myTodayRow] : [];
+    const map: Record<string, { sales: number }> = {};
+    for (const e of src) {
+      if (!e.hourly_sales) continue;
+      for (const [h, b] of Object.entries(e.hourly_sales)) {
+        const s = Number(b?.sales || 0);
+        if (!s) continue;
+        map[h] = { sales: (map[h]?.sales || 0) + s };
+      }
+    }
+    return map;
+  }, [isManager, teamTodayEntries, myTodayRow]);
   const paceWindowHours = dayWorkHours && dayWorkHours > 0 ? dayWorkHours : null;
   const paceStartHour = paceWindowHours != null ? 17 - paceWindowHours : null;
   const paceElapsedHours =
@@ -374,7 +390,7 @@ export default function DashboardPage() {
             </div>
           </article>
 
-          <article className="dash-kpi-card">
+          <article className={`dash-kpi-card${dayGoalHit ? ' goal-hit' : ''}`}>
             <div className="dash-kpi-head">
               <span className="dash-kpi-label">DAGENS PRESTATION</span>
               <Badge tone={dayGoalHit ? 'mint' : 'default'}>{dayPct}%</Badge>
@@ -415,22 +431,29 @@ export default function DashboardPage() {
             <div className="dash-kpi-meta num">
               <span>{dayPaceNote}</span>
             </div>
-            <div className="dash-kpi-foot">
-              {sparkValues.length >= 2 && (
-                <div style={{ width: 64 }}>
-                  <Sparkline values={sparkValues} height={22} />
-                </div>
-              )}
-              {!isManager && todayIsWorkday && (
-                <button
-                  type="button"
-                  className="ll-quick-cta as-btn"
-                  onClick={() => openRegister({ date: today, entry: myTodayRow })}
-                >
-                  Registrera <Icon name="arrow-right" size={12} />
-                </button>
-              )}
-            </div>
+            {todayIsWorkday && daySalesTarget > 0 ? (
+              <div className="dash-kpi-pulse" aria-hidden="false">
+                <DailyPulse hourly={todayHourlySales} total={daySales} target={daySalesTarget} nowHour={nowHour} />
+              </div>
+            ) : null}
+            {(!todayIsWorkday && sparkValues.length >= 2) || (!isManager && todayIsWorkday) ? (
+              <div className="dash-kpi-foot">
+                {!todayIsWorkday && sparkValues.length >= 2 && (
+                  <div style={{ width: 64 }}>
+                    <Sparkline values={sparkValues} height={22} />
+                  </div>
+                )}
+                {!isManager && todayIsWorkday && (
+                  <button
+                    type="button"
+                    className="ll-quick-cta as-btn"
+                    onClick={() => openRegister({ date: today, entry: myTodayRow })}
+                  >
+                    Registrera <Icon name="arrow-right" size={12} />
+                  </button>
+                )}
+              </div>
+            ) : null}
           </article>
         </div>
       </section>
@@ -515,7 +538,7 @@ export default function DashboardPage() {
               <span>mål {fmtMoney(personalTarget.tb_target)}</span>
             </div>
             <div className="dash-kpi-bar">
-              <Progress value={pct(mySales, personalTarget.sales_target)} tone="ice" />
+              <Progress value={pct(mySales, personalTarget.sales_target)} tone="ice" className="progress-ticks" />
             </div>
             <div className="dash-kpi-foot">
               <span className="muted num" style={{ fontSize: 11.5 }}>
@@ -567,6 +590,11 @@ export default function DashboardPage() {
                       <div className="dash-leader-nums num">
                         <strong>{fmt(row.sales)} / {fmt(row.target)}</strong>
                         <span style={{ color: 'var(--aqua-2)' }}>{fmtMoney(row.tb)}</span>
+                        {row.pct >= 100 && (
+                          <span className="dash-leader-hit" title="Månadsmål nått" aria-label="Månadsmål nått">
+                            <Icon name="check" size={11} />
+                          </span>
+                        )}
                       </div>
                     </div>
                     <Progress value={row.pct} tone={idx === 0 ? 'aqua' : 'ice'} />
