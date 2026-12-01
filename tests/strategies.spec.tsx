@@ -3,7 +3,17 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
-import { LOOP_SCRIPT, STRATEGY_TABS, markdownToParagraphs, paragraphsToMarkdown, resolveScript, scriptToPlainText } from '@/lib/strategies';
+import {
+  KONK_SCRIPT,
+  LOOP_SCRIPT,
+  MANUS_SCRIPT,
+  STORY_SCRIPT,
+  STRATEGY_TABS,
+  markdownToParagraphs,
+  paragraphsToMarkdown,
+  resolveScript,
+  scriptToPlainText,
+} from '@/lib/strategies';
 import { NAV_ITEMS } from '@/lib/command';
 import type { AuthUser } from '@/lib/types';
 
@@ -98,6 +108,50 @@ describe('Säljstrategier — manusdata', () => {
     expect(resolveScript(LOOP_SCRIPT, '   ')).toBe(LOOP_SCRIPT);
   });
 
+  it('Manus — Första presentationen återger exakt text', () => {
+    const plain = scriptToPlainText(MANUS_SCRIPT);
+    expect(plain.startsWith('Första presentationen')).toBe(true);
+    expect(plain).toContain('Jag ska vara lite rak med dig.');
+    expect(plain).toContain('inte hålla någon lång föreläsning om ID-kapningar');
+    expect(plain).toContain('Har du någon gång funderat på vad som faktiskt skulle hända om någon började använda dina personuppgifter utan din vetskap?');
+    expect(plain).toContain('handla, ta krediter eller ingå avtal i ditt namn');
+    expect(plain).toContain('man inte alltid märker det direkt');
+    expect(plain).toContain('Det är där ViPo kommer in.');
+    expect(plain).toContain('en extra uppsättning ögon på sin identitet');
+    expect(plain).toContain('Låter det som en rimlig plan?');
+    expect(plain).not.toContain('**');
+  });
+
+  it('Story telling — Kristina börjar exakt rätt och är utan påhittade händelser', () => {
+    const plain = scriptToPlainText(STORY_SCRIPT);
+    expect(plain).toContain('Jag hade tidigare en kund som hette Kristina.');
+    expect(plain).toContain('Det där händer säkert andra, men inte mig.');
+    expect(plain).toContain('Man installerar brandvarnare utan att förvänta sig en brand.');
+    expect(plain).toContain('det känns bättre att ha tänkt på det innan.');
+    // Ingen påhittad dramatik: inga förluster, belopp eller inträffade händelser
+    expect(plain).not.toMatch(/kapad|stulet|förlorade|kronor|kr\b/i);
+    // Viktig användarpåminnelse följer med manuset
+    expect(STORY_SCRIPT.notes?.join(' ')).toContain('inte ett verifierat kundvittnesmål');
+  });
+
+  it('Konk — manus, invändningar och checklista komplett', () => {
+    const plain = scriptToPlainText(KONK_SCRIPT);
+    expect(plain).toContain('men då är du ju redan lite före mig här!');
+    expect(plain).toContain('Är du helt nöjd med det du har idag');
+    expect(plain).toContain('en bredare bevakning');
+    expect(plain).toContain('en lägre månadskostnad');
+    expect(plain).toContain('de tre första månaderna');
+    expect(plain).toContain('hjälper vi dig med uppsägningen');
+    expect(plain).toContain('Ska vi jämföra vad du har idag med vad vi kan erbjuda');
+    expect(KONK_SCRIPT.objections).toHaveLength(3);
+    expect(KONK_SCRIPT.objections![0].q).toBe('Jag har redan en tjänst och är nöjd.');
+    expect(KONK_SCRIPT.objections![1].q).toBe('Jag vill inte byta.');
+    expect(KONK_SCRIPT.objections![2].q).toBe('Jag vill inte krångla med uppsägningen.');
+    const notesText = KONK_SCRIPT.notes!.join(' ');
+    expect(notesText).toContain('Lova aldrig att en annan aktör är uppsagd innan det är bekräftat.');
+    expect(notesText).toContain('tre kostnadsfria månaderna');
+  });
+
   it('Säljstrategier finns i VERKTYG-sektionen i navigationen', () => {
     const item = NAV_ITEMS.find((n) => n.href === '/strategies');
     expect(item).toBeDefined();
@@ -115,6 +169,8 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
+    await waitFor(() => expect(view.container.textContent).toContain('Första presentationen'));
+    fireEvent.click(view.getByRole('button', { name: 'Loop' }));
     await waitFor(() => expect(view.container.textContent).toContain('ViPo – Företagspresentation & Nej vid avslut'));
     const strongs = [...view.container.querySelectorAll('.script-body strong')].map((s) => s.textContent);
     expect(strongs).toContain('2016 här nere i Helsingborg');
@@ -123,7 +179,7 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.querySelector('.script-copy-btn')).not.toBeNull();
   });
 
-  it('Story telling och Konk är tomma lägen utan hittat-på-innehåll', async () => {
+  it('Story telling visar Kristina-manuset och Konk visar invändningarna', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -131,24 +187,25 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('ViPo'));
+    await waitFor(() => expect(view.container.textContent).toContain('Första presentationen'));
 
     fireEvent.click(view.getByRole('button', { name: 'Story telling' }));
-    expect(view.container.textContent).toContain('berättelser och kundcase');
-    expect(view.container.textContent).not.toContain('Kristina');
-    expect(view.container.querySelector('.script-body')).toBeNull();
+    expect(view.container.textContent).toContain('Jag hade tidigare en kund som hette Kristina.');
+    expect(view.container.textContent).toContain('inte ett verifierat kundvittnesmål');
+    expect(view.container.querySelector('.script-body')).not.toBeNull();
 
     fireEvent.click(view.getByRole('button', { name: 'Konk' }));
-    expect(view.container.textContent).toContain('konkurrenthantering');
-    expect(view.container.querySelector('.script-body')).toBeNull();
+    expect(view.container.textContent).toContain('VANLIGA INVÄNDNINGAR');
+    expect(view.container.textContent).toContain('Jag har redan en tjänst och är nöjd.');
+    expect(view.container.textContent).toContain('Jag vill inte krångla med uppsägningen.');
+    expect(view.container.textContent).toContain('ATT TÄNKA PÅ');
 
-    // Tillbaka till Loop — manuset återställs
+    // Tillbaka till Loop — ViPo-manuset är orört
     fireEvent.click(view.getByRole('button', { name: 'Loop' }));
-    expect(view.container.querySelector('.script-body')).not.toBeNull();
     expect(view.container.textContent).toContain('Oliver Stille');
   });
 
-  it('Manus-fliken: redigera → spara → ändringen syns i Loop → återställ', async () => {
+  it('Manus-fliken: redigera → spara → badge → återställ, utan att Loop påverkas', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -156,7 +213,7 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('Standardmanus'));
+    await waitFor(() => expect(view.container.textContent).toContain('Första presentationen'));
 
     // Öppna editorn, ändra en formulering, spara
     fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
@@ -167,19 +224,20 @@ describe('Säljstrategier — rendering', () => {
     });
     fireEvent.click(view.getByRole('button', { name: /Spara/ }));
 
-    // Anpassat läge syns i sidopanelen och texten är uppdaterad
-    expect(view.container.textContent).toContain('Anpassat manus');
+    // Anpassat-badge syns och texten är uppdaterad
+    expect(view.container.textContent).toContain('Anpassat');
     expect(view.container.textContent).toContain('Ett helt nytt första stycke');
+    expect(view.container.textContent).not.toContain('Jag ska vara lite rak med dig');
 
-    // Loop-fliken visar samma sparade version
+    // Loop påverkas inte — ViPo-manuset är orört
     fireEvent.click(view.getByRole('button', { name: 'Loop' }));
-    expect(view.container.textContent).toContain('Ett helt nytt första stycke');
-    expect(view.container.textContent).not.toContain('Jag fattar, så långt');
-
-    // Återställ via Manus-fliken
-    fireEvent.click(view.getByRole('button', { name: 'Manus' }));
-    fireEvent.click(view.getByRole('button', { name: /Återställ till original/ }));
-    expect(view.container.textContent).toContain('Standardmanus');
     expect(view.container.textContent).toContain('Jag fattar, så långt');
+    expect(view.container.textContent).not.toContain('Ett helt nytt första stycke');
+
+    // Återställ Manus till original
+    fireEvent.click(view.getByRole('button', { name: 'Manus' }));
+    fireEvent.click(view.getByRole('button', { name: /Återställ/ }));
+    expect(view.container.textContent).not.toContain('Anpassat');
+    expect(view.container.textContent).toContain('Jag ska vara lite rak med dig');
   });
 });

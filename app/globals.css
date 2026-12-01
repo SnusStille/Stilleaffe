@@ -12263,52 +12263,48 @@ table thead th {
 
 .strategies-head { margin-bottom: 2px; }
 
-/* --- Manus-arbetsyta: dokument + statuspanel, utnyttjar hela bredden --- */
-.manus-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 264px;
-  gap: 14px;
-  align-items: start;
-}
-.manus-side {
+/* --- Anpassat-badge i manusrubriken --- */
+.script-custom-badge { margin-left: 10px; vertical-align: 2px; }
+
+/* --- Invändningar (Konk) --- */
+.script-objections {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(226, 236, 242, 0.07);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  position: sticky;
-  top: 76px;
+  gap: 14px;
 }
-.manus-side-card { padding: 14px 16px; }
-.manus-side-status {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 10px 0 12px;
+.script-objection { max-width: 88ch; }
+.script-objection-q {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 720;
+  color: var(--ice);
 }
-.manus-side-status strong { display: block; font-size: 13.5px; font-weight: 720; }
-.manus-side-status .muted { display: block; font-size: 12px; line-height: 1.5; margin-top: 1px; }
-.manus-status-dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin-top: 4px;
-  background: var(--ice);
-  box-shadow: 0 0 10px rgba(120, 176, 244, 0.5);
+.script-objection-a { font-size: 15px; }
+.script-objection-a p { margin: 0 0 10px; }
+.script-objection-a p:last-child { margin-bottom: 0; }
+
+/* --- Att tänka på --- */
+.script-notes {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 194, 107, 0.16);
+  background: rgba(245, 194, 107, 0.045);
+  max-width: 88ch;
 }
-.manus-status-dot.is-custom {
-  background: var(--gold-2, #f5c26b);
-  box-shadow: 0 0 10px rgba(245, 194, 107, 0.5);
+.script-notes ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
 }
-.manus-side-meta {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 10px 0 0;
-  border-top: 1px solid rgba(226, 236, 242, 0.06);
+.script-notes li {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--tx-2);
+  margin: 3px 0;
 }
-.manus-side-meta dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tx-3); }
-.manus-side-meta dd { margin: 2px 0 0; font-size: 15px; font-weight: 740; }
 
 /* --- Manuskort --- */
 .script-card {
@@ -12409,17 +12405,11 @@ table thead th {
   margin: 0;
 }
 
-@media (max-width: 1080px) {
-  .manus-grid { grid-template-columns: 1fr; }
-  .manus-side { position: static; flex-direction: row; }
-  .manus-side > * { flex: 1; }
-}
 @media (max-width: 640px) {
   .script-card { padding: 16px 16px; }
   .script-card-head { flex-direction: column; gap: 10px; }
   .script-copy-btn { align-self: flex-start; }
   .script-body { font-size: 15px; line-height: 1.72; }
-  .manus-side { flex-direction: column; }
   .manus-textarea { min-height: 320px; }
   .strategies-empty { padding: 32px 18px; }
 }
