@@ -228,6 +228,7 @@ export const LOOP_SCRIPT: SalesScript = {
   title: 'ViPo – Företagspresentation & Nej vid avslut',
   sections: [
     {
+      heading: '01. Övergången',
       blocks: [
         {
           kind: 'p',
@@ -238,6 +239,11 @@ export const LOOP_SCRIPT: SalesScript = {
             },
           ],
         },
+      ],
+    },
+    {
+      heading: '02. Företagspresentation',
+      blocks: [
         { kind: 'p', segments: [{ t: 'Jag fattar, så långt som mitt företag går..' }] },
         {
           kind: 'p',
@@ -281,6 +287,11 @@ export const LOOP_SCRIPT: SalesScript = {
             { t: ', vilket är charmigt, eller hur?' },
           ],
         },
+      ],
+    },
+    {
+      heading: '03. SäkerhetsBranschen',
+      blocks: [
         {
           kind: 'p',
           segments: [
@@ -322,6 +333,11 @@ export const LOOP_SCRIPT: SalesScript = {
             },
           ],
         },
+      ],
+    },
+    {
+      heading: '04. Läget i Sverige',
+      blocks: [
         {
           kind: 'p',
           segments: [
@@ -341,6 +357,11 @@ export const LOOP_SCRIPT: SalesScript = {
             { t: '6–7 år på 150.000kr', b: true },
           ],
         },
+      ],
+    },
+    {
+      heading: '05. Avslut & adress',
+      blocks: [
         {
           kind: 'p',
           segments: [
@@ -361,6 +382,9 @@ export const LOOP_SCRIPT: SalesScript = {
         },
       ],
     },
+  ],
+  notes: [
+    'Kontrollera att siffran "0,8 % av fallen utreds" är korrekt, aktuell och avser rätt typ av bedrägerier — innan den används i samtal.',
   ],
 };
 
@@ -485,45 +509,66 @@ Men då ska vi se, då var det på **(kundens adress)** då?`,
 );
 
 /* ------------------------------------------------------------------ *
- * STORY TELLING — Kundcase Kristina (utkast, ej verifierat vittnesmål).
+ * STORY TELLING — Kundcase Katalina.
+ * Illustrativt exempel tills vidare — se manusets egna noteringar.
  * ------------------------------------------------------------------ */
 export const STORY_SCRIPT: SalesScript = fromMarkdown(
-  'storytelling-kristina',
-  'Kundcase – Kristina',
-  `Jag hade tidigare en kund som hette Kristina.
+  'storytelling-katalina',
+  'Kundcase – Katalina',
+  `## 01. Skapa igenkänning
 
-Hon var faktiskt ganska lik många andra jag pratar med. Hon hade hört talas om ID-kapningar, visste ungefär vad det innebar, men tänkte nog precis som de flesta:
+Jag förstår. Jag hade faktiskt tidigare en kund som hette Katalina.
 
-"Det där händer säkert andra, men inte mig."
+Hon var precis som de flesta jag pratar med. Hon visste att ID-kapningar fanns, men hon tänkte ärligt talat aldrig att det skulle hända just henne.
 
-Och jag förstår henne. Man går ju inte runt och förväntar sig att någon plötsligt ska börja använda ens personuppgifter.
+Och det är lätt att känna igen sig i, eller hur? Man går inte runt och väntar på att någon ska börja använda ens personuppgifter.
 
-Men det som gjorde att hon började tänka annorlunda var när hon insåg hur lite kontroll man faktiskt kan ha över var ens uppgifter hamnar och hur de kan användas.
+## 02. Händelsen – chocken
 
-Det behöver inte vara en stor dramatisk händelse för att skapa problem.
+Men en dag kom det hem papper till Katalina om att hon hade handlat en massa produkter hos Elgiganten. Till ett betydande belopp.
 
-Det kan räcka med att någon försöker använda dina uppgifter för något du själv aldrig har godkänt.
+Hon kände inte igen köpen. **Hon hade aldrig genomfört dem.**
 
-Och då är det ganska skönt att inte behöva upptäcka allt på egen hand.
+Tänk dig själv att få hem fakturor på saker du aldrig har köpt — och att du plötsligt ska behöva reda ut en situation som du inte själv har orsakat.
 
-Det var egentligen det jag ville att Kristina skulle förstå.
+Det är en riktigt obehaglig känsla.
 
-Det handlar inte om att gå runt och vara orolig.
+## 03. När hjälpen inte räckte
 
-Det handlar om att vara lite förberedd innan något händer.
+Hon gjorde allt man förväntas göra. Hon kontaktade sin försäkring — men den hjälpte henne inte att lösa situationen.
 
-För jag brukar tänka så här:
+Hon polisanmälde — men ärendet lades ner. Och tyvärr är det inte alltid så enkelt att få ett bedrägeri utrett.
 
-Man installerar brandvarnare utan att förvänta sig en brand. Man låser dörren utan att tro att någon ska bryta sig in.
+**Hon stod kvar med problemet, trots att hon hade gjort allt rätt.**
 
-Det är samma grundtanke här.
+## 04. Konsekvenserna
 
-**Man hoppas att man aldrig behöver skyddet, men det känns bättre att ha tänkt på det innan.**`,
+Till slut gick fakturorna vidare till inkasso.
+
+Det påverkade hennes kreditvärdighet. Hon fick problem med så enkla saker som att stå på ett mobilabonnemang — trots att hon inte hade köpt någonting.
+
+Och det är precis det här många missar: **ett ID-bedrägeri handlar inte bara om pengar.** Det kan påverka vardagen långt efter att själva händelsen är över.
+
+## 05. Fyra fördelar med tjänsten
+
+Och det är därför jag brukar berätta vad en tjänst som vår faktiskt ger dig. Det handlar om fyra saker:
+
+- **Tidig upptäckt** — du får information när någon försöker använda dina personuppgifter, eller när misstänkta förändringar upptäcks.
+- **Bättre överblick** — du kan följa relevanta händelser och kreditupplysningar kopplade till dina personuppgifter.
+- **Hjälp när något händer** — du behöver inte försöka reda ut allting helt på egen hand.
+- **Trygghet i vardagen** — du har ett extra skydd och någon att vända sig till om något inträffar.
+
+## 06. Avslutande övergång
+
+Det är egentligen därför jag tycker att det här är så viktigt. **Man ska inte behöva hamna i Katalinas situation för att förstå värdet av att ha ett skydd på plats.**
+
+För det handlar inte om att tro att något kommer hända — utan om att vara förberedd om det faktiskt gör det.
+
+Så med tanke på det vi har pratat om idag — **vill du att vi ser över hur ett sådant här skydd skulle se ut för just dig?**`,
   {
     notes: [
-      'Detta är ett utkast till storytelling — inte ett verifierat kundvittnesmål.',
-      'Använd inte påhittade händelser, förluster eller resultat som om de faktiskt inträffat.',
-      'Vid ett verkligt kundcase: anpassa detaljerna till vad som faktiskt hände och anonymisera kunden — eller få godkännande att berättelsen används.',
+      'Detta är ett illustrativt exempel tills vidare — presentera det inte som en verifierad kundberättelse.',
+      'Ett verkligt kundcase ska alltid vara korrekt, anonymiserat eller använt med kundens godkännande.',
     ],
   },
 );

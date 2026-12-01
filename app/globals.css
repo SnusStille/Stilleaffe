@@ -12892,3 +12892,79 @@ table thead th {
   .objection-item-meta { display: none; }
   .objections-home-head { flex-direction: column; }
 }
+
+/* ============================================================================
+   LABEL LAB RADIO — automatisk musikhantering (auto-paus vid flikbyte)
+   ============================================================================ */
+.ll-radio-auto {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(226, 236, 242, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ll-radio-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--tx-2);
+  font-size: 12px;
+  font-weight: 620;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.ll-radio-auto-row:hover { background: rgba(226, 236, 242, 0.05); color: var(--tx); }
+.ll-radio-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ll-radio-auto-label svg { color: var(--tx-3); }
+.ll-radio-auto-row.on .ll-radio-auto-label svg { color: var(--aqua-2); }
+.ll-radio-auto-toggle {
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  position: relative;
+  transition: background 160ms ease;
+}
+.ll-radio-auto-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  transition: transform 160ms ease, background 160ms ease;
+}
+.ll-radio-auto-row.on .ll-radio-auto-toggle {
+  background: rgba(94, 230, 224, 0.4);
+}
+.ll-radio-auto-row.on .ll-radio-auto-toggle::after {
+  transform: translateX(12px);
+  background: var(--aqua-2, #5ee6e0);
+}
+.ll-radio-duck-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 620;
+  color: var(--gold-2, #f5c26b);
+  background: rgba(245, 194, 107, 0.08);
+  border: 1px solid rgba(245, 194, 107, 0.2);
+}
