@@ -517,13 +517,117 @@ Men då ska vi se, då var det på **(kundens adress)** då?`,
  * manusinnehåll här.
  * ------------------------------------------------------------------ */
 
-/** Grunden — grundläggande ID-skyddsmanus. Innehåll ej inskickat ännu. */
-export const GRUNDEN_SCRIPT: SalesScript = {
-  id: 'manus-grunden',
-  title: 'Grunden',
-  sections: [],
-  notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
-};
+/** Grunden — Konsumentkollens huvudmanus. Verbatim inskickat 2026-11-29.
+ * Ändra inte ett ord i brödtexten. Endast avsnittsindelning, numrering
+ * och fetmarkering av befintliga ord är gjorda. */
+export const GRUNDEN_SCRIPT: SalesScript = fromMarkdown(
+  'manus-grunden',
+  'Grunden',
+  `## 01. Inledning
+
+Hej!
+
+Mitt namn är För- och Efternamn, och sökte efter XXXXX---- XXXXX)
+
+Tar kontakt ifrån **ViPo Säkerhet!**
+
+Jag hoppas först och främst att allt är bra och att jag inte ringer allt för tokigt nu va?
+
+## 02. Skapa förståelse
+
+Anledningen till att jag ringer för att **identitetsbedrägerier ökar lavinartat** och är Sveriges vanliga brott, det kanske du hört eller läst om på nyheterna?
+
+Idag sker det **800 kapningar varje dag** och dessa bedragare varken lagförs eller får konsekvenser vilket är förkastligt, inte sant?
+
+## 03. Undersök kundens befintliga skydd
+
+Snabb fråga har du vidtagit några förebyggande åtgärder?
+
+**Om ja:** Är det Mysafety eller UC?
+
+Kanske svensk säkerhetstjänst, riksskydd eller keycode?
+
+**Om nej:** Helt förståeligt men en snabb fråga bara, vet du hur en id kapning går till?
+
+Okej jag förstår.
+
+## 04. Förklara hur en ID-kapning går till
+
+Vet du hur en ID-kapning går till? ...
+
+Det bedragarna gör är ju att de söker upp (staden kunden bor i) och slumpmässigt får de fram ditt personnr på en upplysningshemsida.
+
+Därefter behöver de ungefär **2 minuter** för att utföra ett fullt bedrägeri där dom i ditt namn och personnummer går in på olika hemsidor och handlar varor, tar lån och allt på kredit.
+
+Och du kanske själv har gjort kreditköp, handlat mot faktura eller hämtat ut en mobiltelefon?
+
+Ja men precis, och där tar det ju mellan **3-5 bankdagar** innan du märker en kreditupplysning på dig. Och bedragarna behöver inte mer än **5 min till 3h** för att göra en stor skada och när du väl blir informerad har du redan fakturor på **tio tusentals kronor** påväg hem till dig.
+
+## 05. Skapa ekonomisk förståelse
+
+Jag menat på att du har jobbat hårt, betalat dina räkningar och faktiskt skött dig ekonomiskt det är absolut inget som någon annan ska få dra nytta av, **ELLEHUR?**
+
+## 06. Presentera Konsumentkollen
+
+Här kommer vi in i bilden för det är vi som hjälper svenska medborgare ha kontroll över vad som händer med deras personuppgifter och med vår tjänst **Konsumentkollen** är vi idag är ett steg före bedragarna och du blir informerad sekunden någon försöker göra något i ditt namn.
+
+Du blir larmad via ett sms och är det inte du som gjort förändringen **spärrar vi ditt personnr direkt** så att bedragarna inte hinner genomföra köpet.
+
+Låt ändå säga att du missar ett sms från oss, och bedragarna lyckats med gärningen, då kommer vi såklart hjälpa dig genom hela processen och bestrida fakturor eller liknande, **utan någon självrisk**.
+
+Och det är väl så det ska vara (Kunds namn)Förresten hur många är ni i hushållet idag?
+
+## 07. Paket och pris
+
+**Singelpaket (1 person):**
+
+Jättebra! Då kommer jag se till så att ni få ta del av vår säkerhetstjänst för endast **149 kr/månaden** och då är det inte bara ditt personnr som vi skyddar utan vi kommer ÄVEN bjuda på en omfattande spärrtjänst till betal- och kreditkort utan extra kostnad för att du ska känna dig extra trygg. Där kan du dessutom lägga till mobilabonnemang och mobiltelefoner helt kostnadsfritt.
+
+**Duopaket (2 personer):**
+
+Jättebra! Då kommer jag se till så att ni få ta del av vår säkerhetstjänst för endast **249 kr/månaden** och då är det inte bara ditt personnr som vi skyddar utan vi kommer ÄVEN bjuda på en omfattande spärrtjänst till betal- och kreditkort utan extra kostnad för att du ska känna dig extra trygg. Där kan du dessutom lägga till mobilabonnemang och mobiltelefoner helt kostnadsfritt.
+
+**Familjepaket (3-5 personer):**
+
+Jättebra! Då kommer jag se till så att ni få ta del av vår säkerhetstjänst för endast **289 kr/månaden** och då är det inte bara ditt personnr som vi skyddar utan vi kommer ÄVEN bjuda på en omfattande spärrtjänst till betal- och kreditkort utan extra kostnad för att du ska känna dig extra trygg. Där kan du dessutom lägga till mobilabonnemang och mobiltelefoner helt kostnadsfritt.
+
+## 08. Trygghet, information och ångerrätt
+
+Och det vi kommer göra för att allt ska gå tryggt och säkert till ska du få läsa om detta i lugn och ro.
+
+Vi skickar all information till dig digitalt direkt efter samtalet så du kan få gå igenom vad jag har sagt o lovat samt se att det stämmer.
+
+Under tiden du funderar kommer vi ha en **preliminär bevakning** liggande på ditt personnummer så att du går trygg och säker och skulle du känna efter dessa 14 dagar att du inte vill skyddas så måste du inte heller vara skyddad.
+
+Du hör helt enkelt bara av dig till oss.
+
+Varför vi har gjort det så är för att vi givetvis rättar oss efter svensk lag och hos oss har man alltid **14 dagar ångerrätt**.
+
+Så under två veckor får du testa tjänsten gratis medans du kan plugga på om oss i din egen takt, ångrar du dig så behöver du inte va orolig, det kostar inget och våran kundtjänst är helt fantastisk.
+
+## 09. Kontaktuppgifter och sammanfattning
+
+Har du penna och papper nära så du kan få mina uppgifter?
+
+Kanon, och larmen ska du ha dom per sms eller epost?
+
+Perfekt!
+
+Det vi gör härifrån är en kort sammanfattning där jag bara går igenom avtalsvillkoren, pris och dina uppgifter och i slutet kommer jag klart och tydligt ta upp dina **14 dagars ångerrätt**.
+
+Har du frågor och funderingar hojtar du bara till, men hör du mig klart och tydligt?
+
+## 10. Inspelning
+
+(INSPELNING)`,
+  {
+    notes: [
+      'Flagga före samtal: "800 kapningar varje dag" och "Sveriges vanliga brott" är inte verifierade mot officiell statistik (Brå/Åklagarmyndigheten) — presentera inte som exakta fakta.',
+      'Priserna 149/249/289 kr/mån är hämtade från det inskickade manuset — verifiera mot aktuell ViPo-prislista innan de används.',
+      'Övriga formuleringar är verbatim från inskickat manus — ändra inte brödtexten utan nytt beslut.',
+    ],
+  },
+);
 
 /** Stille – Damp — eget manus, innehåll tillkommer. */
 export const DAMP_SCRIPT: SalesScript = {
@@ -637,7 +741,10 @@ Detta eftersom att de i snitt håller i fem år och när batterierna har 3 måna
  * TJÄNSTER — väljaren högst upp i Manus-fliken.
  * ID-skydd är befintligt huvudspår; övriga tjänster har egna ytor.
  * ------------------------------------------------------------------ */
-export type ServiceId = 'id-skydd' | 'brandkollen' | 'konsumentkollen' | 'bolagskollen';
+/* Konsumentkollen ÄR vårt ID-skydd — det finns ingen separat tjänst
+ * "ID-skydd" i väljaren. Alla fyra ID-skyddsmanus ligger därför under
+ * Konsumentkollen (beslut 2026-11-29). */
+export type ServiceId = 'konsumentkollen' | 'brandkollen' | 'bolagskollen';
 
 export type ServiceDef = {
   id: ServiceId;
@@ -648,9 +755,9 @@ export type ServiceDef = {
 
 export const SERVICES: ServiceDef[] = [
   {
-    id: 'id-skydd',
-    label: 'ID-skydd',
-    sub: 'Personnummer- & kreditbevakning',
+    id: 'konsumentkollen',
+    label: 'Konsumentkollen',
+    sub: 'ID-skydd & bedrägeriskydd',
     scripts: [GRUNDEN_SCRIPT, MANUS_SCRIPT, DAMP_SCRIPT, PAPPA_SCRIPT],
   },
   {
@@ -658,12 +765,6 @@ export const SERVICES: ServiceDef[] = [
     label: 'Brandkollen',
     sub: 'Uppkopplad brandvarnare',
     scripts: [BRANDKOLLEN_SCRIPT],
-  },
-  {
-    id: 'konsumentkollen',
-    label: 'Konsumentkollen',
-    sub: 'Manus tillkommer',
-    scripts: [],
   },
   {
     id: 'bolagskollen',
@@ -714,16 +815,25 @@ Det påverkade hennes kreditvärdighet. Hon fick problem med så enkla saker som
 
 Och det är precis det här många missar: **ett ID-bedrägeri handlar inte bara om pengar.** Det kan påverka vardagen långt efter att själva händelsen är över.
 
-## 05. Fyra fördelar med tjänsten
-
 **Det är faktiskt just därför jag brukar lyfta fram fyra positiva fördelar med en sådan här tjänst:**
 
-- **Tidig upptäckt** — du får information när någon försöker använda dina personuppgifter, eller när misstänkta förändringar upptäcks.
-- **Bättre överblick** — du kan följa relevanta händelser och kreditupplysningar kopplade till dina personuppgifter.
-- **Hjälp när något händer** — du behöver inte försöka reda ut allting helt på egen hand.
-- **Trygghet i vardagen** — du har ett extra skydd och någon att vända sig till om något inträffar.
+## 05. Koll och kontroll
 
-## 06. Avslutande övergång
+Du får **bättre koll** på om någon försöker använda dina personuppgifter.
+
+## 06. Ekonomisk trygghet
+
+Du **minskar risken** att drabbas av ekonomiska konsekvenser av ett ID-bedrägeri.
+
+## 07. Tiden man sparar till annat
+
+Du slipper stå helt själv och lägga massa tid på att försöka **reda ut allting**.
+
+## 08. Hjälper samhället
+
+Ju fler som skyddar sina uppgifter, desto **svårare gör vi det för bedragarna**.
+
+## 09. Avslutande övergång
 
 Det är egentligen därför jag tycker att det här är så viktigt. **Man ska inte behöva hamna i Katalinas situation för att förstå värdet av att ha ett skydd på plats.**
 

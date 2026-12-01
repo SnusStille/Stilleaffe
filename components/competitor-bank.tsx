@@ -47,7 +47,7 @@ function CompetitorDetail({ competitor, onBack }: { competitor: Competitor; onBa
   return (
     <article className="card script-card konk-detail" aria-label={competitor.name}>
       <button type="button" className="objection-back" onClick={onBack}>
-        <Icon name="chevron-left" size={14} /> Till konkurrentbanken
+        <Icon name="chevron-left" size={14} /> Tillbaka till listan
       </button>
       <div className="script-card-head">
         <div style={{ minWidth: 0 }}>
@@ -75,7 +75,7 @@ function CompetitorDetail({ competitor, onBack }: { competitor: Competitor; onBa
         <Field label="Målgrupp">
           <p>{competitor.target}</p>
         </Field>
-        <Field label="Vad brukar tjänsten innehålla?">
+        <Field label="Vad ingår?">
           <List items={competitor.includes} />
         </Field>
         <Field label="Pris">
@@ -84,7 +84,7 @@ function CompetitorDetail({ competitor, onBack }: { competitor: Competitor; onBa
             {!competitor.priceVerified && <span className="konk-price-flag"> — riktpris / kontrollera</span>}
           </p>
         </Field>
-        <Field label="Bindningstid & villkor">
+        <Field label="Bindnings- & uppsägningstid">
           <p>{competitor.binding}</p>
         </Field>
         <Field label="Styrkor">
@@ -98,7 +98,7 @@ function CompetitorDetail({ competitor, onBack }: { competitor: Competitor; onBa
             <List items={competitor.unverified} />
           </Field>
         )}
-        <Field label="Frågor att ställa till kunden">
+        <Field label="Bra frågor att ställa kunden">
           <List items={competitor.questions} />
         </Field>
         <Field label="Skillnader att undersöka mot ViPo">
@@ -124,14 +124,49 @@ function CompetitorDetail({ competitor, onBack }: { competitor: Competitor; onBa
   );
 }
 
-/** Konkurrentbanken — separat uppslagsverk. Matar aldrig in text i något manus. */
+function CompetitorRow({
+  competitor,
+  showCategory,
+  onOpen,
+}: {
+  competitor: Competitor;
+  showCategory: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" className="objection-item" onClick={onOpen}>
+      <span className="objection-item-ic">
+        <Icon name={CATEGORY_ICON[competitor.category]} size={15} />
+      </span>
+      <span className="objection-item-copy">
+        <strong>{competitor.name}</strong>
+        <span>{competitor.summary.length > 110 ? `${competitor.summary.slice(0, 107)}…` : competitor.summary}</span>
+      </span>
+      {showCategory && <span className="objection-item-meta">{categoryLabel(competitor.category)}</span>}
+      <Icon name="chevron-right" size={15} />
+    </button>
+  );
+}
+
+/**
+ * Konkurrentbanken — ett separat uppslagsverk (aldrig ett manus, matar
+ * aldrig in text i något script).
+ *
+ * Flöde: startsida med tre kategorier (Konsumentkollen / Brandkollen /
+ * Bolagskollen) + sökruta → kategori med kompakta rader → detaljvy med
+ * tillbaka-knapp. Inget visar alla bolag öppet samtidigt.
+ */
 export function CompetitorBank() {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<CompetitorCategory | 'alla'>('alla');
+  const [category, setCategory] = useState<CompetitorCategory | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showMysafetyScript, setShowMysafetyScript] = useState(false);
 
-  const results = useMemo(() => searchCompetitors(query, category), [query, category]);
+  const searching = query.trim().length > 0;
+  const results = useMemo(
+    () => searchCompetitors(query, category ?? 'alla'),
+    [query, category],
+  );
 
   const mysafetyScriptMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -140,7 +175,7 @@ export function CompetitorBank() {
   }, [query]);
 
   const showScriptEntry =
-    !showMysafetyScript && mysafetyScriptMatches && (category === 'alla' || category === 'id-skydd');
+    !showMysafetyScript && mysafetyScriptMatches && (category === null || category === 'id-skydd');
 
   if (showMysafetyScript) {
     return (
@@ -158,6 +193,109 @@ export function CompetitorBank() {
     if (competitor) return <CompetitorDetail competitor={competitor} onBack={() => setSelectedId(null)} />;
   }
 
+  const searchBox = (
+    <div className="konk-search">
+      <Icon name="search" size={14} />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Sök bolag — t.ex. Mysafety, Riksskydd, Sinfrid, Keycode, Verisure…"
+        aria-label="Sök i konkurrentbanken"
+      />
+      {query && (
+        <button type="button" className="konk-search-clear" onClick={() => setQuery('')} aria-label="Rensa sökning">
+          <Icon name="x" size={12} />
+        </button>
+      )}
+    </div>
+  );
+
+  // ---- Sökresultat (över alla eller vald kategori) ------------------------
+  if (searching) {
+    return (
+      <div className="konk-bank">
+        <div className="objections-home-head">
+          <div>
+            <span className="ll-kicker ice">KONKURRENTBANK</span>
+            <h2 className="script-title" style={{ marginTop: 5 }}>Slå upp bolaget kunden nämner</h2>
+          </div>
+        </div>
+        {searchBox}
+        {category !== null && (
+          <button type="button" className="objection-back" onClick={() => setCategory(null)} style={{ marginBottom: 8 }}>
+            <Icon name="chevron-left" size={14} /> Alla kategorier
+          </button>
+        )}
+        <div className="konk-list">
+          {showScriptEntry && (
+            <button type="button" className="objection-item konk-script-entry" onClick={() => setShowMysafetyScript(true)}>
+              <span className="objection-item-ic">
+                <Icon name="edit" size={15} />
+              </span>
+              <span className="objection-item-copy">
+                <strong>Manus: Byte från Mysafety</strong>
+                <span>Det fastställda bytarmanuset — öppnar i manusvyn med redigering</span>
+              </span>
+              <span className="objection-item-meta">Manus</span>
+            </button>
+          )}
+          {results.map((c) => (
+            <CompetitorRow key={c.id} competitor={c} showCategory={category === null} onOpen={() => setSelectedId(c.id)} />
+          ))}
+          {results.length === 0 && (
+            <div className="konk-empty">
+              <p>
+                <strong>Ingen träff på ”{query}”.</strong> Banken byggs ut löpande — anteckna bolaget så
+                läggs det till efter verifiering.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ---- Kategorivy: kompakta rader inom vald kategori ----------------------
+  if (category !== null) {
+    const cat = COMPETITOR_CATEGORIES.find((c) => c.id === category)!;
+    return (
+      <div className="konk-bank">
+        <button type="button" className="objection-back" onClick={() => setCategory(null)}>
+          <Icon name="chevron-left" size={14} /> Alla kategorier
+        </button>
+        <div className="objections-home-head">
+          <div>
+            <span className="ll-kicker ice">{cat.sub.toUpperCase()}</span>
+            <h2 className="script-title" style={{ marginTop: 5 }}>{cat.label}</h2>
+            <p className="ll-subtitle" style={{ marginTop: 3 }}>
+              {results.length} profiler — klicka för fullständig genomgång med källor.
+            </p>
+          </div>
+        </div>
+        {searchBox}
+        <div className="konk-list">
+          {showScriptEntry && (
+            <button type="button" className="objection-item konk-script-entry" onClick={() => setShowMysafetyScript(true)}>
+              <span className="objection-item-ic">
+                <Icon name="edit" size={15} />
+              </span>
+              <span className="objection-item-copy">
+                <strong>Manus: Byte från Mysafety</strong>
+                <span>Det fastställda bytarmanuset — öppnar i manusvyn med redigering</span>
+              </span>
+              <span className="objection-item-meta">Manus</span>
+            </button>
+          )}
+          {results.map((c) => (
+            <CompetitorRow key={c.id} competitor={c} showCategory={false} onOpen={() => setSelectedId(c.id)} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ---- Startsida: tre kategorier, inga namn öppet -------------------------
   return (
     <div className="konk-bank">
       <div className="objections-home-head">
@@ -165,87 +303,37 @@ export function CompetitorBank() {
           <span className="ll-kicker ice">KONKURRENTBANK</span>
           <h2 className="script-title" style={{ marginTop: 5 }}>Slå upp bolaget kunden nämner</h2>
           <p className="ll-subtitle" style={{ marginTop: 3 }}>
-            {COMPETITORS.length} profiler med pris, styrkor, begränsningar och källor — uppdaterade {COMPETITORS[0]?.checked}.
+            {COMPETITORS.length} verifierade profiler — sök direkt eller välj område.
           </p>
         </div>
       </div>
 
-      <div className="konk-toolbar">
-        <div className="konk-search">
-          <Icon name="search" size={14} />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Sök — t.ex. Mysafety, Verisure, UC, brandlarm, bolagskapning…"
-            aria-label="Sök i konkurrentbanken"
-          />
-          {query && (
-            <button type="button" className="konk-search-clear" onClick={() => setQuery('')} aria-label="Rensa sökning">
-              <Icon name="x" size={12} />
-            </button>
-          )}
-        </div>
-        <div className="konk-cats" role="group" aria-label="Filtrera kategori">
-          <button
-            type="button"
-            className={`konk-cat${category === 'alla' ? ' on' : ''}`}
-            onClick={() => setCategory('alla')}
-          >
-            Alla
-          </button>
-          {COMPETITOR_CATEGORIES.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`konk-cat${category === c.id ? ' on' : ''}`}
-              onClick={() => setCategory(c.id)}
-            >
-              <Icon name={CATEGORY_ICON[c.id]} size={12} />
-              {c.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      {searchBox}
 
-      <div className="konk-list">
-        {showScriptEntry && (
-          <button type="button" className="objection-item konk-script-entry" onClick={() => setShowMysafetyScript(true)}>
-            <span className="objection-item-ic">
-              <Icon name="edit" size={15} />
-            </span>
-            <span className="objection-item-copy">
-              <strong>Manus: Byte från Mysafety</strong>
-              <span>Det fastställda bytarmanuset — öppnar i manusvyn med redigering</span>
-            </span>
-            <span className="objection-item-meta">Manus</span>
-          </button>
-        )}
-        {results.map((c) => (
-          <button key={c.id} type="button" className="objection-item" onClick={() => setSelectedId(c.id)}>
-            <span className="objection-item-ic">
-              <Icon name={CATEGORY_ICON[c.category]} size={15} />
-            </span>
-            <span className="objection-item-copy">
-              <strong>{c.name}</strong>
-              <span>{c.summary.length > 110 ? `${c.summary.slice(0, 107)}…` : c.summary}</span>
-            </span>
-            <span className="objection-item-meta">{categoryLabel(c.category).split(' ')[0]}</span>
-          </button>
-        ))}
-        {results.length === 0 && (
-          <div className="konk-empty">
-            <p>
-              <strong>Ingen träff på ”{query}”.</strong> Banken byggs ut löpande — anteckna bolaget så
-              läggs det till efter verifiering.
-            </p>
-          </div>
-        )}
+      <div className="konk-cat-grid">
+        {COMPETITOR_CATEGORIES.map((cat) => {
+          const count = COMPETITORS.filter((c) => c.category === cat.id).length;
+          return (
+            <button key={cat.id} type="button" className="konk-cat-card" onClick={() => setCategory(cat.id)}>
+              <span className="konk-cat-ic" aria-hidden="true">
+                <Icon name={CATEGORY_ICON[cat.id]} size={18} />
+              </span>
+              <span className="konk-cat-copy">
+                <strong>{cat.label}</strong>
+                <span className="muted">{cat.sub}</span>
+              </span>
+              <span className="konk-cat-meta">
+                <span className="num">{count}</span> bolag
+                <Icon name="chevron-right" size={15} />
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <p className="konk-note muted">
-        Konsumentkollen: produktunderlag saknas i projektet, så någon konkurrentkartläggning för den
-        tjänsten visas inte — den läggs till när underlaget är fastställt.
+        Uppdaterad {COMPETITORS[0]?.checked} · Varje profil visar källor, kontrolldatum och vad som inte
+        går att verifiera — priser är aldrig påhittade.
       </p>
     </div>
   );

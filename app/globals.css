@@ -13069,6 +13069,8 @@ table thead th {
   align-items: center;
 }
 .konk-search {
+  width: 100%;
+  margin-top: 14px;
   flex: 1 1 280px;
   display: flex;
   align-items: center;
@@ -13102,27 +13104,56 @@ table thead th {
   color: var(--tx-2);
   cursor: pointer;
 }
-.konk-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.konk-cat {
-  display: inline-flex;
+/* Konkurrentbank — startsida: tre kategorikort (inga namn öppet) */
+.konk-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.konk-cat-card {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 999px;
+  gap: 12px;
+  padding: 16px 15px;
+  border-radius: 14px;
   border: 1px solid rgba(226, 236, 242, 0.09);
-  background: transparent;
-  color: var(--tx-3);
-  font-size: 12px;
-  font-weight: 640;
+  background: rgba(8, 12, 18, 0.45);
+  color: var(--tx-2);
+  text-align: left;
   cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+  transition: border-color 140ms ease, background 140ms ease;
 }
-.konk-cat:hover { color: var(--tx-2); }
-.konk-cat.on {
+.konk-cat-card:hover {
+  border-color: rgba(94, 230, 224, 0.35);
+  background: rgba(94, 230, 224, 0.04);
+}
+.konk-cat-card:focus-visible {
+  outline: 2px solid rgba(94, 230, 224, 0.55);
+  outline-offset: 2px;
+}
+.konk-cat-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(94, 230, 224, 0.08);
   color: var(--aqua-2, #8cf2ed);
-  border-color: rgba(94, 230, 224, 0.4);
-  background: rgba(94, 230, 224, 0.07);
 }
+.konk-cat-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.konk-cat-copy strong { font-size: 14.5px; font-weight: 700; color: var(--tx); letter-spacing: -0.01em; }
+.konk-cat-copy .muted { font-size: 12px; }
+.konk-cat-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--tx-3);
+}
+.konk-cat-meta .num { font-weight: 700; color: var(--tx-2); }
 
 .konk-list { display: flex; flex-direction: column; gap: 8px; }
 .konk-script-entry .objection-item-ic { color: var(--gold-2, #f5c26b); }
@@ -13178,6 +13209,7 @@ table thead th {
 
 @media (max-width: 760px) {
   .konk-grid { grid-template-columns: 1fr; }
+  .konk-cat-grid { grid-template-columns: 1fr; }
   .service-tab { padding: 7px 13px; font-size: 12.5px; }
 }
 
