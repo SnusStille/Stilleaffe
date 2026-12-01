@@ -28,6 +28,10 @@ import {
 } from '@/lib/calc';
 import { buildNextBestMove, computeWeeklyTrend } from '@/lib/next-move';
 import { computeMonthlyForecast } from '@/lib/analytics';
+import { computeTeamRecords, detectComeback } from '@/lib/records';
+import { buildManagerInsightFeed } from '@/lib/manager-insights';
+import { ManagerInsightsPanel } from '@/components/manager-insights';
+import { weekMonday, monthOf } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildTeamGoalStatus } from '@/lib/team-goal';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
@@ -306,6 +310,66 @@ export default function DashboardPage() {
 
   const teamTrend = useMemo(() => computeWeeklyTrend(teamMonthEntries, today), [teamMonthEntries, today]);
 
+  // ---- MORNING BRIEFING: gårdagens facit + veckoläge + månadsläge (endast verifierad data) ----
+  const yesterday = addDays(today, -1);
+  const briefYesterday = useMemo(() => {
+    if (isManager) {
+      const rows = allEntries.filter(
+        (e) => e.entry_date === yesterday && sellers.some((s) => s.username === e.seller_username),
+      );
+      if (!rows.length) return null;
+      return {
+        sales: rows.reduce((s, e) => s + Number(e.sales || 0), 0),
+        tb: rows.reduce((s, e) => s + Number(e.tb_sek || 0), 0),
+      };
+    }
+    const row = myEntries.find((e) => e.entry_date === yesterday);
+    if (!row) return null;
+    return { sales: Number(row.sales || 0), tb: Number(row.tb_sek || 0) };
+  }, [isManager, allEntries, sellers, myEntries, yesterday]);
+
+  const myWeekSales = useMemo(
+    () => myMonthEntries.filter((e) => e.entry_date >= weekMonday(today)).reduce((s, e) => s + Number(e.sales || 0), 0),
+    [myMonthEntries, today],
+  );
+  const myWeekTrend = useMemo(() => computeWeeklyTrend(myEntries, today), [myEntries, today]);
+
+  // ---- MANAGER INTELLIGENCE: topp 3 insikter på Dashboard (hela feeden på Team-sidan) ----
+  const dashManagerFeed = useMemo(() => {
+    if (!isManager) return [];
+    return buildManagerInsightFeed({
+      members: (data?.team || []).map((t) => ({
+        username: t.username,
+        display_name: t.display_name,
+        role: t.role,
+        goals: t.goals,
+        entries: (t.entries as Entry[]) || [],
+      })),
+      sellers,
+      monthlyGoals: data?.monthlyGoals || [],
+      monthKey: monthOf(today),
+      heroBaseStatus: data?.heroBaseStatus,
+      today,
+      maxItems: 3,
+    });
+  }, [isManager, data?.team, data?.monthlyGoals, data?.heroBaseStatus, sellers, curMonth, today]);
+
+  // ---- REKORD & FORM (säljare): comeback-signal + personbästa — aldrig påhittat ----
+  const myComeback = useMemo(
+    () => (isManager ? null : detectComeback(myEntries, today)),
+    [isManager, myEntries, today],
+  );
+  const myRecordBeforeToday = useMemo(() => {
+    if (isManager) return null;
+    const prior = myEntries.filter((e) => e.entry_date < today);
+    if (!prior.length) return null;
+    return computeTeamRecords(prior, { [me.username]: me.display_name });
+  }, [isManager, myEntries, today, me.username, me.display_name]);
+  const newBestToday =
+    !isManager && myTodaySales > 0 && myRecordBeforeToday?.bestDay
+      ? myTodaySales > myRecordBeforeToday.bestDay.sales
+      : false;
+
   // Månadens trendserie för charten (egen för säljare, team för chef)
   const monthChartSeries = useMemo(() => {
     const chartSalesTarget = isManager ? teamGoal.target : personalTarget.sales_target;
@@ -424,6 +488,53 @@ export default function DashboardPage() {
           </div>
         </div>
       </SpotlightSurface>
+
+      {/* 1.5 MORGONRAD — gårdagens facit, veckoläge & månadsläge (endast verifierad data) */}
+      <div className="dash-brief num" role="status" aria-label="Morgonbriefing">
+        <span className="dash-brief-seg">
+          <span className="dash-brief-label">I går</span>
+          {briefYesterday ? (
+            <strong>{fmt(briefYesterday.sales)} st · {fmtMoney(briefYesterday.tb)}</strong>
+          ) : (
+            <span className="muted">ingen registrering</span>
+          )}
+        </span>
+        <span className="dash-brief-seg">
+          <span className="dash-brief-label">Veckan</span>
+          {isManager ? (
+            <strong>{fmt(teamGoal.weekSales)}/{fmt(teamGoal.weekTarget)} st</strong>
+          ) : (
+            <strong>
+              {fmt(myWeekSales)} st
+              {myWeekTrend.deltaPct != null && (
+                <em className={`dash-brief-trend ${myWeekTrend.deltaPct > 0 ? 'up' : myWeekTrend.deltaPct < 0 ? 'down' : 'flat'}`}>
+                  {myWeekTrend.deltaPct > 0 ? '▲' : myWeekTrend.deltaPct < 0 ? '▼' : '→'} {Math.abs(myWeekTrend.deltaPct)}%
+                </em>
+              )}
+            </strong>
+          )}
+        </span>
+        <span className="dash-brief-seg">
+          <span className="dash-brief-label">{isManager ? 'Månaden' : 'Min månad'}</span>
+          <strong>
+            {isManager
+              ? `${fmt(teamSales)}/${fmt(teamGoal.target)} st · ${pct(teamSales, teamGoal.target)}%`
+              : `${fmt(mySales)}/${fmt(personalTarget.sales_target)} st · ${pct(mySales, personalTarget.sales_target)}%`}
+          </strong>
+        </span>
+      </div>
+
+      {/* 1.6 FORM — comeback eller nytt personligt rekord (säljare; visas bara när det finns något att säga) */}
+      {!isManager && (newBestToday || myComeback) && (
+        <div className="dash-form-note" role="status">
+          <Icon name="award" size={13} />
+          <span>
+            {newBestToday
+              ? `Nytt personligt rekord idag — ${fmt(myTodaySales)} avtal (tidigare ${fmt(myRecordBeforeToday!.bestDay!.sales)}).`
+              : `Comeback! ${fmt(myComeback!.sales)} avtal ${dateLabelShort(myComeback!.date)} efter ${myComeback!.weakDays} svaga dagar i rad (snitt ${f1(myComeback!.baseline)}).`}
+          </span>
+        </div>
+      )}
 
       {/* 2. DAGEN — mål, prestation & säljtakt i tre rena kort */}
       <section aria-label="Dagens läge">
@@ -687,6 +798,11 @@ export default function DashboardPage() {
             </Link>
           </span>
         </div>
+        {isManager && dashManagerFeed.length > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <ManagerInsightsPanel items={dashManagerFeed} subtitle={`${monthLabel(curMonth, 'short')} · topp ${dashManagerFeed.length}`} />
+          </div>
+        )}
         <div className="dash-main-grid">
           <section className="card dash-leaderboard-card" aria-label="Leaderboard — Vem leder">
             <div className="row-between" style={{ marginBottom: 12, gap: 8 }}>
