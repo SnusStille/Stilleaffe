@@ -12,13 +12,18 @@ on:
 jobs:
   dispatch-daily-mission:
     runs-on: ubuntu-latest
-    if: ${{ secrets.CRON_SECRET != '' }}
     steps:
       - name: Trigger Label Lab Daily Mission Cron
         env:
           APP_URL: ${{ vars.LABEL_LAB_URL || 'https://stilleaffe.vercel.app' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
+          # OBS: 'secrets' är inte tillåtet i jobs.<id>.if — villkoret måste
+          # ligga här i steget. Saknas CRON_SECRET hoppar vi över utan fel.
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET saknas — hoppar över utskick."
+            exit 0
+          fi
           curl -sS -f -X POST "${APP_URL}/api/missions/cron" \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Content-Type: application/json"
