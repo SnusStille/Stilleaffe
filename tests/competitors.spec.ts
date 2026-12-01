@@ -64,6 +64,16 @@ describe('Konkurrentbank — dataintegritet', () => {
     }
   });
 
+  it('Kreddy och Verisure ID-skydd är sökbara och ärligt källhänvisade', () => {
+    expect(searchCompetitors('kreddy', 'alla').map((c) => c.id)).toContain('kreddy');
+    expect(searchCompetitors('lendo', 'alla').map((c) => c.id)).toContain('kreddy');
+    const verisureId = COMPETITORS.find((c) => c.id === 'verisure-idskydd')!;
+    expect(verisureId.category).toBe('id-skydd');
+    // Verisure ID-skydds pris är inte publikt verifierbart — flaggat
+    expect(verisureId.priceVerified).toBe(false);
+    expect(verisureId.unverified.length).toBeGreaterThan(0);
+  });
+
   it('Bevakia är ärligt markerad som overifierad — inget påhittat innehåll', () => {
     const bevakia = COMPETITORS.find((c) => c.id === 'bevakia')!;
     expect(bevakia.includes).toEqual([]);

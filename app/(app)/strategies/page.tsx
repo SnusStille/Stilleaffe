@@ -6,6 +6,8 @@ import { Icon } from '@/components/icons';
 import { Badge, Skeleton } from '@/components/ui';
 import { BlockView, Editor, ScriptView } from '@/components/script-view';
 import { CompetitorBank } from '@/components/competitor-bank';
+import { COMPETITORS } from '@/lib/competitors';
+import { useFavorites } from '@/lib/favorites';
 import {
   CONTENT_VIEWS,
   INVANDNINGAR_SCRIPT,
@@ -14,6 +16,7 @@ import {
   SERVICE_KONK_CATEGORY,
   SERVICES,
   STORY_SCRIPT,
+  searchStrategies,
   alternativesToMarkdown,
   clearScriptOverride,
   groupToPlainText,
@@ -23,6 +26,7 @@ import {
   scriptToPlainText,
   type ContentViewId,
   type ObjectionGroup,
+  type StrategyHit,
   type SalesScript,
   type ServiceId,
 } from '@/lib/strategies';
@@ -111,11 +115,27 @@ function ContentNav({
  * ScriptView (ll_strategy_scripts_v2:<id>) — ändringar kan aldrig
  * skriva över ett annat manus.
  * ------------------------------------------------------------------ */
-function ManusView({ serviceId }: { serviceId: ServiceId }) {
+const LAST_SCRIPT_KEY = 'll_last_script_v2';
+
+function ManusView({
+  serviceId,
+  focusScript,
+}: {
+  serviceId: ServiceId;
+  /** {scriptId, sectionIndex, ts} — öppna manus + avsnitt direkt (global sök) */
+  focusScript?: { scriptId: string; sectionIndex: number; ts: number } | null;
+}) {
+  const { me } = useApp();
+  const { has: hasFav } = useFavorites(me.username);
   const service = SERVICES.find((s) => s.id === serviceId) ?? SERVICES[0];
 
-  // Förvalt manus: första med innehåll (annars första i listan)
+  // Förvalt manus: senast använda, annars första med innehåll
   const defaultScriptId = useMemo(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(LAST_SCRIPT_KEY) || '{}') as Record<string, string>;
+      const last = stored[service.id];
+      if (last && service.scripts.some((sc) => sc.id === last)) return last;
+    } catch {}
     const withContent = service.scripts.find((sc) => sc.sections.some((x) => x.blocks.length > 0));
     return (withContent ?? service.scripts[0])?.id ?? null;
   }, [service]);
@@ -124,11 +144,35 @@ function ManusView({ serviceId }: { serviceId: ServiceId }) {
   const activeScriptId = scriptIdByService[service.id] ?? defaultScriptId;
   const activeScript = service.scripts.find((sc) => sc.id === activeScriptId) ?? null;
 
+  // Global sök: öppna rätt manus direkt
+  useEffect(() => {
+    if (!focusScript) return;
+    if (service.scripts.some((sc) => sc.id === focusScript.scriptId)) {
+      setScriptIdByService((prev) => ({ ...prev, [service.id]: focusScript.scriptId }));
+    }
+  }, [focusScript, service]);
+
+  // Spara senast använda manus per tjänst
+  useEffect(() => {
+    if (!activeScriptId) return;
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(LAST_SCRIPT_KEY) || '{}') as Record<string, string>;
+      stored[service.id] = activeScriptId;
+      window.localStorage.setItem(LAST_SCRIPT_KEY, JSON.stringify(stored));
+    } catch {}
+  }, [activeScriptId, service.id]);
+
+  // Favoritmarkerade manus först i väljaren
+  const orderedScripts = useMemo(
+    () => [...service.scripts].sort((a, b) => Number(hasFav(`script:${b.id}`)) - Number(hasFav(`script:${a.id}`))),
+    [service.scripts, hasFav],
+  );
+
   return (
     <div className="manus-hub">
       {service.scripts.length > 1 && (
         <nav className="content-nav script-picker" aria-label="Välj manus">
-          {service.scripts.map((sc) => (
+          {orderedScripts.map((sc) => (
             <button
               key={sc.id}
               type="button"
@@ -136,6 +180,7 @@ function ManusView({ serviceId }: { serviceId: ServiceId }) {
               onClick={() => setScriptIdByService((prev) => ({ ...prev, [service.id]: sc.id }))}
               aria-current={activeScript?.id === sc.id ? 'page' : undefined}
             >
+              {hasFav(`script:${sc.id}`) && <Icon name="star" size={10} className="pill-star" />}
               {sc.title}
             </button>
           ))}
@@ -143,7 +188,16 @@ function ManusView({ serviceId }: { serviceId: ServiceId }) {
       )}
 
       {activeScript ? (
-        <ScriptView key={activeScript.id} base={activeScript} kicker={`MANUS · ${service.label.toUpperCase()}`} />
+        <ScriptView
+          key={activeScript.id}
+          base={activeScript}
+          kicker={`MANUS · ${service.label.toUpperCase()}`}
+          scrollToSection={
+            focusScript && focusScript.scriptId === activeScript.id
+              ? { index: focusScript.sectionIndex, ts: focusScript.ts }
+              : null
+          }
+        />
       ) : (
         <article className="card script-card">
           <div className="script-card-head">
@@ -316,11 +370,22 @@ function ObjectionDetail({
   );
 }
 
-function ObjectionsExplorer({ base }: { base: SalesScript }) {
-  const { toast } = useApp();
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
+function ObjectionsExplorer({ base, initialOpen = null }: { base: SalesScript; initialOpen?: number | null }) {
+  const { toast, me } = useApp();
+  const { toggle: toggleFav, has: hasFav } = useFavorites(me.username);
+  const [openIdx, setOpenIdx] = useState<number | null>(initialOpen);
   const [copied, setCopied] = useState(false);
   const groups = base.groups || [];
+
+  // Global sök: öppna rätt invändning direkt
+  useEffect(() => {
+    if (initialOpen != null && groups[initialOpen]) setOpenIdx(initialOpen);
+  }, [initialOpen, groups]);
+
+  // Favoriter först i menyn
+  const ordered = groups
+    .map((g, i) => ({ g, i }))
+    .sort((a, b) => Number(hasFav(`inv:${b.i}`)) - Number(hasFav(`inv:${a.i}`)));
 
   async function copyAll() {
     try {
@@ -353,7 +418,7 @@ function ObjectionsExplorer({ base }: { base: SalesScript }) {
         </button>
       </div>
       <div className="objection-menu">
-        {groups.map((g, i) => {
+        {ordered.map(({ g, i }) => {
           const meta = OBJECTION_META[i];
           return (
             <button key={g.title} type="button" className="objection-item" onClick={() => setOpenIdx(i)}>
@@ -364,12 +429,104 @@ function ObjectionsExplorer({ base }: { base: SalesScript }) {
                 <strong>{g.title.replace(/^\d+\.\s*/, '')}</strong>
                 {meta?.desc && <span className="muted">{meta.desc}</span>}
               </span>
+              <span
+                role="button"
+                tabIndex={0}
+                className={`fav-btn row-fav${hasFav(`inv:${i}`) ? ' on' : ''}`}
+                onClick={(e) => { e.stopPropagation(); toggleFav(`inv:${i}`); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); toggleFav(`inv:${i}`); } }}
+                aria-label={hasFav(`inv:${i}`) ? 'Ta bort favoritmarkering' : 'Favoritmarkera invändningen'}
+              >
+                <Icon name="star" size={12} />
+              </span>
               <span className="objection-item-meta num">{g.alternatives.length} svar</span>
               <Icon name="chevron-right" size={15} />
             </button>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+
+/* ------------------------------------------------------------------ *
+ * GLOBAL SÖKNING — träffar i manus, invändningar och konkurrentbanken.
+ * Visar var träffen finns (tjänst → innehåll) och navigerar direkt dit.
+ * ------------------------------------------------------------------ */
+const HIT_KIND_LABEL: Record<StrategyHit['kind'], string> = {
+  manus: 'Manus',
+  invandning: 'Invändning',
+  konkurrent: 'Konkurrent',
+};
+
+function StrategySearch({ onNavigate }: { onNavigate: (hit: StrategyHit) => void }) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const hits = useMemo(() => searchStrategies(query, COMPETITORS), [query]);
+
+  return (
+    <div className="strategy-search">
+      <div className="konk-search">
+        <Icon name="search" size={14} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQuery('');
+              setOpen(false);
+            }
+          }}
+          placeholder="Sök i allt — manus, invändningar, konkurrenter…"
+          aria-label="Sök i Säljstrategier"
+        />
+        {query && (
+          <button
+            type="button"
+            className="konk-search-clear"
+            onClick={() => {
+              setQuery('');
+              setOpen(false);
+            }}
+            aria-label="Rensa sökning"
+          >
+            <Icon name="x" size={12} />
+          </button>
+        )}
+      </div>
+      {open && query.trim().length >= 2 && (
+        <div className="strategy-search-results" role="listbox" aria-label="Sökträffar">
+          {hits.length === 0 && <p className="strategy-search-empty">Inga träffar på ”{query}”.</p>}
+          {hits.map((h, i) => (
+            <button
+              key={`${h.kind}-${h.scriptId ?? h.competitorId ?? h.groupIndex}-${h.sectionIndex ?? 0}-${i}`}
+              type="button"
+              role="option"
+              aria-selected="false"
+              className="strategy-search-hit"
+              onMouseDown={(e) => {
+                e.preventDefault(); // före blur
+                onNavigate(h);
+                setQuery('');
+                setOpen(false);
+              }}
+            >
+              <span className={`hit-kind hit-${h.kind}`}>{HIT_KIND_LABEL[h.kind]}</span>
+              <span className="hit-main">
+                <strong>{h.label}</strong>
+                <span className="muted">{h.context}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -390,6 +547,33 @@ export default function StrategiesPage() {
   const { loading } = useApp();
   const [serviceId, setServiceId] = useState<ServiceId>('konsumentkollen');
   const [viewByService, setViewByService] = useState<Partial<Record<ServiceId, ContentViewId>>>({});
+  // Navigationsmål från globala sökningen (ts gör att samma mål kan triggas om)
+  const [focus, setFocus] = useState<{
+    view: ContentViewId;
+    scriptId?: string;
+    sectionIndex?: number;
+    groupIndex?: number;
+    competitorId?: string;
+    ts: number;
+  } | null>(null);
+
+  function navigateToHit(hit: StrategyHit) {
+    setServiceId(hit.serviceId);
+    setViewByService((prev) => ({ ...prev, [hit.serviceId]: hit.viewId }));
+    setFocus({
+      view: hit.viewId,
+      scriptId: hit.scriptId,
+      sectionIndex: hit.sectionIndex,
+      groupIndex: hit.groupIndex,
+      competitorId: hit.competitorId,
+      ts: Date.now(),
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set('service', hit.serviceId);
+    url.searchParams.set('view', hit.viewId);
+    url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url.toString());
+  }
 
   const views = SERVICE_CONTENT[serviceId];
   const view: ContentViewId = views.includes(viewByService[serviceId] as ContentViewId)
@@ -459,16 +643,50 @@ export default function StrategiesPage() {
             Välj tjänst, välj innehåll — och arbeta direkt i samtalet.
           </p>
         </div>
+        <StrategySearch onNavigate={navigateToHit} />
       </header>
 
       <ServiceCards active={serviceId} onSelect={selectService} />
       <ContentNav views={views} active={view} onSelect={selectView} />
 
-      {view === 'manus' && <ManusView key={`manus-${serviceId}`} serviceId={serviceId} />}
-      {view === 'loop' && <ScriptView base={LOOP_SCRIPT} kicker="LOOP" />}
-      {view === 'storytelling' && <ScriptView base={STORY_SCRIPT} kicker="STORY TELLING" />}
-      {view === 'konk' && <CompetitorBank key={`konk-${serviceId}`} initialCategory={SERVICE_KONK_CATEGORY[serviceId]} />}
-      {view === 'invandningar' && <ObjectionsExplorer base={INVANDNINGAR_SCRIPT} />}
+      {view === 'manus' && (
+        <ManusView
+          key={`manus-${serviceId}`}
+          serviceId={serviceId}
+          focusScript={
+            focus && focus.view === 'manus' && focus.scriptId
+              ? { scriptId: focus.scriptId, sectionIndex: focus.sectionIndex ?? 0, ts: focus.ts }
+              : null
+          }
+        />
+      )}
+      {view === 'loop' && (
+        <ScriptView
+          base={LOOP_SCRIPT}
+          kicker="LOOP"
+          scrollToSection={focus?.scriptId === LOOP_SCRIPT.id ? { index: focus.sectionIndex ?? 0, ts: focus.ts } : null}
+        />
+      )}
+      {view === 'storytelling' && (
+        <ScriptView
+          base={STORY_SCRIPT}
+          kicker="STORY TELLING"
+          scrollToSection={focus?.scriptId === STORY_SCRIPT.id ? { index: focus.sectionIndex ?? 0, ts: focus.ts } : null}
+        />
+      )}
+      {view === 'konk' && (
+        <CompetitorBank
+          key={`konk-${serviceId}`}
+          initialCategory={SERVICE_KONK_CATEGORY[serviceId]}
+          openId={focus && focus.view === 'konk' && focus.competitorId ? { id: focus.competitorId, ts: focus.ts } : null}
+        />
+      )}
+      {view === 'invandningar' && (
+        <ObjectionsExplorer
+          base={INVANDNINGAR_SCRIPT}
+          initialOpen={focus && focus.view === 'invandningar' ? focus.groupIndex ?? null : null}
+        />
+      )}
     </div>
   );
 }

@@ -790,6 +790,13 @@ Snabb fråga — har ni någon bevakning på bolaget idag?
 
 **Alternativ fråga:** Bevakar ni era kunder och leverantörer idag — eller skulle en konkurs hos en viktig kund komma som en överraskning på fakturan?
 
+**Fördjupa efter företagstyp:**
+
+- **E-handel:** ni lever av kreditköp och fakturaflöden — hur snabbt skulle ni märka om kredituppgifterna för bolaget ändrades?
+- **Bygg & hantverk:** stora materialinköp på kredit hos leverantörer — får ni någon varning om en leverantör får betalningsanmärkningar mitt i ett projekt?
+- **Konsult & enmansföretag:** bolaget är du — en kapad firmatecknare eller adressändring kan stoppa allt. Vem bevakar det när du är hos kund?
+- **Företag med anställda:** styrelse- och firmatecknarändringar kan ligga orörda länge — vem hos er håller koll på registren idag?
+
 ## 04. Skapa ett konkret behov
 
 Det här är inga teoretiska risker. Tänk dig till exempel att någon registrerar en ny firmatecknare i ditt bolag. Med den kan personen teckna avtal och ta krediter i företagets namn — och du får reda på det först när kraven börjar komma.
@@ -818,7 +825,7 @@ Det här handlar egentligen om tre saker. **Det första är tid:** du får larme
 
 **Och det tredje är att du inte står ensam** om något händer — du har spärrservice och juridisk hjälp att luta dig mot.
 
-Vi är idag **över 2 000 företag** som använder tjänsten — alltifrån småföretagare till större nätverk.
+Vi är idag **över 2 000 företag** som använder tjänsten — alltifrån enmansföretag och e-handlare till byggbolag, konsulter och större nätverk. Det som är gemensamt är att de vill veta vad som händer med sitt bolag **innan** det blivit ett problem.
 
 ## 07. Pris och erbjudande
 
@@ -836,6 +843,8 @@ Har du några frågor om själva tjänsten, eller ska vi sätta igång direkt?`,
       'Funktionslistan i avsnitt 05 är verifierad mot vipo.se/bolagskollen (kontrollerad 2026-11-29): register Bolagsverket/Kronofogden/Tingsrätt/SPAR/PoIT, sms-/mejl-larm i realtid, upp till 50 externa företag, egen företagskredit, spärrservice, juridisk assistans upp till 25 timmar.',
       'Avsnitt 07 är avsiktligt en platshållare — ViPo publicerar inga öppna priser för Bolagskollen. Lägg aldrig in ett pris som inte är verifierat.',
       '"Över 2 000 företag" kommer från ViPos egen marknadsföring — säg det som sådan om kunden frågar.',
+      'Företagstypsfrågorna i avsnitt 03 är samtalsstöd — välj den som passar kunden, läs inte alla.',
+      'Strukturen är byggd för fler manus: nya Bolagskollen-manus läggs till i SERVICES utan designändring.',
     ],
   },
 );
@@ -1216,4 +1225,114 @@ export function resolveScript(base: SalesScript, overrideMarkdown: string | null
   const hasContent = sections.some((s) => s.blocks.length > 0);
   if (!hasContent) return base;
   return { ...base, sections };
+}
+
+/* ------------------------------------------------------------------ *
+ * GLOBAL STRATEGISÖKNING — söker i manus (rubriker + brödtext),
+ * invändningar och konkurrentbanken. Returnerar träffar med kontext
+ * så användaren ser VAR träffen finns. Ren funktion (testbar).
+ * ------------------------------------------------------------------ */
+export type StrategyHit = {
+  kind: 'manus' | 'invandning' | 'konkurrent';
+  /** visad etikett, t.ex. "Grunden — 04. Förklara hur en ID-kapning går till" */
+  label: string;
+  /** kort kontext runt träffen */
+  context: string;
+  /** navigation: tjänst + innehålls-vy */
+  serviceId: ServiceId;
+  viewId: ContentViewId;
+  /** manus-träffar: vilket manus + vilken sektion (index) */
+  scriptId?: string;
+  sectionIndex?: number;
+  /** invändnings-träffar: gruppindex */
+  groupIndex?: number;
+  /** konkurrent-träffar: profil-id */
+  competitorId?: string;
+};
+
+function snippetAround(text: string, q: string): string {
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return text.slice(0, 110);
+  const start = Math.max(0, i - 40);
+  const end = Math.min(text.length, i + q.length + 70);
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+}
+
+export function searchStrategies(query: string, competitors: { id: string; name: string; category: string; summary: string; keywords: string[] }[]): StrategyHit[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const hits: StrategyHit[] = [];
+
+  // Manus — alla tjänster, alla script
+  for (const service of SERVICES) {
+    for (const script of service.scripts) {
+      script.sections.forEach((sec, sectionIndex) => {
+        const body = sec.blocks.map(blockToText).join(' ');
+        const inHeading = sec.heading?.toLowerCase().includes(q);
+        const inBody = body.toLowerCase().includes(q);
+        const inTitle = script.title.toLowerCase().includes(q);
+        if (!inHeading && !inBody && !inTitle) return;
+        hits.push({
+          kind: 'manus',
+          label: `${script.title} — ${sec.heading ?? service.label}`,
+          context: snippetAround(inHeading ? body : inBody ? body : script.title, q),
+          serviceId: service.id,
+          viewId: 'manus',
+          scriptId: script.id,
+          sectionIndex,
+        });
+      });
+    }
+  }
+
+  // Loop + Story telling (Konsumentkollen-material)
+  const extras: { script: SalesScript; viewId: ContentViewId }[] = [
+    { script: LOOP_SCRIPT, viewId: 'loop' },
+    { script: STORY_SCRIPT, viewId: 'storytelling' },
+  ];
+  for (const { script, viewId } of extras) {
+    script.sections.forEach((sec, sectionIndex) => {
+      const body = sec.blocks.map(blockToText).join(' ');
+      if (!sec.heading?.toLowerCase().includes(q) && !body.toLowerCase().includes(q) && !script.title.toLowerCase().includes(q)) return;
+      hits.push({
+        kind: 'manus',
+        label: `${script.title} — ${sec.heading ?? ''}`,
+        context: snippetAround(body || script.title, q),
+        serviceId: 'konsumentkollen',
+        viewId,
+        scriptId: script.id,
+        sectionIndex,
+      });
+    });
+  }
+
+  // Invändningar
+  (INVANDNINGAR_SCRIPT.groups || []).forEach((g, groupIndex) => {
+    const body = g.alternatives.map((a) => a.blocks.map(blockToText).join(' ')).join(' ');
+    if (!g.title.toLowerCase().includes(q) && !body.toLowerCase().includes(q)) return;
+    hits.push({
+      kind: 'invandning',
+      label: `Invändning: ${g.title.replace(/^\d+\.\s*/, '')}`,
+      context: snippetAround(body || g.title, q),
+      serviceId: 'konsumentkollen',
+      viewId: 'invandningar',
+      groupIndex,
+    });
+  });
+
+  // Konkurrenter
+  for (const c of competitors) {
+    const hay = `${c.name} ${c.summary} ${c.keywords.join(' ')}`.toLowerCase();
+    if (!hay.includes(q)) continue;
+    hits.push({
+      kind: 'konkurrent',
+      label: `Konkurrent: ${c.name}`,
+      context: snippetAround(c.summary, q),
+      serviceId: c.category === 'brand' ? 'brandkollen' : c.category === 'bolag' ? 'bolagskollen' : 'konsumentkollen',
+      viewId: 'konk',
+      competitorId: c.id,
+    });
+  }
+
+  return hits.slice(0, 14);
 }

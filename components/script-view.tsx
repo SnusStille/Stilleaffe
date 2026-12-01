@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge } from '@/components/ui';
+import { useFavorites } from '@/lib/favorites';
 import {
   clearScriptOverride,
   loadScriptOverride,
@@ -102,14 +103,78 @@ export function Editor({
   );
 }
 
-/** En komplett manuspanel: läsläge, redigeringsläge, kopiera, återställ. */
-export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string }) {
-  const { toast } = useApp();
+
+/** Diskret innehållsnavigation för manus med flera avsnitt.
+ * Klick scrollar till sektionen; aktiv sektion markeras vid scroll. */
+function SectionNav({
+  sections,
+  active,
+  onJump,
+}: {
+  sections: { heading?: string }[];
+  active: number;
+  onJump: (index: number) => void;
+}) {
+  const items = sections
+    .map((sec, i) => ({ i, heading: sec.heading }))
+    .filter((x): x is { i: number; heading: string } => Boolean(x.heading));
+  if (items.length < 3) return null;
+  return (
+    <nav className="script-toc" aria-label="Hoppa till avsnitt">
+      {items.map(({ i, heading }) => (
+        <button
+          key={i}
+          type="button"
+          className={`script-toc-item${active === i ? ' on' : ''}`}
+          aria-current={active === i ? 'location' : undefined}
+          onClick={() => onJump(i)}
+        >
+          {heading.replace(/\.\s*/, '. ')}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+const CALLMODE_KEY = 'll_callmode_v1';
+
+/** En komplett manuspanel: läsläge, samtalsläge, redigeringsläge, kopiera, återställ. */
+export function ScriptView({
+  base,
+  kicker,
+  scrollToSection,
+}: {
+  base: SalesScript;
+  kicker: string;
+  /** {index, ts} — scrolla till sektion (från globala sökningen) */
+  scrollToSection?: { index: number; ts: number } | null;
+}) {
+  const { toast, me } = useApp();
+  const { toggle: toggleFav, has: hasFav } = useFavorites(me.username);
+  const isFavorite = hasFav(`script:${base.id}`);
+  const sectionRefs = useRef<(HTMLElement | null)[]>([]);
+  const [activeSection, setActiveSection] = useState(0);
   const [override, setOverride] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [initialDraft, setInitialDraft] = useState('');
   const [copied, setCopied] = useState(false);
+  const [callMode, setCallMode] = useState(false);
+
+  // Samtalsläget är globalt för alla manus — man sitter i samma samtal
+  useEffect(() => {
+    setCallMode(typeof window !== 'undefined' && window.localStorage.getItem(CALLMODE_KEY) === '1');
+  }, []);
+
+  function toggleCallMode() {
+    setCallMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(CALLMODE_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  }
 
   useEffect(() => {
     setOverride(loadScriptOverride(base.id));
@@ -120,6 +185,50 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
   const isCustomized = override != null;
   const isEmpty = !script.sections.some((s) => s.blocks.length > 0);
   const dirty = editing && draft !== initialDraft;
+
+  // Scroll-spårning: markera den sektion som är överst i vyn
+  useEffect(() => {
+    if (editing || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            const idx = Number((e.target as HTMLElement).dataset.secIdx ?? 0);
+            setActiveSection(idx);
+          }
+        }
+      },
+      { rootMargin: '-15% 0px -70% 0px' },
+    );
+    sectionRefs.current.forEach((el) => el && obs.observe(el));
+    return () => obs.disconnect();
+  }, [editing, script.id, script.sections.length]);
+
+  // Extern navigering (global sök): scrolla direkt till sektionen
+  useEffect(() => {
+    if (!scrollToSection) return;
+    const el = sectionRefs.current[scrollToSection.index];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActiveSection(scrollToSection.index);
+    }
+  }, [scrollToSection]);
+
+  function jumpToSection(index: number) {
+    sectionRefs.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveSection(index);
+  }
+
+  async function copySection(index: number, heading: string) {
+    const sec = script.sections[index];
+    const text = [heading, sec.blocks.map((b) => (b.kind === 'list' ? b.items.map((i) => i.map((x) => x.t).join('')).join('\n') : b.segments.map((x) => x.t).join(''))).join('\n\n')].join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Avsnittet är kopierat.');
+    } catch {
+      toast('Kunde inte kopiera automatiskt.', 'err');
+    }
+  }
 
   // Skydda osparade ändringar om sidan laddas om/stängs mitt i redigering
   useEffect(() => {
@@ -184,7 +293,7 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
   }
 
   return (
-    <article className="card script-card" aria-label={script.title}>
+    <article className={`card script-card${callMode ? ' call-mode' : ''}`} aria-label={script.title}>
       <div className="script-card-head">
         <div style={{ minWidth: 0 }}>
           <span className="ll-kicker ice">{kicker}</span>
@@ -199,6 +308,15 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
         </div>
         {!editing && (
           <div className="row" style={{ gap: 8, flex: 'none' }}>
+            <button
+              type="button"
+              className={`btn btn-sm btn-ghost fav-btn${isFavorite ? ' on' : ''}`}
+              onClick={() => toggleFav(`script:${base.id}`)}
+              aria-pressed={isFavorite}
+              title={isFavorite ? 'Ta bort favoritmarkering' : 'Favoritmarkera manuset'}
+            >
+              <Icon name="star" size={13} />
+            </button>
             {isCustomized && (
               <button
                 type="button"
@@ -220,6 +338,15 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
                 {copied ? 'Kopierat' : 'Kopiera manus'}
               </button>
             )}
+            <button
+              type="button"
+              className={`btn btn-sm btn-ghost call-mode-btn${callMode ? ' on' : ''}`}
+              onClick={toggleCallMode}
+              aria-pressed={callMode}
+              title="Större text och mer luft — för läsning under pågående samtal"
+            >
+              <Icon name="phone" size={13} /> Samtalsläge
+            </button>
             <button type="button" className="btn btn-sm btn-primary" onClick={startEdit}>
               <Icon name="edit" size={13} /> Redigera
             </button>
@@ -240,8 +367,16 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
         </div>
       ) : (
         <div className="script-body">
+          <SectionNav sections={script.sections} active={activeSection} onJump={jumpToSection} />
           {script.sections.map((sec, i) => (
-            <section key={i} className="script-section">
+            <section
+              key={i}
+              className="script-section"
+              data-sec-idx={i}
+              ref={(el) => {
+                sectionRefs.current[i] = el;
+              }}
+            >
               {sec.heading && (
                 <h3 className="script-section-heading">
                   {/^\d+\.\s/.test(sec.heading) ? (
@@ -252,6 +387,15 @@ export function ScriptView({ base, kicker }: { base: SalesScript; kicker: string
                   ) : (
                     sec.heading
                   )}
+                  <button
+                    type="button"
+                    className="sec-copy"
+                    onClick={() => void copySection(i, sec.heading!)}
+                    title={`Kopiera avsnittet "${sec.heading}"`}
+                    aria-label={`Kopiera avsnittet ${sec.heading}`}
+                  >
+                    <Icon name="copy" size={11} />
+                  </button>
                 </h3>
               )}
               {sec.blocks.map((b, j) => (
