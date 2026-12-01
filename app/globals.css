@@ -13180,3 +13180,16 @@ table thead th {
   .konk-grid { grid-template-columns: 1fr; }
   .service-tab { padding: 7px 13px; font-size: 12.5px; }
 }
+
+.ll-radio-companion {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0 8px 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--tx-3);
+}
+.ll-radio-companion svg { flex: none; margin-top: 2px; }
+.ll-radio-companion.on { color: var(--aqua-2, #8cf2ed); }

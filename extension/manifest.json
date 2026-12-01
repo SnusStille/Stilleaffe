@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "StilleAffe Companion — musikpaus vid kundsvar",
+  "version": "1.0.0",
+  "description": "Upptäcker nya kundsvar i HeroBase (via sidans oläst-räknare i fliktiteln) och pausar Label Lab Radio i StilleAffe automatiskt. Ingen datainsamling, inga behörigheter utöver själva sidmatchningen.",
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["*://*.herobase.com/*"],
+      "js": ["herobase-observer.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://stilleaffe.vercel.app/*",
+        "*://stilleaffe-git-main-stilledev.vercel.app/*",
+        "*://stilleaffe-*-stilledev.vercel.app/*",
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*"
+      ],
+      "js": ["stilleaffe-bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
