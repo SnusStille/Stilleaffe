@@ -11812,3 +11812,360 @@ html[data-motion='quiet'] .ll-spotlight-aura {
 @media (prefers-reduced-motion: reduce) {
   .dash-form-note { animation: none !important; }
 }
+
+/* ============================================================================
+   LABEL LAB · DESIGN 2.0 — "OBSIDIAN AURORA"
+   Final design takeover: förfinad palett, typografi, ytor och komponenter.
+   Allt ligger sist i kaskaden — samma specificitet vinner över äldre regler.
+   Ingen affärslogik, inga klassnamn eller struktur förändras.
+   ============================================================================ */
+
+:root {
+  /* --- Bas: djupare, renare obsidian med svag kall värme --- */
+  --bg: #04060A;
+  --bg-2: #090D13;
+  --surface: rgba(13, 18, 26, 0.94);
+  --surface-2: rgba(18, 25, 35, 0.96);
+  --panel: rgba(13, 18, 26, 0.92);
+  --panel-2: rgba(18, 25, 35, 0.95);
+  --panel-solid: #0B1018;
+
+  /* --- Ytor: mörkare och lugnare, mindre transparens-lager --- */
+  --glass-bg: linear-gradient(
+    172deg,
+    rgba(17, 24, 33, 0.82) 0%,
+    rgba(10, 14, 20, 0.9) 55%,
+    rgba(7, 10, 15, 0.95) 100%
+  );
+  --glass-bg-hover: linear-gradient(
+    172deg,
+    rgba(23, 32, 44, 0.88) 0%,
+    rgba(13, 18, 26, 0.93) 55%,
+    rgba(9, 13, 19, 0.97) 100%
+  );
+  --glass-bg-elevated: linear-gradient(
+    168deg,
+    rgba(21, 30, 41, 0.95) 0%,
+    rgba(12, 17, 24, 0.98) 100%
+  );
+  --glass-rim: linear-gradient(
+    90deg,
+    transparent 6%,
+    rgba(226, 236, 242, 0.1) 24%,
+    rgba(94, 230, 224, 0.22) 50%,
+    rgba(94, 230, 224, 0.1) 76%,
+    transparent 94%
+  );
+
+  /* --- Kanter: renare, vit-baserade --- */
+  --bd: rgba(226, 236, 242, 0.075);
+  --bd-2: rgba(94, 230, 224, 0.34);
+
+  /* --- Text: mjukare vit, tydligare sekundär --- */
+  --tx: #F4F8FA;
+  --tx-2: #C3CFD8;
+  --mu: #8494A0;
+  --mu-2: #5F6E7A;
+
+  /* --- Accent: förfinad aqua + RIKTIG premium-guld (tidigare alias till aqua) --- */
+  --aqua: #5EE6E0;
+  --aqua-2: #8CF2ED;
+  --aqua-3: #2DD4BF;
+  --aqua-soft: rgba(94, 230, 224, 0.1);
+
+  --mint: #3DDC97;
+  --mint-2: #10B981;
+  --mint-3: #059669;
+  --ice: #8CF2ED;
+  --cobalt: #4CC3F7;
+  --gold: #E4B363;
+  --amber: #E8A33D;
+  --green: #3DDC97;
+  --red: #F47070;
+
+  /* --- Radie- och skuggskala: mjukare, djupare --- */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 7px;
+  --shadow:
+    0 24px 56px -24px rgba(0, 0, 0, 0.85),
+    0 2px 8px -4px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(244, 248, 250, 0.05);
+  --shadow-sm:
+    0 10px 28px -16px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(244, 248, 250, 0.045);
+  --eio: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- Bakgrund: djupare mesh, stillsam aurora-strimma, finare grid --- */
+.bg_ambient {
+  background:
+    radial-gradient(1100px 620px at 88% -14%, rgba(94, 230, 224, 0.055), transparent 62%),
+    radial-gradient(900px 560px at 6% 108%, rgba(45, 212, 191, 0.045), transparent 64%),
+    linear-gradient(180deg, #05070B 0%, #080C12 48%, #05070B 100%);
+}
+.bg_glow { opacity: 0.24; }
+.bg_glow-a {
+  background: radial-gradient(circle, rgba(94, 230, 224, 0.12) 0%, rgba(94, 230, 224, 0.03) 42%, transparent 72%);
+}
+.bg_glow-b {
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.1) 0%, rgba(45, 212, 191, 0.025) 44%, transparent 72%);
+}
+.bg_grid {
+  background-image:
+    linear-gradient(rgba(226, 236, 242, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 236, 242, 0.02) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse at 50% 12%, #000 8%, transparent 72%);
+}
+
+/* --- Kort: mörkare, mjukare, konsekvent hover --- */
+.card, .sa-card {
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+.card:hover, .sa-card:hover {
+  border-color: rgba(226, 236, 242, 0.12);
+}
+.card::after {
+  background: linear-gradient(125deg, rgba(244, 248, 250, 0.035) 0%, transparent 30%, transparent 74%, rgba(94, 230, 224, 0.03) 100%);
+  opacity: 0.4;
+}
+
+/* --- Typografi: tydligare hierarki --- */
+.ll-title {
+  letter-spacing: -0.032em;
+  font-weight: 760;
+}
+.ll-kicker {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+}
+.ll-subtitle { letter-spacing: -0.008em; }
+h1, h2, h3 { letter-spacing: -0.022em; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+/* --- Sidebar: djupare, tydligare aktiv-markering --- */
+.sidebar {
+  background: linear-gradient(180deg, rgba(7, 10, 15, 0.98), rgba(5, 7, 11, 0.99));
+  border-right: 1px solid rgba(226, 236, 242, 0.055);
+}
+.nav-item {
+  border-radius: 9px;
+  transition: background 0.15s var(--eio), color 0.15s var(--eio);
+}
+.nav-item:hover {
+  background: rgba(226, 236, 242, 0.045);
+}
+.nav-item.on {
+  background: rgba(94, 230, 224, 0.09);
+  box-shadow: inset 2px 0 0 var(--aqua);
+}
+.nav-item.on::before {
+  opacity: 0;
+}
+.brand-name .lab { color: var(--aqua); }
+
+/* --- Topbar: lugnare --- */
+.topbar {
+  background: rgba(5, 7, 11, 0.82);
+  border-bottom: 1px solid rgba(226, 236, 242, 0.055);
+}
+
+/* --- Knappar: enhetlig familj --- */
+.btn, .sa-btn {
+  border-radius: 9px;
+  letter-spacing: -0.004em;
+}
+.btn-primary, .sa-btn-primary {
+  background: linear-gradient(135deg, #6FEDE8 0%, #2DD4BF 100%);
+  color: #03211D;
+  border: 1px solid rgba(94, 230, 224, 0.4);
+  box-shadow:
+    0 10px 26px -12px rgba(45, 212, 191, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  font-weight: 720;
+}
+.btn-primary:hover, .sa-btn-primary:hover {
+  background: linear-gradient(135deg, #84F3EE 0%, #3BDEC8 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 32px -12px rgba(45, 212, 191, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+.btn-ghost, .btn-xs, .btn-sm {
+  border: 1px solid rgba(226, 236, 242, 0.1);
+}
+.btn-ghost:hover {
+  background: rgba(226, 236, 242, 0.05);
+  border-color: rgba(226, 236, 242, 0.16);
+}
+
+/* --- Inputs & formulär --- */
+input, select, textarea {
+  border-radius: 9px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+.btn:focus-visible, .sa-btn:focus-visible, a:focus-visible, button:focus-visible {
+  outline: 2px solid rgba(94, 230, 224, 0.55);
+  outline-offset: 2px;
+}
+::selection {
+  background: rgba(94, 230, 224, 0.24);
+  color: #F4F8FA;
+}
+
+/* --- Scrollbars: tunna, diskreta, premium --- */
+* { scrollbar-width: thin; scrollbar-color: rgba(132, 148, 160, 0.35) transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(132, 148, 160, 0.28);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(94, 230, 224, 0.4); background-clip: padding-box; }
+
+/* --- Badges & chips: rundare, mjukare toner --- */
+.badge, .ll-quick-cta, .dash-trend-chip {
+  letter-spacing: 0.02em;
+}
+
+/* --- Modaler & popovers: djupare, mjukare --- */
+.modal-card, .modal-panel, dialog {
+  border-radius: 18px;
+  box-shadow:
+    0 40px 90px -28px rgba(0, 0, 0, 0.9),
+    0 4px 16px -6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(244, 248, 250, 0.06);
+}
+
+/* --- Tabeller: lugnare rader --- */
+table tbody tr {
+  border-bottom: 1px solid rgba(226, 236, 242, 0.05);
+}
+
+/* --- Mobile dock: matchar nya paletten --- */
+.mobile-dock {
+  background: linear-gradient(180deg, rgba(14, 20, 28, 0.94), rgba(6, 8, 12, 0.97));
+  border: 1px solid rgba(226, 236, 242, 0.08);
+  box-shadow: 0 24px 60px -14px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(244, 248, 250, 0.07);
+}
+
+/* ============================================================================
+   DESIGN 2.0 · SIDNIVÅ — hero, KPI-kort, login, listor, progress, sidrytm
+   ============================================================================ */
+
+/* --- Sidrytm: jämnare vertikal rytm och luftigare maxbredd --- */
+.ll-page, .sa-page {
+  gap: 20px;
+}
+
+/* --- Kontrollcentral-hero: rikare men lugnare --- */
+.dash-hero-bar {
+  background:
+    radial-gradient(720px 300px at 12% -30%, rgba(94, 230, 224, 0.07), transparent 60%),
+    linear-gradient(168deg, rgba(18, 26, 36, 0.9) 0%, rgba(10, 14, 20, 0.96) 60%, rgba(7, 10, 15, 0.98) 100%);
+  border-color: rgba(226, 236, 242, 0.09);
+  box-shadow: var(--shadow);
+}
+
+/* --- KPI-kort: levande men diskret hover, tydligare värden --- */
+.dash-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(226, 236, 242, 0.14);
+  box-shadow: var(--shadow);
+}
+.dash-kpi-value strong {
+  letter-spacing: -0.034em;
+  font-weight: 780;
+}
+
+/* --- Sektionshuvuden: striktare linje under --- */
+.dash-section-head {
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(226, 236, 242, 0.05);
+}
+
+/* --- Leaderboard-rader: tydligare rad-hover och förstaplacering --- */
+.dash-leader-row {
+  transition: background 0.15s var(--eio), border-color 0.15s var(--eio);
+}
+.dash-leader-row:hover {
+  background: rgba(226, 236, 242, 0.035);
+}
+.dash-leader-row.is-first {
+  border-color: rgba(228, 179, 99, 0.28);
+  background: linear-gradient(120deg, rgba(228, 179, 99, 0.05), transparent 55%);
+}
+
+/* --- Progress: rundare, mjukare --- */
+.progress {
+  border-radius: 99px;
+  background: rgba(226, 236, 242, 0.07);
+}
+.progress > i {
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--aqua-3), var(--aqua));
+}
+.progress.gold > i { background: linear-gradient(90deg, #C99645, var(--gold)); }
+.progress.mint > i { background: linear-gradient(90deg, var(--mint-2), var(--mint)); }
+.progress.ice > i { background: linear-gradient(90deg, var(--aqua-3), var(--ice)); }
+
+/* --- Login: djupare kort, starkare fokus --- */
+.login-card {
+  background: linear-gradient(170deg, rgba(17, 24, 34, 0.92) 0%, rgba(9, 13, 19, 0.97) 60%, rgba(6, 9, 14, 0.99) 100%);
+  border: 1px solid rgba(226, 236, 242, 0.09);
+  box-shadow:
+    0 44px 100px -30px rgba(0, 0, 0, 0.92),
+    0 4px 20px -8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(244, 248, 250, 0.06);
+}
+.login-card h1 {
+  letter-spacing: -0.034em;
+  font-weight: 780;
+}
+.login-account-btn {
+  transition: transform 0.15s var(--eio), border-color 0.15s var(--eio), background 0.15s var(--eio);
+}
+.login-account-btn:hover {
+  transform: translateY(-1px);
+}
+
+/* --- Sidinlopp: mjukare, snabbare --- */
+.page-enter {
+  animation-duration: 0.34s;
+}
+
+/* --- Tomma tillstånd: konsekvent lugn ton --- */
+.empty, .empty-state {
+  color: var(--mu);
+  letter-spacing: -0.004em;
+}
+
+/* --- Sidebar brand: tydligare lockup --- */
+.sidebar_brand {
+  border-bottom: 1px solid rgba(226, 236, 242, 0.055);
+}
+.brand-sub {
+  letter-spacing: 0.2em;
+}
+
+/* --- Chattbubblor: rundare, luftigare --- */
+.chat-bubble, .team-chat-bubble, .msg-bubble {
+  border-radius: 13px;
+}
+
+/* --- Aktivitets-/feedrader: konsekvent vänsterkant --- */
+.dash-activity-item, .activity-item {
+  border-left: 2px solid rgba(94, 230, 224, 0.18);
+  padding-left: 10px;
+}
+
+/* --- Mobil: KPI-hover av (touch), tightare hero --- */
+@media (max-width: 900px) {
+  .dash-kpi-card:hover { transform: none; }
+  .login-account-btn:hover { transform: none; }
+}
