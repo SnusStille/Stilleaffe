@@ -136,6 +136,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: 'verktyg simulator what-if dagsreplay replay pacing gap operativt standup digital twin dagsplanerare',
   },
   {
+    href: '/strategies',
+    label: 'Säljstrategier',
+    icon: 'guide',
+    section: 'VERKTYG',
+    keywords: 'säljstrategier manus loop story telling konk konkurrenthantering samtalsstrategier presentation invändningar',
+  },
+  {
     href: '/settings',
     label: 'Inställningar',
     icon: 'settings',

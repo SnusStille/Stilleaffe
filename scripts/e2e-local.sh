@@ -52,7 +52,7 @@ echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if n
 echo "$D" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(e['seller_username']=='stille' for e in d['myEntries']) else 1)"; check "myEntries only stille" $?
 
 echo "== Platinum 13 pages render for stille (plus /mission redirect & /ai-coach Coach page) =="
-for p in / /radar /month /goals /stats /history /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for p in / /radar /month /goals /stats /history /motivation /team /team/stats /team/chat /tools /strategies /advent /settings; do C=$(code "$STILLE" "$p"); check "GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$STILLE" /mission); check "GET /mission → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 C=$(code "$STILLE" /ai-coach); check "GET /ai-coach (Coach) → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"
 
@@ -150,7 +150,7 @@ C=$(code "$A" /api/herobase/status); check "manager /api/herobase/status → 200
 F=$(cookie_of fredland 'FredlandTest2026!')
 [ -n "$F" ]; check "fredland login ok" $?
 R=$(api "$F" POST /api/entries '{"action":"upsert","entry_date":"2026-11-20","sales":1,"tb_sek":1}'); echo "$R" | grep -q 'Bara säljaren'; check "fredland cannot write entries (403)" $?
-for p in / /radar /month /stats /history /motivation /team /team/stats /team/chat /tools /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
+for p in / /radar /month /stats /history /motivation /team /team/stats /team/chat /tools /strategies /advent /settings; do C=$(code "$F" "$p"); check "manager GET $p → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"; done
 C=$(code "$F" /ai-coach); check "manager GET /ai-coach (Coach) → 200" $([ "$C" = "200" ] && echo 0 || echo 1) "$C"
 
 echo "== logout =="
