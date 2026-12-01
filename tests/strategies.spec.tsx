@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
-import { LOOP_SCRIPT, STRATEGY_TABS, scriptToPlainText } from '@/lib/strategies';
+import { LOOP_SCRIPT, STRATEGY_TABS, markdownToParagraphs, paragraphsToMarkdown, resolveScript, scriptToPlainText } from '@/lib/strategies';
 import { NAV_ITEMS } from '@/lib/command';
 import type { AuthUser } from '@/lib/types';
 
@@ -77,8 +77,25 @@ describe('Säljstrategier — manusdata', () => {
     expect(plain).not.toContain('**');
   });
 
-  it('exakt tre flikar: Loop, Story telling, Konk', () => {
-    expect(STRATEGY_TABS.map((t) => t.label)).toEqual(['Loop', 'Story telling', 'Konk']);
+  it('exakt fyra flikar i rätt ordning: Manus, Loop, Story telling, Konk', () => {
+    expect(STRATEGY_TABS.map((t) => t.label)).toEqual(['Manus', 'Loop', 'Story telling', 'Konk']);
+  });
+
+  it('redigering bevarar fetmarkeringar och styckeindelning (round-trip)', () => {
+    const md = paragraphsToMarkdown(LOOP_SCRIPT.paragraphs);
+    expect(md).toContain('**2016 här nere i Helsingborg**');
+    expect(md).toContain('**Du får mig som handläggare!**');
+    const back = markdownToParagraphs(md);
+    expect(back).toEqual(LOOP_SCRIPT.paragraphs);
+  });
+
+  it('anpassat manus ersätter standard vid visning, original kan återställas', () => {
+    const custom = 'Första stycket med **fet fras**.\n\nAndra stycket.';
+    const resolved = resolveScript(LOOP_SCRIPT, custom);
+    expect(resolved.paragraphs).toHaveLength(2);
+    expect(resolved.paragraphs[0][1]).toEqual({ t: 'fet fras', b: true });
+    expect(resolveScript(LOOP_SCRIPT, null)).toBe(LOOP_SCRIPT);
+    expect(resolveScript(LOOP_SCRIPT, '   ')).toBe(LOOP_SCRIPT);
   });
 
   it('Säljstrategier finns i VERKTYG-sektionen i navigationen', () => {
@@ -129,5 +146,40 @@ describe('Säljstrategier — rendering', () => {
     fireEvent.click(view.getByRole('button', { name: 'Loop' }));
     expect(view.container.querySelector('.script-body')).not.toBeNull();
     expect(view.container.textContent).toContain('Oliver Stille');
+  });
+
+  it('Manus-fliken: redigera → spara → ändringen syns i Loop → återställ', async () => {
+    stubData();
+    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
+    const view = render(
+      <AppProvider user={SELLER_ME}>
+        <StrategiesPage />
+      </AppProvider>,
+    );
+    await waitFor(() => expect(view.container.textContent).toContain('Standardmanus'));
+
+    // Öppna editorn, ändra en formulering, spara
+    fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
+    const textarea = view.container.querySelector('.manus-textarea') as HTMLTextAreaElement;
+    expect(textarea).not.toBeNull();
+    fireEvent.change(textarea, {
+      target: { value: 'Ett helt nytt första stycke med **viktig fras**.\n\nAndra stycket står kvar.' },
+    });
+    fireEvent.click(view.getByRole('button', { name: /Spara/ }));
+
+    // Anpassat läge syns i sidopanelen och texten är uppdaterad
+    expect(view.container.textContent).toContain('Anpassat manus');
+    expect(view.container.textContent).toContain('Ett helt nytt första stycke');
+
+    // Loop-fliken visar samma sparade version
+    fireEvent.click(view.getByRole('button', { name: 'Loop' }));
+    expect(view.container.textContent).toContain('Ett helt nytt första stycke');
+    expect(view.container.textContent).not.toContain('Jag fattar, så långt');
+
+    // Återställ via Manus-fliken
+    fireEvent.click(view.getByRole('button', { name: 'Manus' }));
+    fireEvent.click(view.getByRole('button', { name: /Återställ till original/ }));
+    expect(view.container.textContent).toContain('Standardmanus');
+    expect(view.container.textContent).toContain('Jag fattar, så långt');
   });
 });

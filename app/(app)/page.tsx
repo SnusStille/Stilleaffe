@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { SpotlightSurface } from '@/components/experience-primitives';
+import { Tilt } from '@/components/tilt';
 import { AnimatedNumber } from '@/components/animated-number';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { Avatar, Badge, Progress, Skeleton, Sparkline } from '@/components/ui';
@@ -451,8 +452,9 @@ export default function DashboardPage() {
   const nextDoor = data?.dailyMissionBridge?.nextDoor ?? null;
 
   return (
-    <div className="ll-page">
-      {/* 1. KONTROLLCENTRAL-HEADER */}
+    <div className="ll-page dash-page">
+      {/* 1. KONTROLLCENTRAL-HEADER — hälsning, teamläge & morgonbriefing i ETT kort */}
+      <Tilt>
       <SpotlightSurface className="card dash-hero-bar" ariaLabel="Kontrollcentral huvud" beam>
         <div className="dash-hero-top">
           <div>
@@ -487,42 +489,43 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
-      </SpotlightSurface>
 
-      {/* 1.5 MORGONRAD — gårdagens facit, veckoläge & månadsläge (endast verifierad data) */}
-      <div className="dash-brief num" role="status" aria-label="Morgonbriefing">
-        <span className="dash-brief-seg">
-          <span className="dash-brief-label">I går</span>
-          {briefYesterday ? (
-            <strong>{fmt(briefYesterday.sales)} st · {fmtMoney(briefYesterday.tb)}</strong>
-          ) : (
-            <span className="muted">ingen registrering</span>
-          )}
-        </span>
-        <span className="dash-brief-seg">
-          <span className="dash-brief-label">Veckan</span>
-          {isManager ? (
-            <strong>{fmt(teamGoal.weekSales)}/{fmt(teamGoal.weekTarget)} st</strong>
-          ) : (
+        {/* MORGONBRIEFING — integrerad som statistripp i hero-kortet */}
+        <div className="dash-brief num" role="status" aria-label="Morgonbriefing">
+          <span className="dash-brief-seg">
+            <span className="dash-brief-label">I går</span>
+            {briefYesterday ? (
+              <strong>{fmt(briefYesterday.sales)} st · {fmtMoney(briefYesterday.tb)}</strong>
+            ) : (
+              <span className="muted">ingen registrering</span>
+            )}
+          </span>
+          <span className="dash-brief-seg">
+            <span className="dash-brief-label">Veckan</span>
+            {isManager ? (
+              <strong>{fmt(teamGoal.weekSales)}/{fmt(teamGoal.weekTarget)} st</strong>
+            ) : (
+              <strong>
+                {fmt(myWeekSales)} st
+                {myWeekTrend.deltaPct != null && (
+                  <em className={`dash-brief-trend ${myWeekTrend.deltaPct > 0 ? 'up' : myWeekTrend.deltaPct < 0 ? 'down' : 'flat'}`}>
+                    {myWeekTrend.deltaPct > 0 ? '▲' : myWeekTrend.deltaPct < 0 ? '▼' : '→'} {Math.abs(myWeekTrend.deltaPct)}%
+                  </em>
+                )}
+              </strong>
+            )}
+          </span>
+          <span className="dash-brief-seg">
+            <span className="dash-brief-label">{isManager ? 'Månaden' : 'Min månad'}</span>
             <strong>
-              {fmt(myWeekSales)} st
-              {myWeekTrend.deltaPct != null && (
-                <em className={`dash-brief-trend ${myWeekTrend.deltaPct > 0 ? 'up' : myWeekTrend.deltaPct < 0 ? 'down' : 'flat'}`}>
-                  {myWeekTrend.deltaPct > 0 ? '▲' : myWeekTrend.deltaPct < 0 ? '▼' : '→'} {Math.abs(myWeekTrend.deltaPct)}%
-                </em>
-              )}
+              {isManager
+                ? `${fmt(teamSales)}/${fmt(teamGoal.target)} st · ${pct(teamSales, teamGoal.target)}%`
+                : `${fmt(mySales)}/${fmt(personalTarget.sales_target)} st · ${pct(mySales, personalTarget.sales_target)}%`}
             </strong>
-          )}
-        </span>
-        <span className="dash-brief-seg">
-          <span className="dash-brief-label">{isManager ? 'Månaden' : 'Min månad'}</span>
-          <strong>
-            {isManager
-              ? `${fmt(teamSales)}/${fmt(teamGoal.target)} st · ${pct(teamSales, teamGoal.target)}%`
-              : `${fmt(mySales)}/${fmt(personalTarget.sales_target)} st · ${pct(mySales, personalTarget.sales_target)}%`}
-          </strong>
-        </span>
-      </div>
+          </span>
+        </div>
+      </SpotlightSurface>
+      </Tilt>
 
       {/* 1.6 FORM — comeback eller nytt personligt rekord (säljare; visas bara när det finns något att säga) */}
       {!isManager && (newBestToday || myComeback) && (
@@ -668,6 +671,7 @@ export default function DashboardPage() {
           </span>
         </div>
 
+        <div className="dash-month-grid">
         <div className={`team-goal-card${teamGoal.goalReached ? ' goal-hit' : ''}`} aria-label="Teamets gemensamma månadsuppdrag">
           <div className="team-goal-main">
             <span className="ll-kicker aqua">TEAMETS UPPDRAG</span>
@@ -720,7 +724,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="dash-main-grid" style={{ marginTop: 14 }}>
           <SalesTrendPro
             series={monthChartSeries}
             dailyGoalSales={(isManager ? teamGoal.target : personalTarget.sales_target) / Math.max(1, workdaysInMonth(curMonth))}
