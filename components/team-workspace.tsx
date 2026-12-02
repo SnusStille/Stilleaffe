@@ -21,6 +21,7 @@ import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
 import { ServiceBySellerTable } from '@/components/service-mix';
+import { TeamMapCard } from '@/components/team-map';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { PredictivePerformanceCard, TeamConnectionsCard } from '@/components/ascension-panels';
@@ -28,25 +29,7 @@ import { analyzeTeamConnections, buildPredictivePerformance } from '@/lib/ascens
 import { computeAdaptiveFunnel, computeManagerCoverage } from '@/lib/analytics';
 import { buildManagerInsightFeed } from '@/lib/manager-insights';
 import { ManagerInsightsPanel } from '@/components/manager-insights';
-import {
-  addDays,
-  currentMonthKey,
-  dateLabel,
-  f1,
-  fmt,
-  fmtMoney,
-  isoWeekKey,
-  isWorkday,
-  monthBounds,
-  monthLabel,
-  monthOf,
-  monthOptions,
-  pct,
-  todayISO,
-  weekMonday,
-  workdaysBetween,
-  workdaysInMonth,
-} from '@/lib/calc';
+import { addDays, currentMonthKey, dateLabel, f1, fmt, fmtMoney, isoWeekKey, isWorkday, monthBounds, monthLabel, monthOf, monthOptions, pct, todayISO, weekMonday, workdaysBetween, workdaysInMonth, previousMonthKey } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { requiredDailyRate } from '@/lib/simulator';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
@@ -344,6 +327,14 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
   }, [allEntries, analysisPeriod, monthTeamEntries]);
 
   // Säljarnas poster i analysperioden (managers egna poster ingår inte i jämförelsen)
+  // Föregående månads säljarposter, för trend i teamkartan (tom när hela historiken visas)
+  const previousSellerEntries = useMemo(() => {
+    if (analysisPeriod === 'all') return [] as Entry[];
+    const prevKey = previousMonthKey(selectedMonth);
+    const names = new Set(sellers.map((s) => s.username));
+    return allEntries.filter((e) => names.has(e.seller_username) && e.entry_date.startsWith(prevKey));
+  }, [allEntries, analysisPeriod, selectedMonth, sellers]);
+
   const sellerAnalysisEntries = useMemo(() => {
     const names = new Set(sellers.map((s) => s.username));
     return analysisEntries.filter((e) => names.has(e.seller_username));
@@ -818,6 +809,13 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               <span className="ll-strip-sub">Unika datum totalt</span>
             </div>
           </div>
+
+          <TeamMapCard
+            entries={sellerAnalysisEntries}
+            previousEntries={previousSellerEntries}
+            sellers={sellers}
+            periodLabel={analysisPeriod === 'all' ? 'Hela historiken' : monthLabel(selectedMonth)}
+          />
 
           <div className="grid g-2">
             <TeamConnectionsCard report={connectionsReport} />
