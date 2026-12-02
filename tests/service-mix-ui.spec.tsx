@@ -89,3 +89,31 @@ describe('ServiceMixStrip', () => {
     expect(screen.getByText(/Ingen försäljning registrerad/)).toBeTruthy();
   });
 });
+
+describe('ServiceRecordsCard', () => {
+  it('shows best day, highest day-average TB and totals per service, and empty services as not yet registered', async () => {
+    const { ServiceRecordsCard } = await import('@/components/service-mix');
+    const entries = [
+      e('stille', '2026-11-02', 6, { brandkollen_sales: 6, brandkollen_tb: 3000 }),
+      e('stille', '2026-11-03', 3, { bolagskollen_sales: 3, bolagskollen_tb: 1500 }),
+    ];
+    render(<ServiceRecordsCard entries={entries} />);
+    // 6 st är både bästa dag och totalt för Brandkollen
+    expect(screen.getAllByText('6 st').length).toBe(2);
+    expect(screen.getAllByText('500 kr/st').length).toBeGreaterThanOrEqual(1); // snitt-TB Brandkollen 3000/6
+    expect(screen.getAllByText('Ingen registrerad än').length).toBe(1); // Konsumentkollen
+    expect(screen.getAllByText(/snitt 500 kr\/st/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('does not treat a single unit as an average-TB record', async () => {
+    const { ServiceRecordsCard } = await import('@/components/service-mix');
+    render(<ServiceRecordsCard entries={[e('stille', '2026-11-02', 1, { brandkollen_sales: 1, brandkollen_tb: 900 })]} />);
+    expect(screen.getByText('Kräver >1 st samma dag')).toBeTruthy();
+  });
+
+  it('shows an honest empty state with no entries', async () => {
+    const { ServiceRecordsCard } = await import('@/components/service-mix');
+    render(<ServiceRecordsCard entries={[]} />);
+    expect(screen.getByText(/Inga rekord ännu/)).toBeTruthy();
+  });
+});
