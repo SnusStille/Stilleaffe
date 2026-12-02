@@ -15,6 +15,7 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon } from '@/components/icons';
 import { Badge, Skeleton } from '@/components/ui';
+import { PeriodCompareCard } from '@/components/period-compare';
 import {
   currentMonthKey,
   dateLabel,
@@ -486,6 +487,12 @@ export default function HistoryPage() {
       </section>
 
       {/* Stilren loggbok */}
+      <PeriodCompareCard
+        entries={allEntries}
+        today={today}
+        scopeLabel={isManager ? (scope === 'all' ? 'Teamet' : sellerNames[scope] || scope) : 'Dina registreringar'}
+      />
+
       <section className="card hist-table-card" aria-label="Registrerade dagar">
         <div className="row-between hist-table-head">
           <div className="row" style={{ gap: 10, alignItems: 'center' }}>
