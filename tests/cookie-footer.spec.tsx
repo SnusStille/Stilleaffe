@@ -84,7 +84,9 @@ describe('<CookieProvider/>, <CookieBanner/>, <CookieSettingsModal/> & <SiteFoot
       </CookieProvider>,
     );
 
-    expect(screen.getByRole('region', { name: 'Cookie-samtycke' })).toBeTruthy();
+    const banner = screen.getByRole('region', { name: 'Cookie-samtycke' });
+    expect(banner.textContent).toContain('StilleAffe använder nödvändiga cookies');
+    expect(banner.textContent).not.toContain('Label Lab');
     fireEvent.click(screen.getByRole('button', { name: 'Bara nödvändiga' }));
     expect(screen.queryByRole('region', { name: 'Cookie-samtycke' })).toBeNull();
 

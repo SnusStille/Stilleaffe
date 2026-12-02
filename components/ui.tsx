@@ -194,7 +194,7 @@ export function Modal({ open, onClose, title, children, width = 680 }: { open: b
       <div className="modal" ref={ref} style={{ width: `min(${width}px, 100%)` }} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : 'Dialog'}>
         <div className="modal-head">
           <div>
-            <div className="card-kicker">LABEL LAB</div>
+            <div className="card-kicker">STILLEAFFE</div>
             <h3 style={{ fontSize: 18, fontWeight: 720, letterSpacing: '-0.02em' }}>{title}</h3>
           </div>
           <button className="modal-x" onClick={onClose} aria-label="Stäng"><Icon name="x" size={16} /></button>

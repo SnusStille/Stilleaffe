@@ -6,6 +6,7 @@ import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { SpotlightSurface } from '@/components/experience-primitives';
 import { Tilt } from '@/components/tilt';
+import { GoalTrack } from '@/components/goal-track';
 import { AnimatedNumber } from '@/components/animated-number';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { Avatar, Badge, Progress, Skeleton, Sparkline } from '@/components/ui';
@@ -613,7 +614,7 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="dash-kpi-bar">
-              <Progress value={dayPct} tone={dayGoalHit ? 'aqua' : 'ice'} />
+              <GoalTrack value={daySales} target={daySalesTarget} unit="avtal" tone={dayGoalHit ? 'aqua' : 'ice'} ariaLabel="Dagens prestation mot dagsmål" />
             </div>
           </article>
 
@@ -681,9 +682,7 @@ export default function DashboardPage() {
                 / <span className="shiny-text">{fmt(teamGoal.target)} avtal</span>
               </span>
             </div>
-            <div className="team-goal-track" role="progressbar" aria-valuenow={teamGoal.percent} aria-valuemin={0} aria-valuemax={100}>
-              <span style={{ width: `${Math.min(100, teamGoal.percent)}%` }} />
-            </div>
+            <GoalTrack value={teamGoal.actualSales} target={teamGoal.target} unit="avtal" tone="aqua" ariaLabel="Teamets avtal mot månadsmål" />
             <div className="team-goal-sub num">
               <Badge tone={teamGoal.pace === 'ahead' ? 'mint' : teamGoal.pace === 'behind' ? 'gold' : 'aqua'}>
                 {teamGoal.pace === 'ahead' ? 'Före plan' : teamGoal.pace === 'behind' ? 'Efter plan' : 'I takt'}
@@ -729,7 +728,7 @@ export default function DashboardPage() {
             dailyGoalSales={(isManager ? teamGoal.target : personalTarget.sales_target) / Math.max(1, workdaysInMonth(curMonth))}
             dailyGoalTb={(isManager ? resolvedGoals.team.tb_target : personalTarget.tb_target) / Math.max(1, workdaysInMonth(curMonth))}
             windowLabel={`${isManager ? 'Hela teamet' : me.display_name} · ${monthLabel(curMonth)}`}
-            title="Teamets utveckling"
+            title={isManager ? 'Teamets utveckling' : 'Min utveckling'}
             defaultMetric="sales"
             allowedMetrics={['sales', 'tb', 'cum']}
           />
@@ -751,7 +750,7 @@ export default function DashboardPage() {
               <span>mål {fmtMoney(personalTarget.tb_target)}</span>
             </div>
             <div className="dash-kpi-bar">
-              <Progress value={pct(mySales, personalTarget.sales_target)} tone="ice" className="progress-ticks" />
+              <GoalTrack value={mySales} target={personalTarget.sales_target} unit="avtal" tone="ice" ariaLabel="Månadens avtal mot personligt mål" />
             </div>
             <div
               className="dash-kpi-forecast num"

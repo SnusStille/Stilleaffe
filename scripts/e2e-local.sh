@@ -26,7 +26,7 @@ C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/monthly-goals"); check "/a
 C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/herobase/status"); check "/api/herobase/status anonymous → 401" $([ "$C" = "401" ] && echo 0 || echo 1) "$C"
 C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/month"); check "/month anonymous → redirect" $([ "$C" = "307" ] || [ "$C" = "302" ] && echo 0 || echo 1) "$C"
 R=$(curl -s -X POST "$BASE/api/login" -H 'content-type: application/json' --data '{"username":"affe","password":"nope","role":"manager"}'); echo "$R" | grep -q '"error"'; check "login with role in body cannot authenticate" $(echo "$R" | grep -q '"user"' && echo 1 || echo 0) "$R"
-L=$(curl -s "$BASE/login"); echo "$L" | grep -q 'Label Lab'; check "login page renders Label Lab" $?
+L=$(curl -s "$BASE/login"); echo "$L" | grep -q 'StilleAffe'; check "login page renders StilleAffe" $?
 echo "$L" | grep -q 'Fredland' && echo "$L" | grep -q 'Stille' && echo "$L" | grep -q 'Andreen' && ! echo "$L" | grep -q 'id="username"'; check "login renders click-only Fredland/Stille/Andreen account selectors without typed username field" $?
 echo "$L" | grep -q 'https://www.stillebooking.se/integritetspolicy' && echo "$L" | grep -q 'Cookie-inställningar' && echo "$L" | grep -q 'https://stilledev.se/'; check "login footer renders policy, cookie settings & Stilledev attribution" $?
 

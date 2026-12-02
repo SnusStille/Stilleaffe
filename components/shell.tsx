@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from './app-provider';
-import { BrandMark } from './brand';
+import { BrandMark, BrandName } from './brand';
 import { SiteFooter } from './cookie-consent';
 import { Icon } from './icons';
 import { EntryForm } from './entry-form';
@@ -19,6 +19,7 @@ import { LabelLabRadio } from './label-lab-radio';
 import { PageTransition } from './page-transition';
 import { useQuickPlus } from './use-quick-plus';
 import { buildCommands, buildDynamicEntryCommands, buildDynamicPersonAndPeriodCommands, commandsFor, NAV_ITEMS, type Command, type NavItem } from '@/lib/command';
+import { buildResumeCommand, readPreviousHref, recordVisit } from '@/lib/resume';
 import { getMemberStatusDef } from '@/lib/chat-constants';
 import { buildDayStandupText, buildShareText, buildWeeklyDigest } from '@/lib/report';
 import {
@@ -94,13 +95,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const accountRef = useRef<HTMLDivElement>(null);
   const { plus } = useQuickPlus();
 
-  const meta = ROUTE_META[pathname] || { section: 'Label Lab', title: 'Label Lab' };
+  const meta = ROUTE_META[pathname] || { section: 'StilleAffe', title: 'StilleAffe' };
 
   useEffect(() => {
     setMenuOpen(false);
     setAccountMenuOpen(false);
     if (typeof document !== 'undefined') {
-      document.title = `${meta.title} — Label Lab`;
+      document.title = `${meta.title} · StilleAffe`;
     }
   }, [pathname, meta.title]);
 
@@ -127,8 +128,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const toolsNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'VERKTYG'), []);
   const accountNav = useMemo(() => NAV_ITEMS.filter((n) => n.section === 'KONTO'), []);
 
+  // "Fortsätt där du slutade": sparar aktuell + föregående sida per användare (localStorage),
+  // så det överlever både klientnavigering och helsidesladdning.
+  const [resumeHref, setResumeHref] = useState<string | null>(null);
+  useEffect(() => {
+    if (!me.username) return;
+    recordVisit(window.localStorage, me.username, pathname);
+    setResumeHref(readPreviousHref(window.localStorage, me.username));
+  }, [pathname, me.username]);
+
   const commands = useMemo(() => {
-    const staticCmds = commandsFor(buildCommands(), me.role);
+    const resumeCmd = buildResumeCommand({ href: resumeHref, currentPath: pathname });
+    const staticCmds = [...(resumeCmd ? [resumeCmd] : []), ...commandsFor(buildCommands(), me.role)];
     const dynamicPeopleAndPeriod = data
       ? buildDynamicPersonAndPeriodCommands({
           role: me.role,
@@ -144,7 +155,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         })
       : [];
     return [...staticCmds, ...dynamicPeopleAndPeriod, ...dynamicEntries];
-  }, [me.role, data]);
+  }, [me.role, data, resumeHref, pathname]);
 
   // Real month pulse shown in sidebar footer (zero simulated numbers)
   const sidePulse = useMemo(() => {
@@ -396,8 +407,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="brand-lockup">
             <BrandMark size={32} />
             <div className="brand-copy">
-              <div className="brand-name">LABEL <span className="lab">LAB</span></div>
-              <div className="brand-sub">STUDIO PERFORMANCE</div>
+              <BrandName />
+              <div className="brand-sub">SALES STUDIO</div>
             </div>
           </div>
           <button
@@ -538,7 +549,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </button>
             <div className="mobile-brand">
               <BrandMark size={26} />
-              <span className="brand-name" style={{ fontSize: 12 }}>LABEL <span className="lab">LAB</span></span>
+              <BrandName size="sm" />
             </div>
             <div className="topbar-crumbs">
               <span className="topbar-crumb-sec">{meta.section}</span>
@@ -660,7 +671,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="row-between" style={{ marginBottom: 18 }}>
               <div className="row" style={{ gap: 10 }}>
                 <BrandMark size={28} />
-                <div className="brand-name" style={{ fontSize: 13.5 }}>LABEL <span className="lab">LAB</span></div>
+                <BrandName />
               </div>
               <button className="modal-x" onClick={() => setMenuOpen(false)} aria-label="Stäng"><Icon name="x" size={16} /></button>
             </div>
