@@ -12,6 +12,7 @@ import { SalesTrendPro } from '@/components/charts-pro';
 import { Avatar, Badge, Progress, Skeleton, Sparkline } from '@/components/ui';
 import { DailyPulse } from '@/components/daily-pulse';
 import { ServiceMixStrip, ServiceRecordsCard } from '@/components/service-mix';
+import { ServiceIntelligenceCard } from '@/components/service-intelligence';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
   currentMonthKey,
@@ -800,6 +801,13 @@ export default function DashboardPage() {
         />
         {!isManager && <ServiceRecordsCard entries={myEntries} />}
       </div>
+
+      {/* 3c. TJÄNSTEINTELLIGENS — chefer: jämförelse mot förra månaden, filter per säljare */}
+      {isManager && (
+        <div style={{ marginBottom: 18 }}>
+          <ServiceIntelligenceCard entries={allEntries} sellers={sellers} monthKey={curMonth} />
+        </div>
+      )}
 
       {/* 4. TEAMET — leaderboard + aktivitet */}
       <section aria-label="Teamets läge">
