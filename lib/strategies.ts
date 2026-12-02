@@ -48,6 +48,9 @@ export type ObjectionGroup = {
   alternatives: { label: string; blocks: ScriptBlock[] }[];
 };
 
+/** En alternativ inledning (avsnitt 01) som väljs i manusvyn. Tom = text saknas ännu. */
+export type IntroVariant = { id: string; label: string; blocks: ScriptBlock[] };
+
 export type SalesScript = {
   id: string;
   title: string;
@@ -56,6 +59,12 @@ export type SalesScript = {
   groups?: ObjectionGroup[];
   /** Operativa påminnelser som hör till manuset (valfritt). */
   notes?: string[];
+  /** Alternativa inledningar för första avsnittet. Första varianten är standard. */
+  introVariants?: IntroVariant[];
+  /** Personligt manus: ändringar sparas per inloggad användare. */
+  personal?: boolean;
+  /** Under utveckling — innehållet fylls i av ägaren. */
+  draft?: boolean;
 };
 
 /* ------------------------------------------------------------------ *
@@ -641,12 +650,71 @@ export const DAMP_SCRIPT: SalesScript = {
   notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
 };
 
-/** Stille – Pappa — eget manus, innehåll tillkommer. */
-export const PAPPA_SCRIPT: SalesScript = {
-  id: 'manus-stille-pappa',
-  title: 'Stille – Pappa',
-  sections: [],
-  notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
+/* ------------------------------------------------------------------ *
+ * STILLE — ett gemensamt personligt manus med tre valbara inledningar.
+ * Inledningarna är fastställda av Stille och återges ordagrant. Avsnitt
+ * 02–07 är Stille – Lugn, oförändrade. Stille – Damp saknar fastställd
+ * inledning i systemet och behålls som eget manus tills den återställts.
+ * Gissa aldrig inledningstext.
+ * ------------------------------------------------------------------ */
+const STILLE_INTRO_STANDARD_MD = `**Amen!**
+
+Tjena (kundens namn), det var Oliver Stille här från ViPo. Hallå ja!
+
+Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, och innan du hugger mig (kundens namn) så kan jag tänka mig att du fått en gäng såna här samtal tidigare, de kan bli lite tjatigt när får sitt 4de samtal på en månad hehe.
+
+**Precis!** Dessvärre har de blivit till Sveriges vanligaste brott, därav ringer jag ut för stämma av om de är så att du har valt att skydda dig eller bara är allmänt vaksam och försiktig på nätet?`;
+
+const STILLE_INTRO_PAPPA_MD = `**Amen!**
+
+Tjena (kundens namn), det var Oliver Stille här från ViPo. Igen, hallå ja!
+
+Minns du mig (kundens namn)?
+
+Då har jag gjort ett dåligt intryck hehe, nä vi va nämligen i kontakt i februari månad gällande det här med offentlighetsprincipen. Jag skulle egentligen återkoppla till dig mycket tidigare än vad jag gör nu men jag blev nämligen pappa för första gången.
+
+**Ajamensam, han kom faktiskt ut på 5 kg så de va ingen liten kille direkt hehe!**
+
+Men för att fräscha upp ditt minne gällde de detta om vårt personnummer, och jag minns dig ganska väl (kundens namn) då du hade fått en del av dessa samtal sedan tidigare och va lite trött på de ellerhur?
+
+**Dessvärre har detta blivit till Sveriges vanligaste brott så jag ringer främst ut för att stämma av om du har valt att skydda dig sedan sist?**`;
+
+export const STILLE_INTRO_VARIANTS: IntroVariant[] = [
+  { id: 'standard', label: 'Standard', blocks: markdownToSections(STILLE_INTRO_STANDARD_MD).flatMap((x) => x.blocks) },
+  { id: 'pappa', label: 'Pappa', blocks: markdownToSections(STILLE_INTRO_PAPPA_MD).flatMap((x) => x.blocks) },
+  // Fastställd text saknas i systemet — fylls i via Redigera när den finns.
+  { id: 'damp', label: 'Damp', blocks: [] },
+];
+
+export const STILLE_SCRIPT: SalesScript = {
+  id: 'manus-stille',
+  title: 'Stille',
+  sections: [{ heading: '01. Inledning', blocks: STILLE_INTRO_VARIANTS[0].blocks }, ...MANUS_SCRIPT.sections.slice(1)],
+  introVariants: STILLE_INTRO_VARIANTS,
+  personal: true,
+  notes: [
+    'Välj inledning överst i avsnitt 01. Valet sparas för dig i den här webbläsaren.',
+    'Stille – Damp saknar fastställd inledning i systemet. Klistra in den via Redigera när den är klar.',
+  ],
+};
+
+/** Struktur för Stille – Senaste. Innehållet fylls i av Stille själv. */
+const STILLE_SENASTE_STRUCTURE = [
+  '01. Inledning',
+  '02. Skapa förståelse',
+  '03. Företagspresentation',
+  '04. Problem och behov',
+  '05. Lösning',
+  '06. Invändningar',
+  '07. Avslut',
+];
+
+export const STILLE_SENASTE_SCRIPT: SalesScript = {
+  id: 'manus-stille-senaste',
+  title: 'Stille – Senaste',
+  sections: STILLE_SENASTE_STRUCTURE.map((heading) => ({ heading, blocks: [] })),
+  personal: true,
+  draft: true,
 };
 
 /* ------------------------------------------------------------------ *
@@ -866,7 +934,7 @@ export const SERVICES: ServiceDef[] = [
     id: 'konsumentkollen',
     label: 'Konsumentkollen',
     sub: 'ID-skydd & bedrägeriskydd',
-    scripts: [GRUNDEN_SCRIPT, MANUS_SCRIPT, DAMP_SCRIPT, PAPPA_SCRIPT],
+    scripts: [GRUNDEN_SCRIPT, STILLE_SCRIPT, MANUS_SCRIPT, DAMP_SCRIPT, STILLE_SENASTE_SCRIPT],
   },
   {
     id: 'brandkollen',
@@ -1196,35 +1264,95 @@ Och eftersom inte alla svenskar har BankID så kommer inte alla sidor kräva det
  * Originaltexten i koden är alltid orörd och kan återställas.
  * ------------------------------------------------------------------ */
 const OVERRIDE_PREFIX = 'll_strategy_scripts_v2';
+const INTRO_SELECTION_PREFIX = 'll_intro_variant';
 
-export function loadScriptOverride(scriptId: string): string | null {
+/** Nyckel för lagrat manus. Personliga manus lagras per användare. */
+function overrideKey(scriptId: string, owner?: string): string {
+  return owner ? `${OVERRIDE_PREFIX}:${owner}:${scriptId}` : `${OVERRIDE_PREFIX}:${scriptId}`;
+}
+
+/** Lagringsnyckel-del för en inledningsvariant (sparas som eget manus-id). */
+export function introOverrideId(scriptId: string, variantId: string): string {
+  return `${scriptId}:intro:${variantId}`;
+}
+
+export function loadScriptOverride(scriptId: string, owner?: string): string | null {
   try {
-    const raw = localStorage.getItem(`${OVERRIDE_PREFIX}:${scriptId}`);
+    const raw = localStorage.getItem(overrideKey(scriptId, owner));
     return raw && raw.trim() ? raw : null;
   } catch {
     return null;
   }
 }
 
-export function saveScriptOverride(scriptId: string, markdown: string): void {
+export function saveScriptOverride(scriptId: string, markdown: string, owner?: string): void {
   try {
-    localStorage.setItem(`${OVERRIDE_PREFIX}:${scriptId}`, markdown);
+    localStorage.setItem(overrideKey(scriptId, owner), markdown);
   } catch {}
 }
 
-export function clearScriptOverride(scriptId: string): void {
+export function clearScriptOverride(scriptId: string, owner?: string): void {
   try {
-    localStorage.removeItem(`${OVERRIDE_PREFIX}:${scriptId}`);
+    localStorage.removeItem(overrideKey(scriptId, owner));
   } catch {}
 }
 
-/** Det manus som faktiskt ska visas — anpassat om det finns, annars standard. */
-export function resolveScript(base: SalesScript, overrideMarkdown: string | null): SalesScript {
+/** Vilken inledning användaren valt för ett manus. Null = standard. */
+export function loadIntroVariantId(owner: string, scriptId: string): string | null {
+  try {
+    return localStorage.getItem(`${INTRO_SELECTION_PREFIX}:${owner}:${scriptId}`);
+  } catch {
+    return null;
+  }
+}
+
+export function saveIntroVariantId(owner: string, scriptId: string, variantId: string): void {
+  try {
+    localStorage.setItem(`${INTRO_SELECTION_PREFIX}:${owner}:${scriptId}`, variantId);
+  } catch {}
+}
+
+export type IntroState = { variantId: string; introOverride: string | null };
+
+/** Det manus som faktiskt ska visas — anpassat om det finns, annars standard.
+ * Manus med inledningsvarianter byter enbart avsnitt 01; övriga avsnitt är oförändrade. */
+export function resolveScript(base: SalesScript, overrideMarkdown: string | null, intro?: IntroState): SalesScript {
+  if (base.introVariants?.length) {
+    const variant = base.introVariants.find((v) => v.id === intro?.variantId) ?? base.introVariants[0];
+    const introBlocks = intro?.introOverride
+      ? markdownToSections(intro.introOverride).flatMap((x) => x.blocks)
+      : variant.blocks;
+    const parsed = overrideMarkdown ? markdownToSections(overrideMarkdown) : [];
+    const body = parsed.some((x) => x.blocks.length > 0) ? parsed : base.sections.slice(1);
+    return { ...base, sections: [{ heading: base.sections[0]?.heading, blocks: introBlocks }, ...body] };
+  }
   if (!overrideMarkdown) return base;
   const sections = markdownToSections(overrideMarkdown);
-  const hasContent = sections.some((s) => s.blocks.length > 0);
+  const hasContent = sections.some((x) => x.blocks.length > 0);
   if (!hasContent) return base;
   return { ...base, sections };
+}
+
+/** Delar redigerat utkast i inledning (första avsnittet) och övriga avsnitt.
+ * Returnerar ett fel om rubriken saknas eller om något tas bort av misstag. */
+export function splitVariantDraft(
+  draft: string,
+  original: { heading?: string; intro: ScriptBlock[]; body: ScriptSection[] },
+): { ok: true; intro: ScriptBlock[]; body: ScriptSection[] } | { ok: false; error: string } {
+  const [first, ...rest] = markdownToSections(draft);
+  if (original.heading && first?.heading !== original.heading) {
+    return { ok: false, error: `Behåll rubriken "${original.heading}" överst i manuset.` };
+  }
+  const intro = first?.blocks ?? [];
+  if (!intro.length && original.intro.length) {
+    return { ok: false, error: 'Inledningen kan inte vara tom. Använd Återställ för originaltexten.' };
+  }
+  const hasBody = rest.some((x) => x.blocks.length > 0);
+  const originalHasBody = original.body.some((x) => x.blocks.length > 0);
+  if (!hasBody && originalHasBody) {
+    return { ok: false, error: 'Avsnitten efter inledningen kan inte vara tomma.' };
+  }
+  return { ok: true, intro, body: rest };
 }
 
 /* ------------------------------------------------------------------ *

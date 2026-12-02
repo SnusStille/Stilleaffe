@@ -7,12 +7,17 @@ import { Badge } from '@/components/ui';
 import { useFavorites } from '@/lib/favorites';
 import {
   clearScriptOverride,
+  introOverrideId,
+  loadIntroVariantId,
   loadScriptOverride,
   markdownToSections,
   resolveScript,
+  saveIntroVariantId,
   saveScriptOverride,
   scriptToPlainText,
   sectionsToMarkdown,
+  splitVariantDraft,
+  type IntroVariant,
   type SalesScript,
   type ScriptBlock,
   type ScriptSegment,
@@ -51,6 +56,36 @@ export function BlockView({ block }: { block: ScriptBlock }) {
     <p>
       <Segments segments={block.segments} />
     </p>
+  );
+}
+
+/** Väljare för inledningsvarianter i avsnitt 01 — samma segmented-komponent som övriga vyer. */
+function IntroPicker({
+  variants,
+  value,
+  onChange,
+}: {
+  variants: IntroVariant[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="intro-picker">
+      <span className="intro-picker-label">Inledning</span>
+      <div className="segmented intro-segmented" role="group" aria-label="Välj inledning">
+        {variants.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            className={v.id === value ? 'on' : ''}
+            aria-pressed={v.id === value}
+            onClick={() => onChange(v.id)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -160,6 +195,10 @@ export function ScriptView({
   const [initialDraft, setInitialDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const [callMode, setCallMode] = useState(false);
+  // Personliga manus lagras per användare; övriga delas av teamet (som tidigare)
+  const owner = base.personal ? me.username : undefined;
+  const [introId, setIntroId] = useState<string | null>(null);
+  const [introOverrides, setIntroOverrides] = useState<Record<string, string | null>>({});
 
   // Samtalsläget är globalt för alla manus — man sitter i samma samtal
   useEffect(() => {
@@ -177,13 +216,35 @@ export function ScriptView({
   }
 
   useEffect(() => {
-    setOverride(loadScriptOverride(base.id));
-  }, [base.id]);
+    setOverride(loadScriptOverride(base.id, owner));
+  }, [base.id, owner]);
 
-  const script = useMemo(() => resolveScript(base, override), [base, override]);
+  // Inledningsvarianter (endast manus med introVariants): vald variant + egna ändringar per variant
+  const variants = base.introVariants;
+  useEffect(() => {
+    if (!variants) return;
+    setIntroId(loadIntroVariantId(me.username, base.id));
+    const loaded: Record<string, string | null> = {};
+    for (const v of variants) loaded[v.id] = loadScriptOverride(introOverrideId(base.id, v.id), owner);
+    setIntroOverrides(loaded);
+  }, [base.id, variants, owner, me.username]);
+  const activeVariantId = variants ? (variants.find((v) => v.id === introId)?.id ?? variants[0].id) : null;
+  const activeIntro = activeVariantId ? (introOverrides[activeVariantId] ?? null) : null;
+
+  const script = useMemo(
+    () =>
+      resolveScript(
+        base,
+        override,
+        activeVariantId ? { variantId: activeVariantId, introOverride: activeIntro } : undefined,
+      ),
+    [base, override, activeVariantId, activeIntro],
+  );
   const plainText = useMemo(() => scriptToPlainText(script), [script]);
-  const isCustomized = override != null;
+  const isCustomized = override != null || Object.values(introOverrides).some((v) => v != null);
   const isEmpty = !script.sections.some((s) => s.blocks.length > 0);
+  // Tomt manus utan rubriker visas som tom-ruta; med rubriker visas strukturen
+  const showEmptyBox = isEmpty && !script.sections.some((s) => s.heading);
   const dirty = editing && draft !== initialDraft;
 
   // Scroll-spårning: markera den sektion som är överst i vyn
@@ -253,7 +314,42 @@ export function ScriptView({
     setDraft('');
   }
 
+  function selectIntro(variantId: string) {
+    setIntroId(variantId);
+    saveIntroVariantId(me.username, base.id, variantId);
+  }
+
   function saveEdit() {
+    if (variants && activeVariantId) {
+      const variant = variants.find((v) => v.id === activeVariantId)!;
+      const baseBody = base.sections.slice(1);
+      const parsed = splitVariantDraft(draft, {
+        heading: base.sections[0]?.heading,
+        intro: variant.blocks,
+        body: baseBody,
+      });
+      if (parsed.ok === false) {
+        toast(parsed.error, 'err');
+        return;
+      }
+      // Inledningen sparas för den valda varianten — övriga varianter och brödtexten rörs inte
+      const introMd = sectionsToMarkdown([{ blocks: parsed.intro }]);
+      const introChanged = introMd !== sectionsToMarkdown([{ blocks: variant.blocks }]);
+      const introKey = introOverrideId(base.id, variant.id);
+      if (introChanged) saveScriptOverride(introKey, introMd, owner);
+      else clearScriptOverride(introKey, owner);
+      setIntroOverrides((prev) => ({ ...prev, [variant.id]: introChanged ? introMd : null }));
+
+      const bodyMd = sectionsToMarkdown(parsed.body);
+      const bodyChanged = bodyMd !== sectionsToMarkdown(baseBody);
+      if (bodyChanged) saveScriptOverride(base.id, bodyMd, owner);
+      else clearScriptOverride(base.id, owner);
+      setOverride(bodyChanged ? bodyMd : null);
+      setEditing(false);
+      setDraft('');
+      toast('Manuset sparat.');
+      return;
+    }
     const sections = markdownToSections(draft);
     const baseIsEmpty = !base.sections.some((s) => s.blocks.length > 0);
     if (!sections.some((s) => s.blocks.length > 0) && !baseIsEmpty) {
@@ -262,10 +358,10 @@ export function ScriptView({
     }
     const markdown = sectionsToMarkdown(sections);
     if (markdown === sectionsToMarkdown(base.sections)) {
-      clearScriptOverride(base.id);
+      clearScriptOverride(base.id, owner);
       setOverride(null);
     } else {
-      saveScriptOverride(base.id, markdown);
+      saveScriptOverride(base.id, markdown, owner);
       setOverride(markdown);
     }
     setEditing(false);
@@ -274,8 +370,12 @@ export function ScriptView({
   }
 
   function resetToOriginal() {
-    clearScriptOverride(base.id);
+    clearScriptOverride(base.id, owner);
     setOverride(null);
+    if (variants) {
+      for (const v of variants) clearScriptOverride(introOverrideId(base.id, v.id), owner);
+      setIntroOverrides({});
+    }
     setEditing(false);
     setDraft('');
     toast('Manuset återställt till original.');
@@ -302,6 +402,11 @@ export function ScriptView({
             {isCustomized && (
               <Badge tone="gold" className="script-custom-badge">
                 Anpassat
+              </Badge>
+            )}
+            {base.draft && (
+              <Badge tone="ice" className="script-custom-badge">
+                Under utveckling
               </Badge>
             )}
           </h2>
@@ -356,7 +461,7 @@ export function ScriptView({
 
       {editing ? (
         <Editor draft={draft} setDraft={setDraft} onSave={saveEdit} onCancel={cancelEdit} dirty={dirty} ariaLabel={`Redigera ${script.title}`} />
-      ) : isEmpty ? (
+      ) : showEmptyBox ? (
         <div className="script-empty">
           <Icon name="edit" size={18} />
           <p>
@@ -397,6 +502,16 @@ export function ScriptView({
                     <Icon name="copy" size={11} />
                   </button>
                 </h3>
+              )}
+              {i === 0 && variants && activeVariantId && (
+                <IntroPicker variants={variants} value={activeVariantId} onChange={selectIntro} />
+              )}
+              {sec.blocks.length === 0 && (
+                <p className="script-section-pending">
+                  {i === 0 && variants
+                    ? `Ingen fastställd text för Stille – ${variants.find((v) => v.id === activeVariantId)?.label ?? ''} ännu. Klicka på Redigera och klistra in den.`
+                    : 'Tillkommer.'}
+                </p>
               )}
               {sec.blocks.map((b, j) => (
                 <BlockView key={j} block={b} />

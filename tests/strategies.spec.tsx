@@ -169,9 +169,9 @@ describe('Säljstrategier — manusdata', () => {
     expect(SERVICES.map((s) => s.id)).toEqual(['konsumentkollen', 'brandkollen', 'bolagskollen']);
     const kons = SERVICES[0];
     expect(kons.label).toBe('Konsumentkollen');
-    expect(kons.scripts.map((sc) => sc.title)).toEqual(['Grunden', 'Stille – Lugn', 'Stille – Damp', 'Stille – Pappa']);
+    expect(kons.scripts.map((sc) => sc.title)).toEqual(['Grunden', 'Stille', 'Stille – Lugn', 'Stille – Damp', 'Stille – Senaste']);
     // Stille – Lugn är samma script-objekt som alltid (id oförändrat → historik bevarad)
-    expect(kons.scripts[1].id).toBe('manus-id-skydd');
+    expect(kons.scripts[2].id).toBe('manus-id-skydd');
     expect(SERVICES.find((s) => s.id === 'brandkollen')!.scripts[0].title).toBe('Brandkollen');
     expect(SERVICES.find((s) => s.id === 'bolagskollen')!.scripts[0].title).toBe('Bolagskollen');
   });
@@ -593,8 +593,8 @@ describe('Säljstrategier — rendering', () => {
     expect(tabs.length).toBe(3);
     expect([...tabs].map((t) => t.querySelector('strong')!.textContent)).toEqual(['Konsumentkollen', 'Brandkollen', 'Bolagskollen']);
 
-    // Konsumentkollen (förvald) visar de fyra ID-skyddsmanusen + Grunden som aktivt
-    for (const t of ['Grunden', 'Stille – Lugn', 'Stille – Damp', 'Stille – Pappa']) {
+    // Konsumentkollen (förvald) visar Grunden och ID-skyddsmanusen
+    for (const t of ['Grunden', 'Stille', 'Stille – Lugn', 'Stille – Damp', 'Stille – Senaste']) {
       expect(view.getByRole('button', { name: t })).toBeDefined();
     }
     expect(view.container.textContent).toContain('ELLEHUR?');
@@ -618,7 +618,7 @@ describe('Säljstrategier — rendering', () => {
     expect(view.container.textContent).not.toContain('ELLEHUR?');
   });
 
-  it('manusväljaren: fyra Konsumentkollen-manus, separata och isolerade ändringar', async () => {
+  it('manusväljaren: Konsumentkollen-manus, separata och isolerade ändringar', async () => {
     stubData();
     const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
     const view = render(
@@ -628,8 +628,8 @@ describe('Säljstrategier — rendering', () => {
     );
     await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
 
-    // Alla fyra val finns; Grunden är förvalt (första med innehåll)
-    for (const t of ['Grunden', 'Stille – Lugn', 'Stille – Damp', 'Stille – Pappa']) {
+    // Alla val finns; Grunden är förvalt (första med innehåll)
+    for (const t of ['Grunden', 'Stille', 'Stille – Lugn', 'Stille – Damp', 'Stille – Senaste']) {
       expect(view.getByRole('button', { name: t })).toBeDefined();
     }
 
