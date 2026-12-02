@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge } from '@/components/ui';
+import { LiveCallAssist } from '@/components/live-call-assist';
+import { compassItems, compassKey, parseMarked } from '@/lib/section-compass';
 import { useFavorites } from '@/lib/favorites';
 import {
   clearScriptOverride,
@@ -195,6 +197,8 @@ export function ScriptView({
   const [initialDraft, setInitialDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const [callMode, setCallMode] = useState(false);
+  // Samtalskompassen: var i samtalet användaren är. Sparas per användare och manus, på enheten.
+  const [marked, setMarked] = useState<number | null>(null);
   // Personliga manus lagras per användare; övriga delas av teamet (som tidigare)
   const owner = base.personal ? me.username : undefined;
   const [introId, setIntroId] = useState<string | null>(null);
@@ -204,6 +208,19 @@ export function ScriptView({
   useEffect(() => {
     setCallMode(typeof window !== 'undefined' && window.localStorage.getItem(CALLMODE_KEY) === '1');
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setMarked(parseMarked(window.localStorage.getItem(compassKey(me.username, base.id))));
+  }, [me.username, base.id]);
+
+  function setCompassMark(index: number | null) {
+    setMarked(index);
+    try {
+      if (index == null) window.localStorage.removeItem(compassKey(me.username, base.id));
+      else window.localStorage.setItem(compassKey(me.username, base.id), String(index));
+    } catch {}
+  }
 
   function toggleCallMode() {
     setCallMode((prev) => {
@@ -530,6 +547,17 @@ export function ScriptView({
             ))}
           </ul>
         </div>
+      )}
+
+      {/* Power Phrases 5.0: diskret samtalsstöd, bara i Samtalsläget och aldrig under redigering */}
+      {callMode && !editing && !isEmpty && (
+        <LiveCallAssist
+          items={compassItems(script.sections)}
+          activeIndex={activeSection}
+          marked={marked}
+          onMark={setCompassMark}
+          onJump={jumpToSection}
+        />
       )}
     </article>
   );

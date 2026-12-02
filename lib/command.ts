@@ -143,6 +143,13 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: 'säljstrategier manus loop story telling konk konkurrenthantering samtalsstrategier presentation invändningar',
   },
   {
+    href: '/phrases',
+    label: 'Formuleringar',
+    icon: 'sparkles',
+    section: 'VERKTYG',
+    keywords: 'power phrases formuleringar fraser fras kopiera favoriter invändningar öppningar avslut förklaringar behovsfrågor skämt dagens',
+  },
+  {
     href: '/settings',
     label: 'Inställningar',
     icon: 'settings',

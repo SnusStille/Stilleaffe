@@ -20,7 +20,7 @@ export function studioSceneModeForPath(pathname: string): StudioSceneMode {
   if (pathname.startsWith('/motivation')) return 'motivation';
   if (pathname.startsWith('/team')) return 'team';
   if (pathname.startsWith('/ai-coach')) return 'coach';
-  if (pathname.startsWith('/tools') || pathname.startsWith('/strategies')) return 'tools';
+  if (pathname.startsWith('/tools') || pathname.startsWith('/strategies') || pathname.startsWith('/phrases')) return 'tools';
   if (pathname.startsWith('/settings')) return 'settings';
   if (
     pathname.startsWith('/month') ||

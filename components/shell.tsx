@@ -52,6 +52,7 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   '/team/chat': { section: 'Team', title: 'Chatt' },
   '/tools': { section: 'Verktyg', title: 'Verktyg' },
   '/strategies': { section: 'Verktyg', title: 'Säljstrategier' },
+  '/phrases': { section: 'Verktyg', title: 'Power Phrases' },
   '/settings': { section: 'Konto', title: 'Inställningar' },
 };
 
