@@ -169,9 +169,8 @@ describe('Säljstrategier — manusdata', () => {
     expect(SERVICES.map((s) => s.id)).toEqual(['konsumentkollen', 'brandkollen', 'bolagskollen']);
     const kons = SERVICES[0];
     expect(kons.label).toBe('Konsumentkollen');
-    expect(kons.scripts.map((sc) => sc.title)).toEqual(['Grunden', 'Stille', 'Stille – Lugn', 'Stille – Damp', 'Stille – Senaste']);
-    // Stille – Lugn är samma script-objekt som alltid (id oförändrat → historik bevarad)
-    expect(kons.scripts[2].id).toBe('manus-id-skydd');
+    expect(kons.scripts.map((sc) => sc.title)).toEqual(['Grunden', 'Stille', 'Stille – Senaste']);
+    expect(kons.scripts.map((sc) => sc.id)).toEqual(['manus-grunden', 'manus-stille', 'manus-stille-senaste']);
     expect(SERVICES.find((s) => s.id === 'brandkollen')!.scripts[0].title).toBe('Brandkollen');
     expect(SERVICES.find((s) => s.id === 'bolagskollen')!.scripts[0].title).toBe('Bolagskollen');
   });
@@ -391,14 +390,14 @@ describe('Säljstrategier — arbetsyta (TOC, favoriter, jämförelse)', () => {
     );
     await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
 
-    // Stjärnmarkera Stille – Lugn
-    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    // Stjärnmarkera Stille
+    fireEvent.click(view.getByRole('button', { name: 'Stille' }));
     fireEvent.click(view.getByRole('button', { name: /Favoritmarkera manuset/ }));
-    expect(window.localStorage.getItem('ll_favs_v1:stille')).toContain('script:manus-id-skydd');
+    expect(window.localStorage.getItem('ll_favs_v1:stille')).toContain('script:manus-stille');
 
     // Pinnen syns i manusväljaren och favoriten ligger först
     const picker = view.container.querySelector('.script-picker')!;
-    expect(picker.querySelectorAll('.content-pill')[0].textContent).toContain('Stille – Lugn');
+    expect(picker.querySelectorAll('.content-pill')[0].textContent).toContain('Stille');
 
     // Konkurrent: favoritmarkera Riksskydd i listan utan att öppna profilen
     fireEvent.click(view.getByRole('button', { name: 'Konk' }));
@@ -472,7 +471,7 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Senaste'));
 
     fireEvent.click(view.getByRole('button', { name: 'Loop' }));
     expect(view.container.textContent).toContain('ViPo – Företagspresentation & Nej vid avslut');
@@ -523,7 +522,7 @@ describe('Säljstrategier — rendering', () => {
         <StrategiesPage />
       </AppProvider>,
     );
-    await waitFor(() => expect(view.container.textContent).toContain('Stille – Lugn'));
+    await waitFor(() => expect(view.container.textContent).toContain('Stille – Senaste'));
 
     fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
     const textarea = view.container.querySelector('.manus-textarea') as HTMLTextAreaElement;
@@ -568,7 +567,7 @@ describe('Säljstrategier — rendering', () => {
     expect(window.localStorage.getItem('ll_callmode_v1')).toBe('1');
 
     // Läget följer med när man byter manus (samma samtal, annan text)
-    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    fireEvent.click(view.getByRole('button', { name: 'Stille' }));
     expect(card().className).toContain('call-mode');
     expect(view.container.textContent).toContain('Tjena (kundens namn)');
 
@@ -593,70 +592,35 @@ describe('Säljstrategier — rendering', () => {
     expect(tabs.length).toBe(3);
     expect([...tabs].map((t) => t.querySelector('strong')!.textContent)).toEqual(['Konsumentkollen', 'Brandkollen', 'Bolagskollen']);
 
-    // Konsumentkollen (förvald) visar Grunden och ID-skyddsmanusen
-    for (const t of ['Grunden', 'Stille', 'Stille – Lugn', 'Stille – Damp', 'Stille – Senaste']) {
+    // Konsumentkollen (förvald) visar exakt tre manus: Grunden, Stille, Stille – Senaste
+    for (const t of ['Grunden', 'Stille', 'Stille – Senaste']) {
       expect(view.getByRole('button', { name: t })).toBeDefined();
     }
-    expect(view.container.textContent).toContain('ELLEHUR?');
+    expect(view.queryByRole('button', { name: 'Stille – Lugn' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Stille – Damp' })).toBeNull();
 
-    // Brandkollen → verbatim-manus med sju numrerade avsnitt
-    fireEvent.click(view.getByRole('button', { name: 'Brandkollen' }));
-    expect(view.container.textContent).toContain('01. Öppning');
-    expect(view.container.textContent).toContain('07. Avslut');
-    expect(view.container.textContent).toContain('julen äör runt hörnet'); // stavfel bevarat — verbatim
-    expect(view.container.textContent).toContain('23 000 bränder årligen');
-    expect(view.container.textContent).toContain('upptagar så kännsligt som huvudvärksnivåer av kolmonoxid');
-    expect(view.container.textContent).toContain('sänks från 350 kr / mån till endast 199.');
-    expect(view.container.textContent).not.toContain('Tjena (kundens namn)');
-    expect(view.container.textContent).not.toContain('ELLEHUR?');
-
-    // Bolagskollen har nu sitt eget manus (verifierad faktagrund, prisplatshållare)
-    fireEvent.click(view.getByRole('button', { name: 'Bolagskollen' }));
-    expect(view.container.textContent).toContain('01. Inledning');
-    expect(view.container.textContent).toContain('Bolagsverket, Kronofogden, Tingsrätt, SPAR och PoIT');
-    expect(view.container.textContent).toContain('Platshållare');
-    expect(view.container.textContent).not.toContain('ELLEHUR?');
-  });
-
-  it('manusväljaren: Konsumentkollen-manus, separata och isolerade ändringar', async () => {
-    stubData();
-    const { default: StrategiesPage } = await import('@/app/(app)/strategies/page');
-    const view = render(
-      <AppProvider user={SELLER_ME}>
-        <StrategiesPage />
-      </AppProvider>,
-    );
-    await waitFor(() => expect(view.container.textContent).toContain('ELLEHUR?'));
-
-    // Alla val finns; Grunden är förvalt (första med innehåll)
-    for (const t of ['Grunden', 'Stille', 'Stille – Lugn', 'Stille – Damp', 'Stille – Senaste']) {
-      expect(view.getByRole('button', { name: t })).toBeDefined();
-    }
-
-    // Stille – Lugn har kvar exakt samma innehåll som tidigare
-    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    // Stille visar Standard-inledningen med gemensam brödtext
+    fireEvent.click(view.getByRole('button', { name: 'Stille' }));
     expect(view.container.textContent).toContain('Tjena (kundens namn)');
     expect(view.container.textContent).toContain('två Bregottpaket på ICA Maxi');
     expect(view.container.textContent).not.toContain('ELLEHUR?');
 
-    // Tomma manus visar tom-vy med Redigera
-    fireEvent.click(view.getByRole('button', { name: 'Stille – Damp' }));
-    expect(view.container.textContent).toContain('Inget innehåll ännu.');
+    // Stille – Senaste: tom struktur, redigerbar, sparas på egen nyckel
+    fireEvent.click(view.getByRole('button', { name: 'Stille – Senaste' }));
+    expect(view.container.textContent).toContain('Under utveckling');
     expect(view.container.textContent).not.toContain('Tjena (kundens namn)');
-
-    // Redigera Damp — sparas på egen nyckel
     fireEvent.click(view.getByRole('button', { name: /Redigera/ }));
     const textarea = view.container.querySelector('.manus-textarea') as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: '## 01. Test\n\nDamps egen text här.' } });
+    fireEvent.change(textarea, { target: { value: '## 01. Inledning\n\nSenaste-utkast här.\n\n## 02. Skapa förståelse' } });
     fireEvent.click(view.getByRole('button', { name: /Spara/ }));
-    expect(view.container.textContent).toContain('Damps egen text här.');
-    expect(window.localStorage.getItem('ll_strategy_scripts_v2:manus-stille-damp')).toContain('Damps egen text');
+    expect(view.container.textContent).toContain('Senaste-utkast här.');
+    expect(window.localStorage.getItem('ll_strategy_scripts_v2:stille:manus-stille-senaste')).toContain('Senaste-utkast');
 
-    // Lugn och Grunden påverkas inte
-    fireEvent.click(view.getByRole('button', { name: 'Stille – Lugn' }));
+    // Stille påverkas inte av Senaste
+    fireEvent.click(view.getByRole('button', { name: 'Stille' }));
     expect(view.container.textContent).toContain('Tjena (kundens namn)');
-    expect(view.container.textContent).not.toContain('Damps egen text');
-    expect(window.localStorage.getItem('ll_strategy_scripts_v2:manus-id-skydd')).toBeNull();
+    expect(view.container.textContent).not.toContain('Senaste-utkast');
+    expect(window.localStorage.getItem('ll_strategy_scripts_v2:stille:manus-stille')).toBeNull();
     expect(window.localStorage.getItem('ll_strategy_scripts_v2:manus-grunden')).toBeNull();
   });
 

@@ -105,9 +105,12 @@ describe('Stille — datamodell och innehåll', () => {
     expect(std).toContain('Amen!');
     expect(std).toContain('Tjena (kundens namn), det var Oliver Stille här från ViPo. Hallå ja!');
     expect(std).toContain(
-      'Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, och innan du hugger mig (kundens namn) så kan jag tänka mig att du fått en gäng såna här samtal tidigare, de kan bli lite tjatigt när får sitt 4de samtal på en månad hehe.',
+      'Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, som jag kan tänka mig att du läst eller fått för tok mycket samtal om sedan tidigare?',
     );
-    expect(std).toContain('Precis! Dessvärre har de blivit till Sveriges vanligaste brott, därav ringer jag ut för stämma av om de är så att du har valt att skydda dig eller bara är allmänt vaksam och försiktig på nätet?');
+    expect(std).toContain(
+      'Precis! Jag förstår att det kan bli tjatigt. Det enda jag inte vill att man ska bortse från är att det faktiskt blivit Sveriges vanligaste brott idag. Så jag ringer främst ut för att se om det är så att du valt att skydda dig?',
+    );
+    expect(std).not.toContain('innan du hugger mig');
 
     const pappa = blocksText(variant('pappa').blocks);
     expect(pappa).toContain('Tjena (kundens namn), det var Oliver Stille här från ViPo. Igen, hallå ja!');
@@ -117,22 +120,29 @@ describe('Stille — datamodell och innehåll', () => {
     expect(pappa).toContain(
       'Dessvärre har detta blivit till Sveriges vanligaste brott så jag ringer främst ut för att stämma av om du har valt att skydda dig sedan sist?',
     );
+
+    const damp = blocksText(variant('damp').blocks);
+    expect(damp).toContain('Amen!');
+    expect(damp).toContain('Tjena (kundens namn), det var Oliver Stille här från ViPo. Hallå ja!');
+    expect(damp).toContain(
+      'Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, och innan du hugger mig (kundens namn) så kan jag tänka mig att du fått en gäng såna här samtal tidigare, de kan bli lite tjatigt när får sitt 4de samtal på en månad hehe.',
+    );
+    expect(damp).toContain(
+      'Precis! Dessvärre har de blivit till Sveriges vanligaste brott, därav ringer jag ut för stämma av om de är så att du har valt att skydda dig eller bara är allmänt vaksam och försiktig på nätet?',
+    );
   });
 
-  it('Damp saknar fastställd text i systemet och lämnas tom — gissas inte', () => {
-    expect(variant('damp').blocks).toEqual([]);
+  it('tre inledningar är olika texter, inga platshållare kvar', () => {
+    const texts = STILLE_INTRO_VARIANTS.map((v) => blocksText(v.blocks));
+    expect(texts.every((t) => t.length > 0)).toBe(true);
+    expect(new Set(texts).size).toBe(3);
+    expect(texts.join('\n')).not.toContain('Ingen fastställd');
   });
 
-  it('Stille – Pappa är borttaget som separat manus; Damp och Lugn kvar', () => {
+  it('manuset visar tre manus i manusväljaren: Grunden, Stille och Stille – Senaste', () => {
     const kons = SERVICES.find((s) => s.id === 'konsumentkollen')!;
-    expect(kons.scripts.map((s) => s.id)).not.toContain('manus-stille-pappa');
-    expect(kons.scripts.map((s) => s.id)).toEqual([
-      'manus-grunden',
-      'manus-stille',
-      'manus-id-skydd',
-      'manus-stille-damp',
-      'manus-stille-senaste',
-    ]);
+    expect(kons.scripts.map((s) => s.title)).toEqual(['Grunden', 'Stille', 'Stille – Senaste']);
+    expect(kons.scripts.map((s) => s.id)).toEqual(['manus-grunden', 'manus-stille', 'manus-stille-senaste']);
   });
 
   it('Stille – Senaste: sju numrerade tomma avsnitt, fristående och under utveckling', () => {
@@ -166,9 +176,10 @@ describe('Stille — sammansättning av visat manus', () => {
     expect(pappa.sections[0].heading).toBe('01. Inledning');
   });
 
-  it('tom variant ger tomt avsnitt 01 men behåller övriga avsnitt', () => {
+  it('Damp-variant byter bara avsnitt 01 mot Damp-texten', () => {
     const damp = resolveScript(STILLE_SCRIPT, null, { variantId: 'damp', introOverride: null });
-    expect(damp.sections[0].blocks).toEqual([]);
+    expect(damp.sections[0].blocks).toEqual(variant('damp').blocks);
+    expect(blocksText(damp.sections[0].blocks)).toContain('innan du hugger mig');
     expect(damp.sections.slice(1)).toEqual(STILLE_SCRIPT.sections.slice(1));
   });
 
@@ -221,7 +232,7 @@ describe('Stille — utkast och validering', () => {
     expect(r.ok).toBe(false);
   });
 
-  it('tillåter tom inledning när variantens original är tom (Damp)', () => {
+  it('tillåter tom inledning när variantens original är tom', () => {
     const r = splitVariantDraft('## 01. Inledning\n\nDamp-öppning.\n\n## 02. Skapa förståelse\n\nX', {
       heading: '01. Inledning',
       intro: [],
@@ -284,11 +295,13 @@ describe('Stille — manusvyn', () => {
     expect(window.localStorage.getItem('ll_intro_variant:stille:manus-stille')).toBe('pappa');
   });
 
-  it('Damp utan text visar tydlig påminnelse, inte påhittad text', async () => {
+  it('Damp visar sin inledning direkt, brödtexten och Standard orörda', async () => {
     const view = await renderScript(STILLE_SCRIPT);
     fireEvent.click(within(picker(view.container)).getByRole('button', { name: 'Damp' }));
-    expect(sec1(view.container).textContent).toContain('Ingen fastställd text för Stille – Damp ännu');
-    expect(sec1(view.container).textContent).not.toContain('Oliver Stille här');
+    expect(sec1(view.container).textContent).toContain('innan du hugger mig');
+    expect(sec1(view.container).textContent).not.toContain('Precis! Jag förstår');
+    expect(sec1(view.container).textContent).not.toContain('Ingen fastställd');
+    expect(view.container.querySelector('section[data-sec-idx="1"]')!.textContent).toContain('Skapa förståelse');
   });
 
   it('redigera inledningen för vald variant — övriga varianter och brödtext orörda', async () => {

@@ -642,28 +642,26 @@ Har du frågor och funderingar hojtar du bara till, men hör du mig klart och ty
   },
 );
 
-/** Stille – Damp — eget manus, innehåll tillkommer. */
-export const DAMP_SCRIPT: SalesScript = {
-  id: 'manus-stille-damp',
-  title: 'Stille – Damp',
-  sections: [],
-  notes: ['Inget innehåll ännu — öppna Redigera och klistra in det fastställda manuset.'],
-};
-
 /* ------------------------------------------------------------------ *
  * STILLE — ett gemensamt personligt manus med tre valbara inledningar.
  * Inledningarna är fastställda av Stille och återges ordagrant. Avsnitt
- * 02–07 är Stille – Lugn, oförändrade. Stille – Damp saknar fastställd
- * inledning i systemet och behålls som eget manus tills den återställts.
- * Gissa aldrig inledningstext.
+ * 02–07 är samma text som Stille – Lugn, oförändrade.
  * ------------------------------------------------------------------ */
-const STILLE_INTRO_STANDARD_MD = `**Amen!**
+const STILLE_INTRO_DAMP_MD = `**Amen!**
 
 Tjena (kundens namn), det var Oliver Stille här från ViPo. Hallå ja!
 
 Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, och innan du hugger mig (kundens namn) så kan jag tänka mig att du fått en gäng såna här samtal tidigare, de kan bli lite tjatigt när får sitt 4de samtal på en månad hehe.
 
 **Precis!** Dessvärre har de blivit till Sveriges vanligaste brott, därav ringer jag ut för stämma av om de är så att du har valt att skydda dig eller bara är allmänt vaksam och försiktig på nätet?`;
+
+const STILLE_INTRO_STANDARD_MD = `Amen!
+
+Tjena (kundens namn), det var Oliver Stille här från ViPo. Hallå ja!
+
+Jag slår dig en signal då jag sitter som konsult här nere i Helsingborg gällande det här med ID-kapningar, som jag kan tänka mig att du läst eller fått för tok mycket samtal om sedan tidigare?
+
+Precis! Jag förstår att det kan bli tjatigt. Det enda jag inte vill att man ska bortse från är att det faktiskt blivit Sveriges vanligaste brott idag. Så jag ringer främst ut för att se om det är så att du valt att skydda dig?`;
 
 const STILLE_INTRO_PAPPA_MD = `**Amen!**
 
@@ -682,8 +680,7 @@ Men för att fräscha upp ditt minne gällde de detta om vårt personnummer, och
 export const STILLE_INTRO_VARIANTS: IntroVariant[] = [
   { id: 'standard', label: 'Standard', blocks: markdownToSections(STILLE_INTRO_STANDARD_MD).flatMap((x) => x.blocks) },
   { id: 'pappa', label: 'Pappa', blocks: markdownToSections(STILLE_INTRO_PAPPA_MD).flatMap((x) => x.blocks) },
-  // Fastställd text saknas i systemet — fylls i via Redigera när den finns.
-  { id: 'damp', label: 'Damp', blocks: [] },
+  { id: 'damp', label: 'Damp', blocks: markdownToSections(STILLE_INTRO_DAMP_MD).flatMap((x) => x.blocks) },
 ];
 
 export const STILLE_SCRIPT: SalesScript = {
@@ -694,7 +691,6 @@ export const STILLE_SCRIPT: SalesScript = {
   personal: true,
   notes: [
     'Välj inledning överst i avsnitt 01. Valet sparas för dig i den här webbläsaren.',
-    'Stille – Damp saknar fastställd inledning i systemet. Klistra in den via Redigera när den är klar.',
   ],
 };
 
@@ -934,7 +930,7 @@ export const SERVICES: ServiceDef[] = [
     id: 'konsumentkollen',
     label: 'Konsumentkollen',
     sub: 'ID-skydd & bedrägeriskydd',
-    scripts: [GRUNDEN_SCRIPT, STILLE_SCRIPT, MANUS_SCRIPT, DAMP_SCRIPT, STILLE_SENASTE_SCRIPT],
+    scripts: [GRUNDEN_SCRIPT, STILLE_SCRIPT, STILLE_SENASTE_SCRIPT],
   },
   {
     id: 'brandkollen',
