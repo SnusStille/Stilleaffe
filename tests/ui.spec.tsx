@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '@/components/app-provider';
+import { Modal } from '@/components/ui';
 import { EntryForm } from '@/components/entry-form';
 import { TrendChart } from '@/components/charts';
 import { CommandPalette } from '@/components/command-palette';
@@ -30,7 +31,7 @@ import { NotificationCenter } from '@/components/notification-center';
 import { computeAdaptiveFunnel, computeMonthlyForecast, computeTeamVsMe } from '@/lib/analytics';
 import { buildCommands, commandsFor } from '@/lib/command';
 import { FALLBACK_USERS } from '@/lib/users';
-import { todayISO, type Entry, type Goals } from '@/lib/calc';
+import { BRAND, todayISO, type Entry, type Goals } from '@/lib/calc';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }),
@@ -75,6 +76,14 @@ beforeAll(() => {
 });
 
 afterEach(() => cleanup());
+
+describe('StilleAffe visual identity', () => {
+  it('uses StilleAffe for the shared brand and generic modal surface', () => {
+    expect(BRAND).toMatchObject({ name: 'StilleAffe', company: 'StilleAffe' });
+    render(<Modal open onClose={() => {}} title="Registrera dag">Innehåll</Modal>);
+    expect(screen.getByText('STILLEAFFE')).toBeTruthy();
+  });
+});
 
 describe('<TrendChart/>', () => {
   it('draws one line per contiguous segment and breaks on missing days', () => {
@@ -473,6 +482,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = render(<LoginPage />);
+    expect(container.querySelector('.brand-name')?.textContent).toBe('STILLEAFFE');
     expect(container.querySelector('input#username')).toBeNull();
     expect(screen.getByRole('radio', { name: /Fredland/ })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /Stille/ })).toBeTruthy();
@@ -917,6 +927,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
         </Shell>
       </AppProvider>,
     );
+    expect(view.container.querySelector('.sidebar_brand .brand-name')?.textContent).toBe('STILLEAFFE');
     const nav = view.container.querySelector('aside.sidebar nav');
     expect(nav).toBeTruthy();
     expect(nav?.textContent).toContain('ÖVERSIKT');

@@ -10,7 +10,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('Label Lab global error:', error);
+    console.error('StilleAffe global error:', error);
   }, [error]);
 
   return (
@@ -40,7 +40,7 @@ export default function GlobalError({
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', color: '#f87171', textTransform: 'uppercase' }}>
-            Label Lab · Systemfel
+            StilleAffe · Systemfel
           </div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
             Något gick fel vid laddning

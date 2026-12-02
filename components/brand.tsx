@@ -1,45 +1,36 @@
 import type { CSSProperties } from 'react';
 
+/** A compact SA monogram; the wordmark next to it carries the brand name. */
 export function BrandMark({ size = 40, className = '', style }: { size?: number; className?: string; style?: CSSProperties }) {
   return (
     <svg
-      className={`brand-mark ${className}`}
+      className={`brand-mark ${className}`.trim()}
       width={size}
       height={size}
       viewBox="0 0 128 128"
-      role="img"
-      aria-label="Label Lab"
+      aria-hidden="true"
+      focusable="false"
       style={style}
     >
-      <defs>
-        <linearGradient id="llBg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1B2932" />
-          <stop offset="0.55" stopColor="#111820" />
-          <stop offset="1" stopColor="#080B10" />
-        </linearGradient>
-        <linearGradient id="llAqua" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#78F0ED" />
-          <stop offset="0.5" stopColor="#55DDE0" />
-          <stop offset="1" stopColor="#20BFC7" />
-        </linearGradient>
-        <linearGradient id="llChrome" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#F2F7F8" />
-          <stop offset="0.55" stopColor="#C7D3DA" />
-          <stop offset="1" stopColor="#91A0AA" />
-        </linearGradient>
-        <radialGradient id="llGlow" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#55DDE0" stopOpacity=".36" />
-          <stop offset="1" stopColor="#55DDE0" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="128" height="128" rx="32" fill="url(#llBg)" />
-      <rect x="1" y="1" width="126" height="126" rx="31" fill="none" stroke="#26343D" />
-      <path d="M8 34 A26 26 0 0 1 34 8 H94 A26 26 0 0 1 120 34" fill="none" stroke="#78F0ED" strokeOpacity=".26" strokeWidth="2" />
-      <circle cx="64" cy="64" r="46" fill="url(#llGlow)" opacity=".55" />
-      <path d="M42 34 V86 H66" fill="none" stroke="url(#llChrome)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" />
-      <path d="M64 50 V100 H88" fill="none" stroke="url(#llAqua)" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="96" cy="48" r="6.5" fill="#080B10" />
-      <circle cx="96" cy="48" r="4.6" fill="url(#llAqua)" />
+      <rect x="2" y="2" width="124" height="124" rx="32" fill="#111817" />
+      <rect x="2.5" y="2.5" width="123" height="123" rx="31.5" fill="none" stroke="#d7e0d5" strokeOpacity=".15" />
+      <path
+        d="M87 35H57c-15 0-24 8-24 19 0 10 7 16 22 20l18 5c13 4 20 10 20 20 0 13-11 21-28 21H43"
+        fill="none"
+        stroke="#e9e5d8"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m36 91 18-48 18 48M42 75h24"
+        fill="none"
+        stroke="#83cbb6"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="96" cy="31" r="4" fill="#d9b77e" />
     </svg>
   );
 }
@@ -47,9 +38,9 @@ export function BrandMark({ size = 40, className = '', style }: { size?: number;
 export function BrandName({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   const scale = size === 'sm' ? 0.85 : size === 'lg' ? 1.25 : 1;
   return (
-    <div className="brand-name" style={{ fontSize: 15.5 * scale }}>
-      LABEL <span className="lab">LAB</span>
-    </div>
+    <span className="brand-name" style={{ fontSize: 13.5 * scale }} aria-label="StilleAffe">
+      STILLE<span className="lab">AFFE</span>
+    </span>
   );
 }
 
@@ -58,15 +49,13 @@ export function BrandLockup({ markSize = 52, showSub = true }: { markSize?: numb
     <div className="brand-lockup">
       <BrandMark size={markSize} />
       <div>
-        <div className="brand-name" style={{ fontSize: markSize * 0.38 }}>
-          LABEL <span className="lab">LAB</span>
-        </div>
-        {showSub && <div className="brand-sub" style={{ fontSize: markSize * 0.17 }}>SALES PERFORMANCE</div>}
+        <BrandName size={markSize >= 60 ? 'lg' : 'md'} />
+        {showSub && <div className="brand-sub">SALES STUDIO</div>}
       </div>
     </div>
   );
 }
 
 export function BrandSubline() {
-  return <div className="brand-sub">LABEL LAB · SALES PERFORMANCE</div>;
+  return <div className="brand-sub">STILLEAFFE · SALES STUDIO</div>;
 }
