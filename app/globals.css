@@ -13706,3 +13706,10 @@ table thead th {
 @media (prefers-reduced-motion: reduce) {
   .tm-fill { transition: none; }
 }
+
+/* Stille-manus: inledningsväljare (avsnitt 01) och struktur för manus under utveckling */
+.intro-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 2px 0 16px; }
+.intro-picker-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx-3); }
+.intro-segmented { max-width: 100%; flex-wrap: wrap; }
+.intro-segmented button { white-space: nowrap; }
+.script-section-pending { margin: 0 0 14px; font-size: 12.5px; color: var(--tx-3); font-style: italic; }
