@@ -1,6 +1,6 @@
-/* StilleAffe Companion — background (service worker).
- * Vidarebefordrar oläst-räknaren från HeroBase-fliken till StilleAffe-fliken.
- * Håller bara en lista över registrerade StilleAffe-flikar — inget lagras,
+/* Label Lab Companion — background (service worker).
+ * Vidarebefordrar oläst-räknaren från HeroBase-fliken till Label Lab-fliken.
+ * Håller bara en lista över registrerade Label Lab-flikar — inget lagras,
  * inget skickas någon annanstans.
  */
 

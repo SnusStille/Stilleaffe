@@ -39,7 +39,7 @@ describe('Companion-brygga (Chrome-tillägg)', () => {
 });
 
 describe('Chrome-tillägget (/extension) — filintegritet', () => {
-  it('manifest.json är giltig MV3 utan extra behörigheter och matchar HeroBase + StilleAffe', async () => {
+  it('manifest.json är giltig MV3 utan extra behörigheter och matchar HeroBase + Label Lab', async () => {
     const { readFileSync } = await import('node:fs');
     const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
     expect(manifest.manifest_version).toBe(3);

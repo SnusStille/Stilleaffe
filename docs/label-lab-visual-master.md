@@ -1,4 +1,4 @@
-# StilleAffe — Visual Master
+# Label Lab — Visual Master
 
 ## Design thesis
 
@@ -6,7 +6,7 @@
 
 ### Three product signatures
 
-1. **Northmark (the SA seal):** a compact interlocked S/A monogram with one small brass registration point; the StilleAffe wordmark carries the full name.
+1. **LL mark:** two interlocked L strokes in ice and aqua with one small brass label point; the Label Lab wordmark carries the full name.
 2. **The measuring rule:** quiet 10% progress ticks; brass denotes targets, aqua denotes current activity, and mint is reserved for reached goals. The target is a reference, not another competing glow.
 3. **Field glass:** one low-contrast mineral surface with a restrained specular edge. Navigation gets a slim active rail; the dashboard gets one asymmetric instrument edge. Avoid nested panels and hover motion that obscure rows of data.
 

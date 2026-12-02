@@ -1,6 +1,6 @@
-# STILLEAFFE · Sales Studio
+# LABEL LAB · Sales Performance
 
-Privat säljuppföljning och performance-studio för StilleAffe (partner till ViPo Säkerhetstjänster).
+Privat säljuppföljning och performance-studio för Label Lab (partner till ViPo Säkerhetstjänster).
 Next.js 15 + Supabase + Recharts, tre aktiva konton (`stille` säljare, `affe` & `fredland` chefer) med
 rollbaserad åtkomst, registrering per dag (inklusive valfria samtalsmått: samtal, kontakter, snitt samtalstid),
 produktuppdelning (Brandkollen / Konsumentkollen), interaktiva tidsperioder (`Dag`, `Vecka`, `Månad`,

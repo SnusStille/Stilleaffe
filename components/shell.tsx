@@ -95,13 +95,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const accountRef = useRef<HTMLDivElement>(null);
   const { plus } = useQuickPlus();
 
-  const meta = ROUTE_META[pathname] || { section: 'StilleAffe', title: 'StilleAffe' };
+  const meta = ROUTE_META[pathname] || { section: 'Label Lab', title: 'Label Lab' };
 
   useEffect(() => {
     setMenuOpen(false);
     setAccountMenuOpen(false);
     if (typeof document !== 'undefined') {
-      document.title = `${meta.title} · StilleAffe`;
+      document.title = `${meta.title} · Label Lab`;
     }
   }, [pathname, meta.title]);
 
@@ -408,7 +408,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <BrandMark size={32} />
             <div className="brand-copy">
               <BrandName />
-              <div className="brand-sub">SALES STUDIO</div>
+              <div className="brand-sub">SALES PERFORMANCE</div>
             </div>
           </div>
           <button

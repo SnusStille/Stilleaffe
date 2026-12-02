@@ -15,13 +15,13 @@
     <filter id="llSoftL" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
   </defs>
 
+  <!-- Mark: LL -->
   <g>
-    <rect width="128" height="128" rx="32" fill="url(#llBgL)"/>
-    <rect x="1" y="1" width="126" height="126" rx="31" fill="none" stroke="#ffffff" stroke-opacity=".14"/>
-    <circle cx="64" cy="64" r="46" fill="url(#llGlowL)" filter="url(#llSoftL)" opacity=".55"/>
-    <path d="M42 34 V86 H66" fill="none" stroke="url(#llChromeL)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
-    <path d="M64 50 V100 H88" fill="none" stroke="url(#llMintL)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="96" cy="48" r="6.5" fill="#0b0f14"/><circle cx="96" cy="48" r="4.6" fill="url(#llMintL)"/>
+    <rect x="2" y="2" width="124" height="124" rx="32" fill="#0d1412"/>
+    <rect x="2.5" y="2.5" width="123" height="123" rx="31.5" fill="none" stroke="#d7e0d5" stroke-opacity=".15"/>
+    <path d="M36 34 V92 H56" fill="none" stroke="#b7d9d2" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M70 34 V92 H92" fill="none" stroke="#83cbb6" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="102" cy="30" r="4" fill="#d9b77e"/>
   </g>
 
   <g transform="translate(166 34)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="8.5">
@@ -30,8 +30,9 @@
       <path d="M52 56 L72 0 L92 56 M59 38 H85"/>
       <path d="M110 0 V56 M110 0 H126 Q140 0 140 14 Q140 28 126 28 H110 M110 28 H128 Q142 28 142 42 Q142 56 128 56 H110"/>
       <path d="M180 0 H158 V56 H180 M158 28 H177"/>
+      <path d="M200 0 V56 H226"/>
     </g>
-    <g stroke="#0f9e8a">
+    <g stroke="#0f9e8a" transform="translate(40 0)">
       <path d="M222 0 V56 H248"/>
       <path d="M266 56 L286 0 L306 56 M273 38 H299"/>
       <path d="M324 0 V56 M324 0 H340 Q354 0 354 14 Q354 28 340 28 H324 M324 28 H342 Q356 28 356 42 Q356 56 342 56 H324"/>

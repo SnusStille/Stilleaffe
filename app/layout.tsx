@@ -3,21 +3,21 @@ import '@fontsource-variable/jetbrains-mono';
 import type { Metadata, Viewport } from 'next';
 import { CookieProvider } from '@/components/cookie-consent';
 import './globals.css';
-import './stilleaffe-visual-master.css';
+import './label-lab-visual-master.css';
 
 export const metadata: Metadata = {
-  title: { default: 'StilleAffe — Sales Studio', template: '%s · StilleAffe' },
+  title: { default: 'Label Lab — Sales Performance', template: '%s · Label Lab' },
   description:
-    'StilleAffe är teamets interna sales performance-studio för månadsresultat, säljtakt, prognoser och utveckling.',
-  applicationName: 'StilleAffe',
-  keywords: ['StilleAffe', 'sales performance', 'ViPo', 'Brandkollen', 'Konsumentkollen'],
+    'Label Lab är teamets interna sales performance-studio för månadsresultat, säljtakt, prognoser och utveckling.',
+  applicationName: 'Label Lab',
+  keywords: ['Label Lab', 'sales performance', 'ViPo', 'Brandkollen', 'Konsumentkollen'],
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
   manifest: '/manifest.webmanifest',
   openGraph: {
-    title: 'StilleAffe — Sales Studio',
+    title: 'Label Lab — Sales Performance',
     description: 'Sales performance-studio för teamet bakom ViPo Säkerhetstjänster.',
     type: 'website',
-    siteName: 'StilleAffe',
+    siteName: 'Label Lab',
   },
 };
 

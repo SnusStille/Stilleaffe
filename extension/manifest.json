@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "StilleAffe Companion — musikpaus vid kundsvar",
+  "name": "Label Lab Companion — musikpaus vid kundsvar",
   "version": "1.0.0",
-  "description": "Upptäcker nya kundsvar i HeroBase (via sidans oläst-räknare i fliktiteln) och pausar Label Lab Radio i StilleAffe automatiskt. Ingen datainsamling, inga behörigheter utöver själva sidmatchningen.",
+  "description": "Upptäcker nya kundsvar i HeroBase (via sidans oläst-räknare i fliktiteln) och pausar Label Lab Radio i Label Lab automatiskt. Ingen datainsamling, inga behörigheter utöver själva sidmatchningen.",
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {

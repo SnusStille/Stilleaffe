@@ -147,7 +147,7 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
 
   ctx.font = '700 22px "Inter", sans-serif';
   ctx.fillStyle = 'rgba(254, 203, 0, 0.72)';
-  ctx.fillText('STILLEAFFE · SVERIGE', 512, 910);
+  ctx.fillText('LABEL LAB · SVERIGE', 512, 910);
 
   // ---------- FRONT PANEL (1024..2048) ----------
   const fx = 1536;
@@ -185,7 +185,7 @@ function createJerseyTexture(player: JerseyPlayer): THREE.CanvasTexture {
 
   ctx.font = '800 44px "Inter", sans-serif';
   ctx.fillStyle = '#fecb00';
-  ctx.fillText('STILLEAFFE', fx, 510);
+  ctx.fillText('LABEL LAB', fx, 510);
   ctx.font = '600 22px "Inter", sans-serif';
   ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
   ctx.fillText('SALES PERFORMANCE', fx, 560);
@@ -315,7 +315,7 @@ function JerseySvgFallback({
                   </text>
                   <circle cx="68" cy="60" r="8" fill="#002c62" stroke="#fecb00" strokeWidth="2.5" />
                   <text x="90" y="114" textAnchor="middle" fill="#fecb00" fontSize="13" fontWeight="800" fontFamily="Inter, sans-serif">
-                    STILLEAFFE
+                    LABEL LAB
                   </text>
                 </>
               ) : (

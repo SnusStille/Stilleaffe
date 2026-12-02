@@ -1,17 +1,17 @@
-# StilleAffe Companion — Chrome-tillägg för riktig kundsvarsdetektering
+# Label Lab Companion — Chrome-tillägg för riktig kundsvarsdetektering
 
 Det här tillägget gör att **Label Lab Radio pausar automatiskt när ett kundsvar kommer in i HeroBase** — inte bara när du byter flik.
 
 ## Hur det fungerar
 
 1. `herobase-observer.js` körs på HeroBase-sidorna och läser **enbart flikens titel** — HeroBase visar olästa ärenden som en räknare, t.ex. `(2) HeroBase`. Stigande räknare = nytt kundsvar, noll = allt hanterat.
-2. `background.js` vidarebefordrar siffran till öppna StilleAffe-flikar.
+2. `background.js` vidarebefordrar siffran till öppna Label Lab-flikar.
 3. `stilleaffe-bridge.js` tar emot siffran och skickar den vidare till appen som ett vanligt `window`-meddelande.
 4. Label Lab Radio pausar musiken när räknaren > 0 och återställer den när räknaren når 0 — flera samtidiga kundsvar hanteras korrekt eftersom det är **räknaren**, inte enskilda händelser, som styr.
 
 ## Privacy och behörigheter
 
-- **Inga extra behörigheter.** Tillägget deklarerar inga `permissions` alls — bara sidmatchning för HeroBase och StilleAffe.
+- **Inga extra behörigheter.** Tillägget deklarerar inga `permissions` alls — bara sidmatchning för HeroBase och Label Lab.
 - Läser aldrig sidinnehåll, kunddata, formulär, lösenord eller sessioner.
 - Det enda som lämnar HeroBase-fliken är **en siffra** (antal olästa).
 - Inget skickas till någon server — all kommunikation sker lokalt i din webbläsare.
@@ -21,11 +21,11 @@ Det här tillägget gör att **Label Lab Radio pausar automatiskt när ett kunds
 1. Öppna `chrome://extensions` i Chrome (eller `brave://extensions` / `edge://extensions`).
 2. Slå på **Utvecklarläge** (Developer mode) uppe till höger.
 3. Klicka **Läsa in okomprimerat** (Load unpacked) och välj mappen `extension/` från det här repot.
-4. Klart. Öppna StilleAffe — i Label Lab Radios inställningar står nu *"HeroBase-tillägg: aktivt"*.
+4. Klart. Öppna Label Lab — i Label Lab Radios inställningar står nu *"HeroBase-tillägg: aktivt"*.
 
 ## Konfiguration
 
-- **Anpassa StilleAffe-adressen:** om ni använder en egen domän, lägg till den under `content_scripts` → `stilleaffe-bridge.js` → `matches` i `manifest.json`.
+- **Anpassa Label Lab-adressen:** om ni använder en egen domän, lägg till den under `content_scripts` → `stilleaffe-bridge.js` → `matches` i `manifest.json`.
 - **Om fliktiteln inte visar någon räknare:** sätt `BADGE_SELECTOR` i `herobase-observer.js` till CSS-selektorn för HeroBases oläst-badge (t.ex. `'.unread-count'`). Be någon som kan HeroBase inspektera elementet en gång (F12 → markera badgen → kopiera selektor).
 
 ## Begränsningar (ärligt)

@@ -153,7 +153,7 @@ export default function LoginPage() {
 
           <section className={`login-card ${shake ? 'shake' : ''}`} aria-label="Inloggning">
             <span className="ll-kicker aqua" style={{ marginBottom: 10 }}>
-              <span className="live-dot aqua" /> StilleAffe · Sales Studio
+              <span className="live-dot aqua" /> Label Lab · Sales Performance
             </span>
             <h1>Logga in</h1>
             <p className="sub">Klicka på Fredland, Stille eller Andreen och ange lösenord.</p>
@@ -247,7 +247,7 @@ export default function LoginPage() {
 
           <div className="login-meta-foot">
             <div style={{ fontSize: 12, color: 'var(--mu)', textAlign: 'center', marginBottom: 4 }}>
-              StilleAffe · Partner till ViPo Säkerhetstjänster
+              Label Lab · Partner till ViPo Säkerhetstjänster
             </div>
             <SiteFooter compact />
           </div>

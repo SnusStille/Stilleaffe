@@ -4,9 +4,9 @@ import type { Entry, Goals, Mood, PublicEntry } from './types';
  * Brand & shared constants
  * ------------------------------------------------------------------ */
 export const BRAND = {
-  name: 'StilleAffe',
+  name: 'Label Lab',
   tagline: 'Sales Performance',
-  company: 'StilleAffe',
+  company: 'Label Lab',
   partner: 'ViPo Säkerhetstjänster',
 } as const;
 
