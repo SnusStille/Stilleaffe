@@ -111,15 +111,16 @@ export function buildWeeklyDigest(members: Member[], me: AuthUser, today = today
     for (const e of inWeek(m, monday)) {
       acc.b += Number(e.brandkollen_sales || 0);
       acc.k += Number(e.konsumentkollen_sales || 0);
+      acc.o += Number(e.bolagskollen_sales || 0);
     }
     return acc;
-  }, { b: 0, k: 0 });
+  }, { b: 0, k: 0, o: 0 });
   const avgDay = elapsed > 0 && rows.length ? total / (elapsed * rows.length) : 0;
   const dailyGoal = sellers.reduce((s, m) => s + Number(m.goals.daily_sales || 0), 0) / sellers.length;
   let focus: string;
   if (gaps.length) focus = `Få in alla registreringar – ${gaps.map((r) => r.m.display_name).join(' och ')} saknar ${gaps.reduce((s, r) => s + r.missing.length, 0)} dag${gaps.reduce((s, r) => s + r.missing.length, 0) === 1 ? '' : 'ar'} denna vecka.`;
   else if (dailyGoal > 0 && avgDay > 0 && avgDay < dailyGoal * 0.9) focus = `Dagsmålet är ${fmt(dailyGoal)} sälj – teamets snitt ligger på ${avgDay.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} per arbetsdag.`;
-  else if (split.b + split.k > 0 && split.k / (split.b + split.k) < 0.3) focus = `Lägg Konsumentkollen på fler kunder – andelen av de uppdelade säljen är ${Math.round((split.k / (split.b + split.k)) * 100)} %.`;
+  else if (split.b + split.k + split.o > 0 && split.k / (split.b + split.k + split.o) < 0.3) focus = `Lägg Konsumentkollen på fler kunder – andelen av de uppdelade säljen är ${Math.round((split.k / (split.b + split.k + split.o)) * 100)} %.`;
   else focus = 'Håll takten – veckomålet är inom räckhåll.';
 
   lines.push(`Fokus nästa vecka: ${focus}`);

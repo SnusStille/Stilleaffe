@@ -79,8 +79,10 @@ export type PeriodKpis = {
   tbPerHour: number | null;
   brandSales: number;
   konsSales: number;
+  bolagSales: number;
   brandTb: number;
   konsTb: number;
+  bolagTb: number;
   unsplitSales: number;
   bestDay: Entry | null;
 };
@@ -486,8 +488,10 @@ export function computeKpis(entries: Entry[]): PeriodKpis {
     tbPerHour: hours && hours > 0 ? tbOnHours / hours : null,
     brandSales: split.brandSales,
     konsSales: split.konsSales,
+    bolagSales: split.bolagSales,
     brandTb: split.brandTb,
     konsTb: split.konsTb,
+    bolagTb: split.bolagTb,
     unsplitSales: split.unsplitSales,
     bestDay,
   };

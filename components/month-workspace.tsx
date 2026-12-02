@@ -372,10 +372,12 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
   const totalSalesAnalysis = analysisEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const brandSales = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0);
   const konsSales = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0);
-  const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales);
+  const bolagSales = analysisEntries.reduce((s, e) => s + Number(e.bolagskollen_sales || 0), 0);
+  const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales - bolagSales);
   const brandTb = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
   const konsTb = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
-  const hasProductSplit = brandSales > 0 || konsSales > 0;
+  const bolagTb = analysisEntries.reduce((s, e) => s + Number(e.bolagskollen_tb || 0), 0);
+  const hasProductSplit = brandSales > 0 || konsSales > 0 || bolagSales > 0;
 
   if (loading) {
     return (
@@ -796,9 +798,11 @@ export function MonthWorkspace({ defaultView = 'overview' }: { defaultView?: Mon
               <ProductMixPro
                 brandSales={brandSales}
                 konsSales={konsSales}
+                bolagSales={bolagSales}
                 unsplitSales={unsplitSales}
                 brandTb={brandTb}
                 konsTb={konsTb}
+                bolagTb={bolagTb}
               />
             )}
           </div>

@@ -77,10 +77,12 @@ create table if not exists public.sales_entries (
   konsumentkollen_sales integer check (konsumentkollen_sales is null or konsumentkollen_sales >= 0),
   brandkollen_tb numeric(12,2) check (brandkollen_tb is null or brandkollen_tb >= 0),
   konsumentkollen_tb numeric(12,2) check (konsumentkollen_tb is null or konsumentkollen_tb >= 0),
+  bolagskollen_sales integer check (bolagskollen_sales is null or bolagskollen_sales >= 0),
+  bolagskollen_tb numeric(12,2) check (bolagskollen_tb is null or bolagskollen_tb >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint sales_entries_split_sales_check check (coalesce(brandkollen_sales, 0) + coalesce(konsumentkollen_sales, 0) <= sales),
-  constraint sales_entries_split_tb_check check (coalesce(brandkollen_tb, 0) + coalesce(konsumentkollen_tb, 0) <= tb_sek + 0.01),
+  constraint sales_entries_split_sales_check check (coalesce(brandkollen_sales, 0) + coalesce(konsumentkollen_sales, 0) + coalesce(bolagskollen_sales, 0) <= sales),
+  constraint sales_entries_split_tb_check check (coalesce(brandkollen_tb, 0) + coalesce(konsumentkollen_tb, 0) + coalesce(bolagskollen_tb, 0) <= tb_sek + 0.01),
   unique (seller_username, entry_date)
 );
 create index if not exists sales_entries_date_idx on public.sales_entries (entry_date desc);

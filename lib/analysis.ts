@@ -178,8 +178,8 @@ export function buildInsights(entries: Entry[], goals: Goals, today = todayISO()
   // 7 · Product mix shift month over month
   const mixNow = productSplit(monthRows);
   const mixPrev = productSplit(prevRows);
-  const splitNow = mixNow.brandSales + mixNow.konsSales;
-  const splitPrev = mixPrev.brandSales + mixPrev.konsSales;
+  const splitNow = mixNow.brandSales + mixNow.konsSales + mixNow.bolagSales;
+  const splitPrev = mixPrev.brandSales + mixPrev.konsSales + mixPrev.bolagSales;
   if (mixNow.splitEntries >= 3 && mixPrev.splitEntries >= 3 && splitNow > 0 && splitPrev > 0) {
     const kkNow = Math.round((mixNow.konsSales / splitNow) * 100);
     const kkPrev = Math.round((mixPrev.konsSales / splitPrev) * 100);

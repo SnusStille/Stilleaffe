@@ -293,7 +293,7 @@ describe('CSV export', () => {
     ];
     const csv = buildMonthCsv('2026-11', members);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain('datum;säljare;sälj;tb_sek;brandkollen_sälj;konsumentkollen_sälj;brandkollen_tb;konsumentkollen_tb;timmar;anteckning');
+    expect(csv).toContain('datum;säljare;sälj;tb_sek;brandkollen_sälj;konsumentkollen_sälj;bolagskollen_sälj;brandkollen_tb;konsumentkollen_tb;bolagskollen_tb;timmar;anteckning');
     expect(csv).toContain('2026-11-02;Stille;10;4000;4;6;;');
     expect(csv).toContain('"bra; dag ""citat"""');
     expect(csv).not.toContain(';Affe;'); // managers are not sellers

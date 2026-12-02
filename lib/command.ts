@@ -224,7 +224,7 @@ export function buildCommands(): Command[] {
       group: 'Navigera',
       icon: 'bar-chart',
       action: { type: 'navigate', href: '/team?view=analys' },
-      keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap brandkollen konsumentkollen',
+      keywords: 'team statistik gemensam utveckling konvertering produktmix heatmap brandkollen konsumentkollen bolagskollen',
     },
   ];
   const actions: Command[] = [

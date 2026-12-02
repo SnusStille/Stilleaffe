@@ -20,6 +20,7 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { ServiceBySellerTable } from '@/components/service-mix';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { PredictivePerformanceCard, TeamConnectionsCard } from '@/components/ascension-panels';
@@ -342,6 +343,12 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     return monthTeamEntries;
   }, [allEntries, analysisPeriod, monthTeamEntries]);
 
+  // Säljarnas poster i analysperioden (managers egna poster ingår inte i jämförelsen)
+  const sellerAnalysisEntries = useMemo(() => {
+    const names = new Set(sellers.map((s) => s.username));
+    return analysisEntries.filter((e) => names.has(e.seller_username));
+  }, [analysisEntries, sellers]);
+
   const teamSeries = useMemo(() => {
     const earliest = allEntries.reduce((min, e) => (e.entry_date < min ? e.entry_date : min), today);
     const fakeGoals: Goals = {
@@ -364,9 +371,11 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
   const totalSalesAnalysis = analysisEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const brandSales = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0);
   const konsSales = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0);
-  const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales);
+  const bolagSales = analysisEntries.reduce((s, e) => s + Number(e.bolagskollen_sales || 0), 0);
+  const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales - bolagSales);
   const brandTb = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
   const konsTb = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
+  const bolagTb = analysisEntries.reduce((s, e) => s + Number(e.bolagskollen_tb || 0), 0);
 
   const connectionsReport = useMemo(
     () =>
@@ -834,11 +843,18 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
             <ProductMixPro
               brandSales={brandSales}
               konsSales={konsSales}
+              bolagSales={bolagSales}
               unsplitSales={unsplitSales}
               brandTb={brandTb}
               konsTb={konsTb}
+              bolagTb={bolagTb}
             />
           </div>
+
+          <ServiceBySellerTable
+            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+            entries={sellerAnalysisEntries}
+          />
         </div>
       )}
 

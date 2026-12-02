@@ -83,8 +83,10 @@ function toEntry(row: any): Entry {
     tags: Array.isArray(row.tags) ? row.tags : [],
     brandkollen_sales: row.brandkollen_sales == null ? null : Number(row.brandkollen_sales),
     konsumentkollen_sales: row.konsumentkollen_sales == null ? null : Number(row.konsumentkollen_sales),
+    bolagskollen_sales: row.bolagskollen_sales == null ? null : Number(row.bolagskollen_sales),
     brandkollen_tb: row.brandkollen_tb == null ? null : Number(row.brandkollen_tb),
     konsumentkollen_tb: row.konsumentkollen_tb == null ? null : Number(row.konsumentkollen_tb),
+    bolagskollen_tb: row.bolagskollen_tb == null ? null : Number(row.bolagskollen_tb),
   };
 }
 
@@ -108,8 +110,10 @@ function toPublicEntry(e: Entry): PublicEntry {
     herobase_synced_at: e.herobase_synced_at ?? null,
     brandkollen_sales: e.brandkollen_sales,
     konsumentkollen_sales: e.konsumentkollen_sales,
+    bolagskollen_sales: e.bolagskollen_sales,
     brandkollen_tb: e.brandkollen_tb,
     konsumentkollen_tb: e.konsumentkollen_tb,
+    bolagskollen_tb: e.bolagskollen_tb,
   };
 }
 
@@ -244,6 +248,7 @@ export async function loadVerifiedAiCoachContext(params: {
                   contacts: e.contacts ?? null,
                   brandkollen_sales: e.brandkollen_sales,
                   konsumentkollen_sales: e.konsumentkollen_sales,
+                  bolagskollen_sales: e.bolagskollen_sales,
                 })),
             )
           : allEntries
@@ -257,6 +262,7 @@ export async function loadVerifiedAiCoachContext(params: {
                 contacts: e.contacts ?? null,
                 brandkollen_sales: e.brandkollen_sales,
                 konsumentkollen_sales: e.konsumentkollen_sales,
+                bolagskollen_sales: e.bolagskollen_sales,
               })))
       : myEntries.map((e) => ({
           entry_date: e.entry_date,
@@ -267,6 +273,7 @@ export async function loadVerifiedAiCoachContext(params: {
           contacts: e.contacts ?? null,
           brandkollen_sales: e.brandkollen_sales,
           konsumentkollen_sales: e.konsumentkollen_sales,
+          bolagskollen_sales: e.bolagskollen_sales,
           note: e.note || null,
           mood: e.mood || null,
           tags: e.tags,

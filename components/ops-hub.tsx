@@ -158,7 +158,7 @@ export function OperationsHubPanel({
             </div>
 
             <div className="ll-ops-subbox">
-              <strong style={{ fontSize: 13 }}>Produktmarginal (Brandkollen vs Konsumentkollen)</strong>
+              <strong style={{ fontSize: 13 }}>Produktmarginal (Brandkollen · Konsumentkollen · Bolagskollen)</strong>
               <p className="muted" style={{ fontSize: 12.5, marginTop: 4, lineHeight: 1.5 }}>
                 {pack.productMixReport.driftNote}
               </p>
@@ -166,6 +166,9 @@ export function OperationsHubPanel({
                 <div className="row-between num" style={{ fontSize: 12, marginTop: 8 }}>
                   <span>Brandkollen: <b>{fmt(pack.productMixReport.brandSales)} st</b> ({pack.productMixReport.brandAvgTb != null ? fmtMoney(pack.productMixReport.brandAvgTb) : '—'}/st)</span>
                   <span>Konsument: <b>{fmt(pack.productMixReport.konsSales)} st</b> ({pack.productMixReport.konsAvgTb != null ? fmtMoney(pack.productMixReport.konsAvgTb) : '—'}/st)</span>
+                  {pack.productMixReport.bolagSales > 0 && (
+                    <span>Bolagskollen: <b>{fmt(pack.productMixReport.bolagSales)} st</b> ({pack.productMixReport.bolagAvgTb != null ? fmtMoney(pack.productMixReport.bolagAvgTb) : '—'}/st)</span>
+                  )}
                 </div>
               )}
             </div>

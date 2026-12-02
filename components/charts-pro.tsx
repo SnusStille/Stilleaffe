@@ -532,21 +532,26 @@ export function SalesTrendPro({
 export function ProductMixPro({
   brandSales,
   konsSales,
+  bolagSales,
   unsplitSales,
   brandTb,
   konsTb,
+  bolagTb,
 }: {
   brandSales: number;
   konsSales: number;
+  bolagSales: number;
   unsplitSales: number;
   brandTb: number;
   konsTb: number;
+  bolagTb: number;
 }) {
   const canChart = useCanChart();
-  const total = brandSales + konsSales + unsplitSales;
+  const total = brandSales + konsSales + bolagSales + unsplitSales;
   const segments = [
     { name: 'Brandkollen', value: brandSales, tb: brandTb, color: '#55DDE0' },
     { name: 'Konsumentkollen', value: konsSales, tb: konsTb, color: '#3b82f6' },
+    { name: 'Bolagskollen', value: bolagSales, tb: bolagTb, color: '#C8D4DC' },
     { name: 'Ej uppdelat', value: unsplitSales, tb: 0, color: '#64748b' },
   ].filter((s) => s.value > 0);
 
@@ -554,7 +559,7 @@ export function ProductMixPro({
     <div className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
         <div className="sa-label">Produktmix</div>
-        <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>Brandkollen vs Konsumentkollen</div>
+        <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2 }}>Brandkollen · Konsumentkollen · Bolagskollen</div>
       </div>
 
       {total === 0 ? (

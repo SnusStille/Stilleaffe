@@ -80,6 +80,8 @@ export type Entry = {
   konsumentkollen_sales: number | null;
   brandkollen_tb: number | null;
   konsumentkollen_tb: number | null;
+  bolagskollen_sales?: number | null;
+  bolagskollen_tb?: number | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -107,6 +109,8 @@ export type PublicEntry = Pick<
   | 'konsumentkollen_sales'
   | 'brandkollen_tb'
   | 'konsumentkollen_tb'
+  | 'bolagskollen_sales'
+  | 'bolagskollen_tb'
 >;
 
 export type TeamMember = {

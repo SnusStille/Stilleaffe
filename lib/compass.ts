@@ -1,4 +1,5 @@
 import { addDays, isWorkday, parseISO, pct, todayISO, weekMonday, weekdayShort } from './calc';
+import { SERVICE_KEYS, SERVICE_SALES_FIELD, SERVICE_TB_FIELD, type ServiceKey } from './services';
 import type { Entry } from './types';
 
 export type SprintDayStatus = 'hit' | 'partial' | 'miss' | 'today' | 'future' | 'holiday';
@@ -41,7 +42,8 @@ export type ShiftCompass = {
   weekdayDeltaPct: number | null;
   brandAvgTb: number | null;
   konsAvgTb: number | null;
-  strongerProduct: 'brandkollen' | 'konsumentkollen' | null;
+  bolagAvgTb: number | null;
+  strongerProduct: ServiceKey | null;
   productDeltaKr: number | null;
 };
 
@@ -225,31 +227,32 @@ export function buildShiftCompass(
       ? Math.round(((weekdayAvgSales - overallAvg) / overallAvg) * 100)
       : null;
 
-  // Product unit TB leverage (Brandkollen vs Konsumentkollen)
-  let bSales = 0;
-  let bTb = 0;
-  let kSales = 0;
-  let kTb = 0;
+  // Product unit TB leverage per tjänst (Brandkollen, Konsumentkollen, Bolagskollen)
+  const perService: Record<ServiceKey, { sales: number; tb: number }> = {
+    brandkollen: { sales: 0, tb: 0 },
+    konsumentkollen: { sales: 0, tb: 0 },
+    bolagskollen: { sales: 0, tb: 0 },
+  };
   for (const e of entries) {
-    if (e.brandkollen_sales != null && e.brandkollen_tb != null && Number(e.brandkollen_sales) > 0) {
-      bSales += Number(e.brandkollen_sales);
-      bTb += Number(e.brandkollen_tb);
-    }
-    if (e.konsumentkollen_sales != null && e.konsumentkollen_tb != null && Number(e.konsumentkollen_sales) > 0) {
-      kSales += Number(e.konsumentkollen_sales);
-      kTb += Number(e.konsumentkollen_tb);
+    for (const k of SERVICE_KEYS) {
+      const sales = e[SERVICE_SALES_FIELD[k]];
+      const tb = e[SERVICE_TB_FIELD[k]];
+      if (sales != null && tb != null && Number(sales) > 0) {
+        perService[k].sales += Number(sales);
+        perService[k].tb += Number(tb);
+      }
     }
   }
-  const brandAvgTb = bSales >= 3 ? Math.round(bTb / bSales) : null;
-  const konsAvgTb = kSales >= 3 ? Math.round(kTb / kSales) : null;
-  const strongerProduct =
-    brandAvgTb != null && konsAvgTb != null && brandAvgTb !== konsAvgTb
-      ? brandAvgTb > konsAvgTb
-        ? 'brandkollen'
-        : 'konsumentkollen'
-      : null;
-  const productDeltaKr =
-    brandAvgTb != null && konsAvgTb != null ? Math.abs(brandAvgTb - konsAvgTb) : null;
+  const brandAvgTb = perService.brandkollen.sales >= 3 ? Math.round(perService.brandkollen.tb / perService.brandkollen.sales) : null;
+  const konsAvgTb = perService.konsumentkollen.sales >= 3 ? Math.round(perService.konsumentkollen.tb / perService.konsumentkollen.sales) : null;
+  const bolagAvgTb = perService.bolagskollen.sales >= 3 ? Math.round(perService.bolagskollen.tb / perService.bolagskollen.sales) : null;
+  // Rangordna tjänster med tillräckligt underlag. Starkast = högst snitt-TB, skillnad mot tvåa i kr.
+  const ranked = SERVICE_KEYS
+    .map((k) => ({ key: k, avg: k === 'brandkollen' ? brandAvgTb : k === 'konsumentkollen' ? konsAvgTb : bolagAvgTb }))
+    .filter((r): r is { key: ServiceKey; avg: number } => r.avg != null)
+    .sort((a, b) => b.avg - a.avg);
+  const productDeltaKr = ranked.length >= 2 ? ranked[0].avg - ranked[1].avg : null;
+  const strongerProduct: ServiceKey | null = ranked.length >= 2 && ranked[0].avg !== ranked[1].avg ? ranked[0].key : null;
 
   return {
     neededSalesToday,
@@ -264,6 +267,7 @@ export function buildShiftCompass(
     weekdayDeltaPct,
     brandAvgTb,
     konsAvgTb,
+    bolagAvgTb,
     strongerProduct,
     productDeltaKr,
   };

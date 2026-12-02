@@ -17,6 +17,8 @@ type EntryDraft = {
   kons: string;
   brandTb: string;
   konsTb: string;
+  bolag: string;
+  bolagTb: string;
   hours: string;
   calls: string;
   contacts: string;
@@ -42,6 +44,8 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   const [kons, setKons] = useState(initial?.konsumentkollen_sales == null ? '' : String(initial.konsumentkollen_sales));
   const [brandTb, setBrandTb] = useState(initial?.brandkollen_tb == null ? '' : String(initial.brandkollen_tb));
   const [konsTb, setKonsTb] = useState(initial?.konsumentkollen_tb == null ? '' : String(initial.konsumentkollen_tb));
+  const [bolag, setBolag] = useState(initial?.bolagskollen_sales == null ? '' : String(initial.bolagskollen_sales));
+  const [bolagTb, setBolagTb] = useState(initial?.bolagskollen_tb == null ? '' : String(initial.bolagskollen_tb));
   const [hours, setHours] = useState(initial?.hours == null ? '' : String(initial.hours));
   const [calls, setCalls] = useState(initial?.calls == null ? '' : String(initial.calls));
   const [contacts, setContacts] = useState(initial?.contacts == null ? '' : String(initial.contacts));
@@ -67,6 +71,8 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
     setKons(entryObj.konsumentkollen_sales == null ? '' : String(entryObj.konsumentkollen_sales));
     setBrandTb(entryObj.brandkollen_tb == null ? '' : String(entryObj.brandkollen_tb));
     setKonsTb(entryObj.konsumentkollen_tb == null ? '' : String(entryObj.konsumentkollen_tb));
+    setBolag(entryObj.bolagskollen_sales == null ? '' : String(entryObj.bolagskollen_sales));
+    setBolagTb(entryObj.bolagskollen_tb == null ? '' : String(entryObj.bolagskollen_tb));
     setHours(entryObj.hours == null ? '' : String(entryObj.hours));
     setCalls(entryObj.calls == null ? '' : String(entryObj.calls));
     setContacts(entryObj.contacts == null ? '' : String(entryObj.contacts));
@@ -99,6 +105,8 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
       if (parsed.kons !== undefined) setKons(parsed.kons);
       if (parsed.brandTb !== undefined) setBrandTb(parsed.brandTb);
       if (parsed.konsTb !== undefined) setKonsTb(parsed.konsTb);
+      if (parsed.bolag !== undefined) setBolag(parsed.bolag);
+      if (parsed.bolagTb !== undefined) setBolagTb(parsed.bolagTb);
       if (parsed.hours !== undefined) setHours(parsed.hours);
       if (parsed.calls !== undefined) setCalls(parsed.calls);
       if (parsed.contacts !== undefined) setContacts(parsed.contacts);
@@ -123,11 +131,11 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         return;
       }
       const payload: EntryDraft = {
-        sales, tb, brand, kons, brandTb, konsTb, hours, calls, contacts, avgCallMin, mood, rating, tags, note,
+        sales, tb, brand, kons, brandTb, konsTb, bolag, bolagTb, hours, calls, contacts, avgCallMin, mood, rating, tags, note,
       };
       sessionStorage.setItem(key, JSON.stringify(payload));
     } catch {}
-  }, [activeEntry, me.username, date, sales, tb, brand, kons, brandTb, konsTb, hours, calls, contacts, avgCallMin, mood, rating, tags, note]);
+  }, [activeEntry, me.username, date, sales, tb, brand, kons, brandTb, konsTb, bolag, bolagTb, hours, calls, contacts, avgCallMin, mood, rating, tags, note]);
 
   function clearDraft() {
     if (typeof window !== 'undefined') {
@@ -141,6 +149,8 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
     setKons('');
     setBrandTb('');
     setKonsTb('');
+    setBolag('');
+    setBolagTb('');
     setHours('');
     setCalls('');
     setContacts('');
@@ -181,9 +191,12 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
   const tbN = Number(tb) || 0;
   const brandN = brand === '' ? null : Number(brand);
   const konsN = kons === '' ? null : Number(kons);
-  const splitSum = (brandN || 0) + (konsN || 0);
-  const splitTouched = brand !== '' || kons !== '';
-  const splitError = splitTouched && (splitSum > salesN || !Number.isInteger(brandN ?? 0) || !Number.isInteger(konsN ?? 0));
+  const bolagN = bolag === '' ? null : Number(bolag);
+  const splitSum = (brandN || 0) + (konsN || 0) + (bolagN || 0);
+  const splitTouched = brand !== '' || kons !== '' || bolag !== '';
+  const splitError =
+    splitTouched &&
+    (splitSum > salesN || !Number.isInteger(brandN ?? 0) || !Number.isInteger(konsN ?? 0) || !Number.isInteger(bolagN ?? 0));
   const callsN = calls === '' ? null : Number(calls);
   const contactsN = contacts === '' ? null : Number(contacts);
   const avgCallN = avgCallMin === '' ? null : Number(avgCallMin);
@@ -223,22 +236,24 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
     setSales(String(Math.max(0, Math.min(9999, Math.round(n)))));
   }
 
-  /** Put everything on one product and clear the other. */
-  function setAll(target: 'brand' | 'kons') {
-    if (target === 'brand') { setBrand(String(salesN)); setKons(''); }
-    else { setKons(String(salesN)); setBrand(''); }
+  /** Put everything on one service and clear the others. */
+  function setAll(target: 'brand' | 'kons' | 'bolag') {
+    setBrand(target === 'brand' ? String(salesN) : '');
+    setKons(target === 'kons' ? String(salesN) : '');
+    setBolag(target === 'bolag' ? String(salesN) : '');
   }
 
-  /** Fill the unfilled product with what is left; if both are set, top up the larger one. */
+  /** Fill the first unfilled service with what is left; if all are set, top up the largest one. */
   function splitRest() {
     const b = brandN || 0;
     const k = konsN || 0;
-    const rest = Math.max(0, salesN - b - k);
-    if (brand === '' && kons === '') return setBrand(String(salesN));
-    if (brand === '') return setBrand(String(rest));
-    if (kons === '') return setKons(String(rest));
-    if (b >= k) setBrand(String(b + rest));
-    else setKons(String(k + rest));
+    const o = bolagN || 0;
+    const rest = Math.max(0, salesN - b - k - o);
+    const setters = { brand: setBrand, kons: setKons, bolag: setBolag } as const;
+    const empty = (brand === '' ? 'brand' : kons === '' ? 'kons' : bolag === '' ? 'bolag' : null);
+    if (empty) return setters[empty](String(rest));
+    const largest = b >= k && b >= o ? 'brand' : k >= o ? 'kons' : 'bolag';
+    setters[largest](String((largest === 'brand' ? b : largest === 'kons' ? k : o) + rest));
   }
 
   function suggestTb() {
@@ -283,9 +298,16 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
         body.brandkollen_sales = brandN ?? 0;
         body.konsumentkollen_sales = konsN ?? 0;
       }
+      // Bolagskollen skickas endast när den används eller redan finns på raden.
+      if (bolag !== '' || activeEntry?.bolagskollen_sales != null) {
+        body.bolagskollen_sales = bolagN ?? 0;
+      }
       if (brandTb !== '' || konsTb !== '') {
         body.brandkollen_tb = brandTb === '' ? 0 : Number(brandTb);
         body.konsumentkollen_tb = konsTb === '' ? 0 : Number(konsTb);
+      }
+      if (bolagTb !== '' || activeEntry?.bolagskollen_tb != null) {
+        body.bolagskollen_tb = bolagTb === '' ? 0 : Number(bolagTb);
       }
       if (activeEntry?.id) body.replace_id = activeEntry.id;
       const res = await fetch('/api/entries', {
@@ -457,7 +479,7 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
           </div>
           {splitTouched && <span className={`badge ${splitError ? 'red' : splitSum === salesN ? 'green' : 'mint'}`}>{splitSum} / {salesN} sälj{splitSum < salesN && !splitError ? ' · resten ej uppdelat' : ''}</span>}
         </div>
-        <div className="g-2">
+        <div className="g-3">
           <div className="field">
             <label className="label" htmlFor="ef-brand"><span className="dot brand" style={{ marginRight: 6 }} />Brandkollen — sälj</label>
             <input id="ef-brand" className="input" type="number" min="0" step="1" inputMode="numeric" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="0" disabled={busy} />
@@ -466,16 +488,21 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <label className="label" htmlFor="ef-kons"><span className="dot kons" style={{ marginRight: 6 }} />Konsumentkollen — sälj</label>
             <input id="ef-kons" className="input" type="number" min="0" step="1" inputMode="numeric" value={kons} onChange={(e) => setKons(e.target.value)} placeholder="0" disabled={busy} />
           </div>
+          <div className="field">
+            <label className="label" htmlFor="ef-bolag"><span className="dot bolag" style={{ marginRight: 6 }} />Bolagskollen — sälj</label>
+            <input id="ef-bolag" className="input" type="number" min="0" step="1" inputMode="numeric" value={bolag} onChange={(e) => setBolag(e.target.value)} placeholder="0" disabled={busy} />
+          </div>
         </div>
         <div className="row" style={{ marginTop: 8, gap: 6 }}>
           <button type="button" className="chip-btn" onClick={() => setAll('brand')} disabled={busy || !salesN}>Allt → Brandkollen</button>
           <button type="button" className="chip-btn" onClick={() => setAll('kons')} disabled={busy || !salesN}>Allt → Konsumentkollen</button>
+          <button type="button" className="chip-btn" onClick={() => setAll('bolag')} disabled={busy || !salesN}>Allt → Bolagskollen</button>
           <button type="button" className="chip-btn" onClick={splitRest} disabled={busy || !salesN || splitSum >= salesN}>Fördela resten</button>
-          {splitTouched && <button type="button" className="chip-btn ghost" onClick={() => { setBrand(''); setKons(''); setBrandTb(''); setKonsTb(''); }} disabled={busy}>Rensa</button>}
+          {splitTouched && <button type="button" className="chip-btn ghost" onClick={() => { setBrand(''); setKons(''); setBolag(''); setBrandTb(''); setKonsTb(''); setBolagTb(''); }} disabled={busy}>Rensa</button>}
         </div>
         <details style={{ marginTop: 10 }}>
           <summary className="hint" style={{ cursor: 'pointer' }}>Separat TB per produkt (valfritt)</summary>
-          <div className="g-2" style={{ marginTop: 8 }}>
+          <div className="g-3" style={{ marginTop: 8 }}>
             <div className="field">
               <label className="label" htmlFor="ef-brandtb">Brandkollen — TB</label>
               <input id="ef-brandtb" className="input" type="number" min="0" step="1" inputMode="decimal" value={brandTb} onChange={(e) => setBrandTb(e.target.value)} placeholder="0" disabled={busy} />
@@ -483,6 +510,10 @@ export function EntryForm({ initial, date: initialDate, onSaved, onCancel, compa
             <div className="field">
               <label className="label" htmlFor="ef-constb">Konsumentkollen — TB</label>
               <input id="ef-constb" className="input" type="number" min="0" step="1" inputMode="decimal" value={konsTb} onChange={(e) => setKonsTb(e.target.value)} placeholder="0" disabled={busy} />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="ef-bolagtb">Bolagskollen — TB</label>
+              <input id="ef-bolagtb" className="input" type="number" min="0" step="1" inputMode="decimal" value={bolagTb} onChange={(e) => setBolagTb(e.target.value)} placeholder="0" disabled={busy} />
             </div>
           </div>
         </details>

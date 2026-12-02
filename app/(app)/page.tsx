@@ -11,6 +11,7 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { SalesTrendPro } from '@/components/charts-pro';
 import { Avatar, Badge, Progress, Skeleton, Sparkline } from '@/components/ui';
 import { DailyPulse } from '@/components/daily-pulse';
+import { ServiceMixStrip } from '@/components/service-mix';
 import { useQuickPlus } from '@/components/use-quick-plus';
 import {
   currentMonthKey,
@@ -789,6 +790,15 @@ export default function DashboardPage() {
           </article>
         </div>
       </section>
+
+      {/* 3b. PRODUKTFÖRDELNING — kompakt, en rad per tjänst */}
+      <div style={{ marginBottom: 18 }}>
+        <ServiceMixStrip
+          entries={isManager ? teamMonthEntries : myMonthEntries}
+          title={isManager ? 'Teamets produktfördelning' : 'Din produktfördelning'}
+          caption={monthLabel(curMonth, 'short')}
+        />
+      </div>
 
       {/* 4. TEAMET — leaderboard + aktivitet */}
       <section aria-label="Teamets läge">

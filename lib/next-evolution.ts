@@ -1,4 +1,5 @@
 import { buildHourlyPerformanceMatrix, computeMonthlyForecast } from './analytics';
+import { avgTbPerUnit, serviceTotals } from './services';
 import {
   addDays,
   dateLabel,
@@ -686,7 +687,7 @@ export function detectSalesAnomalies(params: {
               zScore: z,
               sampleNote: `${fmt(priorTotalSales)} baslinjeaffärer vs ${fmt(recentTotalSales)} senaste affärer`,
               actionTip: sustained
-                ? 'Granska produktmix (Brandkollen vs Konsumentkollen) och prisnivå — lågt TB urholkar månadsmålet trots god volym.'
+                ? 'Granska produktmix (Brandkollen, Konsumentkollen, Bolagskollen) och prisnivå — lågt TB urholkar månadsmålet trots god volym.'
                 : 'Få affärer i urvalet; övervaka nästa 2 dagar innan produktmixjustering.',
               dateIso: recent[recent.length - 1].entry_date,
             });
@@ -934,6 +935,9 @@ export type OperationsIntelligencePack = {
     konsSales: number;
     konsTb: number;
     konsAvgTb: number | null;
+    bolagSales: number;
+    bolagTb: number;
+    bolagAvgTb: number | null;
     marginLeader: string | null;
     driftNote: string;
   };
@@ -1023,35 +1027,33 @@ export function buildOperationsIntelligencePack(params: {
     return { username: s.username, displayName: s.display_name, missingDates };
   });
 
-  // 2. Product Mix Margin Drift (Brandkollen vs Konsumentkollen)
-  let brandSales = 0;
-  let brandTb = 0;
-  let konsSales = 0;
-  let konsTb = 0;
-  for (const e of monthRows) {
-    brandSales += Number(e.brandkollen_sales || 0);
-    brandTb += Number(e.brandkollen_tb || 0);
-    konsSales += Number(e.konsumentkollen_sales || 0);
-    konsTb += Number(e.konsumentkollen_tb || 0);
-  }
-  const hasSplitData = brandSales > 0 || konsSales > 0;
-  const brandAvgTb = brandSales > 0 ? Math.round(brandTb / brandSales) : null;
-  const konsAvgTb = konsSales > 0 ? Math.round(konsTb / konsSales) : null;
-  const marginLeader =
-    brandAvgTb != null && konsAvgTb != null
-      ? brandAvgTb >= konsAvgTb
-        ? 'Brandkollen'
-        : 'Konsumentkollen'
-      : brandAvgTb != null
-        ? 'Brandkollen'
-        : konsAvgTb != null
-          ? 'Konsumentkollen'
-          : null;
+  // 2. Product Mix Margin Drift (Brandkollen, Konsumentkollen, Bolagskollen)
+  const svc = serviceTotals(monthRows);
+  const brandSales = svc.brandkollen.sales;
+  const brandTb = svc.brandkollen.tb;
+  const konsSales = svc.konsumentkollen.sales;
+  const konsTb = svc.konsumentkollen.tb;
+  const bolagSales = svc.bolagskollen.sales;
+  const bolagTb = svc.bolagskollen.tb;
+  const hasSplitData = brandSales > 0 || konsSales > 0 || bolagSales > 0;
+  const brandAvgTb = avgTbPerUnit(brandSales, brandTb);
+  const konsAvgTb = avgTbPerUnit(konsSales, konsTb);
+  const bolagAvgTb = avgTbPerUnit(bolagSales, bolagTb);
+  // Ledare = högst snitt-TB bland tjänster med sälj. Lika snitt → första i ordningen Brand, Kons, Bolag.
+  const avgRanked = [
+    { name: 'Brandkollen', avg: brandAvgTb },
+    { name: 'Konsumentkollen', avg: konsAvgTb },
+    { name: 'Bolagskollen', avg: bolagAvgTb },
+  ].filter((r): r is { name: string; avg: number } => r.avg != null);
+  const marginLeader = avgRanked.length
+    ? avgRanked.reduce((best, r) => (r.avg > best.avg ? r : best)).name
+    : null;
+  const avgValues = avgRanked.map((r) => r.avg);
   const driftNote = !hasSplitData
-    ? 'Produktmix (Brandkollen / Konsumentkollen) saknas i denna periods registreringar.'
-    : brandAvgTb != null && konsAvgTb != null
-      ? `${marginLeader} ger högst snitt-TB (${fmtMoney(Math.max(brandAvgTb, konsAvgTb))} vs ${fmtMoney(Math.min(brandAvgTb, konsAvgTb))} per avtal — ${fmtMoney(Math.abs(brandAvgTb - konsAvgTb))} kr skillnad/affär).`
-      : `Brandkollen: ${fmt(brandSales)} st · Konsumentkollen: ${fmt(konsSales)} st.`;
+    ? 'Produktmix (Brandkollen / Konsumentkollen / Bolagskollen) saknas i denna periods registreringar.'
+    : avgValues.length >= 2
+      ? `${marginLeader} ger högst snitt-TB (${fmtMoney(Math.max(...avgValues))} vs ${fmtMoney(Math.min(...avgValues))} per avtal — ${fmtMoney(Math.max(...avgValues) - Math.min(...avgValues))} kr skillnad/affär).`
+      : `Brandkollen: ${fmt(brandSales)} st · Konsumentkollen: ${fmt(konsSales)} st${bolagSales > 0 ? ` · Bolagskollen: ${fmt(bolagSales)} st` : ''}.`;
 
   // 3. Top-25% Form Blueprint
   const positiveDays = scopedEntries.filter((e) => Number(e.sales || 0) > 0);
@@ -1206,6 +1208,9 @@ export function buildOperationsIntelligencePack(params: {
       konsSales,
       konsTb,
       konsAvgTb,
+      bolagSales,
+      bolagTb,
+      bolagAvgTb,
       marginLeader,
       driftNote,
     },

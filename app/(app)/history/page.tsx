@@ -28,10 +28,39 @@ import {
   todayISO,
 } from '@/lib/calc';
 import type { Entry } from '@/lib/types';
+import {
+  SERVICE_KEYS,
+  SERVICE_LABEL,
+  SERVICE_SALES_FIELD,
+  SERVICE_TB_FIELD,
+  hasServiceSplit,
+  serviceSalesSum,
+  type ServiceKey,
+} from '@/lib/services';
 
 type HistoryRow = Entry & {
   seller_name: string;
+  /** False when a service filter is active and the row has no TB registered for that service. */
+  tbKnown: boolean;
 };
+
+/** Visar vilka tjänster en registrering innehåller. Historik utan delning visas som Ej uppdelat. */
+function ServiceChips({ row }: { row: Entry }) {
+  if (!hasServiceSplit(row)) return <span className="muted">Ej uppdelat</span>;
+  const parts = SERVICE_KEYS.filter((k) => Number(row[SERVICE_SALES_FIELD[k]] || 0) > 0).map((k) => ({
+    key: k,
+    label: `${SERVICE_LABEL[k]} ${fmt(Number(row[SERVICE_SALES_FIELD[k]] || 0))}`,
+  }));
+  const unsplit = Math.max(0, Number(row.sales || 0) - serviceSalesSum(row));
+  return (
+    <span className="hist-service-chips">
+      {parts.map((p) => (
+        <span key={p.key} className="badge ice">{p.label}</span>
+      ))}
+      {unsplit > 0 && <span className="badge">Ej uppdelat {fmt(unsplit)}</span>}
+    </span>
+  );
+}
 
 const columnHelper = createColumnHelper<HistoryRow>();
 
@@ -86,6 +115,7 @@ export default function HistoryPage() {
   const [scope, setScope] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
+  const [service, setService] = useState<'all' | ServiceKey>('all');
   const [sorting, setSorting] = useState<SortingState>([{ id: 'entry_date', desc: true }]);
 
   const allEntries = useMemo<Entry[]>(() => {
@@ -112,10 +142,11 @@ export default function HistoryPage() {
 
   const rows = useMemo<HistoryRow[]>(() => {
     const q = search.trim().toLowerCase();
-    return monthFiltered
+    const searched = monthFiltered
       .map((e) => ({
         ...e,
         seller_name: sellerNames[e.seller_username] || e.seller_username,
+        tbKnown: true,
       }))
       .filter((r) => {
         if (!q) return true;
@@ -124,11 +155,29 @@ export default function HistoryPage() {
         if (!isManager && r.note && r.note.toLowerCase().includes(q)) return true;
         return false;
       });
-  }, [monthFiltered, search, sellerNames, isManager]);
+    if (service === 'all') return searched;
+    // Tjänstfilter: visa endast dagar med sälj i vald tjänst, med tjänstens egna sälj och TB.
+    // Dagar utan TB för tjänsten visas med "—" i stället för 0 kr.
+    const salesField = SERVICE_SALES_FIELD[service];
+    const tbField = SERVICE_TB_FIELD[service];
+    return searched
+      .filter((r) => Number(r[salesField] || 0) > 0)
+      .map((r) => {
+        const svcTb = r[tbField];
+        return {
+          ...r,
+          sales: Number(r[salesField] || 0),
+          tb_sek: svcTb == null ? 0 : Number(svcTb),
+          tbKnown: svcTb != null,
+        };
+      });
+  }, [monthFiltered, search, sellerNames, isManager, service]);
 
   const totals = useMemo(() => {
     const sales = rows.reduce((s, r) => s + Number(r.sales || 0), 0);
     const tb = rows.reduce((s, r) => s + Number(r.tb_sek || 0), 0);
+    // Snitt-TB räknas endast på sälj där TB är registrerad.
+    const tbSales = rows.reduce((s, r) => s + (r.tbKnown ? Number(r.sales || 0) : 0), 0);
     const hours = rows.reduce((s, r) => s + Number(r.hours || 0), 0);
     const maxSales = rows.reduce((m, r) => Math.max(m, Number(r.sales || 0)), 1);
     return {
@@ -137,7 +186,7 @@ export default function HistoryPage() {
       tb,
       hours,
       maxSales,
-      avgTbPerSale: sales > 0 ? tb / sales : null,
+      avgTbPerSale: tbSales > 0 ? tb / tbSales : null,
     };
   }, [rows]);
 
@@ -182,7 +231,7 @@ export default function HistoryPage() {
         header: 'TB',
         cell: (info) => (
           <span className="num hist-tb-val">
-            {fmtMoney(info.getValue())}
+            {info.row.original.tbKnown ? fmtMoney(info.getValue()) : '—'}
           </span>
         ),
       }),
@@ -231,13 +280,26 @@ export default function HistoryPage() {
           header: 'Snitt-TB/sälj',
           cell: (info) => {
             const row = info.row.original;
-            return <span className="num muted">{row.sales > 0 ? fmtMoney(row.tb_sek / row.sales) : '—'}</span>;
+            return <span className="num muted">{row.sales > 0 && row.tbKnown ? fmtMoney(row.tb_sek / row.sales) : '—'}</span>;
           },
         }),
       );
     }
+    // "Alla tjänster": visa vilken tjänst varje dag innehåller, direkt efter TB.
+    if (service === 'all') {
+      const tbIndex = list.findIndex((c) => (c as { id?: string }).id === 'tb_sek');
+      list.splice(
+        tbIndex + 1,
+        0,
+        columnHelper.display({
+          id: 'service',
+          header: 'Tjänst',
+          cell: (info) => <ServiceChips row={info.row.original} />,
+        }),
+      );
+    }
     return list;
-  }, [today, isManager, scope, openRegister, totals.maxSales]);
+  }, [today, isManager, scope, openRegister, totals.maxSales, service]);
 
   const table = useReactTable({
     data: rows,
@@ -257,17 +319,20 @@ export default function HistoryPage() {
       return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const headers = isManager
-      ? ['datum', 'säljare', 'sälj', 'tb_sek', 'timmar']
-      : ['datum', 'säljare', 'sälj', 'tb_sek', 'timmar', 'anteckning'];
+      ? ['datum', 'säljare', 'sälj', 'tb_sek', 'tjänst', 'timmar']
+      : ['datum', 'säljare', 'sälj', 'tb_sek', 'tjänst', 'timmar', 'anteckning'];
+    const serviceName = service === 'all' ? 'Alla tjänster' : SERVICE_LABEL[service];
     const lines = [headers.join(';')];
     for (const r of rows) {
+      const tbCell = r.tbKnown ? r.tb_sek : '';
       const vals = isManager
-        ? [r.entry_date, r.seller_name, r.sales, r.tb_sek, r.hours ?? '']
-        : [r.entry_date, r.seller_name, r.sales, r.tb_sek, r.hours ?? '', r.note ?? ''];
+        ? [r.entry_date, r.seller_name, r.sales, tbCell, serviceName, r.hours ?? '']
+        : [r.entry_date, r.seller_name, r.sales, tbCell, serviceName, r.hours ?? '', r.note ?? ''];
       lines.push(vals.map(esc).join(';'));
     }
     const suffix = selectedMonth === 'all' ? 'alla-manader' : selectedMonth;
-    downloadText(`label-lab-historik-${suffix}.csv`, '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    const serviceSuffix = service === 'all' ? '' : `-${service}`;
+    downloadText(`label-lab-historik-${suffix}${serviceSuffix}.csv`, '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
     toast('Historiken exporterades som CSV.');
   }
 
@@ -328,6 +393,20 @@ export default function HistoryPage() {
               ))}
             </select>
 
+            <div className="hist-service-filter" role="group" aria-label="Filtrera på tjänst">
+              {(['all', ...SERVICE_KEYS] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`btn btn-sm ${service === k ? 'btn-primary' : ''}`}
+                  aria-pressed={service === k}
+                  onClick={() => setService(k)}
+                >
+                  {k === 'all' ? 'Alla tjänster' : SERVICE_LABEL[k]}
+                </button>
+              ))}
+            </div>
+
             {isManager && sellers.length > 0 && (
               <select
                 className="select hist-month-select"
@@ -367,7 +446,7 @@ export default function HistoryPage() {
           <span className="hist-kpi-sub num">{fmt(totals.count)} registrerade dagar</span>
         </div>
         <div className="hist-kpi-tile">
-          <span className="hist-kpi-lbl">Sälj</span>
+          <span className="hist-kpi-lbl">Sälj{service === 'all' ? '' : ` · ${SERVICE_LABEL[service]}`}</span>
           <strong className="hist-kpi-val num">
             <AnimatedNumber value={totals.sales} /> st
           </strong>

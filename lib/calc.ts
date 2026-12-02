@@ -1,4 +1,5 @@
 import type { Entry, Goals, Mood, PublicEntry } from './types';
+import { hasServiceSplit, serviceSalesSum } from './services';
 
 /* ------------------------------------------------------------------ *
  * Brand & shared constants
@@ -38,6 +39,7 @@ export const MOOD_LABEL: Record<string, string> = {
 export const PRODUCT_LABEL: Record<string, string> = {
   brandkollen: 'Brandkollen',
   konsumentkollen: 'Konsumentkollen',
+  bolagskollen: 'Bolagskollen',
   unsplit: 'Ej uppdelat',
 };
 
@@ -378,8 +380,10 @@ export type MonthAgg = {
   tb: number;
   brandSales: number;
   konsSales: number;
+  bolagSales: number;
   brandTb: number;
   konsTb: number;
+  bolagTb: number;
   splitEntries: number;
   unsplitEntries: number;
   unsplitSales: number;
@@ -398,11 +402,13 @@ export function aggregate(entries: Entry[]): MonthAgg {
   const tb = entries.reduce((s, e) => s + Number(e.tb_sek || 0), 0);
   const brandSales = entries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0);
   const konsSales = entries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0);
+  const bolagSales = entries.reduce((s, e) => s + Number(e.bolagskollen_sales || 0), 0);
   const brandTb = entries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
   const konsTb = entries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
-  const splitEntries = entries.filter((e) => e.brandkollen_sales != null || e.konsumentkollen_sales != null).length;
+  const bolagTb = entries.reduce((s, e) => s + Number(e.bolagskollen_tb || 0), 0);
+  const splitEntries = entries.filter((e) => hasServiceSplit(e)).length;
   const unsplitEntries = entries.length - splitEntries;
-  const splitSales = brandSales + konsSales;
+  const splitSales = brandSales + konsSales + bolagSales;
   const unsplitSales = sales - splitSales;
   const hours = entries.reduce((s, e) => s + Number(e.hours || 0), 0);
   const bestDay = entries.reduce<Entry | null>((b, e) => (!b || Number(e.sales) > Number(b.sales) ? e : b), null);
@@ -412,8 +418,10 @@ export function aggregate(entries: Entry[]): MonthAgg {
     tb,
     brandSales,
     konsSales,
+    bolagSales,
     brandTb,
     konsTb,
+    bolagTb,
     splitEntries,
     unsplitEntries,
     unsplitSales,
@@ -431,8 +439,10 @@ export function aggregate(entries: Entry[]): MonthAgg {
 export function productSplit(entries: Entry[]): {
   brandSales: number;
   konsSales: number;
+  bolagSales: number;
   brandTb: number;
   konsTb: number;
+  bolagTb: number;
   unsplitSales: number;
   splitEntries: number;
   totalEntries: number;
@@ -440,17 +450,20 @@ export function productSplit(entries: Entry[]): {
   return {
     brandSales: entries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0),
     konsSales: entries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0),
+    bolagSales: entries.reduce((s, e) => s + Number(e.bolagskollen_sales || 0), 0),
     brandTb: entries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0),
     konsTb: entries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0),
+    bolagTb: entries.reduce((s, e) => s + Number(e.bolagskollen_tb || 0), 0),
+    // Ej uppdelat = totalt sälj minus alla delposter. Registreringar utan någon delpost räknas helt.
     unsplitSales: entries.reduce(
       (s, e) =>
         s +
-        (e.brandkollen_sales == null && e.konsumentkollen_sales == null
+        (!hasServiceSplit(e)
           ? Number(e.sales || 0)
-          : Math.max(0, Number(e.sales || 0) - Number(e.brandkollen_sales || 0) - Number(e.konsumentkollen_sales || 0))),
+          : Math.max(0, Number(e.sales || 0) - serviceSalesSum(e))),
       0,
     ),
-    splitEntries: entries.filter((e) => e.brandkollen_sales != null || e.konsumentkollen_sales != null).length,
+    splitEntries: entries.filter((e) => hasServiceSplit(e)).length,
     totalEntries: entries.length,
   };
 }
@@ -735,15 +748,17 @@ export function buildMonthCsv(monthKey: string, members: { username: string; dis
         tb_sek: e.tb_sek,
         brandkollen_sälj: e.brandkollen_sales ?? '',
         konsumentkollen_sälj: e.konsumentkollen_sales ?? '',
+        bolagskollen_sälj: e.bolagskollen_sales ?? '',
         brandkollen_tb: e.brandkollen_tb ?? '',
         konsumentkollen_tb: e.konsumentkollen_tb ?? '',
+        bolagskollen_tb: e.bolagskollen_tb ?? '',
         timmar: e.hours ?? '',
         anteckning: e.note ?? '',
       })),
     )
     .sort((a, b) => a.datum.localeCompare(b.datum) || a.säljare.localeCompare(b.säljare));
 
-  const head = ['datum', 'säljare', 'sälj', 'tb_sek', 'brandkollen_sälj', 'konsumentkollen_sälj', 'brandkollen_tb', 'konsumentkollen_tb', 'timmar', 'anteckning'];
+  const head = ['datum', 'säljare', 'sälj', 'tb_sek', 'brandkollen_sälj', 'konsumentkollen_sälj', 'bolagskollen_sälj', 'brandkollen_tb', 'konsumentkollen_tb', 'bolagskollen_tb', 'timmar', 'anteckning'];
   const lines = [head.join(';')];
   for (const r of rows) lines.push(head.map((k) => csvCell((r as any)[k])).join(';'));
   return '\uFEFF' + lines.join('\r\n');
