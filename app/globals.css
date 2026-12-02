@@ -13550,3 +13550,33 @@ table thead th {
   .konk-compare-row > .konk-compare-label { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(226, 236, 242, 0.06); }
   .konk-compare-grid > .konk-compare-label:empty { display: none; }
 }
+
+/* ---------- Cookie-banner i appen: slim rad längs huvudytan ----------
+   Täcker inte längre Månad-/Teamkorten i högerkolumnen. Login (utan .app-shell)
+   behåller den fristående kortvarianten. Ingen logik ändras. */
+@media (min-width: 901px) {
+  body:has(.app-shell) .cookie-banner {
+    left: calc(var(--nav-w) + 24px);
+    right: 24px;
+    bottom: 20px;
+    width: auto;
+    max-width: 960px;
+    margin: 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 12px 14px 12px 18px;
+  }
+  body:has(.app-shell) .cookie-banner-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body:has(.app-shell) .cookie-banner-title {
+    margin-bottom: 2px;
+  }
+  body:has(.app-shell) .cookie-banner-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+}
