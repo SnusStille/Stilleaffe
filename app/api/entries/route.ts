@@ -85,6 +85,8 @@ async function handle(req: Request) {
     const konsSales = optionalInt(b.konsumentkollen_sales);
     const brandTb = optionalMoney(b.brandkollen_tb);
     const konsTb = optionalMoney(b.konsumentkollen_tb);
+    const bolagSales = optionalInt(b.bolagskollen_sales);
+    const bolagTb = optionalMoney(b.bolagskollen_tb);
     const calls = optionalInt(b.calls);
     const contacts = optionalInt(b.contacts);
     const avgCallMinutes = optionalMoney(b.avg_call_minutes);
@@ -101,13 +103,13 @@ async function handle(req: Request) {
     if (calls != null && contacts != null && contacts > calls) {
       return err('Kontakter kan inte överstiga totalt antal samtal.');
     }
-    if ([brandSales, konsSales, brandTb, konsTb].some((v) => v !== undefined && Number.isNaN(v as any))) return err('Ogiltig produktuppdelning.');
-    if (brandSales != null || konsSales != null) {
-      const sum = (brandSales ?? 0) + (konsSales ?? 0);
+    if ([brandSales, konsSales, bolagSales, brandTb, konsTb, bolagTb].some((v) => v !== undefined && Number.isNaN(v as any))) return err('Ogiltig produktuppdelning.');
+    if (brandSales != null || konsSales != null || bolagSales != null) {
+      const sum = (brandSales ?? 0) + (konsSales ?? 0) + (bolagSales ?? 0);
       if (sum > sales) return err('Produktuppdelningen kan inte överstiga totalt antal sälj.');
     }
-    if (brandTb != null || konsTb != null) {
-      const sum = (brandTb ?? 0) + (konsTb ?? 0);
+    if (brandTb != null || konsTb != null || bolagTb != null) {
+      const sum = (brandTb ?? 0) + (konsTb ?? 0) + (bolagTb ?? 0);
       if (sum > tb + 0.01) return err('Produktuppdelningen kan inte överstiga totalt TB.');
     }
     if (b.replace_id != null && (!Number.isSafeInteger(Number(b.replace_id)) || Number(b.replace_id) < 1)) return err('Ogiltigt id för den gamla registreringen.');
@@ -121,6 +123,9 @@ async function handle(req: Request) {
       .maybeSingle();
     if (existed.error) return err('Kunde inte läsa befintlig registrering: ' + existed.error.message, 500);
 
+    // Bolagskollen-fälten skrivs endast när de används eller redan finns på raden,
+    // så att API:t fungerar även innan migrationen med bolagskollen-kolumnerna körts.
+    const hasBolagColumns = 'bolagskollen_sales' in (existed.data ?? {}) || bolagSales != null || bolagTb != null;
     const values: Record<string, unknown> = {
       seller_username: me,
       entry_date,
@@ -137,6 +142,10 @@ async function handle(req: Request) {
       konsumentkollen_tb: konsTb === undefined ? existed.data?.konsumentkollen_tb ?? null : konsTb,
       updated_at: new Date().toISOString(),
     };
+    if (hasBolagColumns || bolagSales !== undefined || bolagTb !== undefined) {
+      values.bolagskollen_sales = bolagSales === undefined ? existed.data?.bolagskollen_sales ?? null : bolagSales;
+      values.bolagskollen_tb = bolagTb === undefined ? existed.data?.bolagskollen_tb ?? null : bolagTb;
+    }
     // Only include optional activity columns when provided or already existing on row
     if (calls !== undefined) values.calls = calls;
     else if (existed.data && 'calls' in existed.data) values.calls = existed.data.calls;
@@ -156,16 +165,29 @@ async function handle(req: Request) {
     }
 
     // If one product is split, the other is an explicit zero rather than "unknown".
-    if (values.brandkollen_sales != null || values.konsumentkollen_sales != null) {
+    const bolagKeys = ['bolagskollen_sales', 'bolagskollen_tb'] as const;
+    if (values.brandkollen_sales != null || values.konsumentkollen_sales != null || values.bolagskollen_sales != null) {
       values.brandkollen_sales = values.brandkollen_sales ?? 0;
       values.konsumentkollen_sales = values.konsumentkollen_sales ?? 0;
+      if ('bolagskollen_sales' in values) values.bolagskollen_sales = values.bolagskollen_sales ?? 0;
     }
-    if (values.brandkollen_tb != null || values.konsumentkollen_tb != null) {
+    if (values.brandkollen_tb != null || values.konsumentkollen_tb != null || values.bolagskollen_tb != null) {
       values.brandkollen_tb = values.brandkollen_tb ?? 0;
       values.konsumentkollen_tb = values.konsumentkollen_tb ?? 0;
+      if ('bolagskollen_tb' in values) values.bolagskollen_tb = values.bolagskollen_tb ?? 0;
     }
 
     let { error } = await sb.from('sales_entries').upsert(values, { onConflict: 'seller_username,entry_date' });
+    if (error && /bolagskollen/i.test(error.message)) {
+      // Databasen saknar bolagskollen-kolumnerna. Om användaren skickade Bolagskollen-värden
+      // avbryts utan att något sparas. Annars skrivs övriga fält utan Bolagskollen-kolumnerna.
+      if (bolagSales != null || bolagTb != null) {
+        return err('Bolagskollen är inte aktiverad i databasen ännu. Kör migrationen och försök igen.', 409);
+      }
+      const withoutBolag = { ...values };
+      for (const k of bolagKeys) delete withoutBolag[k];
+      ({ error } = await sb.from('sales_entries').upsert(withoutBolag, { onConflict: 'seller_username,entry_date' }));
+    }
     if (error && /hourly_sales|PGRST204|42703/i.test(error.message)) {
       const { hourly_sales: _h, ...withoutHourly } = values;
       ({ error } = await sb.from('sales_entries').upsert(withoutHourly, { onConflict: 'seller_username,entry_date' }));
@@ -183,7 +205,7 @@ async function handle(req: Request) {
 
     const changed =
       !existed.data ||
-      ['sales', 'tb_sek', 'hours', 'calls', 'contacts', 'avg_call_minutes', 'note', 'mood', 'rating', 'brandkollen_sales', 'konsumentkollen_sales', 'brandkollen_tb', 'konsumentkollen_tb'].some(
+      ['sales', 'tb_sek', 'hours', 'calls', 'contacts', 'avg_call_minutes', 'note', 'mood', 'rating', 'brandkollen_sales', 'konsumentkollen_sales', 'bolagskollen_sales', 'brandkollen_tb', 'konsumentkollen_tb', 'bolagskollen_tb'].some(
         (k) => String((existed.data as any)[k] ?? '') !== String(values[k] ?? ''),
       ) ||
       JSON.stringify(existed.data.tags || []) !== JSON.stringify(values.tags || []);

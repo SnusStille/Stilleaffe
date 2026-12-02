@@ -41,16 +41,22 @@ export function useQuickPlus() {
     if (row?.calls != null) body.calls = row.calls;
     if (row?.contacts != null) body.contacts = row.contacts;
     if (row?.avg_call_minutes != null) body.avg_call_minutes = row.avg_call_minutes;
-    if (row && (row.brandkollen_sales != null || row.konsumentkollen_sales != null)) {
-      // Keep the split consistent: the extra sale goes to the product with the larger share.
+    if (row && (row.brandkollen_sales != null || row.konsumentkollen_sales != null || row.bolagskollen_sales != null)) {
+      // Keep the split consistent: the extra sale goes to the service with the largest share.
+      // Ties resolve in the order Brandkollen → Konsumentkollen → Bolagskollen.
       const brand = row.brandkollen_sales ?? 0;
       const kons = row.konsumentkollen_sales ?? 0;
-      body.brandkollen_sales = brand + (brand >= kons ? 1 : 0);
-      body.konsumentkollen_sales = kons + (brand >= kons ? 0 : 1);
+      const bolag = row.bolagskollen_sales ?? 0;
+      const target = brand >= kons && brand >= bolag ? 'brand' : kons >= bolag ? 'kons' : 'bolag';
+      body.brandkollen_sales = brand + (target === 'brand' ? 1 : 0);
+      body.konsumentkollen_sales = kons + (target === 'kons' ? 1 : 0);
+      // Bolagskollen skickas endast när kolumnen används, så att äldre databaser fungerar.
+      if (row.bolagskollen_sales != null) body.bolagskollen_sales = bolag + (target === 'bolag' ? 1 : 0);
       if (row.brandkollen_tb != null || row.konsumentkollen_tb != null) {
         body.brandkollen_tb = row.brandkollen_tb ?? 0;
         body.konsumentkollen_tb = row.konsumentkollen_tb ?? 0;
       }
+      if (row.bolagskollen_tb != null) body.bolagskollen_tb = row.bolagskollen_tb;
     }
     setBusy(true);
     try {

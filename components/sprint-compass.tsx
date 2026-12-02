@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge, Progress } from '@/components/ui';
+import { SERVICE_LABEL } from '@/lib/services';
 import { Icon } from '@/components/icons';
 import { f1, fmt, fmtMoney } from '@/lib/calc';
 import type { ShiftCompass, WeeklySprint } from '@/lib/compass';
@@ -20,7 +21,7 @@ export function SprintCompassCard({
 }) {
   const focusCell = (() => {
     if (compass.strongerProduct && compass.productDeltaKr != null && compass.productDeltaKr >= 25) {
-      const name = compass.strongerProduct === 'brandkollen' ? 'Brandkollen' : 'Konsumentkollen';
+      const name = compass.strongerProduct ? SERVICE_LABEL[compass.strongerProduct] : 'Tjänst';
       return {
         label: 'Produkt-TB',
         value: `${name} +${fmtMoney(compass.productDeltaKr)}`,

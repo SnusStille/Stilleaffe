@@ -3,7 +3,7 @@
 Privat säljuppföljning och performance-studio för Label Lab (partner till ViPo Säkerhetstjänster).
 Next.js 15 + Supabase + Recharts, tre aktiva konton (`stille` säljare, `affe` & `fredland` chefer) med
 rollbaserad åtkomst, registrering per dag (inklusive valfria samtalsmått: samtal, kontakter, snitt samtalstid),
-produktuppdelning (Brandkollen / Konsumentkollen), interaktiva tidsperioder (`Dag`, `Vecka`, `Månad`,
+produktuppdelning (Brandkollen / Konsumentkollen / Bolagskollen), interaktiva tidsperioder (`Dag`, `Vecka`, `Månad`,
 `Kvartal`, `År`, `Anpassad`), månadsöversikt med takt och prognos, Vipo Playbook, AI-coach (`claude-sonnet-5-5`)
 och en högkontrast obsidian-design.
 
@@ -72,7 +72,7 @@ och varje API-route kontrollerar session + roll + identitet på servern.
 ## Datamodell
 
 `app_users` · `user_goals` · `sales_entries` (unik per `seller_username + entry_date`, valfria fält
-`calls`, `contacts`, `avg_call_minutes`, `hours`, samt produktfält `brandkollen_*` / `konsumentkollen_*`) ·
+`calls`, `contacts`, `avg_call_minutes`, `hours`, samt produktfält `brandkollen_*` / `konsumentkollen_*` / `bolagskollen_*`) ·
 `comments` · `activity_log` · `sales_audit` · `achievements` · `guide_overrides` · `app_settings` ·
 `missions` · `playbook_entries` · `december_config` · `advent_progress` · `advent_overrides` ·
 `daily_missions` (Julkalendern) · `mission_audit_log` · `mission_email_logs` ·

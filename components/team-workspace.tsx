@@ -364,9 +364,11 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
   const totalSalesAnalysis = analysisEntries.reduce((s, e) => s + Number(e.sales || 0), 0);
   const brandSales = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_sales || 0), 0);
   const konsSales = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_sales || 0), 0);
-  const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales);
+  const bolagSales = analysisEntries.reduce((s, e) => s + Number(e.bolagskollen_sales || 0), 0);
+  const unsplitSales = Math.max(0, totalSalesAnalysis - brandSales - konsSales - bolagSales);
   const brandTb = analysisEntries.reduce((s, e) => s + Number(e.brandkollen_tb || 0), 0);
   const konsTb = analysisEntries.reduce((s, e) => s + Number(e.konsumentkollen_tb || 0), 0);
+  const bolagTb = analysisEntries.reduce((s, e) => s + Number(e.bolagskollen_tb || 0), 0);
 
   const connectionsReport = useMemo(
     () =>
@@ -834,9 +836,11 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
             <ProductMixPro
               brandSales={brandSales}
               konsSales={konsSales}
+              bolagSales={bolagSales}
               unsplitSales={unsplitSales}
               brandTb={brandTb}
               konsTb={konsTb}
+              bolagTb={bolagTb}
             />
           </div>
         </div>
