@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ *
- * StilleAffe Companion — kommunikation med Chrome-tillägget i
+ * Label Lab Companion — kommunikation med Chrome-tillägget i
  * /extension. Tillägget postar window-meddelanden med
  * source: 'stilleaffe-companion'. Appen validerar strikt:
  * - rätt source-sträng

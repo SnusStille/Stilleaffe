@@ -47,7 +47,7 @@ describe('resume ("Fortsätt där du slutade")', () => {
 
   it('ignores tampered storage and refuses to record non-navigation paths', () => {
     const s = memStorage();
-    s.setItem('stilleaffe.resume.v1:stille:previous', 'https://evil.example');
+    s.setItem('labellab.resume.v1:stille:previous', 'https://evil.example');
     expect(readPreviousHref(s, 'stille')).toBeNull();
     recordVisit(s, 'stille', '/api/data');
     expect([...s.data.keys()].length).toBe(1); // bara den skräp-nyckel vi själva satte

@@ -10,7 +10,7 @@
  */
 import { NAV_ITEMS, type Command } from './command';
 
-const KEY_PREFIX = 'stilleaffe.resume.v1:';
+const KEY_PREFIX = 'labellab.resume.v1:';
 
 /** Sidor som får återupptas. Hämtas från samma lista som sidomenyn. */
 export const RESUMABLE_HREFS: readonly string[] = NAV_ITEMS.map((n) => n.href);

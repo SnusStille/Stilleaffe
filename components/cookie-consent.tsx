@@ -147,7 +147,7 @@ function CookieBanner({
           <span>Vi värnar om din integritet</span>
         </div>
         <p className="cookie-banner-text">
-          StilleAffe använder nödvändiga cookies för säker inloggning. Valfria preferenser, analys och tredjepartstjänster aktiveras endast med ditt samtycke.{' '}
+          Label Lab använder nödvändiga cookies för säker inloggning. Valfria preferenser, analys och tredjepartstjänster aktiveras endast med ditt samtycke.{' '}
           <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className="cookie-link">
             Läs integritetspolicy
           </a>

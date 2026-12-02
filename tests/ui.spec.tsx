@@ -77,11 +77,11 @@ beforeAll(() => {
 
 afterEach(() => cleanup());
 
-describe('StilleAffe visual identity', () => {
-  it('uses StilleAffe for the shared brand and generic modal surface', () => {
-    expect(BRAND).toMatchObject({ name: 'StilleAffe', company: 'StilleAffe' });
+describe('Label Lab visual identity', () => {
+  it('uses Label Lab for the shared brand and generic modal surface', () => {
+    expect(BRAND).toMatchObject({ name: 'Label Lab', company: 'Label Lab' });
     render(<Modal open onClose={() => {}} title="Registrera dag">Innehåll</Modal>);
-    expect(screen.getByText('STILLEAFFE')).toBeTruthy();
+    expect(screen.getByText('LABEL LAB')).toBeTruthy();
   });
 });
 
@@ -482,7 +482,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = render(<LoginPage />);
-    expect(container.querySelector('.brand-name')?.textContent).toBe('STILLEAFFE');
+    expect(container.querySelector('.brand-name')?.textContent).toBe('LABEL LAB');
     expect(container.querySelector('input#username')).toBeNull();
     expect(screen.getByRole('radio', { name: /Fredland/ })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /Stille/ })).toBeTruthy();
@@ -927,7 +927,7 @@ describe('Platinum Refinement 2.0 invariants', () => {
         </Shell>
       </AppProvider>,
     );
-    expect(view.container.querySelector('.sidebar_brand .brand-name')?.textContent).toBe('STILLEAFFE');
+    expect(view.container.querySelector('.sidebar_brand .brand-name')?.textContent).toBe('LABEL LAB');
     const nav = view.container.querySelector('aside.sidebar nav');
     expect(nav).toBeTruthy();
     expect(nav?.textContent).toContain('ÖVERSIKT');

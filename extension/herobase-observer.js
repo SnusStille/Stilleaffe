@@ -1,4 +1,4 @@
-/* StilleAffe Companion — observatör på HeroBase-sidan.
+/* Label Lab Companion — observatör på HeroBase-sidan.
  *
  * STRATEGI (avsiktligt defensiv):
  * HeroBase visar olästa ärenden som en räknare i flikens titel, t.ex.

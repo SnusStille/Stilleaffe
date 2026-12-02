@@ -45,8 +45,8 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
   const [apiReady, setApiReady] = useState(false);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'fallback' | 'error'>('loading');
 
-  // Auto-paus vid flikbyte — StilleAffe kan inte se HeroBase, men kan känna av
-  // när användaren lämnar StilleAffe-fliken (t.ex. för att ta ett kundsvar).
+  // Auto-paus vid flikbyte — Label Lab kan inte se HeroBase, men kan känna av
+  // när användaren lämnar Label Lab-fliken (t.ex. för att ta ett kundsvar).
   const [autoPause, setAutoPause] = useState(false);
   const [autoResume, setAutoResume] = useState(true);
   const [ducked, setDucked] = useState(false);
@@ -287,7 +287,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
    *
    * 2. 'tab' — reservläge utan tillägg: vi kan aldrig se VAD som händer i
    *    HeroBase (webbläsaren isolerar andra flikar), men vi kan känna av att
-   *    användaren lämnar StilleAffe-fliken.
+   *    användaren lämnar Label Lab-fliken.
    *
    * Musiken återställs först när ALLA källor är rensade.
    * ----------------------------------------------------------------------- */
@@ -483,7 +483,7 @@ export function LabelLabRadio({ inFocusMode = false }: { inFocusMode?: boolean }
               onClick={toggleAutoPause}
               role="switch"
               aria-checked={autoPause}
-              title="Pausa musiken automatiskt när du lämnar StilleAffe-fliken (t.ex. vid kundsvar i HeroBase)"
+              title="Pausa musiken automatiskt när du lämnar Label Lab-fliken (t.ex. vid kundsvar i HeroBase)"
             >
               <span className="ll-radio-auto-label">
                 <Icon name="zap" size={11} />

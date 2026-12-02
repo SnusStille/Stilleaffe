@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="StilleAffe">
-  <rect x="2" y="2" width="124" height="124" rx="32" fill="#111817"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Label Lab">
+  <rect x="2" y="2" width="124" height="124" rx="32" fill="#0d1412"/>
   <rect x="2.5" y="2.5" width="123" height="123" rx="31.5" fill="none" stroke="#d7e0d5" stroke-opacity=".15"/>
-  <path d="M87 35H57c-15 0-24 8-24 19 0 10 7 16 22 20l18 5c13 4 20 10 20 20 0 13-11 21-28 21H43" fill="none" stroke="#e9e5d8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m36 91 18-48 18 48M42 75h24" fill="none" stroke="#83cbb6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="96" cy="31" r="4" fill="#d9b77e"/>
+  <path d="M36 34 V92 H56" fill="none" stroke="#b7d9d2" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M70 34 V92 H92" fill="none" stroke="#83cbb6" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="102" cy="30" r="4" fill="#d9b77e"/>
 </svg>

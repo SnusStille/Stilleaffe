@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'StilleAffe — Sales Studio',
-    short_name: 'StilleAffe',
+    name: 'Label Lab — Sales Performance',
+    short_name: 'Label Lab',
     description: 'Sales performance-studio för teamet bakom ViPo Säkerhetstjänster.',
     start_url: '/',
     display: 'standalone',

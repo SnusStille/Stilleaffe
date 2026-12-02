@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ADVENT_DOORS, isDoorUnlocked, stockholmTodayISO } from '@/lib/advent';
 
-describe('StilleAffe December Advent Calendar', () => {
+describe('Label Lab December Advent Calendar', () => {
   it('has all 24 doors with complete non-empty content', () => {
     expect(ADVENT_DOORS).toHaveLength(24);
     for (let i = 0; i < 24; i++) {

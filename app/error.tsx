@@ -10,7 +10,7 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('StilleAffe route error:', error);
+    console.error('Label Lab route error:', error);
   }, [error]);
 
   return (

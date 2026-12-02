@@ -1,7 +1,7 @@
-/* StilleAffe Companion — brygga på StilleAffe-sidan.
+/* Label Lab Companion — brygga på Label Lab-sidan.
  * Registrerar fliken hos background, markerar för appen att tillägget är
  * installerat och översätter tilläggsmeddelanden till vanliga window-
- * meddelanden som StilleAffe lyssnar på (se lib/companion.ts).
+ * meddelanden som Label Lab lyssnar på (se lib/companion.ts).
  */
 
 (function () {
