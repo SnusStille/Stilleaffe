@@ -1,9 +1,9 @@
 /* ------------------------------------------------------------------ *
  * Favoriter — stjärnmarkering av manus, invändningar och konkurrenter.
- * Sparas lokalt per användare (username) så Stille och Kvist har varsina.
+ * Sparas lokalt per konto (username), åtskilt mellan inloggade användare.
  * ------------------------------------------------------------------ */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const key = (username: string) => `ll_favs_v1:${username}`;
 
@@ -27,27 +27,45 @@ export function saveFavorites(username: string, ids: string[]) {
 
 /** Favoriter för inloggad användare. `id` är t.ex. 'script:manus-grunden',
  * 'konk:verisure' eller 'inv:2'. Flera komponenter kan hålla egna instanser —
- * en custom event håller dem synkade när någon instans ändrar listan. */
+ * custom event synkar samma flik och storage-event synkar andra flikar. */
 export function useFavorites(username: string) {
   const [favs, setFavs] = useState<string[]>([]);
+  // Keep the latest value outside React's state updater so persistence and
+  // cross-component notifications never run as render-phase side effects.
+  const favsRef = useRef<string[]>([]);
 
   useEffect(() => {
-    setFavs(loadFavorites(username));
+    const sync = () => {
+      const next = loadFavorites(username);
+      favsRef.current = next;
+      setFavs(next);
+    };
+    sync();
+
     const onChange = (e: Event) => {
-      if ((e as CustomEvent<string>).detail === username) setFavs(loadFavorites(username));
+      if ((e as CustomEvent<string>).detail === username) sync();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key(username) || e.key === null) sync();
     };
     window.addEventListener('ll-favs-changed', onChange);
-    return () => window.removeEventListener('ll-favs-changed', onChange);
+    // The native storage event covers other browser tabs; the custom event
+    // covers separate hook instances in this tab.
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('ll-favs-changed', onChange);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [username]);
 
   const toggle = useCallback(
     (id: string) => {
-      setFavs((prev) => {
-        const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
-        saveFavorites(username, next);
-        window.dispatchEvent(new CustomEvent('ll-favs-changed', { detail: username }));
-        return next;
-      });
+      const prev = favsRef.current;
+      const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+      favsRef.current = next;
+      setFavs(next);
+      saveFavorites(username, next);
+      window.dispatchEvent(new CustomEvent('ll-favs-changed', { detail: username }));
     },
     [username],
   );

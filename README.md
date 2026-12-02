@@ -90,10 +90,12 @@ Regler som koden och testerna garanterar:
 ## Kvalitet
 
 ```bash
-npm run typecheck   # tsc --noEmit
-npm test            # 241 tester (32 sviter): beräkningar, periodmotor, behörigheter, Smart Goal, Ask AI, Digital Twin, Replay, Anomalier, UI & RBAC
-npm run build
-bash scripts/e2e-local.sh   # 92 smoke-tester mot lokal server + mock: inloggning, rollskydd, Julkalendern, Chat, AI Coach, mål & E2E-flöden
+npm ci             # reproducerbar installation från package-lock.json
+npm audit --audit-level=moderate  # dependency-granskning (0 kända sårbarheter vid senaste kontroll)
+npm run typecheck  # tsc --noEmit
+npm test           # 354 tester (47 sviter): beräkningar, behörigheter, mål, AI, chat, arbetsyta & UI
+npm run build      # optimerad produktionsbuild
+bash scripts/e2e-local.sh  # 102 smoke-tester mot lokal server + mock: inloggning, rollskydd, Julkalendern, Chat, AI Coach, mål & flöden
 ```
 
 `/api/health` visar liveness publikt (`ok`, `db`, `v`) och miljö/tabellstatus endast för chefer.
