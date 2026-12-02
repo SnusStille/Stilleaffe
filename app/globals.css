@@ -13580,3 +13580,46 @@ table thead th {
     flex-shrink: 0;
   }
 }
+
+/* ---------- Team Momentum: läsbar nivå i dashboardens header ----------
+   Visuell vy av lib/momentum-status.ts. Ingen beräkning sker i CSS. */
+.dash-momentum {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 236, 242, 0.09);
+  background: rgba(10, 14, 21, 0.55);
+  font-size: 12px;
+  color: var(--tx-2);
+  transition: border-color 220ms var(--eio), background 220ms var(--eio);
+}
+.dash-momentum strong {
+  font-weight: 700;
+  color: var(--tx);
+  letter-spacing: 0.01em;
+}
+.dash-momentum-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aqua);
+  box-shadow: 0 0 0 3px rgba(85, 221, 224, 0.14);
+}
+.dash-momentum.mint { border-color: rgba(52, 211, 153, 0.28); }
+.dash-momentum.mint .dash-momentum-dot { background: var(--mint); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16); }
+.dash-momentum.gold { border-color: rgba(120, 240, 237, 0.25); }
+.dash-momentum.gold .dash-momentum-dot { background: var(--gold); box-shadow: 0 0 0 3px rgba(120, 240, 237, 0.14); }
+.dash-momentum.red { border-color: rgba(248, 113, 113, 0.35); }
+.dash-momentum.red .dash-momentum-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18); }
+.dash-momentum.red strong { color: #fca5a5; }
+@media (prefers-reduced-motion: no-preference) {
+  .dash-momentum.red .dash-momentum-dot { animation: momentumPulse 2.4s ease-in-out infinite; }
+}
+@keyframes momentumPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18); }
+  50% { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0.04); }
+}

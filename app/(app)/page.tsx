@@ -36,6 +36,7 @@ import { ManagerInsightsPanel } from '@/components/manager-insights';
 import { weekMonday, monthOf } from '@/lib/calc';
 import { resolveMonthGoals } from '@/lib/monthly-goals';
 import { buildTeamGoalStatus } from '@/lib/team-goal';
+import { deriveTeamMomentum } from '@/lib/momentum-status';
 import { buildPeriodSeries, defaultPeriodSelection, resolvePeriodWindow } from '@/lib/period';
 import type { Entry, Goals, TeamGoalStatus } from '@/lib/types';
 
@@ -450,6 +451,8 @@ export default function DashboardPage() {
         ? `Teamet ligger ${f1(Math.abs(teamGoal.deltaDeals))} avtal efter plan — ${f1(teamGoal.requiredPerDay ?? 0)} avtal/dag krävs.`
         : `Teamet är i takt mot ${fmt(teamGoal.target)} avtal i ${monthLabel(curMonth, 'short')}.`;
 
+  const teamMomentum = deriveTeamMomentum(teamGoal);
+
   const nextDoor = data?.dailyMissionBridge?.nextDoor ?? null;
 
   return (
@@ -465,6 +468,11 @@ export default function DashboardPage() {
             </div>
             <h1 className="ll-title" style={{ marginTop: 4 }}>Hej {me.display_name}</h1>
             <p className="ll-subtitle" style={{ marginTop: 3 }}>{teamHeadline}</p>
+            <div className={`dash-momentum ${teamMomentum.tone}`} role="status" aria-label={`Team momentum: ${teamMomentum.label}. ${teamMomentum.detail}`} data-level={teamMomentum.level}>
+              <span className="dash-momentum-dot" aria-hidden="true" />
+              <strong>{teamMomentum.label}</strong>
+              <span className="num">{teamMomentum.detail}</span>
+            </div>
           </div>
 
           <div className="dash-hero-right">
