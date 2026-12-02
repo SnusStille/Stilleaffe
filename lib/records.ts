@@ -170,3 +170,62 @@ export function computeTeamRecords(
     },
   };
 }
+
+/* ------------------------------------------------------------------ *
+ * Personliga rekord per tjänst (Brandkollen · Konsumentkollen · Bolagskollen)
+ * Endast registrerade siffror. Saknad delning ger null, aldrig 0.
+ * ------------------------------------------------------------------ */
+import { SERVICE_KEYS, SERVICE_LABEL, SERVICE_SALES_FIELD, SERVICE_TB_FIELD, type ServiceKey } from './services';
+
+/** Snitt-TB-rekord kräver minst så många enheter samma dag, så att en enskild affär inte blir rekord. */
+export const SERVICE_AVG_RECORD_MIN_UNITS = 2;
+
+export type ServiceRecord = {
+  service: ServiceKey;
+  label: string;
+  bestDay: { entry_date: string; units: number } | null;
+  bestAvgTb: { entry_date: string; avg: number; units: number } | null;
+  lifetimeUnits: number;
+  lifetimeAvgTb: number | null;
+};
+
+export function computeServiceRecords(entries: Entry[]): ServiceRecord[] {
+  return SERVICE_KEYS.map((service) => {
+    const salesField = SERVICE_SALES_FIELD[service];
+    const tbField = SERVICE_TB_FIELD[service];
+    let bestDay: ServiceRecord['bestDay'] = null;
+    let bestAvgTb: ServiceRecord['bestAvgTb'] = null;
+    let lifetimeUnits = 0;
+    let tbSum = 0;
+    let tbUnits = 0;
+
+    for (const e of entries) {
+      const units = Number(e[salesField] || 0);
+      if (units <= 0) continue;
+      lifetimeUnits += units;
+      const tb = e[tbField];
+      if (tb != null) {
+        tbSum += Number(tb);
+        tbUnits += units;
+      }
+      if (!bestDay || units > bestDay.units) {
+        bestDay = { entry_date: e.entry_date, units };
+      }
+      if (tb != null && units >= SERVICE_AVG_RECORD_MIN_UNITS) {
+        const avg = Math.round(Number(tb) / units);
+        if (!bestAvgTb || avg > bestAvgTb.avg) {
+          bestAvgTb = { entry_date: e.entry_date, avg, units };
+        }
+      }
+    }
+
+    return {
+      service,
+      label: SERVICE_LABEL[service],
+      bestDay,
+      bestAvgTb,
+      lifetimeUnits,
+      lifetimeAvgTb: tbUnits > 0 ? Math.round(tbSum / tbUnits) : null,
+    };
+  });
+}

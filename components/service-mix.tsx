@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { fmt, fmtMoney, productSplit } from '@/lib/calc';
+import { dateLabel, fmt, fmtMoney, productSplit } from '@/lib/calc';
+import { computeServiceRecords } from '@/lib/records';
 import { SERVICE_KEYS, SERVICE_LABEL, avgTbPerUnit, serviceTotals, type ServiceKey } from '@/lib/services';
 import type { Entry } from '@/lib/types';
 
@@ -192,6 +193,63 @@ export function ServiceBySellerTable({ sellers, entries }: { sellers: SellerRef[
           </tfoot>
         </table>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Personliga rekord per tjänst: bästa dag i antal, högsta snitt-TB för en dag och totalt.
+ * Tomma värden visas som "Ingen registrerad än", aldrig som 0.
+ */
+export function ServiceRecordsCard({ entries, title = 'Dina rekord per tjänst' }: { entries: Entry[]; title?: string }) {
+  const records = useMemo(() => computeServiceRecords(entries), [entries]);
+  const hasAny = records.some((r) => r.lifetimeUnits > 0);
+
+  return (
+    <section className="card svc-records" aria-label={title}>
+      <div style={{ marginBottom: 12 }}>
+        <span className="ll-kicker aqua">REKORD</span>
+        <h2 style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>{title}</h2>
+      </div>
+      {!hasAny ? (
+        <p className="muted" style={{ fontSize: 13 }}>Inga rekord ännu. De räknas från dina registrerade affärer.</p>
+      ) : (
+        <div className="svc-rec-list">
+          {records.map((r) => (
+            <div className="svc-rec-row" key={r.service}>
+              <div className="svc-mix-name">
+                <span className="svc-mix-dot" style={{ background: SERVICE_COLOR[r.service] }} aria-hidden="true" />
+                <span>{r.label}</span>
+              </div>
+              {r.lifetimeUnits === 0 ? (
+                <span className="muted" style={{ fontSize: 12.5 }}>Ingen registrerad än</span>
+              ) : (
+                <>
+                  <div className="svc-rec-cell">
+                    <span className="svc-rec-lbl">Bästa dag</span>
+                    <b className="num">{r.bestDay ? `${fmt(r.bestDay.units)} st` : '—'}</b>
+                    {r.bestDay && <span className="muted svc-rec-date">{dateLabel(r.bestDay.entry_date)}</span>}
+                  </div>
+                  <div className="svc-rec-cell">
+                    <span className="svc-rec-lbl">Högst snitt-TB</span>
+                    <b className="num">{r.bestAvgTb ? `${fmtMoney(r.bestAvgTb.avg)}/st` : '—'}</b>
+                    {r.bestAvgTb ? (
+                      <span className="muted svc-rec-date">{dateLabel(r.bestAvgTb.entry_date)}</span>
+                    ) : (
+                      <span className="muted svc-rec-date">Kräver {'>'}1 st samma dag</span>
+                    )}
+                  </div>
+                  <div className="svc-rec-cell">
+                    <span className="svc-rec-lbl">Totalt</span>
+                    <b className="num">{fmt(r.lifetimeUnits)} st</b>
+                    {r.lifetimeAvgTb != null && <span className="muted svc-rec-date">snitt {fmtMoney(r.lifetimeAvgTb)}/st</span>}
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

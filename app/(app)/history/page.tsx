@@ -62,6 +62,17 @@ function ServiceChips({ row }: { row: Entry }) {
   );
 }
 
+/** Tjänsteuppdelning per rad för CSV: varje dag visar vad som faktiskt såldes, inte filterets namn. */
+function serviceCsvText(row: Entry): string {
+  if (!hasServiceSplit(row)) return 'Ej uppdelat';
+  const parts = SERVICE_KEYS.filter((k) => Number(row[SERVICE_SALES_FIELD[k]] || 0) > 0).map(
+    (k) => `${SERVICE_LABEL[k]} ${Number(row[SERVICE_SALES_FIELD[k]] || 0)}`,
+  );
+  const unsplit = Math.max(0, Number(row.sales || 0) - serviceSalesSum(row));
+  if (unsplit > 0) parts.push(`Ej uppdelat ${unsplit}`);
+  return parts.join(' + ');
+}
+
 const columnHelper = createColumnHelper<HistoryRow>();
 
 function shortWeekday(iso: string): string {
@@ -321,13 +332,13 @@ export default function HistoryPage() {
     const headers = isManager
       ? ['datum', 'säljare', 'sälj', 'tb_sek', 'tjänst', 'timmar']
       : ['datum', 'säljare', 'sälj', 'tb_sek', 'tjänst', 'timmar', 'anteckning'];
-    const serviceName = service === 'all' ? 'Alla tjänster' : SERVICE_LABEL[service];
     const lines = [headers.join(';')];
     for (const r of rows) {
       const tbCell = r.tbKnown ? r.tb_sek : '';
+      const serviceCell = service === 'all' ? serviceCsvText(r) : SERVICE_LABEL[service];
       const vals = isManager
-        ? [r.entry_date, r.seller_name, r.sales, tbCell, serviceName, r.hours ?? '']
-        : [r.entry_date, r.seller_name, r.sales, tbCell, serviceName, r.hours ?? '', r.note ?? ''];
+        ? [r.entry_date, r.seller_name, r.sales, tbCell, serviceCell, r.hours ?? '']
+        : [r.entry_date, r.seller_name, r.sales, tbCell, serviceCell, r.hours ?? '', r.note ?? ''];
       lines.push(vals.map(esc).join(';'));
     }
     const suffix = selectedMonth === 'all' ? 'alla-manader' : selectedMonth;
