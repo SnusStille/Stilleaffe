@@ -20,6 +20,7 @@ import { AnimatedNumber } from '@/components/animated-number';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
 import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { ServiceBySellerTable } from '@/components/service-mix';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { PredictivePerformanceCard, TeamConnectionsCard } from '@/components/ascension-panels';
@@ -341,6 +342,12 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
     if (analysisPeriod === 'all') return allEntries;
     return monthTeamEntries;
   }, [allEntries, analysisPeriod, monthTeamEntries]);
+
+  // Säljarnas poster i analysperioden (managers egna poster ingår inte i jämförelsen)
+  const sellerAnalysisEntries = useMemo(() => {
+    const names = new Set(sellers.map((s) => s.username));
+    return analysisEntries.filter((e) => names.has(e.seller_username));
+  }, [analysisEntries, sellers]);
 
   const teamSeries = useMemo(() => {
     const earliest = allEntries.reduce((min, e) => (e.entry_date < min ? e.entry_date : min), today);
@@ -843,6 +850,11 @@ export function TeamWorkspace({ defaultView = 'overview' }: { defaultView?: Team
               bolagTb={bolagTb}
             />
           </div>
+
+          <ServiceBySellerTable
+            sellers={sellers.map((s) => ({ username: s.username, display_name: s.display_name }))}
+            entries={sellerAnalysisEntries}
+          />
         </div>
       )}
 
