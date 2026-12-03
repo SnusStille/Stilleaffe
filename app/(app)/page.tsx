@@ -8,7 +8,7 @@ import { SpotlightSurface } from '@/components/experience-primitives';
 import { Tilt } from '@/components/tilt';
 import { GoalTrack } from '@/components/goal-track';
 import { AnimatedNumber } from '@/components/animated-number';
-import { SalesTrendPro } from '@/components/charts-pro';
+import { SalesTrendPro } from '@/components/charts-pro-lazy';
 import { Avatar, Badge, Progress, Skeleton, Sparkline } from '@/components/ui';
 import { DailyPulse } from '@/components/daily-pulse';
 import { ServiceMixStrip, ServiceRecordsCard } from '@/components/service-mix';

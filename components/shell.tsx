@@ -663,7 +663,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} onRun={runCommand} username={me.username} />
       <ShortcutsModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       {menuOpen && (

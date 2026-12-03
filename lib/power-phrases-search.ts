@@ -75,7 +75,7 @@ const CONCEPTS: { triggers: string[]; expands: string[] }[] = [
 ];
 
 /** Vilka ord en fras "tänker" på, för att träffa på begrepp i söksträngen. */
-function expansionsFor(token: string): string[] {
+export function expansionsFor(token: string): string[] {
   const out = new Set<string>([token]);
   for (const c of CONCEPTS) {
     if (c.triggers.some((t) => token === t || (t.length >= 4 && token.startsWith(t)) || (token.length >= 4 && t.startsWith(token)))) {

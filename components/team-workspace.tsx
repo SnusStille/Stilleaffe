@@ -19,7 +19,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { Avatar, Badge, Progress, Skeleton } from '@/components/ui';
 import { MonthlyGoalModal } from '@/components/monthly-goal-modal';
-import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro';
+import { ProductMixPro, SalesTrendPro } from '@/components/charts-pro-lazy';
 import { ServiceBySellerTable } from '@/components/service-mix';
 import { TeamMapCard } from '@/components/team-map';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
