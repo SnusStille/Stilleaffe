@@ -13051,7 +13051,8 @@ table thead th {
   flex-wrap: wrap;
   gap: 6px;
 }
-.content-pill {
+.content-pill,
+.pp-chip {
   padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid rgba(226, 236, 242, 0.09);
@@ -13063,13 +13064,19 @@ table thead th {
   cursor: pointer;
   transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
 }
-.content-pill:hover { color: var(--tx-2); border-color: rgba(226, 236, 242, 0.2); }
-.content-pill.on {
+.content-pill:hover,
+.pp-chip:hover { color: var(--tx-2); border-color: rgba(226, 236, 242, 0.2); }
+.content-pill.on,
+.pp-chip.on,
+.pp-chip[aria-pressed='true'],
+.pp-chip[aria-selected='true'],
+.pp-chip[aria-current='page'] {
   color: var(--aqua-2, #8cf2ed);
   border-color: rgba(94, 230, 224, 0.4);
   background: rgba(94, 230, 224, 0.07);
 }
-.content-pill:focus-visible { outline: 2px solid rgba(94, 230, 224, 0.55); outline-offset: 2px; }
+.content-pill:focus-visible,
+.pp-chip:focus-visible { outline: 2px solid rgba(94, 230, 224, 0.55); outline-offset: 2px; }
 
 /* Manusväljaren återanvänder content-nav men sitter tätt mot arbetsytan */
 .script-picker { margin-top: -4px; }
@@ -13255,7 +13262,8 @@ table thead th {
   .konk-grid { grid-template-columns: 1fr; }
   .konk-cat-grid { grid-template-columns: 1fr; }
   .svc-cards { grid-template-columns: 1fr; }
-  .content-pill { padding: 6px 12px; font-size: 12px; }
+  .content-pill,
+  .pp-chip { padding: 6px 12px; font-size: 12px; }
 }
 
 .ll-radio-companion {
@@ -13721,7 +13729,9 @@ table thead th {
 .pp-page .pp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
 .pp-root { display: flex; flex-direction: column; gap: 14px; }
 .pp-searchrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.pp-search { flex: 1 1 260px; max-width: 560px; }
+.pp-search { flex: 1 1 260px; max-width: 560px; margin-top: 0; height: 32px; padding: 0 12px; align-items: center; }
+/* Sökfältet och "Ny formulering" delar samma höjd (btn-sm = 32px) så att de ligger på samma linje */
+.pp-searchrow > .pp-search { box-sizing: border-box; }
 .pp-search input { width: 100%; }
 
 .pp-daily { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -13729,12 +13739,9 @@ table thead th {
 .pp-daily-text { font-size: 17px; line-height: 1.65; color: var(--tx); margin: 0; max-width: 68ch; }
 
 .pp-quick { display: flex; gap: 8px; flex-wrap: wrap; }
-.pp-chip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px;
-  border: 1px solid var(--bd); background: var(--glass-bg); color: var(--mu); font: inherit; font-size: 12.5px; cursor: pointer;
-  transition: color .18s var(--eio), border-color .18s var(--eio), background .18s var(--eio);
-}
-.pp-chip:hover { color: var(--tx); border-color: rgba(85, 221, 224, 0.35); }
+/* Label Lab 8.0 — .pp-chip delar exakt samma pill-stil som .content-pill (se nedan),
+   så att alla pill-knappar i appen ser likadana ut i vila, hover, aktivt läge och fokus. */
+.pp-chip { display: inline-flex; align-items: center; gap: 7px; }
 .pp-chip .num { color: var(--aqua); font-weight: 600; }
 
 .pp-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
@@ -13906,7 +13913,7 @@ table thead th {
 .pp-tools-head { display: flex; flex-direction: column; gap: 4px; margin-top: 18px; padding: 0 2px; }
 .pp-tools { margin-top: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
 .pp-tools-compact { margin-top: 0; }
-.pp-tools .pp-chip.on { color: var(--tx); border-color: rgba(85, 221, 224, 0.5); background: rgba(85, 221, 224, 0.09); }
+/* .pp-tools använder samma pill-stil som övriga pp-chip */
 .pp-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mu); font-weight: 600; }
 .pp-radar, .pp-folj, .pp-combo, .pp-cols, .pp-quality { display: flex; flex-direction: column; gap: 12px; }
 .pp-radar-sits { display: flex; flex-wrap: wrap; gap: 6px; }
