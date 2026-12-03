@@ -691,27 +691,28 @@ export default function StrategiesPage() {
       {view === 'loop' && (() => {
         const active = LOOP_VIEW_SCRIPTS.find((l) => l.script.id === loopId) ?? LOOP_VIEW_SCRIPTS[0];
         return (
-          <>
-            <div className="loop-picker" role="group" aria-label="Välj loop">
+          <div className="manus-hub">
+            {/* Samma väljare som manusalternativen (Grunden, Stille …), så att knapparna ser likadana ut */}
+            <nav className="content-nav script-picker" aria-label="Välj loop">
               {LOOP_VIEW_SCRIPTS.map((l) => (
                 <button
                   key={l.script.id}
                   type="button"
-                  className={`pp-chip${active.script.id === l.script.id ? ' on' : ''}`}
-                  aria-pressed={active.script.id === l.script.id}
+                  className={`content-pill${active.script.id === l.script.id ? ' on' : ''}`}
+                  aria-current={active.script.id === l.script.id ? 'page' : undefined}
                   onClick={() => setLoopId(l.script.id)}
                 >
                   {l.label}
                 </button>
               ))}
-            </div>
+            </nav>
             <ScriptView
               key={active.script.id}
               base={active.script}
               kicker="LOOP"
               scrollToSection={focus?.scriptId === active.script.id ? { index: focus.sectionIndex ?? 0, ts: focus.ts } : null}
             />
-          </>
+          </div>
         );
       })()}
       {view === 'storytelling' && (

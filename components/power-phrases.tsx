@@ -969,7 +969,7 @@ export function PowerPhrasesView() {
                   <p className="pp-text">{b.text}</p>
                   <button
                     type="button"
-                    className="btn btn-xs pp-copy"
+                    className="btn btn-sm pp-copy"
                     onClick={async () => {
                       const ok = await copyText(b.text);
                       if (ok) {
