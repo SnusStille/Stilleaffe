@@ -19,7 +19,7 @@ import { SpotlightSurface } from '@/components/experience-primitives';
 import { Icon, type IconName } from '@/components/icons';
 import { AnimatedNumber } from '@/components/animated-number';
 import { Badge, Progress, Skeleton } from '@/components/ui';
-import { ProductMixPro } from '@/components/charts-pro';
+import { ProductMixPro } from '@/components/charts-pro-lazy';
 import { ConversionFunnelCard } from '@/components/conversion-funnel';
 import { HourlyPerformanceCard } from '@/components/hourly-heatmap';
 import { SmartGoalEngineCard } from '@/components/smart-goal-engine-card';

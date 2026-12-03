@@ -397,6 +397,9 @@ export const LOOP_SCRIPT: SalesScript = {
     },
   ],
   notes: [
+    'Faktakontroll innan skarpa samtal: grundår och ort (2016, Helsingborg), antal personnummer (100 000), antal anställda (25–30) och kundreferenserna (ICA Maxi, MIO) är inte verifierade.',
+    'Faktakontroll innan skarpa samtal: medlemskapet i SäkerhetsBranschen, vilka företag som är med där (Verisure, Securitas) och påståendet att ViPo är det enda godkända företaget är inte verifierade.',
+    'Faktakontroll innan skarpa samtal: historiken (ingen återbetalningsskyldig kund, två rättsfall) och siffran 150 000 kr är inte verifierade.',
     'Siffran "0,8 % av fallen faktiskt blir utredda" kunde inte verifieras mot Brå/Åklagarmyndigheten (årsrapport 2019: ca 6–7 % av handlagda bedrägeriärenden redovisades till åklagare). Använd den inte som fakta i samtal förrän källan är bekräftad.',
   ],
 };
@@ -408,6 +411,92 @@ export const LOOP_SCRIPT: SalesScript = {
 function fromMarkdown(id: string, title: string, markdown: string, extra?: Partial<SalesScript>): SalesScript {
   return { id, title, sections: markdownToSections(markdown), ...extra };
 }
+
+/* ------------------------------------------------------------------ *
+ * LOOP 2 — Nej i avslut: ta det lugnt (Label Lab 7.0)
+ * Används när kunden säger nej i avslutet efter Loop 1. Originaltext i
+ * samma ton. Inga påståenden om pris, villkor, täckning eller
+ * produktegenskaper. Lägg in verifierade uppgifter först om de behövs.
+ * ------------------------------------------------------------------ */
+export const LOOP_2_SCRIPT: SalesScript = {
+  id: 'loop-2-nej-i-avslut-lugnt',
+  title: 'LOOP 2 – Nej i avslut: ta det lugnt',
+  sections: [
+    {
+      heading: 'Inledning',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Jag förstår att det kanske kändes lite snabbt där på slutet, och det är helt okej. Jag vill bara förstå vad som gör att det inte känns rätt just nu.' }] },
+      ],
+    },
+    {
+      heading: 'Förståelse',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Är det tiden som är problemet, eller är det att du inte riktigt sett varför det här skulle vara relevant för ' }, { t: 'just dig', b: true }, { t: '?' }] },
+      ],
+    },
+    {
+      heading: 'Bemötande',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Då är det ingen fara. Många vill tänka igenom det i lugn och ro, och det är precis rätt. Om det finns något du vill kolla upp först, kan jag skicka det vi pratat om skriftligt.' }] },
+      ],
+    },
+    {
+      heading: 'Avslut',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Ska vi boka in en kort uppföljning, ' }, { t: '(dag och tid)', b: true }, { t: '? Då tar vi det där, utan att det ska kännas bråttom.' }] },
+      ],
+    },
+  ],
+  notes: [
+    'Inga faktapåståenden i den här loopen. Lägg inte till statistik, referenser eller villkor utan faktakontroll.',
+  ],
+};
+
+/* ------------------------------------------------------------------ *
+ * LOOP 3 — Nej i avslut: ta ett steg tillbaka (Label Lab 7.0)
+ * Ett annat förhållningssätt till samma nej. Inga påståenden om pris,
+ * villkor, täckning eller produktegenskaper.
+ * ------------------------------------------------------------------ */
+export const LOOP_3_SCRIPT: SalesScript = {
+  id: 'loop-3-nej-i-avslut-steg-tillbaka',
+  title: 'LOOP 3 – Nej i avslut: ta ett steg tillbaka',
+  sections: [
+    {
+      heading: 'Inledning',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Helt okej, då släpper jag det här en stund. Innan vi lägger på vill jag bara säga en sak.' }] },
+      ],
+    },
+    {
+      heading: 'Förståelse',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Du kanske redan har något som fungerar för dig, och då är det värdefullt att veta. Hur gör du idag när det gäller det här?' }] },
+      ],
+    },
+    {
+      heading: 'Bemötande',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Jag säger inte att du behöver det här. Det jag vill är att du har rätt underlag när du bestämmer dig, och inte bara känner dig pressad i stunden.' }] },
+      ],
+    },
+    {
+      heading: 'Avslut',
+      blocks: [
+        { kind: 'p', segments: [{ t: 'Får jag skicka ett kort mail med det vi pratat om, så kan du titta på det när det passar dig? Och om svaret fortfarande är nej, säg bara till, så stör jag inte mer.' }] },
+      ],
+    },
+  ],
+  notes: [
+    'Inga faktapåståenden i den här loopen. Lägg inte till statistik, referenser eller villkor utan faktakontroll.',
+  ],
+};
+
+/** De tre loopdelarna i ordning. Loop 1 är det befintliga manuset och ändras inte. */
+export const LOOP_VIEW_SCRIPTS: { label: string; script: SalesScript }[] = [
+  { label: 'Loop 1', script: LOOP_SCRIPT },
+  { label: 'Loop 2', script: LOOP_2_SCRIPT },
+  { label: 'Loop 3', script: LOOP_3_SCRIPT },
+];
 
 export const MANUS_SCRIPT: SalesScript = fromMarkdown(
   'manus-id-skydd',
@@ -1281,16 +1370,27 @@ export function loadScriptOverride(scriptId: string, owner?: string): string | n
   }
 }
 
+/** Händelse när ett manus sparas eller återställs. Sökindexet lyssnar och uppdateras. */
+export const SCRIPTS_CHANGED_EVENT = 'll-scripts-changed';
+
+function notifyScriptsChanged(): void {
+  try {
+    window.dispatchEvent(new Event(SCRIPTS_CHANGED_EVENT));
+  } catch {}
+}
+
 export function saveScriptOverride(scriptId: string, markdown: string, owner?: string): void {
   try {
     localStorage.setItem(overrideKey(scriptId, owner), markdown);
   } catch {}
+  notifyScriptsChanged();
 }
 
 export function clearScriptOverride(scriptId: string, owner?: string): void {
   try {
     localStorage.removeItem(overrideKey(scriptId, owner));
   } catch {}
+  notifyScriptsChanged();
 }
 
 /** Vilken inledning användaren valt för ett manus. Null = standard. */
@@ -1411,7 +1511,7 @@ export function searchStrategies(query: string, competitors: { id: string; name:
 
   // Loop + Story telling (Konsumentkollen-material)
   const extras: { script: SalesScript; viewId: ContentViewId }[] = [
-    { script: LOOP_SCRIPT, viewId: 'loop' },
+    ...LOOP_VIEW_SCRIPTS.map((l) => ({ script: l.script, viewId: 'loop' as const })),
     { script: STORY_SCRIPT, viewId: 'storytelling' },
   ];
   for (const { script, viewId } of extras) {

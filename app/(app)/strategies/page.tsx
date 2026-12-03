@@ -12,6 +12,7 @@ import {
   CONTENT_VIEWS,
   INVANDNINGAR_SCRIPT,
   LOOP_SCRIPT,
+  LOOP_VIEW_SCRIPTS,
   SERVICE_CONTENT,
   SERVICE_KONK_CATEGORY,
   SERVICES,
@@ -556,10 +557,13 @@ export default function StrategiesPage() {
     competitorId?: string;
     ts: number;
   } | null>(null);
+  // Vilken loopdel (Loop 1, 2 eller 3) som visas i loop-vyn
+  const [loopId, setLoopId] = useState<string>(LOOP_SCRIPT.id);
 
   function navigateToHit(hit: StrategyHit) {
     setServiceId(hit.serviceId);
     setViewByService((prev) => ({ ...prev, [hit.serviceId]: hit.viewId }));
+    if (hit.scriptId && LOOP_VIEW_SCRIPTS.some((l) => l.script.id === hit.scriptId)) setLoopId(hit.scriptId);
     setFocus({
       view: hit.viewId,
       scriptId: hit.scriptId,
@@ -580,16 +584,28 @@ export default function StrategiesPage() {
     ? (viewByService[serviceId] as ContentViewId)
     : 'manus';
 
-  // Deep links: ?service= & ?view= (samt gamla ?tab= och ?service=id-skydd)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
+  // Deep links: ?service= & ?view= (samt gamla ?tab= och ?service=id-skydd).
+  // Samma logik körs vid första laddning och när Cmd/Ctrl+K öppnar en träff medan sidan är öppen.
+  const applyDeepLink = (params: URLSearchParams) => {
     let sid = params.get('service') || '';
     if (sid === 'id-skydd') sid = 'konsumentkollen'; // Konsumentkollen ÄR ID-skyddet
     const service = SERVICES.some((s) => s.id === sid) ? (sid as ServiceId) : 'konsumentkollen';
     const legacy = LEGACY_TAB_VIEW[(params.get('tab') || '').toLowerCase()];
     const requested = (params.get('view') || '') as ContentViewId;
     const wanted = CONTENT_VIEWS.some((v) => v.id === requested) ? requested : legacy;
+    // Öppnas från Power Phrases: ?script=<manus-id>&section=<index> visar rätt loop och sektion
+    const scriptParam = params.get('script') || '';
+    const sectionParam = Number(params.get('section') || '0');
+    if (scriptParam) {
+      const isLoop = LOOP_VIEW_SCRIPTS.some((l) => l.script.id === scriptParam);
+      if (isLoop) setLoopId(scriptParam);
+      setFocus({
+        view: wanted || (isLoop ? 'loop' : 'manus'),
+        scriptId: scriptParam,
+        sectionIndex: Number.isFinite(sectionParam) ? sectionParam : 0,
+        ts: Date.now(),
+      });
+    }
     setServiceId(service);
     if (wanted && SERVICE_CONTENT[service].includes(wanted)) {
       setViewByService({ [service]: wanted });
@@ -599,6 +615,18 @@ export default function StrategiesPage() {
       setServiceId(home);
       setViewByService({ [home]: legacy });
     }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    applyDeepLink(new URLSearchParams(window.location.search));
+    const onOpen = (e: Event) => {
+      const url = (e as CustomEvent<string>).detail;
+      applyDeepLink(new URLSearchParams(url.split('?')[1] ?? ''));
+    };
+    window.addEventListener('ll-strategy-open', onOpen);
+    return () => window.removeEventListener('ll-strategy-open', onOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function syncUrl(sid: ServiceId, v: ContentViewId) {
@@ -660,13 +688,32 @@ export default function StrategiesPage() {
           }
         />
       )}
-      {view === 'loop' && (
-        <ScriptView
-          base={LOOP_SCRIPT}
-          kicker="LOOP"
-          scrollToSection={focus?.scriptId === LOOP_SCRIPT.id ? { index: focus.sectionIndex ?? 0, ts: focus.ts } : null}
-        />
-      )}
+      {view === 'loop' && (() => {
+        const active = LOOP_VIEW_SCRIPTS.find((l) => l.script.id === loopId) ?? LOOP_VIEW_SCRIPTS[0];
+        return (
+          <>
+            <div className="loop-picker" role="group" aria-label="Välj loop">
+              {LOOP_VIEW_SCRIPTS.map((l) => (
+                <button
+                  key={l.script.id}
+                  type="button"
+                  className={`pp-chip${active.script.id === l.script.id ? ' on' : ''}`}
+                  aria-pressed={active.script.id === l.script.id}
+                  onClick={() => setLoopId(l.script.id)}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            <ScriptView
+              key={active.script.id}
+              base={active.script}
+              kicker="LOOP"
+              scrollToSection={focus?.scriptId === active.script.id ? { index: focus.sectionIndex ?? 0, ts: focus.ts } : null}
+            />
+          </>
+        );
+      })()}
       {view === 'storytelling' && (
         <ScriptView
           base={STORY_SCRIPT}
