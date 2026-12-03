@@ -936,7 +936,8 @@ describe('Platinum Refinement 2.0 invariants', () => {
     expect(nav?.textContent).toContain('VERKTYG');
     expect(nav?.textContent).toContain('KONTO');
     expect(nav?.textContent).not.toContain('ARBETE');
-    expect(nav?.querySelectorAll('a.nav-item').length).toBe(13);
+    expect(nav?.querySelectorAll('a.nav-item').length).toBe(14);
+    expect(nav?.querySelector('a[href="/phrases"]')?.textContent).toContain('Formuleringar');
     expect(nav?.querySelector('a[href="/radar"]')?.textContent).toContain('Radar');
     expect(nav?.querySelector('a[href="/advent"]')?.textContent).toContain('Kalender');
     expect(nav?.querySelector('a[href="/goals"]')?.textContent).toContain('Mål');
