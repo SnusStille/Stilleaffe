@@ -267,3 +267,11 @@ drop trigger if exists trg_goals_set_updated on public.user_goals;
 create trigger trg_goals_set_updated before update on public.user_goals for each row execute function public.set_updated_at();
 drop trigger if exists trg_monthly_goals_set_updated on public.monthly_goals;
 create trigger trg_monthly_goals_set_updated before update on public.monthly_goals for each row execute function public.set_updated_at();
+
+-- Power Phrases: personlig data (en rad per användare). Samma som migreringen 20261203000000.
+create table if not exists public.power_phrase_user_data (
+  username text primary key references public.app_users(username) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.power_phrase_user_data enable row level security;

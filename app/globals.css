@@ -14050,3 +14050,17 @@ table thead th {
 }
 .sig-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sig-filter .select { max-width: 240px; }
+
+/* ---- Power Phrases: prestanda i långa listor ---- */
+.pp-more { display: flex; justify-content: center; margin-top: 10px; }
+/* Kortens åtgärdsknappar: blur per knapp över hundratals kort är den dyra delen. Färg och layout är oförändrade. */
+.pp-list .pp-actions .btn-ghost,
+.pp-group-block .pp-actions .btn-ghost {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Kort utanför skärmen hoppar över layout och ritning tills de behövs. */
+.pp-list > .pp-card, .pp-group-block .pp-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}

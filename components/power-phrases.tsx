@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge } from '@/components/ui';
@@ -72,7 +72,7 @@ const favId = (id: string) => `${FAV_PREFIX}${id}`;
 /* ------------------------------------------------------------------ *
  * Formuleringskort
  * ------------------------------------------------------------------ */
-function PhraseCard({
+function PhraseCardView({
   phrase,
   isFav,
   copies,
@@ -471,6 +471,21 @@ function PhraseEditor({
 /* ------------------------------------------------------------------ *
  * Huvudvy
  * ------------------------------------------------------------------ */
+/** Antal formuleringskort som renderas åt gången. Resten visas med "Visa fler". */
+const PHRASE_PAGE = 30;
+
+/** Memoiserat kort. Fungerar bara om callbacks är stabila, se useStableCallback. */
+const PhraseCard = memo(PhraseCardView);
+
+/** Stabil callback: samma referens mellan renderingar, men alltid den senaste logiken. */
+function useStableCallback<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  useEffect(() => {
+    ref.current = fn;
+  });
+  return useCallback((...args: A) => ref.current(...args), []);
+}
+
 export function PowerPhrasesView() {
   const { me, toast } = useApp();
   const username = me.username;
@@ -495,6 +510,7 @@ export function PowerPhrasesView() {
   const [customerId, setCustomerId] = useState<CustomerTypeId | null>(null);
   const [bridgeKey, setBridgeKey] = useState<BridgeTransitionId>('oppning-behov');
   const [showTrainer, setShowTrainer] = useState(false);
+  const [shown, setShown] = useState(PHRASE_PAGE);
   const customer = customerType(customerId);
 
   // Djuplänk: /phrases?kategori=invandningar&situation=skeptisk&q=...
@@ -745,23 +761,38 @@ export function PowerPhrasesView() {
     [favPhrases, copies],
   );
 
+  // Stabila callbacks, så att memoiserade kort inte renderas om vid varje förändring.
+  const onCopyCard = useStableCallback((p: Phrase) => handleCopy(p));
+  const onToggleFavCard = useStableCallback((p: Phrase) => toggleFavorite(p));
+  const onEditCard = useStableCallback((p: OwnPhrase) => setEditor({ mode: 'edit', phrase: p }));
+  const onDeleteCard = useStableCallback((p: OwnPhrase) => deleteOwn(p));
+  const onRemixCard = useStableCallback((p: Phrase) => setRemixId((cur) => (cur === p.id ? null : p.id)));
+  const onWorkedCard = useStableCallback((p: Phrase) => toggleWorked(p));
+  const onPracticeCard = useStableCallback((p: Phrase) => togglePractice(p));
+
+  // Visa om filtren ändras, inte om användaren kopierar (då ska listan stå kvar).
+  useEffect(() => {
+    setShown(PHRASE_PAGE);
+  }, [query, category, tone, situation, scope, customerId, sortOwn]);
+  const visible = useMemo(() => results.slice(0, shown), [results, shown]);
+
   const renderCard = (p: Phrase, groupMode: boolean) => (
     <PhraseCard
       key={p.id}
       phrase={p}
       isFav={favs.includes(favId(p.id))}
       copies={copies[p.id] ?? 0}
-      onCopy={handleCopy}
-      onToggleFav={(x) => toggleFavorite(x)}
-      onEdit={(x) => setEditor({ mode: 'edit', phrase: x })}
-      onDelete={deleteOwn}
-      onRemix={(x) => setRemixId((cur) => (cur === x.id ? null : x.id))}
+      onCopy={onCopyCard}
+      onToggleFav={onToggleFavCard}
+      onEdit={onEditCard}
+      onDelete={onDeleteCard}
+      onRemix={onRemixCard}
       remixOpen={remixId === p.id}
       showGroup={!groupMode}
       worked={data.worked.includes(p.id)}
       practice={data.practice.includes(p.id)}
-      onWorked={toggleWorked}
-      onPractice={togglePractice}
+      onWorked={onWorkedCard}
+      onPractice={onPracticeCard}
       remixPanel={
         remixId === p.id ? (
           <RemixPanel
@@ -1158,7 +1189,7 @@ export function PowerPhrasesView() {
             </div>
           ) : groupByGroup ? (
             <div className="pp-groups">
-              {groupsOf(results).map((g) => (
+              {groupsOf(visible).map((g) => (
                 <section key={g.name} className="pp-group-block" aria-label={g.name}>
                   <header className="pp-group-head">
                     <h3>{g.name}</h3>
@@ -1168,7 +1199,14 @@ export function PowerPhrasesView() {
               ))}
             </div>
           ) : (
-            <div className="pp-list">{results.map((p) => renderCard(p, false))}</div>
+            <div className="pp-list">{visible.map((p) => renderCard(p, false))}</div>
+          )}
+          {results.length > visible.length && (
+            <div className="pp-more">
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShown((n) => n + PHRASE_PAGE)}>
+                Visa fler ({results.length - visible.length} kvar)
+              </button>
+            </div>
           )}
         </>
       )}

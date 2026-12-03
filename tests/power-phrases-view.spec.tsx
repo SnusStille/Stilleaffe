@@ -81,6 +81,20 @@ describe('PowerPhrasesView', () => {
     );
   });
 
+  it('visar högst 30 formuleringar åt gången och \"Visa fler\" lägger till resten', async () => {
+    render(<PowerPhrasesView />);
+    await screen.findByLabelText('Dagens Power Phrase');
+    // Visningen börjar på filter. Behovsfrågor har 36 formuleringar, så paginering måste synas.
+    fireEvent.click(screen.getByRole('button', { name: /Behovsfrågor/ }));
+    const more = await screen.findByRole('button', { name: /Visa fler/ });
+    const countCards = () => document.querySelectorAll('.pp-card').length;
+    const before = countCards();
+    expect(before).toBe(30);
+    fireEvent.click(more);
+    await waitFor(() => expect(countCards()).toBe(36));
+    expect(screen.queryByRole('button', { name: /Visa fler/ })).toBeNull();
+  });
+
   it('visar felmeddelande vid för kort formulering', async () => {
     render(<PowerPhrasesView />);
     await screen.findByLabelText('Dagens Power Phrase');

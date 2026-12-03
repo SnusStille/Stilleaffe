@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { Icon } from '@/components/icons';
 import { Badge } from '@/components/ui';
-import { LiveCallAssist } from '@/components/live-call-assist';
+import dynamic from 'next/dynamic';
 import { compassItems, compassKey, parseMarked } from '@/lib/section-compass';
 import { useFavorites } from '@/lib/favorites';
 import {
@@ -24,6 +24,9 @@ import {
   type ScriptBlock,
   type ScriptSegment,
 } from '@/lib/strategies';
+
+/* Samtalsstödet laddas först när Samtalsläget slås på. Det ligger utanför manusets första laddning. */
+const LiveCallAssist = dynamic(() => import('@/components/live-call-assist').then((m) => m.LiveCallAssist), { ssr: false });
 
 /** Fetmarkerade segment som slutar med frågetecken = nyckelfrågor kunden ska reagera på. */
 export function Segments({ segments }: { segments: ScriptSegment[] }) {
