@@ -491,6 +491,11 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     });
     expect(sampleHtml).toContain('Öppna Julkalendern i Label Lab');
     expect(sampleHtml).toContain('JULKALENDERN');
+    expect(sampleHtml).toContain('PROJEKT RÄDDA DE SOM RÄDDAS KAN');
+    expect(sampleHtml).toContain('Daila effektivt 13:00–18:00');
+    expect(sampleHtml).toContain('1 pinne');
+    expect(sampleHtml).toContain('innan 15:00');
+    expect(sampleHtml).toContain('hämtemat');
     expect(sampleHtml).toContain('#080B10');
     expect(sampleHtml).toContain('#55DDE0');
   });
@@ -563,13 +568,20 @@ describe('The Daily Mission + 5B Smart Monthly Pace (All 15 Scenarios)', () => {
     // Per-recipient idempotency keys & role-specific greeting/copy
     expect(sent[0].idempotencyKey).toBe('daily-mission-2026-12-03');
     expect(sent[0].html).toContain('Hej Andreen');
-    expect(sent[0].html).toContain('Dagens lucka i Julkalendern är öppen');
+    expect(sent[0].html).toContain('Dagens riktning — Daila 13–18 · 1 pinne innan 15:00');
     expect(sent[0].html).toContain('Säljare: Stille');
+    expect(sent[0].html).toContain('Projekt Rädda de som räddas kan');
+    expect(sent[0].html).toContain('Daila');
+    expect(sent[0].html).toContain('13:00–18:00');
+    expect(sent[0].html).toContain('1 pinne');
+    expect(sent[0].html).toContain('innan 15:00');
+    expect(sent[0].html).toContain('hämtemat');
 
     expect(sent[1].idempotencyKey).toBe('daily-mission-2026-12-03-stille');
     expect(sent[1].html).toContain('Hej Stille');
-    expect(sent[1].html).toContain('God morgon — dagens lucka i Julkalendern');
+    expect(sent[1].html).toContain('God morgon — Daila 13–18 · 1 pinne innan 15:00');
     expect(sent[1].html).toContain('Ditt arbetspass idag');
+    expect(sent[1].html).toContain('Projekt Rädda de som räddas kan');
 
     // Second run same day sends ZERO duplicates
     const second = await dispatchDailyMissionCronEmail({ now: at10, resendClient: mockResend });
