@@ -44,18 +44,20 @@ export function DailyMissionEmail({
   const shiftWindow = formatShiftWindow(mission.start_hour, mission.end_hour);
   const calendarLink = `${appUrl.replace(/\/$/, '')}/advent`;
   const dateLabel = formatSwedishDate(mission.mission_date);
+  const calendarOwnerLabel =
+    recipientRole === 'seller' ? 'Ditt arbetspass idag' : 'Säljare: Stille';
   const titleText = isTestSample
-    ? 'Testutskick — Så här ser dagens lucka ut'
+    ? 'Testutskick — så här ser morgonmejlet ut'
     : recipientRole === 'seller'
-      ? 'God morgon — dagens lucka i Julkalendern'
-      : 'Dagens lucka i Julkalendern är öppen';
+      ? 'God morgon — Daila 13–18 · 1 pinne innan 15:00'
+      : 'Dagens riktning — Daila 13–18 · 1 pinne innan 15:00';
 
   return (
     <html lang="sv">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Label Lab — Dagens Julkalenderlucka</title>
+        <title>Label Lab — Projekt Rädda de som räddas kan</title>
       </head>
       <body
         style={{
@@ -67,6 +69,9 @@ export function DailyMissionEmail({
             "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         }}
       >
+        <div style={{ display: 'none', maxHeight: 0, overflow: 'hidden', opacity: 0 }}>
+          Daila effektivt 13:00–18:00 · 1 pinne innan 15:00 · Allt annat är bara hämtemat.
+        </div>
         <table
           role="presentation"
           width="100%"
@@ -116,7 +121,7 @@ export function DailyMissionEmail({
                                     fontWeight: 700,
                                   }}
                                 >
-                                  LABEL LAB · JULKALENDERN
+                                  LABEL LAB · PROJEKT RÄDDA DE SOM RÄDDAS KAN
                                 </span>
                                 <h1
                                   style={{
@@ -158,54 +163,69 @@ export function DailyMissionEmail({
                               color: '#F5C663',
                             }}
                           >
-                            <strong>Testutskick:</strong> Detta är en säker förhandsvisning. Dagens
-                            riktiga lucka avslöjas automatiskt först kl 10:00 svensk tid.
+                            <strong>Testutskick:</strong> Detta är en säker förhandsvisning av
+                            morgonmejlet. Dagens riktiga utskick går ut kl 10:00 svensk tid.
                           </div>
                         </td>
                       </tr>
                     ) : null}
 
-                    {/* 1 & 2: Arbetstid + Dagens säljmål */}
+                    {/* Manifiesto: Projekt Rädda de som räddas kan */}
                     <tr>
                       <td style={{ padding: '24px 28px 16px 28px' }}>
+                        <div
+                          style={{
+                            backgroundColor: '#080B10',
+                            border: '1px solid rgba(85, 221, 224, 0.36)',
+                            borderRadius: '12px',
+                            padding: '20px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              letterSpacing: '0.1em',
+                              textTransform: 'uppercase',
+                              color: '#55DDE0',
+                              fontWeight: 700,
+                              marginBottom: '8px',
+                            }}
+                          >
+                            Projekt Rädda de som räddas kan
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '20px',
+                              lineHeight: '27px',
+                              fontWeight: 700,
+                              color: '#F2F7F8',
+                              marginBottom: '8px',
+                            }}
+                          >
+                            Glöm Julkalendern. Idag avgörs allt av tre saker.
+                          </div>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: '14px',
+                              lineHeight: '21px',
+                              color: '#C7D3DA',
+                            }}
+                          >
+                            Daila effektivt 13:00–18:00. En pinne innan 15:00. Allt annat är bara
+                            hämtemat.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+
+                    {/* 01 & 02: Fokusområde + Dagens mål */}
+                    <tr>
+                      <td style={{ padding: '0 28px 12px 28px' }}>
                         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}>
                           <tbody>
                             <tr>
                               <td width="50%" style={{ paddingRight: '8px', verticalAlign: 'top' }}>
-                                <div
-                                  style={{
-                                    backgroundColor: '#080B10',
-                                    border: '1px solid #26343D',
-                                    borderRadius: '12px',
-                                    padding: '16px',
-                                  }}
-                                >
-                                  <div
-                                    style={{
-                                      fontSize: '11px',
-                                      textTransform: 'uppercase',
-                                      letterSpacing: '0.08em',
-                                      color: '#91A0AA',
-                                      marginBottom: '6px',
-                                    }}
-                                  >
-                                    {`Arbetstid (${mission.work_hours} h)`}
-                                  </div>
-                                  <div
-                                    style={{
-                                      fontSize: '22px',
-                                      fontWeight: 700,
-                                      color: '#F2F7F8',
-                                    }}
-                                  >
-                                    {shiftWindow}
-                                  </div>
-                                  <div style={{ fontSize: '12px', color: '#91A0AA', marginTop: '4px' }}>
-                                    {recipientRole === 'seller' ? 'Ditt arbetspass idag' : 'Säljare: Stille'}
-                                  </div>
-                                </div>
-                              </td>
-                              <td width="50%" style={{ paddingLeft: '8px', verticalAlign: 'top' }}>
                                 <div
                                   style={{
                                     backgroundColor: '#080B10',
@@ -217,25 +237,97 @@ export function DailyMissionEmail({
                                   <div
                                     style={{
                                       fontSize: '11px',
-                                      textTransform: 'uppercase',
                                       letterSpacing: '0.08em',
+                                      textTransform: 'uppercase',
                                       color: '#55DDE0',
+                                      fontWeight: 700,
                                       marginBottom: '6px',
                                     }}
                                   >
-                                    Dagens säljmål
+                                    01 · Fokusområde
                                   </div>
                                   <div
                                     style={{
                                       fontSize: '22px',
                                       fontWeight: 700,
-                                      color: '#55DDE0',
+                                      color: '#F2F7F8',
                                     }}
                                   >
-                                    {`${mission.sales_target} avtal`}
+                                    Daila
                                   </div>
-                                  <div style={{ fontSize: '12px', color: '#91A0AA', marginTop: '4px' }}>
-                                    Måndag–fredag
+                                  <div
+                                    style={{
+                                      fontSize: '14px',
+                                      fontWeight: 600,
+                                      color: '#55DDE0',
+                                      marginTop: '2px',
+                                    }}
+                                  >
+                                    13:00–18:00
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: '12px',
+                                      lineHeight: '18px',
+                                      color: '#91A0AA',
+                                      marginTop: '8px',
+                                    }}
+                                  >
+                                    Jobba Daila effektivt mellan 13 och 18 — inga sidospår, bara
+                                    ren och fokuserad aktivitet.
+                                  </div>
+                                </div>
+                              </td>
+                              <td width="50%" style={{ paddingLeft: '8px', verticalAlign: 'top' }}>
+                                <div
+                                  style={{
+                                    backgroundColor: '#080B10',
+                                    border: '1px solid rgba(245, 198, 99, 0.36)',
+                                    borderRadius: '12px',
+                                    padding: '16px',
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      fontSize: '11px',
+                                      letterSpacing: '0.08em',
+                                      textTransform: 'uppercase',
+                                      color: '#F5C663',
+                                      fontWeight: 700,
+                                      marginBottom: '6px',
+                                    }}
+                                  >
+                                    02 · Dagens mål
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: '22px',
+                                      fontWeight: 700,
+                                      color: '#F5C663',
+                                    }}
+                                  >
+                                    1 pinne
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: '14px',
+                                      fontWeight: 600,
+                                      color: '#F2F7F8',
+                                      marginTop: '2px',
+                                    }}
+                                  >
+                                    innan 15:00
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: '12px',
+                                      lineHeight: '18px',
+                                      color: '#91A0AA',
+                                      marginTop: '8px',
+                                    }}
+                                  >
+                                    Minst en pinne före klockan 15:00. Fortsätt sedan i samma
+                                    tempo passet ut.
                                   </div>
                                 </div>
                               </td>
@@ -245,7 +337,144 @@ export function DailyMissionEmail({
                       </td>
                     </tr>
 
-                    {/* 3: Fokusområde + en konkret sak att tänka på idag */}
+                    {/* 03: Allt annat = hämtemat */}
+                    <tr>
+                      <td style={{ padding: '0 28px 12px 28px' }}>
+                        <div
+                          style={{
+                            backgroundColor: '#080B10',
+                            border: '1px solid #26343D',
+                            borderRadius: '12px',
+                            padding: '16px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              color: '#91A0AA',
+                              fontWeight: 700,
+                              marginBottom: '4px',
+                            }}
+                          >
+                            03 · Allt annat
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '16px',
+                              fontWeight: 700,
+                              color: '#F2F7F8',
+                              marginBottom: '4px',
+                            }}
+                          >
+                            Hämtemat
+                          </div>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: '13px',
+                              lineHeight: '20px',
+                              color: '#C7D3DA',
+                            }}
+                          >
+                            Allt annat är bara hämtemat — trevligt, men inget som räddar dagen.
+                            Lägg det åt sidan och håll fokus på det som gör skillnad.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+
+                    {/* Dagens upplägg */}
+                    <tr>
+                      <td style={{ padding: '0 28px 12px 28px' }}>
+                        <div
+                          style={{
+                            backgroundColor: '#080B10',
+                            border: '1px solid #26343D',
+                            borderRadius: '12px',
+                            padding: '18px 20px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              color: '#55DDE0',
+                              fontWeight: 700,
+                              marginBottom: '10px',
+                            }}
+                          >
+                            Dagens upplägg
+                          </div>
+                          <table
+                            role="presentation"
+                            width="100%"
+                            cellPadding={0}
+                            cellSpacing={0}
+                          >
+                            <tbody>
+                              <tr>
+                                <td
+                                  width="112"
+                                  style={{ verticalAlign: 'top', paddingBottom: '10px' }}
+                                >
+                                  <span
+                                    style={{
+                                      fontSize: '13px',
+                                      fontWeight: 700,
+                                      color: '#55DDE0',
+                                    }}
+                                  >
+                                    13:00–15:00
+                                  </span>
+                                </td>
+                                <td style={{ verticalAlign: 'top', paddingBottom: '10px' }}>
+                                  <span
+                                    style={{
+                                      fontSize: '13.5px',
+                                      lineHeight: '20px',
+                                      color: '#F2F7F8',
+                                    }}
+                                  >
+                                    <strong>Daila igång direkt.</strong> Målet: minst en pinne
+                                    innan 15:00.
+                                  </span>
+                                </td>
+                              </tr>
+                              <tr>
+                                <td width="112" style={{ verticalAlign: 'top' }}>
+                                  <span
+                                    style={{
+                                      fontSize: '13px',
+                                      fontWeight: 700,
+                                      color: '#55DDE0',
+                                    }}
+                                  >
+                                    15:00–18:00
+                                  </span>
+                                </td>
+                                <td style={{ verticalAlign: 'top' }}>
+                                  <span
+                                    style={{
+                                      fontSize: '13.5px',
+                                      lineHeight: '20px',
+                                      color: '#F2F7F8',
+                                    }}
+                                  >
+                                    <strong>Daila i effektivt tempo.</strong> Fortsätt bygga hela
+                                    vägen fram till 18.
+                                  </span>
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </td>
+                    </tr>
+
+                    {/* Hämtemat: dagens lucka från Julkalendern */}
                     <tr>
                       <td style={{ padding: '0 28px 20px 28px' }}>
                         <div
@@ -253,65 +482,39 @@ export function DailyMissionEmail({
                             backgroundColor: '#080B10',
                             border: '1px solid #26343D',
                             borderRadius: '12px',
-                            padding: '20px',
+                            padding: '16px',
                           }}
                         >
                           <div
                             style={{
                               fontSize: '11px',
-                              textTransform: 'uppercase',
                               letterSpacing: '0.08em',
-                              color: '#55DDE0',
+                              textTransform: 'uppercase',
+                              color: '#91A0AA',
                               fontWeight: 700,
                               marginBottom: '6px',
                             }}
                           >
-                            Fokusområde
+                            HÄMTEMAT · JULKALENDERN IDAG
                           </div>
                           <div
                             style={{
-                              fontSize: '18px',
-                              fontWeight: 700,
-                              color: '#F2F7F8',
-                              marginBottom: '8px',
-                            }}
-                          >
-                            {mission.focus_title}
-                          </div>
-                          <p
-                            style={{
-                              margin: '0 0 14px 0',
-                              fontSize: '14px',
-                              lineHeight: '21px',
+                              fontSize: '13px',
+                              lineHeight: '20px',
                               color: '#C7D3DA',
                             }}
                           >
-                            {mission.focus_description}
-                          </p>
-
+                            {`${calendarOwnerLabel} · ${mission.work_hours} h (${shiftWindow}) · ${mission.sales_target} avtal · Fokus: ${mission.focus_title}`}
+                          </div>
                           <div
                             style={{
-                              padding: '12px 14px',
-                              borderRadius: '10px',
-                              backgroundColor: 'rgba(85, 221, 224, 0.08)',
-                              border: '1px solid rgba(85, 221, 224, 0.24)',
+                              fontSize: '12px',
+                              lineHeight: '18px',
+                              color: '#91A0AA',
+                              marginTop: '4px',
                             }}
                           >
-                            <div
-                              style={{
-                                fontSize: '11px',
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.08em',
-                                color: '#55DDE0',
-                                fontWeight: 700,
-                                marginBottom: '4px',
-                              }}
-                            >
-                              Att tänka på idag
-                            </div>
-                            <div style={{ fontSize: '14px', lineHeight: '20px', color: '#F2F7F8' }}>
-                              {mission.concrete_action}
-                            </div>
+                            {`Att tänka på idag: ${mission.concrete_action}`}
                           </div>
                         </div>
                       </td>
@@ -346,11 +549,15 @@ export function DailyMissionEmail({
                           backgroundColor: '#0A0F15',
                           borderTop: '1px solid #26343D',
                           fontSize: '11px',
+                          lineHeight: '17px',
                           color: '#91A0AA',
                           textAlign: 'center',
                         }}
                       >
-                        Label Lab · Stilledev · Skickas automatiskt måndag–fredag kl 10:00 svensk tid
+                        Label Lab · Stilledev · Skickas automatiskt måndag–fredag kl 10:00 svensk
+                        tid
+                        <br />
+                        Projekt Rädda de som räddas kan
                       </td>
                     </tr>
                   </tbody>

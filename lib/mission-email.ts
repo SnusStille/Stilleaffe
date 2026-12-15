@@ -12,7 +12,8 @@ import {
 import { isMondayToFriday, type MonthlyPaceAnalysis } from './mission-pace';
 import { admin } from './secrets';
 
-export const DAILY_MISSION_EMAIL_SUBJECT = 'Label Lab — Dagens Julkalenderlucka';
+export const DAILY_MISSION_EMAIL_SUBJECT =
+  'Label Lab — Projekt Rädda de som räddas kan · Daila 13–18 · 1 pinne innan 15:00';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/i;
 
@@ -156,7 +157,8 @@ export async function renderDailyMissionHtml(params: {
 }
 
 /**
- * Skickar dagens automatiska 10:00-mejl till konfigurerade mottagare (Andreen & Stille, mån–fre).
+ * Skickar dagens automatiska 10:00-morgonmejl ("Projekt Rädda de som räddas kan") till
+ * konfigurerade mottagare (Andreen & Stille, mån–fre).
  * - Garanterar europeisk/svensk sommar- och vintertid (Europe/Stockholm >= 10:00).
  * - Garanterar max 1 automatiskt utskick per mottagare och datum via DB-check + Resend idempotencyKey.
  * - Kör upp till 3 försök vid tillfälliga fel och loggar utfallet per mottagare i mission_email_logs.
@@ -179,7 +181,7 @@ export async function dispatchDailyMissionCronEmail(options?: {
       recipientEmail: null,
       providerMessageId: null,
       attempts: 0,
-      message: `Helg (${missionDate}) — ingen lucka skickas lördag eller söndag.`,
+      message: `Helg (${missionDate}) — inget morgonmejl skickas lördag eller söndag.`,
     };
   }
 
@@ -437,7 +439,7 @@ export async function dispatchDailyMissionCronEmail(options?: {
     message: anySuccess
       ? failedOutcomes.length > 0
         ? `Skickades till ${sentEmailsText}, men misslyckades till ${failedOutcomes.map((f) => f.email).join(', ')}: ${failedOutcomes[0].error}`
-        : `Dagens Julkalenderlucka skickades till ${sentEmailsText}${sentOutcomes.length === 1 && sentOutcomes[0].providerMessageId ? ` (ID ${sentOutcomes[0].providerMessageId})` : ''}.`
+        : `Morgonmejlet (Projekt Rädda de som räddas kan) skickades till ${sentEmailsText}${sentOutcomes.length === 1 && sentOutcomes[0].providerMessageId ? ` (ID ${sentOutcomes[0].providerMessageId})` : ''}.`
       : `Utskick misslyckades efter ${totalAttempts} försök: ${failedOutcomes[0]?.error || 'Okänt fel'}`,
   };
 }
